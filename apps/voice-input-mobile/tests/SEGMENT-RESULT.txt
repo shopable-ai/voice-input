@@ -1,0 +1,5 @@
+2026-12-02 V8 isolated execution of new shared segment implementation. No actual capture, provider or SQLite.
+structured final waits for native stop and freeze PASS
+cancel and late callbacks never become writable PASS
+unknown stop and foreign callbacks fail closed PASS
+legacy reducer still rejects new format by default PASS

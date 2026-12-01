@@ -1,0 +1,5 @@
+2026-12-02 V8 isolated execution of authored JS; no RN/native UI or physical device acceptance.
+12 gesture outcomes PASS
+entry, exit and distance hysteresis PASS
+direction hysteresis and knob bounds PASS
+all 11 write formats, syntax escaping and separators PASS
