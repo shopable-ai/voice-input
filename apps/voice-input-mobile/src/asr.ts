@@ -1,0 +1,46 @@
+import { fetch } from 'expo/fetch';
+import { File } from 'expo-file-system';
+export type AsrConfig={endpoint:string;lang:'zh'|'en';authorized:boolean};
+// This is ONLY the repository's services/funasr/server.py /recognize contract.
+// The active deployment has not been verified. No guessed address or cleartext fallback.
+export function validateEndpoint(value:string):string{
+ const u=new URL(value.trim());
+ if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||u.pathname!=='/recognize')throw Error('requires-authorized-https-recognize');
+ return u.href;
+}
+export async function recognizeWav(config:AsrConfig,uri:string,signal:AbortSignal):Promise<string>{
+ if(!config.authorized)throw Error('asr-not-authorized');
+ const endpoint=validateEndpoint(config.endpoint);
+ const audio=new File(uri);
+ if(!audio.exists||audio.size<100||audio.size>4_000_000)throw Error('invalid-audio-file');
+ const body=new FormData();
+ body.append('lang',config.lang);body.append('audio',audio);
+ // Native fetch must respect redirect:error; verify this on real devices before release.
+ const response=await fetch(endpoint,{method:'POST',body,signal,redirect:'error'});
+ if(!response.ok||response.redirected||response.url!==endpoint)throw Error('asr-http-failed');
+ const result=await response.text();
+ if(result.length>200000)throw Error('asr-response-too-large');
+ const data=JSON.parse(result);
+ if(!data||data.error!=null||data.is_final!==true||data.lang!==config.lang||typeof data.text!=='string'||data.text.length>100000)throw Error('asr-contract-mismatch');
+ return data.text;
+}
+export function validateWav(bytes:Uint8Array):number{
+ // Count PCM sample frames in the finalized RIFF/WAVE, not meter callbacks.
+ const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ const ascii=(p:number,n:number)=>String.fromCharCode(...bytes.subarray(p,p+n));
+ if(bytes.length<100||ascii(0,4)!=='RIFF'||ascii(8,4)!=='WAVE'||d.getUint32(4,true)+8!==bytes.length)throw Error('invalid-wave-header');
+ let validFormat=false,frames=0;
+ for(let p=12;p+8<=bytes.length;){
+  const tag=ascii(p,4),n=d.getUint32(p+4,true),start=p+8,end=start+n;
+  if(end>bytes.length)throw Error('truncated-wave');
+  if(tag==='fmt '){
+   if(n<16||d.getUint16(start,true)!==1||d.getUint16(start+2,true)!==1||d.getUint32(start+4,true)!==16000||d.getUint16(start+12,true)!==2||d.getUint16(start+14,true)!==16)throw Error('unsupported-pcm');
+   validFormat=true;
+  }else if(tag==='data'){
+   if(frames||!n||n%2)throw Error('invalid-pcm-data');frames=n/2;
+  }
+  p=end+(n%2);
+ }
+ if(!validFormat||frames<320||frames>16000*65)throw Error('incomplete-pcm');
+ return frames;
+}
