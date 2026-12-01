@@ -122,6 +122,8 @@ type Entry struct {
 	Ordinal  uint64   `json:"ordinal"`
 	Delivery Delivery `json:"delivery"`
 	Receipt  Receipt  `json:"receipt"`
+	ExternalSession string `json:"externalSession,omitempty"`
+	ExternalIntent *externalIntent `json:"externalIntent,omitempty"`
 }
 type Document struct {
 	ID         string `json:"id"`
@@ -160,6 +162,7 @@ type peerRate struct {
 	count int
 }
 type Server struct {
+	external *externalLease
 	peerRates  map[string]peerRate
 	boundUntil time.Time
 	mu         sync.Mutex
@@ -536,7 +539,7 @@ func (s *Server) LAN() http.Handler {
 		case r.Method == "GET" && path == "/v1/health":
 			p, ok := s.peer(w, r, true)
 			if ok {
-				send(w, 200, map[string]any{"version": 1, "deviceId": s.st.Device, "senderId": p.Sender, "pairingEpoch": p.Epoch, "receiveReady": !s.paused, "applyReady": !s.paused && s.bound == p.Epoch, "capabilities": caps})
+				send(w, 200, map[string]any{"version": 1, "deviceId": s.st.Device, "senderId": p.Sender, "pairingEpoch": p.Epoch, "receiveReady": !s.paused, "applyReady": !s.paused && (s.bound == p.Epoch || s.externalReady(p.Epoch)), "capabilities": caps})
 			}
 		case r.Method == "POST" && path == "/v1/voice-input/segments":
 			p, ok := s.peer(w, r, false)
@@ -738,12 +741,14 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request, p Peer) {
 	p.Max = d.Sequence
 	n.Peers[p.Epoch] = p
 	n.Ordinal++
-	n.Entries[k] = Entry{Ordinal: n.Ordinal, Delivery: d, Receipt: rc}
+	entry := Entry{Ordinal: n.Ordinal, Delivery: d, Receipt: rc}
+	if s.externalActive(p.Epoch) { entry.ExternalSession = s.external.ID }
+	n.Entries[k] = entry
 	if !s.commit(n) {
 		fail(w, 503, "NOT_READY")
 		return
 	}
-	if s.bound == p.Epoch && len(s.st.Doc.Text)+len(d.Payload) <= maxDocument {
+	if entry.ExternalSession == "" && s.bound == p.Epoch && len(s.st.Doc.Text)+len(d.Payload) <= maxDocument {
 		n = clone(s.st)
 		start := len(n.Doc.Text)
 		n.Doc.Text += d.Payload
@@ -870,6 +875,10 @@ func (s *Server) Local() http.Handler {
 			fail(w, 503, "NOT_READY")
 			return
 		}
+		if strings.HasPrefix(r.URL.Path, "/external/") {
+			s.externalLocal(w,r)
+			return
+		}
 		if r.Method == "GET" && r.URL.Path == "/state" {
 			if s.bound != "" {
 				s.boundUntil = time.Now().Add(5 * time.Second)
@@ -881,13 +890,14 @@ func (s *Server) Local() http.Handler {
 				}
 			}
 			v := map[string]any{"paused": s.paused, "bound": s.bound, "document": s.st.Doc, "peers": peers, "deviceId": s.st.Device, "endpoint": s.endpoint}
+			if s.externalActive("") { v["externalTarget"] = "VS Code (explicit document binding)"; v["externalEpoch"] = s.external.Epoch }
 			recent := make([]Entry, 0, len(s.st.Entries))
 			for _, entry := range s.st.Entries {
 				recent = append(recent, entry)
 			}
 			sort.Slice(recent, func(i, j int) bool { return recent[i].Ordinal > recent[j].Ordinal })
 			if len(recent) > 0 {
-				v["latest"] = map[string]any{"payload": recent[0].Delivery.Payload, "state": recent[0].Receipt.State, "deliveryId": recent[0].Delivery.ID}
+				v["latest"] = map[string]any{"payload": recent[0].Delivery.Payload, "state": recent[0].Receipt.State, "applyStatus": recent[0].Receipt.Apply, "deliveryId": recent[0].Delivery.ID}
 			}
 			if s.inviteValid() {
 				i := s.invite
@@ -945,9 +955,10 @@ func (s *Server) Local() http.Handler {
 		case "/pause":
 			s.paused = true
 			s.bound = ""
+			s.external = nil
 		case "/bind":
 			p, ok := s.st.Peers[a.Epoch]
-			if s.paused || !ok || p.Revoked || a.Revision != s.st.Doc.Revision {
+			if s.paused || !ok || p.Revoked || a.Revision != s.st.Doc.Revision || s.externalActive("") {
 				fail(w, 409, "ANCHOR_CONFLICT")
 				return
 			}
@@ -955,6 +966,7 @@ func (s *Server) Local() http.Handler {
 			s.boundUntil = time.Now().Add(5 * time.Second)
 		case "/unbind":
 			s.bound = ""
+			s.external = nil
 		case "/revoke":
 			if !s.revoke(a.Epoch) {
 				fail(w, 409, "ID_CONFLICT")
@@ -980,4 +992,4 @@ func (s *Server) Local() http.Handler {
 	})
 }
 
-const editorHTML = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Voice Input Receiver</title><style>body{font:15px system-ui;max-width:840px;margin:32px auto;padding:0 16px;color:#202124}button,select{padding:8px;margin:4px}textarea{width:100%;height:45vh;box-sizing:border-box;font:16px monospace;padding:12px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f4f4;padding:12px}small{color:#555}</style><h2>Voice Input Receiver</h2><p id="status">等待本地授权</p><button onclick="act('/resume')">启用接收</button><button onclick="act('/pause')">暂停</button><button onclick="act('/invite')">配对邀请</button><pre id="invite" hidden></pre><p id="pending"></p><button id="approve" hidden>批准此手机</button><button onclick="act('/deny')">废弃邀请</button><p><select id="peers"></select><button onclick="bindPeer()">绑定至本文稿末尾</button><button onclick="act('/unbind')">解除绑定</button><button onclick="revokePeer()">撤销授权</button></p><small>绑定时自动追加到本应用的文稿，不会操作其他应用。解除绑定后可编辑并保存。</small><textarea id="doc" readonly></textarea><button id="save" onclick="saveDoc()">保存本地编辑</button><button onclick="copyDoc()">复制文稿</button><details><summary>最近接收内容</summary><p id="latestState"></p><pre id="latest"></pre><button onclick="copyLatest()">复制最近接收</button></details><p id="error" role="status"></p><script>const token=location.hash.slice(1);history.replaceState(null,'',location.pathname);let state=null,dirty=false,busy=false,refreshing=false,requestGeneration=0;const $=id=>document.getElementById(id);async function req(path,data){const r=await fetch(path,{method:data===undefined?'GET':'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),cache:'no-store'});const j=await r.json();if(!r.ok)throw Error(j.error.code);return j}async function refresh(){if(busy||refreshing)return;refreshing=true;const g=requestGeneration;try{const v=await req('/state');if(g!==requestGeneration)return;const previous=$('peers').value;const p=$('peers');p.replaceChildren(...v.peers.map(x=>{const o=document.createElement('option');o.value=x.epoch;o.textContent=x.name+' · '+x.senderId.slice(0,8);return o}));if(v.peers.some(x=>x.epoch===previous))p.value=previous;$('status').textContent=(v.paused?'接收暂停':'接收启用')+' · '+(v.bound?'已绑定文稿':'未绑定')+' · '+v.endpoint;$('invite').hidden=!v.invitation;$('invite').textContent=v.invitation?JSON.stringify(v.invitation):'';$('pending').textContent=v.pending?'待批准：'+v.pending.name+' '+v.pending.senderId:'';$('approve').hidden=!v.pending;$('approve').onclick=()=>act('/approve',{claimId:v.pending.claimId});$('latest').textContent=v.latest?v.latest.payload:'';$('latestState').textContent=v.latest?v.latest.state:'';if(!dirty){if(!state||state.document.revision!==v.document.revision)$('doc').value=v.document.text;state=v}else if(state&&v.document.revision!==state.document.revision){$('error').textContent='文稿版本变化；保留本地未保存内容，请先复制后重新加载。'}$('doc').readOnly=!!v.bound;$('save').disabled=!!v.bound}catch(e){$('error').textContent=e.message}finally{refreshing=false}}async function act(path,data={}){if(busy)return;if(path==='/bind'&&dirty){$('error').textContent='请先保存本地编辑';return}busy=true;requestGeneration++;$('doc').disabled=true;try{await req(path,data);$('error').textContent='';if(path==='/save')dirty=false}catch(e){$('error').textContent=e.message}finally{busy=false;$('doc').disabled=false;await refresh()}}function bindPeer(){if(state&&$('peers').value)act('/bind',{epoch:$('peers').value,revision:state.document.revision})}function revokePeer(){if($('peers').value&&confirm('撤销此手机授权？'))act('/revoke',{epoch:$('peers').value})}function saveDoc(){if(state)act('/save',{text:$('doc').value,revision:state.document.revision})}async function copyLatest(){try{await navigator.clipboard.writeText($('latest').textContent);$('error').textContent='已复制最近接收'}catch(e){$('error').textContent='复制未成功'}}async function copyDoc(){try{await navigator.clipboard.writeText($('doc').value);$('error').textContent='已复制'}catch(e){$('error').textContent='复制未成功，请手动选择文字'}}$('doc').addEventListener('input',()=>dirty=true);refresh();setInterval(refresh,750);</script></html>`
+const editorHTML = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Voice Input Receiver</title><style>body{font:15px system-ui;max-width:840px;margin:32px auto;padding:0 16px;color:#202124}button,select{padding:8px;margin:4px}textarea{width:100%;height:45vh;box-sizing:border-box;font:16px monospace;padding:12px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f4f4;padding:12px}small{color:#555}</style><h2>Voice Input Receiver</h2><p id="status">等待本地授权</p><button onclick="act('/resume')">启用接收</button><button onclick="act('/pause')">暂停</button><button onclick="act('/invite')">配对邀请</button><pre id="invite" hidden></pre><p id="pending"></p><button id="approve" hidden>批准此手机</button><button onclick="act('/deny')">废弃邀请</button><p><select id="peers"></select><button onclick="bindPeer()">绑定至本文稿末尾</button><button onclick="act('/unbind')">解除绑定</button><button onclick="revokePeer()">撤销授权</button></p><small>本文稿绑定只追加到本应用。外部 VS Code 需在编辑器中明确绑定；未知效果不会自动重放。解除本文稿绑定后可编辑并保存。</small><textarea id="doc" readonly></textarea><button id="save" onclick="saveDoc()">保存本地编辑</button><button onclick="copyDoc()">复制文稿</button><details><summary>最近接收内容</summary><p id="latestState"></p><pre id="latest"></pre><button onclick="copyLatest()">复制最近接收</button></details><p id="error" role="status"></p><script>const token=location.hash.slice(1);history.replaceState(null,'',location.pathname);let state=null,dirty=false,busy=false,refreshing=false,requestGeneration=0;const $=id=>document.getElementById(id);async function req(path,data){const r=await fetch(path,{method:data===undefined?'GET':'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),cache:'no-store'});const j=await r.json();if(!r.ok)throw Error(j.error.code);return j}async function refresh(){if(busy||refreshing)return;refreshing=true;const g=requestGeneration;try{const v=await req('/state');if(g!==requestGeneration)return;const previous=$('peers').value;const p=$('peers');p.replaceChildren(...v.peers.map(x=>{const o=document.createElement('option');o.value=x.epoch;o.textContent=x.name+' · '+x.senderId.slice(0,8);return o}));if(v.peers.some(x=>x.epoch===previous))p.value=previous;$('status').textContent=(v.paused?'接收暂停':'接收启用')+' · '+(v.externalTarget?v.externalTarget:(v.bound?'已绑定文稿':'未绑定'))+' · '+v.endpoint;$('invite').hidden=!v.invitation;$('invite').textContent=v.invitation?JSON.stringify(v.invitation):'';$('pending').textContent=v.pending?'待批准：'+v.pending.name+' '+v.pending.senderId:'';$('approve').hidden=!v.pending;$('approve').onclick=()=>act('/approve',{claimId:v.pending.claimId});$('latest').textContent=v.latest?v.latest.payload:'';$('latestState').textContent=v.latest?v.latest.state+' / '+v.latest.applyStatus:'';if(!dirty){if(!state||state.document.revision!==v.document.revision)$('doc').value=v.document.text;state=v}else if(state&&v.document.revision!==state.document.revision){$('error').textContent='文稿版本变化；保留本地未保存内容，请先复制后重新加载。'}$('doc').readOnly=!!v.bound;$('save').disabled=!!v.bound}catch(e){$('error').textContent=e.message}finally{refreshing=false}}async function act(path,data={}){if(busy)return;if(path==='/bind'&&dirty){$('error').textContent='请先保存本地编辑';return}busy=true;requestGeneration++;$('doc').disabled=true;try{await req(path,data);$('error').textContent='';if(path==='/save')dirty=false}catch(e){$('error').textContent=e.message}finally{busy=false;$('doc').disabled=false;await refresh()}}function bindPeer(){if(state&&$('peers').value)act('/bind',{epoch:$('peers').value,revision:state.document.revision})}function revokePeer(){if($('peers').value&&confirm('撤销此手机授权？'))act('/revoke',{epoch:$('peers').value})}function saveDoc(){if(state)act('/save',{text:$('doc').value,revision:state.document.revision})}async function copyLatest(){try{await navigator.clipboard.writeText($('latest').textContent);$('error').textContent='已复制最近接收'}catch(e){$('error').textContent='复制未成功'}}async function copyDoc(){try{await navigator.clipboard.writeText($('doc').value);$('error').textContent='已复制'}catch(e){$('error').textContent='复制未成功，请手动选择文字'}}$('doc').addEventListener('input',()=>dirty=true);refresh();setInterval(refresh,750);</script></html>`

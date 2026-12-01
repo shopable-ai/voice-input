@@ -1,0 +1,8 @@
+'use strict';
+const test=require('node:test');const assert=require('node:assert/strict');
+const {hash,snapshot,append}=require('./core.cjs');
+function target(initial=''){let text=initial,revision=1,valid=true,calls=0;return {read:()=>valid?{text,revision}:null,readProof:()=>({text,revision}),valid:()=>valid,insert:async(b,p)=>{calls++;text+=p;revision++;return true;},invalidate:()=>{valid=false},calls:()=>calls};}
+function d(payload){return {payload,payloadHash:hash(payload)};}
+test('three distinct append operations preserve exact Unicode Markdown and same text',async()=>{const t=target('prefix\n');let s=snapshot('prefix\n',1);for(const p of ['# 中文 🕊\n','- English **bold**\n','- English **bold**\n']){const r=await append(t,s,d(p),()=>true);assert.equal(r.state,'APPLIED');s=r;}assert.equal(t.readProof().text,'prefix\n# 中文 🕊\n- English **bold**\n- English **bold**\n');assert.equal(t.calls(),3);});
+test('changed revision, lost authorization, invalid hash and CRLF fail before effect',async()=>{const t=target('a');for(const [s,p,a] of [[snapshot('a',2),d('b'),true],[snapshot('a',1),d('b'),false],[snapshot('a',1),{payload:'b',payloadHash:'bad'},true],[snapshot('a',1),d('b\r\n'),true]])assert.equal((await append(t,s,p,()=>a)).state,'NOT_APPLIED');t.invalidate();assert.equal((await append(t,snapshot('a',1),d('b'),()=>true)).state,'NOT_APPLIED');assert.equal(t.calls(),0);});
+test('unproven, false, thrown or changed post-edit is UNKNOWN',async()=>{for(const insert of [async()=>false,async()=>{throw Error('lost')},async()=>true]){const t=target('a');t.insert=insert;assert.equal((await append(t,snapshot('a',1),d('b'),()=>true)).state,'UNKNOWN');}});

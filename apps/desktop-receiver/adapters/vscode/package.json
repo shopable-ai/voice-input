@@ -1,0 +1,33 @@
+{
+  "name": "voice-input-editor-adapter",
+  "displayName": "Voice Input Editor Adapter",
+  "description": "Explicit local document binding for Voice Input Receiver",
+  "version": "0.1.0",
+  "publisher": "shopable-ai",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "main": "./extension.cjs",
+  "extensionKind": [
+    "ui"
+  ],
+  "activationEvents": [
+    "onCommand:voiceInput.bind",
+    "onCommand:voiceInput.unbind"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "voiceInput.bind",
+        "title": "Voice Input: Bind Current Editor"
+      },
+      {
+        "command": "voiceInput.unbind",
+        "title": "Voice Input: Unbind Editor"
+      }
+    ]
+  },
+  "scripts": {
+    "test": "node --test core.test.cjs"
+  }
+}
