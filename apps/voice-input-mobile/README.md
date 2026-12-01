@@ -1,5 +1,5 @@
 # Voice Input Mobile — R1 source candidate
-**NOT RELEASE READY.** React Native + TypeScript source, not an HTML/WebView app. Android/iOS generated projects, dependency lockfile, TS compilation, native build, installation and live ASR are not yet verified. Read [NEXT.md](NEXT.md), the only continuation contract.
+**NOT RELEASE READY.** React Native + TypeScript source, not an HTML/WebView app. Actual Android prebuild and npm lockfile are committed; SDK compatibility, TypeScript and Metro bundle have passed CI. APK compilation remains blocked by Gradle plugin resolution; iOS generation/build, installation and live ASR are unverified. Read [NEXT.md](NEXT.md), the only continuation contract.
 
 ## Product
 Use the phone as a wireless voice input device; hold anywhere in the voice area, choose Markdown with 8 directions/near-far, and write local drafts or send to the selected authorized computer. This increment implements the local-mode native UI and integration candidate first. The remote path remains disabled.
@@ -18,12 +18,13 @@ Use the phone as a wireless voice input device; hold anywhere in the voice area,
 Pinned direct dependencies: Expo SDK 58.1.0 / RN 0.88.1 / React 19.3.0, TypeScript. Expo is chosen as native-module/prebuild tooling (not Expo Go as a shipping app). SDK 58 official matrix https://docs.expo.dev/versions/latest/ and https://expo.dev/changelog/sdk-58; audio https://docs.expo.dev/versions/v58.0.0/sdk/audio/; SQLite https://docs.expo.dev/versions/v58.0.0/sdk/sqlite/. JDK 17 preferred; use actual SDK/Gradle/Xcode declared by generated project. Node 22.16+ for tests using node:sqlite. Native folders intentionally not faked; prebuild must generate both.
 ```sh
 cd apps/voice-input-mobile
-npm install
+npm ci
 npx expo install --check
 npm run typecheck
 npm test
 npm run verify:legacy
-npm run prebuild
+# Android source already generated and committed; do not run prebuild --clean blindly.
+npm run android:debug-key
 cd android && ./gradlew :app:assembleDebug
 cd ..
 npm run android
@@ -43,3 +44,6 @@ The isolated V8 harness executed 4 gesture/format groups and 4 segment groups su
 
 ## Interface languages (R1.1 source)
 The app has a separate persisted system/简体中文/English/日本語 interface preference. This does not change speech language or translate user content. Only zh/en speech values are supported by the repository HTTP candidate; mixed speech and Japanese ASR require a verified backend contract. Native permission text, Traditional Chinese, RTL and actual locale/layout acceptance remain unverified. `npm test` includes the i18n regression. Native builds and live delivery remain blocked until real evidence is available.
+
+## R1.1 actual CI evidence
+Android source + npm lockfile imported from the real, digest-verified CI artifact in 1a7cee336fe778f16c43ee523c4cd5a49eeebe2b. Node regression, npm ci, Expo SDK check, typecheck and Metro export passed. Gradle plugin resolution failed before APK output. `npm run android:debug-key` generates only an ignored development key; no production signing. See NEXT.md for the authoritative latest status and actual runs.
