@@ -179,3 +179,7 @@ Simulated network refreshed on open/scan, internal prefix retained, existing dev
 
 ## R1.23 ASR投递专项（设计，2026-12-01）
 新增 [T01–T36](ASR-DELIVERY-TEST-MATRIX.zh-CN.md)、[错题库](ASR-REGRESSION-CASES.zh-CN.md)。独立确定性模型实际26/26通过，脚本和原始日志随对话包交付；未运行现行HTML、生产App、真实ASR、电脑实际输入及持久化崩溃。不得以模拟代替真机或宣布生产通过。
+
+
+### R1.23 证据补存与复验
+[仓库内原始模型及测试日志](tests/asr-r1.23/README.md)；复跑 Python 3.13.5，26/26。补充三项反方探针均复现模型缺口（派发顺序、UNKNOWN 重执行边界、撤销版本锚点）。生产门禁仍未通过；详细见错题库与验收矩阵。无需依赖聊天压缩包。

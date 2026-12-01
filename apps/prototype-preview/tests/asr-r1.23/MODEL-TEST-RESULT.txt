@@ -1,0 +1,31 @@
+test_01_final_after_release (__main__.Tests.test_01_final_after_release) ... ok
+test_02_final_before_release (__main__.Tests.test_02_final_before_release) ... ok
+test_03_revision_replacement (__main__.Tests.test_03_revision_replacement) ... ok
+test_04_duplicate_final (__main__.Tests.test_04_duplicate_final) ... ok
+test_05_same_text_distinct_segments (__main__.Tests.test_05_same_text_distinct_segments) ... ok
+test_06_out_of_order_segments (__main__.Tests.test_06_out_of_order_segments) ... ok
+test_07_stale_revision (__main__.Tests.test_07_stale_revision) ... ok
+test_08_cancel_with_speech (__main__.Tests.test_08_cancel_with_speech) ... ok
+test_09_confirmed_silence_undo (__main__.Tests.test_09_confirmed_silence_undo) ... ok
+test_10_empty_not_silence (__main__.Tests.test_10_empty_not_silence) ... ok
+test_11_failure_no_undo (__main__.Tests.test_11_failure_no_undo) ... ok
+test_12_timeout_no_send (__main__.Tests.test_12_timeout_no_send) ... ok
+test_13_pointer_abort_no_undo (__main__.Tests.test_13_pointer_abort_no_undo) ... ok
+test_14_speech_then_empty_final_no_undo (__main__.Tests.test_14_speech_then_empty_final_no_undo) ... ok
+test_15_ai_fallback_once (__main__.Tests.test_15_ai_fallback_once) ... ok
+test_16_ai_strict_review (__main__.Tests.test_16_ai_strict_review) ... ok
+test_17_ai_order (__main__.Tests.test_17_ai_order) ... ok
+test_18_target_frozen (__main__.Tests.test_18_target_frozen) ... ok
+test_19_lost_ack_retry_same_id (__main__.Tests.test_19_lost_ack_retry_same_id) ... ok
+test_20_wrong_ack_rejected (__main__.Tests.test_20_wrong_ack_rejected) ... ok
+test_21_id_hash_conflict (__main__.Tests.test_21_id_hash_conflict) ... ok
+test_22_local_manual_edit_conflict (__main__.Tests.test_22_local_manual_edit_conflict) ... ok
+test_23_independent_target (__main__.Tests.test_23_independent_target) ... ok
+test_24_unknown_segment_ignored (__main__.Tests.test_24_unknown_segment_ignored) ... ok
+test_25_offline_keeps_payload (__main__.Tests.test_25_offline_keeps_payload) ... ok
+test_26_no_blind_remote_undo (__main__.Tests.test_26_no_blind_remote_undo) ... ok
+
+----------------------------------------------------------------------
+Ran 26 tests in 0.003s
+
+OK

@@ -42,3 +42,7 @@ Blob 核对：document-ai.vue e5971ed668b239dde70aa1bd5c3f1e3de2c0d1fd；GameJoy
 - 当前 Voice Input 审计基线 acd014ba328b8e6df8fc1259f067063c0e93eee4：[预览 L446–459](https://github.com/shopable-ai/voice-input/blob/acd014ba328b8e6df8fc1259f067063c0e93eee4/apps/prototype-preview/voice-input.html#L446-L459) 投递撤销模拟，L490–523同步处理，L560–629松手即提交样例；[HomeScreen L64–142](https://github.com/shopable-ai/voice-input/blob/acd014ba328b8e6df8fc1259f067063c0e93eee4/apps/mobile/src/screens/HomeScreen/index.tsx#L64-L142) stop/sendEndSignal后直接读已有React状态，未等待final；[AudioService L49–62](https://github.com/shopable-ai/voice-input/blob/acd014ba328b8e6df8fc1259f067063c0e93eee4/apps/mobile/src/services/AudioService.ts#L49-L62) 实时PCM TODO；[WebSocketService L48–65](https://github.com/shopable-ai/voice-input/blob/acd014ba328b8e6df8fc1259f067063c0e93eee4/apps/mobile/src/services/WebSocketService.ts#L48-L65) 过滤空文本终态，L99–138连接初始化不等于段初始化；types/websocket.ts L18–23缺段ID。services/funasr/server.py L153/245 HTTP接口不能假定与手机WS兼容。
 - main 在审计期间前进至 9b1ddfe504b21b8cc1df4802dbd288128ce216da，仅前期资料/PRD/NEXT更新；已保留。现行 HTML blob f6dd814785f467c5ece1a142e242c2719cd72326 未变，标题R1.19；不能证明R1.22完整同步。既有UI不改。
 - 设计结论、状态机、测试矩阵及错题库分别见 ASR-DELIVERY-PRD.zh-CN.md / ASR-STATE-MACHINE.zh-CN.md / ASR-DELIVERY-TEST-MATRIX.zh-CN.md / ASR-REGRESSION-CASES.zh-CN.md。模型26/26，生产未验收。
+
+
+## 6. 可复现证据已入库
+[独立模型、原始26项运行日志、复验和反方探针](tests/asr-r1.23/README.md)。历史模型存在三项可复现的简化缺口，不能直接移植到生产；正式设计合同不变。所有真实手机、ASR和电脑副作用验收仍待执行。
