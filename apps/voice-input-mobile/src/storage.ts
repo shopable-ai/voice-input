@@ -1,7 +1,8 @@
 import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
 import { LocalDraftJournal, hash, renderAppend, reservation, type OpRow, type Journal, type DocumentRow, type FinalCandidate } from './core';
-export type Settings={endpoint:string;lang:'zh'|'en';authorized:boolean;haptic:boolean;guide:boolean;farDouble:boolean;split:number};
-const defaults:Settings={endpoint:'',lang:'zh',authorized:false,haptic:true,guide:true,farDouble:false,split:0.40};
+import {normalizePreference,type LocalePreference} from './i18n';
+export type Settings={endpoint:string;lang:'zh'|'en';uiLocale:LocalePreference;authorized:boolean;haptic:boolean;guide:boolean;farDouble:boolean;split:number};
+const defaults:Settings={endpoint:'',lang:'zh',uiLocale:'system',authorized:false,haptic:true,guide:true,farDouble:false,split:0.40};
 type Bind=string|number|null|Uint8Array;
 export type PendingFinal={operation_id:string;text:string;format_intent:FinalCandidate['formatIntent'];final_revision:number};
 export class Store {
@@ -57,7 +58,7 @@ export class Store {
   const row=this.db.getFirstSync<{value:string}>("SELECT value FROM vi_settings WHERE key='ui'");
   if(!row)return {...defaults};
   let v:Partial<Settings>;try{v=JSON.parse(row.value)}catch{return {...defaults}}
-  return {endpoint:typeof v.endpoint==='string'?v.endpoint:'',lang:v.lang==='en'?'en':'zh',authorized:v.authorized===true,haptic:v.haptic!==false,guide:v.guide!==false,farDouble:v.farDouble===true,split:typeof v.split==='number'&&Number.isFinite(v.split)?Math.max(.25,Math.min(.60,v.split)):.40};
+  return {endpoint:typeof v.endpoint==='string'?v.endpoint:'',lang:v.lang==='en'?'en':'zh',uiLocale:normalizePreference(v.uiLocale),authorized:v.authorized===true,haptic:v.haptic!==false,guide:v.guide!==false,farDouble:v.farDouble===true,split:typeof v.split==='number'&&Number.isFinite(v.split)?Math.max(.25,Math.min(.60,v.split)):.40};
  }
  saveSettings(v:Settings){
   this.db.runSync("INSERT INTO vi_settings VALUES ('ui',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",JSON.stringify(v));

@@ -4,14 +4,15 @@ import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {useAudioStream,getRecordingPermissionsAsync,requestRecordingPermissionsAsync} from 'expo-audio';
 import * as Clipboard from 'expo-clipboard';
 import * as Network from 'expo-network';
-import {FORMATS,LABELS,classify,clampKnob,type DocumentRow,type Format,type OpRow} from './core';
+import {FORMATS,classify,clampKnob,type DocumentRow,type Format,type OpRow} from './core';
 import {Store,type Settings,type PendingFinal} from './storage';
 import {WavDriver} from './capture';
 import {LocalVoiceController,type VoiceView} from './controller';
 import {validateEndpoint} from './asr';
+import {options,resolveLocale,translate,formatLabel,type Locale} from './i18n';
 
 const EMPTY:VoiceView={phase:'idle',message:'',text:''};
-const DEFAULT:Settings={endpoint:'',lang:'zh',authorized:false,haptic:true,guide:true,farDouble:false,split:.4};
+const DEFAULT:Settings={endpoint:'',lang:'zh',uiLocale:'system',authorized:false,haptic:true,guide:true,farDouble:false,split:.4};
 const FAR=new Set<Format>(['h1','h4','nn']);
 type Pointer={x:number;y:number;format:Format};
 function IconButton({label,glyph,onPress,disabled=false}:{label:string;glyph:string;onPress:()=>void;disabled?:boolean}){
@@ -21,8 +22,9 @@ function displayLiteral(text:string){return text.replace(/\\([\\*_\[\]#><\x60!|~
 function Inline({value}:{value:string}){
  return <>{value.split(/(\*\*[^*]+\*\*)/g).map((t,i)=>t.startsWith('**')&&t.endsWith('**')?<Text key={i} style={{fontWeight:'700'}}>{displayLiteral(t.slice(2,-2))}</Text>:<Text key={i}>{displayLiteral(t)}</Text>)}</>;
 }
-function DraftPreview({value}:{value:string}){
- if(!value)return <Text style={s.placeholder}>文稿</Text>;
+function DraftPreview({value,locale}:{value:string;locale:Locale}){
+ const t=(key:string)=>translate(locale,key);
+ if(!value)return <Text style={s.placeholder}>{t("文稿")}</Text>;
  return <>{value.split('\n').map((line,i)=>{
   const h=/^(#{1,4}) (.*)$/.exec(line);
   if(h)return <Text key={i} style={[s.paragraph,{fontSize:25-h[1].length*2,fontWeight:'700',marginTop:6}]}><Inline value={h[2]}/></Text>;
@@ -33,13 +35,13 @@ function DraftPreview({value}:{value:string}){
  })}</>;
 }
 const ANCHORS:ReadonlyArray<[Format,number,number]>=[['cancel',0,-.36],['list',-.26,-.26],['todo',.26,-.26],['h2',-.34,0],['h3',.34,0],['quote',-.26,.26],['bold',.26,.26],['nl',0,.35],['h1',-.46,0],['h4',.46,0],['nn',0,.46]];
-function Board({size,dx,dy,candidate,guide,active}:{size:number;dx:number;dy:number;candidate:Format;guide:boolean;active:boolean}){
+function Board({size,dx,dy,candidate,guide,active,locale}:{size:number;dx:number;dy:number;candidate:Format;guide:boolean;active:boolean;locale:Locale}){
  const knob=Math.max(42,size*.19),p=clampKnob(dx,dy,size*.5);
  return <View pointerEvents="none" style={{width:size,height:size}}>
   <View style={[s.ring,{width:size,height:size,borderRadius:size/2}]}/>
   <View style={[s.inner,{width:size*.78,height:size*.78,borderRadius:size*.39,left:size*.11,top:size*.11}]}/>
   {guide&&ANCHORS.map(([format,x,y])=><View key={format} style={{position:'absolute',left:size*(.5+x)-24,top:size*(.5+y)-10,width:48,height:20,alignItems:'center',justifyContent:'center'}}>
-   <Text adjustsFontSizeToFit numberOfLines={1} style={[s.anchor,{fontSize:Math.max(11,Math.min(14,size*.052)),color:candidate===format&&active?'#08796b':'#637776',fontWeight:candidate===format&&active?'800':'500'}]}>{LABELS[format]}</Text>
+   <Text adjustsFontSizeToFit numberOfLines={1} style={[s.anchor,{fontSize:Math.max(11,Math.min(14,size*.052)),color:candidate===format&&active?'#08796b':'#637776',fontWeight:candidate===format&&active?'800':'500'}]}>{formatLabel(locale,format)}</Text>
   </View>)}
   {active&&<View style={{position:'absolute',left:(size-knob)/2,top:(size-knob)/2,width:knob,height:knob,borderRadius:knob/2,backgroundColor:'#a3beba66'}}/>}
   <View style={[s.knob,{width:knob,height:knob,borderRadius:knob/2,left:(size-knob)/2+p.x,top:(size-knob)/2+p.y,backgroundColor:candidate==='cancel'&&active?'#b24f4a':'#275b55'}]}>
@@ -62,6 +64,9 @@ function Main(){
  const [ratio,setRatio]=useState(.4);
  const settingsRef=useRef(settings);settingsRef.current=settings;
  const busy=['starting','recording','finalizing'].includes(view.phase);
+ const locale=resolveLocale(settings.uiLocale,Intl.DateTimeFormat().resolvedOptions().locale);
+ const t=(key:string)=>translate(locale,key);
+ const localeTitle=(p:Settings['uiLocale'])=>p==='system'?t('跟随系统'):p==='zh'?'简体中文':p==='ja'?'日本語':'English';
  function refresh(){
   try{const d=store.current?.document();if(d)setDoc(d);setPending(store.current?.pending()??[]);setPendingFinal(store.current?.pendingFinal()??null)}
   catch{setError('本地存储读取失败')}
@@ -99,7 +104,7 @@ function Main(){
  }
  function closeSheet(){
   if(sheet==='settings'){
-   try{if(config.endpoint.trim()||config.authorized)validateEndpoint(config.endpoint)}catch{Alert.alert('服务地址无效','请填写实际授权的 HTTPS /recognize 地址，或关闭服务授权。');return}
+   try{if(config.endpoint.trim()||config.authorized)validateEndpoint(config.endpoint)}catch{Alert.alert(t('服务地址无效'),t('请填写实际授权的 HTTPS /recognize 地址，或关闭服务授权。'));return}
    if(!persist({...config,split:ratio}))return;
   }
   setSheet(null);
@@ -113,8 +118,8 @@ function Main(){
  function toggleFull(){if(editing&&!saveEdit())return;setFull(v=>!v)}
  function clear(){
   if(!doc||!store.current||controller.current?.busy)return;
-  Alert.alert('清空文稿？',pending.length?'将同时清除待确认段和原始转写。':'此操作将清除文稿与其原始转写。',[
-   {text:'取消',style:'cancel'},{text:'清空',style:'destructive',onPress:()=>{
+  Alert.alert(t('清空文稿？'),t(pending.length?'将同时清除待确认段和原始转写。':'此操作将清除文稿与其原始转写。'),[
+   {text:t('取消'),style:'cancel'},{text:t('清空'),style:'destructive',onPress:()=>{
     if(controller.current?.busy)return;
     try{const d=store.current?.document();if(!d||!store.current)return;setDoc(store.current.clear(d));setPending([]);setPendingFinal(null);setEdit('');setEditing(false);notify('已清空')}
     catch{notify('清空失败，文稿未确认修改')}
@@ -130,7 +135,7 @@ function Main(){
   }catch{notify('确认失败，文稿状态待核验');refresh()}
  }
  function discard(row:OpRow){
-  Alert.alert('放弃未确认段？','不会删除已经保存的文稿。',[{text:'取消',style:'cancel'},{text:'放弃',style:'destructive',onPress:()=>{
+  Alert.alert(t('放弃未确认段？'),t('不会删除已经保存的文稿。'),[{text:t('取消'),style:'cancel'},{text:t('放弃'),style:'destructive',onPress:()=>{
    try{store.current?.discardHead(row.id);refresh();setSheet(null);notify('未确认段已放弃')}catch{notify('未能处理该段')}
   }}])
  }
@@ -175,22 +180,22 @@ function Main(){
  return <SafeAreaView style={s.safe} edges={['top','bottom','left','right']}>
   <View style={s.header}>
    <Text style={s.brand}>Voice Input</Text>
-   <Pressable onPress={()=>openSheet('devices')} disabled={busy} accessibilityRole="button" accessibilityLabel="电脑连接" style={s.localTab}><Text style={s.localLabel}>本地文稿</Text><Text style={s.plus}>＋</Text></Pressable>
-   <IconButton label={full?'显示文稿':'全屏语音'} glyph={full?'⊟':'⊞'} disabled={busy} onPress={toggleFull}/>
-   <IconButton label="设置" glyph="⚙" disabled={busy} onPress={()=>openSheet('settings')}/>
+   <Pressable onPress={()=>openSheet('devices')} disabled={busy} accessibilityRole="button" accessibilityLabel={t("电脑连接")} style={s.localTab}><Text style={s.localLabel}>{t("本地文稿")}</Text><Text style={s.plus}>＋</Text></Pressable>
+   <IconButton label={t(full?'显示文稿':'全屏语音')} glyph={full?'⊟':'⊞'} disabled={busy} onPress={toggleFull}/>
+   <IconButton label={t("设置")} glyph="⚙" disabled={busy} onPress={()=>openSheet('settings')}/>
   </View>
-  {error?<Text accessibilityRole="alert" style={s.error}>{error}</Text>:null}
+  {error?<Text accessibilityRole="alert" style={s.error}>{t(error)}</Text>:null}
   <View style={s.work} onLayout={e=>setLayout(e.nativeEvent.layout)}>
    {!full&&<View style={[s.draft,{height:Math.max(70,Math.min(layout.height-130,layout.height*ratio))}]}>
     <View style={s.tools}>
-     <Text style={s.sectionTitle}>文稿</Text>
-     <IconButton label={editing?'保存文稿':'编辑文稿'} glyph={editing?'✓':'✎'} disabled={busy||!doc} onPress={toggleEdit}/>
-     <IconButton label="复制全文" glyph="▣" disabled={!doc} onPress={()=>void copy(editing?edit:doc?.body??'')}/>
-     <IconButton label="清空文稿" glyph="⌫" disabled={busy||!doc} onPress={clear}/>
+     <Text style={s.sectionTitle}>{t("文稿")}</Text>
+     <IconButton label={t(editing?'保存文稿':'编辑文稿')} glyph={editing?'✓':'✎'} disabled={busy||!doc} onPress={toggleEdit}/>
+     <IconButton label={t("复制全文")} glyph="▣" disabled={!doc} onPress={()=>void copy(editing?edit:doc?.body??'')}/>
+     <IconButton label={t("清空文稿")} glyph="⌫" disabled={busy||!doc} onPress={clear}/>
     </View>
-    {editing?<TextInput accessibilityLabel="Markdown 源文" multiline value={edit} onChangeText={setEdit} style={s.editor} textAlignVertical="top" maxLength={1000000}/>:<ScrollView style={s.editor} contentContainerStyle={{paddingBottom:12}}><DraftPreview value={doc?.body??''}/></ScrollView>}
+    {editing?<TextInput accessibilityLabel={t("Markdown 源文")} multiline value={edit} onChangeText={setEdit} style={s.editor} textAlignVertical="top" maxLength={1000000}/>:<ScrollView style={s.editor} contentContainerStyle={{paddingBottom:12}}><DraftPreview value={doc?.body??''} locale={locale}/></ScrollView>}
    </View>}
-   {!full&&<View accessibilityRole="adjustable" accessibilityLabel="调整文稿高度" accessibilityActions={[{name:'increment'},{name:'decrement'}]} onAccessibilityAction={e=>{
+   {!full&&<View accessibilityRole="adjustable" accessibilityLabel={t("调整文稿高度")} accessibilityActions={[{name:'increment'},{name:'decrement'}]} onAccessibilityAction={e=>{
      if(busy)return;const n=Math.max(.25,Math.min(.6,ratio+(e.nativeEvent.actionName==='increment'?.05:-.05)));setRatio(n);persist({...settings,split:n})
     }} style={s.split} onStartShouldSetResponder={()=>!busy&&!editing} onResponderGrant={e=>{drag.current={y:e.nativeEvent.pageY,ratio}}} onResponderMove={e=>{
      if(drag.current)setRatio(Math.max(.25,Math.min(.60,drag.current.ratio+(e.nativeEvent.pageY-drag.current.y)/Math.max(1,layout.height))))
@@ -199,14 +204,14 @@ function Main(){
     }} onResponderTerminate={()=>{if(drag.current)setRatio(drag.current.ratio);drag.current=null}}>
      <View style={s.grip}/>
    </View>}
-   {showPending&&<View style={s.pending}><Text numberOfLines={2} style={{flex:1,color:'#73562b'}}>{pendingFinal?.text||head.review_text||'上次语音段未确认，无可恢复文字。'}</Text>
-    {pendingFinal&&<IconButton label="查看并确认终稿" glyph="✓" onPress={()=>setSheet('confirm')}/>}
-    {head.review_text&&<IconButton label="复制待确认文字" glyph="▣" onPress={()=>void copy(head.review_text!)}/>}
-    <IconButton label="放弃待确认段" glyph="×" onPress={()=>discard(head)}/>
+   {showPending&&<View style={s.pending}><Text numberOfLines={2} style={{flex:1,color:'#73562b'}}>{pendingFinal?.text||head.review_text||t('上次语音段未确认，无可恢复文字。')}</Text>
+    {pendingFinal&&<IconButton label={t("查看并确认终稿")} glyph="✓" onPress={()=>setSheet('confirm')}/>}
+    {head.review_text&&<IconButton label={t("复制待确认文字")} glyph="▣" onPress={()=>void copy(head.review_text!)}/>}
+    <IconButton label={t("放弃待确认段")} glyph="×" onPress={()=>discard(head)}/>
    </View>}
    <View style={s.voice} onLayout={e=>setVoiceSize(e.nativeEvent.layout)}
-    accessible accessibilityRole="button" accessibilityLabel="语音操作区" accessibilityHint="按住说话并滑动选择 Markdown 格式，向上取消"
-    accessibilityActions={[{name:'activate',label:'开始或结束语音输入'}]} onAccessibilityAction={accessibleActivate}
+    accessible accessibilityRole="button" accessibilityLabel={t("语音操作区")} accessibilityHint={t("按住说话并滑动选择 Markdown 格式，向上取消")}
+    accessibilityActions={[{name:'activate',label:t('开始或结束语音输入')}]} onAccessibilityAction={accessibleActivate}
     onStartShouldSetResponder={()=>!busy&&!editing}
     onResponderGrant={grant} onResponderMove={move} onResponderRelease={release}
     onResponderTerminationRequest={()=>true} onResponderTerminate={cancelPointer}
@@ -214,38 +219,41 @@ function Main(){
     <View pointerEvents="none" style={s.transcript}>
      <View style={{flexDirection:'row',alignItems:'center',gap:7}}>
       {busy&&<View style={[s.dot,{backgroundColor:view.phase==='recording'?'#d7554f':'#d5a451'}]}/>}
-      <Text accessibilityLiveRegion="polite" numberOfLines={2} style={s.transcriptText}>{view.text||view.message||(preferred!=='plain'?'已选择 '+LABELS[preferred]:'按住说话')}</Text>
+      <Text accessibilityLiveRegion="polite" numberOfLines={2} style={s.transcriptText}>{view.text||(view.message?t(view.message):(preferred!=='plain'?t('已选择 ')+formatLabel(locale,preferred):t('按住说话')))}</Text>
      </View>
     </View>
-    <View pointerEvents="none" style={s.boardArea}><Board size={boardSize} dx={motion.x} dy={motion.y} candidate={candidate} guide={settings.guide} active={held}/></View>
-    {held&&<View pointerEvents="none" style={s.candidate}><Text style={s.candidateText}>{LABELS[candidate]} · {candidate==='cancel'?'松手取消':'松手识别'}</Text></View>}
+    <View pointerEvents="none" style={s.boardArea}><Board locale={locale} size={boardSize} dx={motion.x} dy={motion.y} candidate={candidate} guide={settings.guide} active={held}/></View>
+    {held&&<View pointerEvents="none" style={s.candidate}><Text style={s.candidateText}>{formatLabel(locale,candidate)} · {t(candidate==='cancel'?'松手取消':'松手识别')}</Text></View>}
    </View>
   </View>
   <Modal visible={sheet!==null} transparent animationType="slide" onRequestClose={closeSheet}>
    <SafeAreaView style={s.modalBg} edges={['bottom']}>
     <View style={s.sheet}>
-     <View style={s.sheetHeader}><Text style={s.sheetTitle}>{sheet==='devices'?'电脑连接':sheet==='confirm'?'确认终稿':'设置'}</Text><IconButton label="关闭并保存" glyph="×" onPress={closeSheet}/></View>
+     <View style={s.sheetHeader}><Text style={s.sheetTitle}>{t(sheet==='devices'?'电脑连接':sheet==='confirm'?'确认终稿':'设置')}</Text><IconButton label={t("关闭并保存")} glyph="×" onPress={closeSheet}/></View>
      <ScrollView keyboardShouldPersistTaps="handled">
       {sheet==='confirm'?<>
-       {pendingFinal?<><Text style={s.sectionTitle}>{LABELS[pendingFinal.format_intent]}</Text><Text selectable style={[s.paragraph,{marginVertical:12}]}>{pendingFinal.text}</Text>
-       <View style={s.line}><Pressable onPress={()=>{if(head)discard(head)}}><Text style={{color:'#a03832'}}>取消本段</Text></Pressable><Pressable style={[s.format,s.selected]} onPress={confirm}><Text style={s.link}>确认写入文稿</Text></Pressable></View></>:<Text style={s.help}>暂无可确认终稿</Text>}
+       {pendingFinal?<><Text style={s.sectionTitle}>{formatLabel(locale,pendingFinal.format_intent)}</Text><Text selectable style={[s.paragraph,{marginVertical:12}]}>{pendingFinal.text}</Text>
+       <View style={s.line}><Pressable onPress={()=>{if(head)discard(head)}}><Text style={{color:'#a03832'}}>{t("取消本段")}</Text></Pressable><Pressable style={[s.format,s.selected]} onPress={confirm}><Text style={s.link}>{t("确认写入文稿")}</Text></Pressable></View></>:<Text style={s.help}>{t("暂无可确认终稿")}</Text>}
       </>:sheet==='devices'?<>
-       <View style={s.line}><Text style={s.sectionTitle}>本地文稿</Text><Text style={{color:'#08796b'}}>✓</Text></View>
-       <View style={s.line}><Text>{ip||'读取手机 IP…'}</Text><IconButton label="重新读取 IP" glyph="↻" onPress={()=>{void Network.getIpAddressAsync().then(setIp).catch(()=>setIp('无法读取'))}}/></View>
-       <Text style={s.help}>电脑自动发现、安全配对与发送尚未接入；不会向未授权电脑发送文字。</Text>
+       <View style={s.line}><Text style={s.sectionTitle}>{t("本地文稿")}</Text><Text style={{color:'#08796b'}}>✓</Text></View>
+       <View style={s.line}><Text>{ip==='无法读取'?t(ip):ip||t('读取手机 IP…')}</Text><IconButton label={t("重新读取 IP")} glyph="↻" onPress={()=>{void Network.getIpAddressAsync().then(setIp).catch(()=>setIp('无法读取'))}}/></View>
+       <Text style={s.help}>{t("电脑自动发现、安全配对与发送尚未接入；不会向未授权电脑发送文字。")}</Text>
       </>:<>
-       <View style={s.line}><Text style={s.sectionTitle}>麦克风权限</Text><Pressable onPress={()=>{void requestRecordingPermissionsAsync().then(p=>setPermission(p.granted)).catch(()=>setPermission(false))}}><Text style={s.link}>{permission?'已授权':'授权'}</Text></Pressable></View>
-       <Text style={s.sectionTitle}>语音识别服务</Text>
+       <View style={s.line}><Text style={s.sectionTitle}>{t("麦克风权限")}</Text><Pressable onPress={()=>{void requestRecordingPermissionsAsync().then(p=>setPermission(p.granted)).catch(()=>setPermission(false))}}><Text style={s.link}>{t(permission?'已授权':'授权')}</Text></Pressable></View>
+       <Text style={s.sectionTitle}>{t("语音识别服务")}</Text>
        <TextInput autoCapitalize="none" autoCorrect={false} keyboardType="url" value={config.endpoint} onChangeText={endpoint=>setConfig(v=>({...v,endpoint,authorized:false}))} placeholder="https://…/recognize" style={s.field}/>
-       <View style={s.line}><Text>已确认并授权此 HTTPS 服务</Text><Switch value={config.authorized} onValueChange={authorized=>setConfig(v=>({...v,authorized}))}/></View>
-       <Text style={s.help}>当前只支持仓库 FunASR HTTP 文件契约候选（松手后识别，再确认全文）。必须使用您核验过的服务；尚未接入实时 WS，不会自动上传至默认地址。</Text>
-       <View style={s.line}><Text>识别语言</Text><Pressable onPress={()=>setConfig(v=>({...v,lang:v.lang==='zh'?'en':'zh'}))}><Text style={s.link}>{config.lang==='zh'?'中文':'English'}</Text></Pressable></View>
-       <View style={s.line}><Text>方向文字</Text><Switch value={config.guide} onValueChange={guide=>setConfig(v=>({...v,guide}))}/></View>
-       <View style={s.line}><Text>震动反馈</Text><Switch value={config.haptic} onValueChange={haptic=>setConfig(v=>({...v,haptic}))}/></View>
-       <View style={s.line}><Text>远档双短震</Text><Switch value={config.farDouble} onValueChange={farDouble=>setConfig(v=>({...v,farDouble}))}/></View>
-       <Text style={s.sectionTitle}>点选本次格式</Text>
-       <View style={s.formats}>{FORMATS.filter(f=>f!=='cancel').map(f=><Pressable key={f} accessibilityRole="radio" accessibilityState={{selected:preferred===f}} onPress={()=>setPreferred(f)} style={[s.format,preferred===f&&s.selected]}><Text>{LABELS[f]}</Text></Pressable>)}</View>
-       <Text style={s.help}>选择后回到语音区，按住说话或使用屏幕阅读器的开始/结束操作；上滑仅取消当前段。静音撤销在证据齐备前禁用。</Text>
+       <View style={s.line}><Text>{t("已确认并授权此 HTTPS 服务")}</Text><Switch value={config.authorized} onValueChange={authorized=>setConfig(v=>({...v,authorized}))}/></View>
+       <Text style={s.help}>{t("当前只支持仓库 FunASR HTTP 文件契约候选（松手后识别，再确认全文）。必须使用您核验过的服务；尚未接入实时 WS，不会自动上传至默认地址。")}</Text>
+       <Text style={s.sectionTitle}>{t('界面语言')}</Text>
+       <View style={s.formats}>{options.map(p=><Pressable key={p} accessibilityRole="radio" accessibilityState={{selected:config.uiLocale===p}} onPress={()=>setConfig(v=>({...v,uiLocale:p}))} style={[s.format,config.uiLocale===p&&s.selected]}><Text>{localeTitle(p)}</Text></Pressable>)}</View>
+       <Text style={s.help}>{t('界面语言与识别语言独立；当前 HTTP 仅支持中文和英文，不保证混合语音识别。')}</Text>
+       <View style={s.line}><Text>{t("识别语言")}</Text><Pressable onPress={()=>setConfig(v=>({...v,lang:v.lang==='zh'?'en':'zh'}))}><Text style={s.link}>{config.lang==='zh'?'中文':'English'}</Text></Pressable></View>
+       <View style={s.line}><Text>{t("方向文字")}</Text><Switch value={config.guide} onValueChange={guide=>setConfig(v=>({...v,guide}))}/></View>
+       <View style={s.line}><Text>{t("震动反馈")}</Text><Switch value={config.haptic} onValueChange={haptic=>setConfig(v=>({...v,haptic}))}/></View>
+       <View style={s.line}><Text>{t("远档双短震")}</Text><Switch value={config.farDouble} onValueChange={farDouble=>setConfig(v=>({...v,farDouble}))}/></View>
+       <Text style={s.sectionTitle}>{t("点选本次格式")}</Text>
+       <View style={s.formats}>{FORMATS.filter(f=>f!=='cancel').map(f=><Pressable key={f} accessibilityRole="radio" accessibilityState={{selected:preferred===f}} onPress={()=>setPreferred(f)} style={[s.format,preferred===f&&s.selected]}><Text>{formatLabel(locale,f)}</Text></Pressable>)}</View>
+       <Text style={s.help}>{t("选择后回到语音区，按住说话或使用屏幕阅读器的开始/结束操作；上滑仅取消当前段。静音撤销在证据齐备前禁用。")}</Text>
       </>}
      </ScrollView>
     </View>
