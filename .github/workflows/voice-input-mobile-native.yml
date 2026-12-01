@@ -12,10 +12,28 @@ permissions:
   contents: read
 concurrency:
   group: voice-input-mobile-native-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 env:
   CI: '1'
 jobs:
+  logic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/voice-input-mobile
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Real Node and SQLite regressions without npm registry dependencies
+        run: |
+          node --version
+          node -e "console.log(require('node:sqlite').DatabaseSync ? 'node:sqlite available' : 'missing')"
+          npm test
+          npm run verify:legacy
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -38,18 +56,15 @@ jobs:
           npm --version
           java -version
           echo "Android SDK: ${ANDROID_HOME:-unavailable}"
-          adb version
+          if command -v adb >/dev/null 2>&1; then adb version; elif [ -n "${ANDROID_HOME:-}" ] && [ -x "$ANDROID_HOME/platform-tools/adb" ]; then "$ANDROID_HOME/platform-tools/adb" version; else echo 'adb unavailable; compilation does not require it'; fi
       - name: Real dependency resolution
         run: |
           if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
           node -p "require('expo/package.json').version"
           node -p "require('react-native/package.json').version"
           npx --no-install expo install --check
-      - name: Full JS, historical and TypeScript regression
-        run: |
-          npm test
-          npm run verify:legacy
-          npm run typecheck
+      - name: TypeScript check
+        run: npm run typecheck
       - name: Generate Android project if absent
         run: |
           if [ ! -f android/gradlew ]; then npx --no-install expo prebuild --platform android --no-install; fi
@@ -102,7 +117,7 @@ jobs:
           node --version
           npm --version
           xcodebuild -version
-          pod --version
+          if command -v pod >/dev/null 2>&1; then pod --version; else echo 'CocoaPods not found; iOS dependency stage may need it'; fi
       - name: Real dependency resolution
         run: |
           if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
