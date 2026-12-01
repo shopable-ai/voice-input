@@ -392,6 +392,8 @@ header #foldTop[aria-expanded=false]{background:#e7f1ed;color:#176b5c}
 .pipeline-metrics span:first-child{font-weight:700;color:#176b5c;}
 .stage-list{display:grid;gap:6px;margin:8px 0;}
 .pipeline-stage{display:grid;grid-template-columns:18px 28px minmax(0,1fr) auto;gap:7px;align-items:center;padding:8px;border:1px solid #e0e9e3;border-radius:8px;background:#fff;min-width:0;margin:0!important;}
+.pipeline-sheet label.pipeline-stage{display:grid;}
+.pipeline-sheet .pipeline-stage input[type=checkbox]{border:0;padding:0;background:transparent;appearance:auto;}
 .pipeline-stage.locked{grid-template-columns:28px minmax(0,1fr) auto;background:#f6f8f6;}
 .pipeline-stage.future{grid-template-columns:28px minmax(0,1fr) auto;background:#fafafa;border-style:dashed;color:#718078;}
 .pipeline-stage input[type=checkbox]{width:17px;height:17px;margin:0;accent-color:#087c71;}
@@ -751,14 +753,14 @@ const profileNames={raw:'原样输入',rules:'个人错词',ai:'上下文 AI 纠
 function pipelineLabel(c){return profileNames[c.profile]||'自定义组合';}
 function parseRules(text){const list=[];const seen=new Set();for(const line of text.split('\n')){if(!line.trim())continue;const parts=line.split('=>').map(x=>x.trim());if(parts.length!==2||!parts[0]||!parts[1]||seen.has(parts[0]))throw new Error('词条格式无效或重复：'+line);seen.add(parts[0]);list.push(parts)}return list;}
 function protectedToken(s){return /[0-9]|https?:|www\.|\x60|[\\<>]|\b(?:not|never|no)\b|(?:不|没|无|禁止|必须|不能|仅|如果)/i.test(s)||s.includes('/');}
-function collectProtectedSpans(text){const found=[];const patterns=[/https?:\/\/[^\s]+/g,/www\.[^\s]+/g,/\x60[^\x60]*\x60/g,/\/[A-Za-z0-9._\/-]+/g,/\b[A-Z]{2,}[A-Za-z0-9_]*(?:\s+v\d+)?\b/g,/\b\d+(?:\.\d+)?(?:ms|s|%|MB|GB)?\b/gi,/(?:不|没|无|禁止|必须|不能|仅|如果|not|never|no)/gi];for(const p of patterns){for(const m of text.matchAll(p))if(m[0])found.push(m[0]);}return [...new Set(found)];}
+function collectProtectedSpans(text){const found=[];const patterns=[/https?:\/\/[^\s]+/g,/www\.[^\s]+/g,/\x60[^\x60]*\x60/g,/\/[A-Za-z0-9._\/-]+/g,/\b[A-Z]{2,}[A-Za-z0-9_]*(?:\s+v\d+)?\b/g,/\b\d+(?:\.\d+)?(?:ms|s|%|MB|GB)?\b/gi,/(?:不(?!对|是)|没(?!关系)|无|禁止|必须|不能|仅|如果|not|never|no)/gi];for(const p of patterns){for(const m of text.matchAll(p))if(m[0])found.push(m[0]);}return [...new Set(found)];}
 function stageConfig(cfg){return {...(presetStages[cfg.profile]||presetStages.raw),...(cfg.stages||{})};}
 function processText(raw,cfg){
  const stages=stageConfig(cfg),changes=[],suggestedChanges=[];
  let localText=raw;
  if(stages.rules){
   let rules=[];try{rules=parseRules(cfg.rules)}catch(e){return {raw,localText:raw,applied:raw,suggestion:null,changes:[],suggestedChanges:[],uncertainSpans:[],protectedSpans:collectProtectedSpans(raw),status:'fallback',reason:e.message,logicalModelCalls:0,actualModelCalls:0,appliedStages:['S1']};}
-  for(const pair of rules){const from=pair[0],to=pair[1];if(protectedToken(from)||protectedToken(to)||!localText.includes(from))continue;const next=localText.split(from).join(to);if(next!==localText){changes.push({from,to,reason:'命中已配置的精确词条',source:'本地词库'});localText=next;}}
+  for(const pair of rules){const from=pair[0],to=pair[1];if(protectedToken(from)||protectedToken(to)||!localText.includes(from))continue;const replacement=/[\u4e00-\u9fff]/.test(from)&&/^[A-Za-z]/.test(to)?' '+to+' ':to;const next=localText.split(from).join(replacement).replace(/ {2,}/g,' ').replace(/ ([，。！？、；：,.!?;:])/g,'$1').trim();if(next!==localText){changes.push({from,to,reason:'命中已配置的精确词条',source:'本地词库'});localText=next;}}
  }
  const aiEnabled=!!(stages.ai||stages.clean),uncertainSpans=[];
  if(raw.includes('三峡'))uncertainSpans.push({text:'三峡',reason:'同音候选缺少足够语境；保留原文，不猜测目标词'});
@@ -766,11 +768,12 @@ function processText(raw,cfg){
  if(aiEnabled){
   if(cfg.fail)return {raw,localText,applied:localText,suggestion:null,changes,suggestedChanges:[],uncertainSpans,protectedSpans:collectProtectedSpans(raw),status:'fallback',reason:'模拟 AI 处理失败；保留本地规则结果，未覆盖原文',logicalModelCalls:1,actualModelCalls:0,appliedStages:['S1'].concat(stages.rules?['S2']:[])};
   let candidate=localText;
-  const replace=(from,to,reason)=>{if(candidate.includes(from)){const next=candidate.split(from).join(to);if(next!==candidate){suggestedChanges.push({from,to,reason,source:'AI 样例建议'});candidate=next;}}};
+  const replace=(from,to,reason)=>{if(candidate.includes(from)){const replacement=/[\u4e00-\u9fff]/.test(from)&&/^[A-Za-z]/.test(to)?' '+to+' ':to;const next=candidate.split(from).join(replacement).replace(/ {2,}/g,' ').replace(/ ([，。！？、；：,.!?;:])/g,'$1').trim();if(next!==candidate){suggestedChanges.push({from,to,reason,source:'AI 样例建议'});candidate=next;}}};
   if(stages.ai){
    if(/软件开发|容器|kubernetes|k8s/i.test(cfg.context||'')){
     replace('Kubernetis','Kubernetes','结合容器部署语境修复英文术语发音误识别');
     replace('库伯内提斯','Kubernetes','结合项目术语语境修复中文音译误识别');
+    replace('config map','ConfigMap','结合容器部署语境恢复组件官方写法');
    }
    if(/软件开发|文档|markdown/i.test(cfg.context||''))replace('马克当','Markdown','结合文档语境修复英文产品术语误识别');
    const correction='先把它放在首页，不对，不放首页，放到设置里面。';
