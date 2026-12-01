@@ -1,0 +1,12 @@
+{
+  "service_type": "websocket",
+  "funasr_websocket_url": "wss://asr.example.com",
+  "use_remote_service": true,
+  "language": "zh",
+  "auto_fix_punctuation": false,
+  "api_key": "",
+  "api_base_url": "https://api.openai.com/v1",
+  "audio_sample_rate": 16000,
+  "audio_channels": 1,
+  "audio_buffer_size": 1024
+}

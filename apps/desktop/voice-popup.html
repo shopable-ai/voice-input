@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>ai提示词助手</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            background: rgba(28, 28, 30, 0.96);
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+            overflow: hidden;
+            -webkit-user-select: none;
+            user-select: none;
+            padding: 12px 16px;
+            border-radius: 12px;
+            /* 初始透明，通过 JS 或延迟动画显示 */
+            opacity: 0;
+            animation: delayedFadeIn 0.15s ease-out forwards;
+            animation-delay: 0.15s; /* 备用：如果 JS 调用失败，150ms 后自动显示 */
+        }
+
+        body.visible {
+            opacity: 1;
+            animation: none; /* 如果 JS 成功调用，取消延迟动画 */
+        }
+
+        @keyframes delayedFadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .mic {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            /* 使用 CSS 变量控制颜色强度，默认 0.3 */
+            --intensity: 0.3;
+            background: linear-gradient(135deg, 
+                rgba(79, 195, 247, var(--intensity)) 0%, 
+                rgba(41, 182, 246, var(--intensity)) 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 calc(8px + var(--intensity) * 20px) rgba(79, 195, 247, var(--intensity));
+            animation: pulseDynamic 1.5s ease-in-out infinite;
+            flex-shrink: 0;
+            transition: all 0.3s ease;
+        }
+
+        /* 连接断开状态：灰色 */
+        .mic.disconnected {
+            background: linear-gradient(135deg, rgba(128, 128, 128, 0.5) 0%, rgba(100, 100, 100, 0.5) 100%);
+            box-shadow: 0 0 8px rgba(128, 128, 128, 0.3);
+            animation: none;
+        }
+
+        /* 服务未启动 / 严重错误状态：红色 */
+        .mic.error {
+            background: linear-gradient(135deg, rgba(244, 67, 54, 0.85) 0%, rgba(229, 57, 53, 0.95) 100%);
+            box-shadow: 0 0 14px rgba(244, 67, 54, 0.85);
+            animation: pulseDynamic 1s ease-in-out infinite;
+        }
+
+        .mic svg {
+            width: 18px;
+            height: 18px;
+            /* SVG 填充颜色也随强度变化 */
+            fill: rgba(255, 255, 255, calc(0.5 + var(--intensity) * 0.5));
+            transition: fill 0.1s ease;
+        }
+
+        .mic.disconnected svg {
+            fill: rgba(255, 255, 255, 0.4);
+        }
+
+        .wave {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            height: 24px;
+            /* 使用 CSS 变量控制波形强度 */
+            --wave-intensity: 0.3;
+        }
+
+        .bar {
+            width: 3px;
+            border-radius: 2px;
+            /* 颜色随强度变化 */
+            background: linear-gradient(to top, 
+                rgba(79,195,247, calc(0.15 + var(--wave-intensity) * 0.35)), 
+                rgba(129,212,250, calc(0.4 + var(--wave-intensity) * 0.6)));
+            animation: waveDynamic 0.8s ease-in-out infinite;
+            transition: all 0.3s ease;
+        }
+        /* 波形高度随强度动态变化 */
+        .bar:nth-child(1) { height: calc(6px + var(--wave-intensity) * 8px); animation-delay: 0s; }
+        .bar:nth-child(2) { height: calc(10px + var(--wave-intensity) * 12px); animation-delay: 0.1s; }
+        .bar:nth-child(3) { height: calc(12px + var(--wave-intensity) * 16px); animation-delay: 0.15s; }
+        .bar:nth-child(4) { height: calc(10px + var(--wave-intensity) * 14px); animation-delay: 0.2s; }
+        .bar:nth-child(5) { height: calc(6px + var(--wave-intensity) * 10px); animation-delay: 0.25s; }
+
+        /* 连接断开状态：灰色静止波形 */
+        .wave.disconnected .bar {
+            background: linear-gradient(to top, rgba(128, 128, 128, 0.2), rgba(150, 150, 150, 0.4));
+            animation: none;
+            height: 6px;
+        }
+
+        /* 服务错误状态：红色静态波形 */
+        .wave.error .bar {
+            background: linear-gradient(to top, rgba(244, 67, 54, 0.3), rgba(229, 57, 53, 0.8));
+            animation: none;
+        }
+
+        .text {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .realtime-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        
+        .realtime {
+            font-size: 13px;
+            color: #fff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex: 1;
+            min-width: 0;
+        }
+        
+        .stats {
+            font-size: 10px;
+            color: rgba(255,255,255,0.35);
+            white-space: nowrap;
+            flex-shrink: 0;
+            display: none; /* 默认隐藏，只在默认状态显示 */
+        }
+        
+        .stats.visible {
+            display: block;
+        }
+        
+        .hint {
+            font-size: 10px;
+            color: rgba(255,255,255,0.4);
+            margin-top: 2px;
+        }
+
+        /* 动态波形动画 */
+        @keyframes waveDynamic {
+            0%, 100% { transform: scaleY(0.6); }
+            50% { transform: scaleY(1.1); }
+        }
+
+        /* 动态脉冲动画 */
+        @keyframes pulseDynamic {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-2px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="mic">
+            <svg viewBox="0 0 24 24">
+                <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5-3c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.41 2.72 6.23 6.1 6.72V21h1.8v-3.28C16.28 17.23 19 14.41 19 11h-2z"/>
+            </svg>
+        </div>
+        <div class="wave">
+            <div class="bar"></div>
+            <div class="bar"></div>
+            <div class="bar"></div>
+            <div class="bar"></div>
+            <div class="bar"></div>
+        </div>
+        <div class="text">
+            <div class="realtime-row">
+                <div class="realtime" id="realtime-text">正在聆听...</div>
+                <div class="stats" id="stats-text"></div>
+            </div>
+            <div class="hint">双击 ⌘ 关闭</div>
+        </div>
+    </div>
+    <script>
+        // 更新实时识别文本
+        function updateRealtimeText(text) {
+            const el = document.getElementById('realtime-text');
+            const statsEl = document.getElementById('stats-text');
+            
+            if (text && text.trim() !== '') {
+                // 有识别文字时，隐藏统计信息
+                el.textContent = text;
+                statsEl.classList.remove('visible');
+            } else {
+                // 没有识别文字时，显示默认状态和统计信息
+                el.textContent = '正在聆听...';
+                statsEl.classList.add('visible');
+            }
+        }
+        
+        // 平滑音量级别
+        let currentLevel = 0;
+        let targetLevel = 0;
+        let smoothTimer = null;
+        
+        // 设置语音音量级别（0-100），控制颜色深浅
+        function setVoiceLevel(level) {
+            targetLevel = level;
+            
+            // 如果没有在运行平滑动画，启动它
+            if (!smoothTimer) {
+                smoothTimer = setInterval(() => {
+                    // 平滑过渡：快速上升，缓慢下降
+                    if (targetLevel > currentLevel) {
+                        currentLevel = Math.min(currentLevel + 20, targetLevel); // 快速上升
+                    } else {
+                        currentLevel = Math.max(currentLevel - 2, targetLevel); // 更缓慢下降
+                    }
+                    
+                    const mic = document.querySelector('.mic');
+                    const wave = document.querySelector('.wave');
+                    // 将 0-100 映射到 0.25-1.0 的强度（变化幅度更大）
+                    const intensity = 0.25 + (currentLevel / 100) * 0.75;
+                    mic.style.setProperty('--intensity', intensity);
+                    wave.style.setProperty('--wave-intensity', intensity);
+                }, 50); // 每 50ms 更新一次
+            }
+        }
+        
+        // 设置连接断开状态
+        function setDisconnected(isDisconnected, message) {
+            const mic = document.querySelector('.mic');
+            const wave = document.querySelector('.wave');
+            const el = document.getElementById('realtime-text');
+            const hint = document.querySelector('.hint');
+            const statsEl = document.getElementById('stats-text');
+            const body = document.body;
+            
+            if (isDisconnected) {
+                mic.classList.add('disconnected');
+                wave.classList.add('disconnected');
+                body.classList.add('disconnected');
+                el.textContent = message || '连接已断开';
+                hint.textContent = '点击窗口或按 ⌘⌘ 重新激活';
+                hint.style.color = 'rgba(255, 150, 150, 0.7)';
+                // 断开状态时隐藏统计信息
+                statsEl.classList.remove('visible');
+            } else {
+                mic.classList.remove('disconnected');
+                wave.classList.remove('disconnected');
+                body.classList.remove('disconnected');
+                el.textContent = '正在聆听...';
+                hint.textContent = '双击 ⌘ 关闭';
+                hint.style.color = 'rgba(255,255,255,0.4)';
+                // 恢复正常状态时，如果没有识别文字，显示统计信息
+                if (!el.textContent || el.textContent === '正在聆听...') {
+                    statsEl.classList.add('visible');
+                }
+            }
+        }
+
+        // 设置服务错误状态（例如 FunASR 未启动）：红色图标
+        function setServerError(hasError, message) {
+            const mic = document.querySelector('.mic');
+            const wave = document.querySelector('.wave');
+            const el = document.getElementById('realtime-text');
+            const hint = document.querySelector('.hint');
+            const statsEl = document.getElementById('stats-text');
+
+            if (hasError) {
+                mic.classList.add('error');
+                wave.classList.add('error');
+                el.textContent = message || '识别服务不可用';
+                hint.textContent = '请检查 语音识别 服务是否已启动';
+                hint.style.color = 'rgba(255, 120, 120, 0.9)';
+                // 错误状态时隐藏统计信息
+                statsEl.classList.remove('visible');
+            } else {
+                mic.classList.remove('error');
+                wave.classList.remove('error');
+                // 清空错误提示时，如果没有识别文字，显示统计信息
+                if (!el.textContent || el.textContent === '正在聆听...') {
+                    statsEl.classList.add('visible');
+                }
+            }
+        }
+        
+        // 点击窗口时，如果是断开状态，触发重新激活
+        document.addEventListener('click', function() {
+            if (document.body.classList.contains('disconnected')) {
+                // 调用 Go 端的重新激活函数
+                if (typeof goReactivate === 'function') {
+                    goReactivate();
+                }
+            }
+        });
+        
+        // 更新状态提示
+        function updateStatus(status) {}
+        
+        // 设置弹窗状态
+        function setPopupState(state) {}
+
+        // 格式化字数：超过1000显示为k单位
+        function formatCount(num) {
+            if (num >= 1000) {
+                return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
+            }
+            return num.toString();
+        }
+        
+        // 更新使用统计：今日字数和累计字数
+        function updateUsageStats(today, total) {
+            const el = document.getElementById('stats-text');
+            const realtimeEl = document.getElementById('realtime-text');
+            if (!el) return;
+            
+            if (today == null || total == null) {
+                el.textContent = '';
+                el.classList.remove('visible');
+                return;
+            }
+            
+            el.textContent = `今日${formatCount(today)}字 共${formatCount(total)}字`;
+            
+            // 只有在默认状态（没有识别文字）时才显示统计信息
+            if (!realtimeEl.textContent || realtimeEl.textContent === '正在聆听...') {
+                el.classList.add('visible');
+            } else {
+                el.classList.remove('visible');
+            }
+        }
+        
+        // 显示弹窗内容（由 Go 端在窗口移动到位后调用）
+        function showContent() {
+            document.body.classList.add('visible');
+            // 页面显示时，如果是默认状态，显示统计信息
+            const statsEl = document.getElementById('stats-text');
+            const realtimeEl = document.getElementById('realtime-text');
+            if (statsEl && statsEl.textContent && (!realtimeEl.textContent || realtimeEl.textContent === '正在聆听...')) {
+                statsEl.classList.add('visible');
+            }
+        }
+        
+        // 暴露函数给 Go 端调用
+        window.updateRealtimeText = updateRealtimeText;
+        window.updateStatus = updateStatus;
+        window.setPopupState = setPopupState;
+        window.showContent = showContent;
+        window.setVoiceLevel = setVoiceLevel;
+        window.setDisconnected = setDisconnected;
+        window.setServerError = setServerError;
+        window.updateUsageStats = updateUsageStats;
+    </script>
+</body>
+</html>

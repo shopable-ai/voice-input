@@ -1,0 +1,12 @@
+{
+  "funasr_port": 8765,
+  "funasr_service_url": "http://asr.example.com:8765",
+  "use_remote_service": true,
+  "model_dir": "./models",
+  "api_key": "",
+  "api_base_url": "https://api.openai.com/v1",
+  "auto_fix_punctuation": false,
+  "audio_sample_rate": 16000,
+  "audio_channels": 1,
+  "audio_buffer_size": 1024
+}

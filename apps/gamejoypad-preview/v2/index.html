@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#141d2a">
+  <title>GameJoyPad · 手机文稿原型</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="markdown.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="workspace">
+    <aside class="guide" aria-labelledby="guide-title">
+      <div class="wordmark" aria-label="GameJoyPad"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span> GameJoyPad</div>
+      <h1 id="guide-title">语音排版<span>手机原型</span></h1>
+      <p class="guide-intro">按住麦克风，拖向想要的格式，松手写入示例文稿。</p>
+      <section class="guide-section" aria-labelledby="distance-title">
+        <h2 id="distance-title">三个方向支持两档</h2>
+        <table class="guide-table">
+          <thead><tr><th scope="col">方向</th><th scope="col">近拖</th><th scope="col">远拖</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><span aria-hidden="true">←</span> 左</th><td>二级标题</td><td>一级标题</td></tr>
+            <tr><th scope="row"><span aria-hidden="true">→</span> 右</th><td>三级标题</td><td>四级标题</td></tr>
+            <tr><th scope="row"><span aria-hidden="true">↓</span> 下</th><td>换行</td><td>双换行</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section class="guide-section device-controls" aria-labelledby="device-title">
+        <h2 id="device-title">设备尺寸 <span>CSS px</span></h2>
+        <div class="sizes" role="group" aria-labelledby="device-title">
+          <button type="button" data-size="390,844" aria-pressed="true">390 × 844</button>
+          <button type="button" data-size="430,932" aria-pressed="false">430 × 932</button>
+          <button type="button" data-size="360,640" aria-pressed="false">360 × 640</button>
+        </div>
+      </section>
+      <a class="version-link" href="../index.html">打开旧版转写预览 <span aria-hidden="true">↗</span></a>
+    </aside>
+
+    <div class="device-shell">
+      <div class="phone" aria-label="手机文稿">
+        <header class="phone-header">
+          <span class="phone-mark" aria-label="GameJoyPad"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></span>
+          <div class="phone-title"><strong>语音文稿</strong><span>GameJoyPad</span></div>
+          <span class="demo-badge"><i aria-hidden="true"></i>示例模式</span>
+          <a class="mobile-version" href="../index.html" aria-label="打开旧版转写预览">旧版</a>
+        </header>
+
+        <section class="document" aria-label="Markdown 文稿">
+          <div class="doc-toolbar">
+            <div class="segments" role="group" aria-label="文稿显示方式">
+              <button type="button" id="show-preview" aria-pressed="true" aria-controls="document-preview">预览</button>
+              <button type="button" id="show-editor" aria-pressed="false" aria-controls="editor">编辑</button>
+            </div>
+            <button type="button" id="copy" class="copy"><span class="copy-icon" aria-hidden="true"></span>复制 Markdown</button>
+          </div>
+          <div class="paper">
+            <article id="document-preview" class="document-preview" aria-label="排版预览" tabindex="0"></article>
+            <textarea id="editor" aria-label="Markdown 源文稿" spellcheck="false" placeholder="在这里编辑 Markdown…" hidden></textarea>
+          </div>
+        </section>
+
+        <section class="dock" aria-labelledby="dock-title">
+          <div class="dock-header">
+            <h2 id="dock-title">手势输入</h2>
+            <button id="sample" class="sample" type="button">插入示例<span aria-hidden="true">＋</span></button>
+          </div>
+          <div class="feedback" id="feedback" data-tone="plain">
+            <div class="feedback-main">
+              <div id="gesture-status">拖过虚线进入远档</div>
+              <div id="transcript" class="transcript">今天先做交互预览，再验证语音输入。</div>
+            </div>
+            <div class="action-feedback">
+              <span id="action" class="action">普通文字</span>
+              <span class="distance-meter" aria-hidden="true"></span>
+            </div>
+          </div>
+          <div id="announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+          <p id="gesture-help" class="sr-only">按住拖动，松手写入。左、右、下可拖过虚线进入远档。也可点选格式，再点插入示例。直接按下并松开会写入普通文字。</p>
+          <div id="pad" class="pad" role="group" aria-label="手势与格式按钮" aria-describedby="gesture-help">
+            <div id="track" class="track" aria-hidden="true">
+              <div class="outer-ring"></div>
+              <div class="inner-ring"></div>
+              <div class="track-line"></div>
+              <div class="position"></div>
+            </div>
+            <div class="slot north"><button type="button" data-action="up" aria-pressed="false"><span aria-hidden="true">↑</span>取消</button></div>
+            <div class="slot northwest"><button type="button" data-action="upLeft" aria-pressed="false"><span aria-hidden="true">↖</span>列表</button></div>
+            <div class="slot northeast"><button type="button" data-action="upRight" aria-pressed="false"><span aria-hidden="true">↗</span>待办</button></div>
+            <div class="slot west dual">
+              <button type="button" data-action="left" aria-label="左近档，二级标题" aria-pressed="false"><span class="tier" aria-hidden="true">近</span>二级标题</button>
+              <button type="button" data-action="farLeft" data-far aria-label="左远档，一级标题" aria-pressed="false"><span class="tier" aria-hidden="true">远</span>一级标题</button>
+            </div>
+            <button id="record" type="button" class="record" aria-describedby="gesture-help"><span class="mic" aria-hidden="true"></span><span>按住拖动</span></button>
+            <div class="slot east dual">
+              <button type="button" data-action="right" aria-label="右近档，三级标题" aria-pressed="false"><span class="tier" aria-hidden="true">近</span>三级标题</button>
+              <button type="button" data-action="farRight" data-far aria-label="右远档，四级标题" aria-pressed="false"><span class="tier" aria-hidden="true">远</span>四级标题</button>
+            </div>
+            <div class="slot southwest"><button type="button" data-action="downLeft" aria-pressed="false"><span aria-hidden="true">↙</span>引用</button></div>
+            <div class="slot south dual">
+              <button type="button" data-action="down" aria-label="下近档，换行" aria-pressed="false"><span class="tier" aria-hidden="true">近</span>换行</button>
+              <button type="button" data-action="farDown" data-far aria-label="下远档，双换行" aria-pressed="false"><span class="tier" aria-hidden="true">远</span>双换行</button>
+            </div>
+            <div class="slot southeast"><button type="button" data-action="downRight" aria-pressed="false"><span aria-hidden="true">↘</span>加粗</button></div>
+          </div>
+          <p class="dock-hint">点选格式后，也可点击「插入示例」</p>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

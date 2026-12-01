@@ -1,0 +1,17 @@
+{
+  "service_type": "http",
+  "funasr_port": 8765,
+  "use_remote_service": false,
+  "language": "zh",
+  "auto_fix_punctuation": false,
+  "api_key": "",
+  "api_base_url": "https://api.openai.com/v1",
+  "audio_sample_rate": 16000,
+  "audio_channels": 1,
+  "audio_buffer_size": 1024
+}
+
+
+
+
+

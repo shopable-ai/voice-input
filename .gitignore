@@ -1,0 +1,20 @@
+.DS_Store
+node_modules/
+.venv/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+config.json
+config.env
+models/
+*.log
+*.pid
+*.sock
+dist/
+dist-*/
+build/
+
+# ShopMe local generated state
+.shopme/

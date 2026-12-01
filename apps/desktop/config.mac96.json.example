@@ -1,0 +1,9 @@
+{
+  "service_type": "http",
+  "use_remote_service": true,
+  "funasr_service_url": "http://127.0.0.1:18765",
+  "language": "zh",
+  "audio_sample_rate": 16000,
+  "audio_channels": 1,
+  "audio_buffer_size": 1024
+}
