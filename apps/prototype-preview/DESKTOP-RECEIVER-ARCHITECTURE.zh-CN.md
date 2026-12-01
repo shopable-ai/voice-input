@@ -1,4 +1,7 @@
 # Desktop Receiver R1 — 逆向审计、架构与专家评审
+
+> **2026-12-01 R2 接续更新：** 用户已提供历史 aiPhone.exe 恢复版 main.py、TextHelper.py、config.txt，旧 handler 接口已由实际恢复源码与20项隔离断言补证（原始发行物和真实Windows运行仍未证）。旧文中“未定位”是R1历史状态；新版两阶段顺序以 [R2设计](DESKTOP-RECEIVER-R2-DESIGN.zh-CN.md) 与 [R2执行合同](NEXT-DESKTOP-RECEIVER-R2-MD-DRIVEN.md) 为准，先按 [历史功能需求基线](LEGACY-DESKTOP-RECEIVER-FUNCTIONS.zh-CN.md) 实现并真实验证，自动输入不再全部推迟至第二阶段。原R1安全/ACK合同保留。
+
 源码基线 8c0de46b6c6150a55ded49c2b40b7de793f9fd25；历史 4edb7d0b59f008684c43f6c6213cf46d8d6e548b；2026-12-01。SOURCE=源码事实（非运行证明）；INFERRED=推导；PROPOSED=候选；BLOCKED=未证。旧接收器 handler 未定位；不重复之前无结果的全组织搜索。
 ## 1 历史接口证据
 固定 [document-ai.vue](https://github.com/shopable-ai/todo-user/blob/4edb7d0b59f008684c43f6c6213cf46d8d6e548b/src/modules/todo/views/document-ai.vue)：

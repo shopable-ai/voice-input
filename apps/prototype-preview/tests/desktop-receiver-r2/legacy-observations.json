@@ -1,0 +1,380 @@
+{
+  "date": "2026-12-01",
+  "source": "User-uploaded reconstructed Python 3.7 receiver, exact hashes in LEGACY-DESKTOP-RECEIVER-FUNCTIONS.zh-CN.md",
+  "execution": "Python AST + real uploaded functions with stub Flask/Response/keyboard/clipboard/browser; no network, OS input, or launch",
+  "total": 20,
+  "pass": 20,
+  "observations": [
+    {
+      "id": "L01",
+      "name": "empty probe",
+      "query": {},
+      "previousLastText": "",
+      "observed": {
+        "response": {
+          "errno": 1000,
+          "errmsg": "缺少参数"
+        },
+        "copies": [],
+        "enters": 0,
+        "backspaces": 0
+      },
+      "status": "PASS_OBSERVED_LEGACY_BEHAVIOR"
+    },
+    {
+      "id": "L02",
+      "name": "dedicated check",
+      "query": null,
+      "previousLastText": "",
+      "observed": {
+        "response": {
+          "errno": 0,
+          "data": "config ok"
+        }
+      },
+      "status": "PASS_OBSERVED_LEGACY_BEHAVIOR"
+    },
+    {
+      "id": "L03",
+      "name": "ordinary append",
+      "query": {
+        "text": "你好 Markdown",
+        "action": "append",
+        "origin": ""
+      },
+      "previousLastText": "",
+      "observed": {
+        "response": {
+          "errno": 0,
+          "data": "done"
+        },
+        "copies": [
+          "你好 Markdown"
+        ]
+      },
+      "status": "PASS_OBSERVED_LEGACY_BEHAVIOR"
+    },
+    {
+      "id": "L04",
+      "name": "heading pre/post Enter",
+      "query": {
+        "text": "标题",
+        "action": "append",
+        "prefix": "## ",
+        "preEnter": "1",
+        "doEnter": "1"
+      },
+      "previousLastText": "",
+      "observed": {
+        "response": {
+          "errno": 0,
+          "data": "done"
+        },
+        "copies": [
+          "## 标题"
+        ],
+        "enters": 2
+      },
+      "status": "PASS_OBSERVED_LEGACY_BEHAVIOR"
+    },
+    {
+      "id": "L05",
+      "name": "bold punctuation",
+      "query": {
+        "text": "重点。",
+        "action": "append",
+        "wrapper": "**"
+      },
+      "previousLastText": "",
+      "observed": {
+        "response": {
+          "errno": 0,
+          "data": "done"
+        },
+        "copies": [
+          "**重点**。"
+        ]
+      },
+      "status": "PASS_OBSERVED_LEGACY_BEHAVIOR"
+    },
+    {
+      "id": "L06",
+      "name": "origin replaces every occurrence",
+      "query": {
+        "text": "甲乙甲",
+        "origin": "甲",
+        "action": "append"
+      },
+      "previousLastText": "甲",
+      "observed": {
+        "response": {
+          "errno": 0,
+          "data": "done"
+        },
+        "copies": [
+          "乙"
+        ]
+      },
+      "status": "PASS_OBSERVED_LEGACY_BEHAVIOR"
+    },
+    {
+      "id": "L07",
+      "name": "replace deletes raw prior length",
+      "query": {
+        "text": "新",
+        "action": "replace",
+        "wrapper": "**",
+        "prefix": "## "
+      },
+      "previousLastText": "旧字",
+      "observed": {
+        "response": {
+          "errno": 0,
+          "data": "done"
+        },
+        "copies": [
+          "## 新"
+        ],
+        "backspaces": 2
+      },
+      "status": "PASS_OBSERVED_LEGACY_BEHAVIOR"
+    },
+    {
+      "id": "L08",
+      "name": "resend ignored",
+      "query": {
+        "text": "整稿",
+        "action": "append",
+        "reSend": "1"
+      },
+      "previousLastText": "旧",
+      "observed": {
+        "response": {
+          "errno": 0,
+          "data": "done"
+        },
+        "copies": [
+          "整稿"
+        ]
+      },
+      "status": "PASS_OBSERVED_LEGACY_BEHAVIOR"
+    },
+    {
+      "id": "L09",
+      "name": "missing action acknowledged no paste",
+      "query": {
+        "text": "未输入"
+      },
+      "previousLastText": "",
+      "observed": {
+        "response": {
+          "errno": 0,
+          "data": "done"
+        },
+        "copies": [],
+        "lastText": "未输入"
+      },
+      "status": "PASS_OBSERVED_LEGACY_BEHAVIOR"
+    },
+    {
+      "id": "L10",
+      "name": "empty H1 does Enter",
+      "query": {
+        "text": "",
+        "prefix": "# ",
+        "doEnter": "1",
+        "action": "append"
+      },
+      "previousLastText": "",
+      "observed": {
+        "response": {
+          "errno": 0,
+          "data": "done"
+        },
+        "copies": [
+          "# "
+        ],
+        "enters": 1
+      },
+      "status": "PASS_OBSERVED_LEGACY_BEHAVIOR"
+    },
+    {
+      "id": "L11",
+      "name": "empty H2 suppresses Enter",
+      "query": {
+        "text": "",
+        "prefix": "## ",
+        "doEnter": "1",
+        "action": "append"
+      },
+      "previousLastText": "",
+      "observed": {
+        "response": {
+          "errno": 0,
+          "data": "done"
+        },
+        "copies": [
+          "## "
+        ],
+        "enters": 0
+      },
+      "status": "PASS_OBSERVED_LEGACY_BEHAVIOR"
+    },
+    {
+      "id": "L12",
+      "name": "empty list suppresses Enter",
+      "query": {
+        "text": "",
+        "prefix": "- ",
+        "doEnter": "1",
+        "action": "append"
+      },
+      "previousLastText": "",
+      "observed": {
+        "response": {
+          "errno": 0,
+          "data": "done"
+        },
+        "copies": [
+          "- "
+        ],
+        "enters": 0
+      },
+      "status": "PASS_OBSERVED_LEGACY_BEHAVIOR"
+    },
+    {
+      "id": "L13",
+      "name": "wrapper overwrites prefix/postfix",
+      "query": {
+        "text": "重点",
+        "prefix": "# ",
+        "postfix": "后缀",
+        "wrapper": "**",
+        "action": "append"
+      },
+      "previousLastText": "",
+      "observed": {
+        "response": {
+          "errno": 0,
+          "data": "done"
+        },
+        "copies": [
+          "**重点**"
+        ]
+      },
+      "status": "PASS_OBSERVED_LEGACY_BEHAVIOR"
+    },
+    {
+      "id": "L14",
+      "name": "postfix before Enter",
+      "query": {
+        "text": "a",
+        "postfix": "END",
+        "doEnter": "1",
+        "action": "append"
+      },
+      "previousLastText": "",
+      "observed": {
+        "response": {
+          "errno": 0,
+          "data": "done"
+        },
+        "copies": [
+          "aEND"
+        ],
+        "enters": 1
+      },
+      "status": "PASS_OBSERVED_LEGACY_BEHAVIOR"
+    },
+    {
+      "id": "L15",
+      "name": "counted delete",
+      "query": {
+        "doDelete": "3"
+      },
+      "previousLastText": "",
+      "observed": {
+        "response": {
+          "errno": 0,
+          "data": "done"
+        },
+        "copies": [],
+        "backspaces": 3
+      },
+      "status": "PASS_OBSERVED_LEGACY_BEHAVIOR"
+    },
+    {
+      "id": "L16",
+      "name": "command lstrip and early return",
+      "query": {
+        "text": "百度搜索搜索技术。",
+        "action": "append",
+        "preEnter": "1",
+        "doEnter": "1"
+      },
+      "previousLastText": "旧",
+      "observed": {
+        "response": {
+          "errno": 0,
+          "data": "open ok"
+        },
+        "captured_open": [
+          "https://www.baidu.com/s?ie=UTF-8&wd=技术"
+        ],
+        "enters": 1,
+        "lastText": "旧"
+      },
+      "status": "PASS_OBSERVED_LEGACY_BEHAVIOR"
+    },
+    {
+      "id": "L17",
+      "name": "invalid numeric parameter",
+      "query": {
+        "doEnter": "x"
+      },
+      "previousLastText": "",
+      "observed": {
+        "exception": "ValueError"
+      },
+      "status": "PASS_OBSERVED_LEGACY_BEHAVIOR"
+    },
+    {
+      "id": "L18",
+      "name": "clause delete uses clipboard",
+      "query": null,
+      "previousLastText": "",
+      "observed": {
+        "backspaces": 1,
+        "note": "scripted clipboard 前句。后句。; no real editor"
+      },
+      "status": "PASS_OBSERVED_LEGACY_BEHAVIOR"
+    },
+    {
+      "id": "L19",
+      "name": "unused helper .length bug",
+      "query": null,
+      "previousLastText": "",
+      "observed": {
+        "exception": "AttributeError"
+      },
+      "status": "PASS_OBSERVED_LEGACY_BEHAVIOR"
+    },
+    {
+      "id": "L20",
+      "name": "negative delete acknowledges no effect",
+      "query": {
+        "doDelete": "-2"
+      },
+      "previousLastText": "",
+      "observed": {
+        "response": {
+          "errno": 0,
+          "data": "done"
+        },
+        "copies": [],
+        "backspaces": 0
+      },
+      "status": "PASS_OBSERVED_LEGACY_BEHAVIOR"
+    }
+  ]
+}

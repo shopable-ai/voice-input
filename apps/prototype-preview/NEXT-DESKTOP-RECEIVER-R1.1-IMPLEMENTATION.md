@@ -1,4 +1,7 @@
 # GOAL：Voice Input · Desktop Receiver R1.1 — P0 真实安全接收闭环与受控插入尖峰
+
+> **2026-12-01 R2 接续更新：** 用户已提供历史 aiPhone.exe 恢复版 main.py、TextHelper.py、config.txt，旧 handler 接口已由实际恢复源码与20项隔离断言补证（原始发行物和真实Windows运行仍未证）。旧文中“未定位”是R1历史状态；新版两阶段顺序以 [R2设计](DESKTOP-RECEIVER-R2-DESIGN.zh-CN.md) 与 [R2执行合同](NEXT-DESKTOP-RECEIVER-R2-MD-DRIVEN.md) 为准，先按 [历史功能需求基线](LEGACY-DESKTOP-RECEIVER-FUNCTIONS.zh-CN.md) 实现并真实验证，自动输入不再全部推迟至第二阶段。原R1安全/ACK合同保留。
+
 任务 VOICE-INPUT-DESKTOP-RECEIVER-R1.1；正式仓库 https://github.com/shopable-ai/voice-input，main；以包含本合同的最新 main 为基线。原始目标：独立手机语音/手势Markdown/纠错→最终段→已授权电脑→可靠接收→主动复制→经本地授权的可证明自动插入。保留 R1.22 交互、R1.24 ASR，不改 NEXT.md 主线，不重复历史搜索。
 先读 DESKTOP-RECEIVER-{PRD,API,ARCHITECTURE,TEST-MATRIX}.zh-CN.md、tests/desktop-receiver-r1/、ASR-STATE-MACHINE §2.3。已完成候选设计/关键源码审计/23项纯逻辑检查；综合93，未达95；旧 handler 未定位，无新线索不重复。生产未完成。
 1. 构建与共用契约
