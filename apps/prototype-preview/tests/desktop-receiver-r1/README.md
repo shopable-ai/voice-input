@@ -1,0 +1,2 @@
+# R1 fixtures
+历史 4edb7d0b59f008684c43f6c6213cf46d8d6e548b document-ai.vue L791–878 调用侧逻辑摘录，记录对象替代 axios，省略 UI/日志，未知服务响应不模拟。新协议参考模型只验证内存状态（JSON.stringify 仅为固定字段顺序的测试替身，不能作为生产 canonical hash），不实现 TLS、DB持久化、真实并发或 OS 应用。运行 node reference.mjs；本轮实际在 V8 JS 环境执行同一函数23项，未在 Node/Go/设备执行。H01–H10 历史格式/请求 guard，R01–R13 部分 DR18–21/DR36–38 逻辑，非生产 PASS。evidence.txt 为实际断言输出；delivery.fixture.json 为固定 SHA256 abc 示例，待接真实 handler/schema。不要请求旧 /text/input。

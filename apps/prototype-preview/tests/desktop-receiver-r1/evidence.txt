@@ -1,0 +1,25 @@
+Execution: V8 JS pure reference functions, 2026-12-01; source baseline 8c0de46b6c6150a55ded49c2b40b7de793f9fd25
+H01 heading PASS
+H02 wrapper punctuation PASS
+H03 append origin first occurrence PASS
+H04 replace first match not suffix PASS
+H05 draft delete no request PASS
+H06 blank delete has request PASS
+H07 resend no local append PASS
+H08 empty list no trailing newline PASS
+H09 postfix after newline PASS
+H10 blank with no formatting no request PASS
+R01 reference accept PASS
+R02 identical id PASS
+R03 conflict PASS
+R04 gap and independent identical text PASS
+R05 stale lower sequence PASS
+R06 wrong target PASS
+R07 intent then uncertain PASS
+R08 retry unknown does not reapply PASS
+R09 unknown blocks apply PASS
+R10 cancel before apply PASS
+R11 unknown undo rejected PASS
+R12 operation conflict PASS
+R13 revoked epoch PASS
+Total 23/23 logical assertions passed; no network/DB/OS/native device.
