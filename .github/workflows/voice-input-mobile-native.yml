@@ -1,0 +1,146 @@
+name: Voice Input Mobile native gate
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/voice-input-mobile/**'
+      - 'packages/voice-input-core/**'
+      - 'apps/mobile/tests/**'
+      - '.github/workflows/voice-input-mobile-native.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: voice-input-mobile-native-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  CI: '1'
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: apps/voice-input-mobile
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Environment
+        run: |
+          node --version
+          npm --version
+          java -version
+          echo "Android SDK: ${ANDROID_HOME:-unavailable}"
+          adb version
+      - name: Real dependency resolution
+        run: |
+          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+          node -p "require('expo/package.json').version"
+          node -p "require('react-native/package.json').version"
+          npx --no-install expo install --check
+      - name: Full JS, historical and TypeScript regression
+        run: |
+          npm test
+          npm run verify:legacy
+          npm run typecheck
+      - name: Generate Android project if absent
+        run: |
+          if [ ! -f android/gradlew ]; then npx --no-install expo prebuild --platform android --no-install; fi
+          test -f android/gradlew
+          test -f package-lock.json
+          npm install --package-lock-only --no-audit --no-fund
+          npm ci --no-audit --no-fund
+          npx --no-install expo install --check
+          npm run typecheck
+      - name: Preserve generated Android source and actual lockfile
+        run: |
+          mkdir -p "$RUNNER_TEMP/mobile-native"
+          tar --exclude='android/.gradle' --exclude='android/build' --exclude='android/app/build' --exclude='android/app/.cxx' --exclude='android/.cxx' --exclude='android/local.properties' --exclude='*.jks' --exclude='*.keystore' -czf "$RUNNER_TEMP/mobile-native/android-source.tar.gz" android
+          cp package.json package-lock.json "$RUNNER_TEMP/mobile-native/"
+          sha256sum "$RUNNER_TEMP/mobile-native/"* > "$RUNNER_TEMP/mobile-native/SHA256SUMS"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobile-android-generated-source-and-lock
+          path: ${{ runner.temp }}/mobile-native/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Actual JavaScript bundle
+        run: npx --no-install expo export --platform android --output-dir "$RUNNER_TEMP/mobile-android-bundle"
+      - name: Build actual debug APK
+        run: |
+          cd android
+          ./gradlew --no-daemon :app:assembleDebug --stacktrace
+          test -f app/build/outputs/apk/debug/app-debug.apk
+          sha256sum app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-input-mobile-debug-apk
+          path: apps/voice-input-mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/voice-input-mobile
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Environment
+        run: |
+          node --version
+          npm --version
+          xcodebuild -version
+          pod --version
+      - name: Real dependency resolution
+        run: |
+          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+          npx --no-install expo install --check
+          npm run typecheck
+      - name: Generate iOS project if absent
+        run: |
+          if [ ! -d ios ]; then npx --no-install expo prebuild --platform ios --no-install; fi
+          test -d ios
+          test -f package-lock.json
+          npm install --package-lock-only --no-audit --no-fund
+          npm ci --no-audit --no-fund
+          npx --no-install expo install --check
+          npm run typecheck
+      - name: Preserve generated iOS source
+        run: |
+          mkdir -p "$RUNNER_TEMP/mobile-native-ios"
+          tar --exclude='ios/Pods' --exclude='ios/build' --exclude='ios/.xcode.env.local' --exclude='xcuserdata' --exclude='*.mobileprovision' --exclude='*.p8' -czf "$RUNNER_TEMP/mobile-native-ios/ios-source.tar.gz" ios
+          cp package.json package-lock.json "$RUNNER_TEMP/mobile-native-ios/"
+          shasum -a 256 "$RUNNER_TEMP/mobile-native-ios/"* > "$RUNNER_TEMP/mobile-native-ios/SHA256SUMS"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobile-ios-generated-source-and-lock
+          path: ${{ runner.temp }}/mobile-native-ios/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Install CocoaPods
+        run: |
+          cd ios
+          pod install
+      - name: Actual iOS simulator compilation
+        run: |
+          cd ios
+          workspaces=( *.xcworkspace )
+          projects=( *.xcodeproj )
+          test "${#workspaces[@]}" -eq 1
+          test "${#projects[@]}" -eq 1
+          test -d "${workspaces[0]}"
+          test -d "${projects[0]}"
+          scheme="${projects[0]%.xcodeproj}"
+          xcodebuild -workspace "${workspaces[0]}" -scheme "$scheme" -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/voice-input-ios-build" CODE_SIGNING_ALLOWED=NO build
