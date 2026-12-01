@@ -31,9 +31,13 @@ function normalizedReceipt(r, d) {
   if (r.appliedAnchor !== undefined) {
     const a = r.appliedAnchor;
     if (!a || !isId(a.documentId) || !Number.isSafeInteger(a.documentGeneration) || a.documentGeneration < 1 || !Number.isSafeInteger(a.revision) || a.revision < 1 || !Number.isSafeInteger(a.rangeStart) || a.rangeStart < 0 || !Number.isSafeInteger(a.rangeEnd) || a.rangeEnd <= a.rangeStart || a.rangeUnit !== 'utf8_bytes' || !isHash(a.rangeHash) || typeof a.targetRef !== 'string' || !a.targetRef.length || a.targetRef.length > 512) fail('invalid-anchor');
+    // Current v1 adapters insert the exact UTF-8 payload; a plausible-looking
+    // anchor for different text or length is not application proof.
+    if (['controlled-editor','vscode'].includes(a.targetRef) &&
+        (a.rangeHash!==d.payloadHash||a.rangeEnd-a.rangeStart!==payloadSize(d.payload))) fail('anchor-payload-conflict');
     out.appliedAnchor = Object.fromEntries(['documentId','documentGeneration','revision','rangeStart','rangeEnd','rangeUnit','rangeHash','targetRef'].map(k=>[k,a[k]]));
   }
-  if (r.state === 'APPLIED' && !out.appliedAnchor) fail('missing-applied-anchor');
+  if (['APPLIED','UNDONE'].includes(r.state) && !out.appliedAnchor) fail('missing-applied-anchor');
   return out;
 }
 class ReceiverOutbox {
@@ -72,15 +76,24 @@ class ReceiverOutbox {
       return this.inspect(deliveryId);
     });
   }
-  // No implicit retry, no background dispatch. query and retry require an
-  // explicit caller action; the native transport must authenticate the pin.
+  // List original identities after restart without exposing credentials.
+  listLane(senderId,targetDeviceId,pairingEpoch) {
+    if(![senderId,targetDeviceId,pairingEpoch].every(isId))fail('invalid-lane');
+    return this.db.prepare('SELECT id,seq,status,attempt,receipt FROM vi_receiver_outbox WHERE sender=? AND target=? AND epoch=? ORDER BY seq')
+      .all(senderId,targetDeviceId,pairingEpoch).map(r=>({deliveryId:r.id,sequence:r.seq,status:r.status,attemptId:r.attempt,receiptState:r.receipt?JSON.parse(r.receipt).state:null}));
+  }
+  // No implicit retry. Query also refreshes durable RECEIVED/APPLIED receipts
+  // because an external adapter applies asynchronously. Never POST on refresh.
   begin(id,attemptId,action) {
     if(!isId(attemptId))fail('invalid-attempt');
     return this.tx(()=>{
       const r=this.row(id);
-      if(!((action==='send'&&r.status==='PENDING')||(action==='query'&&['UNCONFIRMED','BLOCKED'].includes(r.status))||(action==='retry'&&r.status==='UNCONFIRMED'&&!r.receipt)))fail('action-not-allowed');
+      const refreshable=r.status==='ACKED'&&r.receipt&&['RECEIVED','APPLIED','NOT_APPLIED'].includes(JSON.parse(r.receipt).state);
+      if(!((action==='send'&&r.status==='PENDING')||(action==='query'&&(['UNCONFIRMED','BLOCKED'].includes(r.status)||refreshable))||(action==='retry'&&r.status==='UNCONFIRMED'&&!r.receipt)))fail('action-not-allowed');
       const head=this.get("SELECT id FROM vi_receiver_outbox WHERE sender=? AND target=? AND epoch=? AND seq<? AND status!='ACKED' LIMIT 1",r.sender,r.target,r.epoch,r.seq);
       if(head)fail('sequence-blocked');
+      // Refreshing an earlier ACKED row must not race a later send on this lane.
+      if(this.get("SELECT id FROM vi_receiver_outbox WHERE sender=? AND target=? AND epoch=? AND status='DISPATCHING' LIMIT 1",r.sender,r.target,r.epoch))fail('lane-dispatching');
       const other=this.get("SELECT id FROM vi_receiver_outbox WHERE target=? AND id!=? AND (sender!=? OR epoch!=?) AND status IN ('DISPATCHING','UNCONFIRMED','BLOCKED') LIMIT 1",r.target,id,r.sender,r.epoch);
       if(other&&action!=='query')fail('target-unresolved');
       if(this.get('SELECT count(*) AS n FROM vi_receiver_attempt').n>=30000)fail('attempt-capacity');

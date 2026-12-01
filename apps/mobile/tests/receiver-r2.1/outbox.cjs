@@ -48,5 +48,31 @@ try{
   test('real SIGKILL and SQLite reopen: unresolved attempt survives, no auto POST',()=>{
     const x=sample();box.enqueue(x);const t=id();db.close();const child=spawnSync(process.execPath,[__filename,'kill-child',path,x.deliveryId,t],{encoding:'utf8'});assert.equal(child.signal,'SIGKILL',child.stderr);({db,box}=open(path));assert.equal(box.inspect(x.deliveryId).attemptId,t);assert.throws(()=>box.begin(x.deliveryId,id(),'send'));box.uncertain(x.deliveryId,t);assert.equal(box.inspect(x.deliveryId).wire.payload,x.payload);const q=id();assert.equal(box.begin(x.deliveryId,q,'query').method,'GET');assert.equal(box.accept(x.deliveryId,q,pin,receipt(box.inspect(x.deliveryId).wire)).status,'ACKED');
   });
+  test('refresh RECEIVED/APPLIED without replay, serialize lane, verify exact external anchor and undo status',()=>{
+    const x=sample(),y={...x,deliveryId:id(),segmentId:id()},z={...x,deliveryId:id(),segmentId:id()};
+    const wire=box.enqueue(x).wire;box.enqueue(y);box.enqueue(z);
+    let at=id();box.begin(x.deliveryId,at,'send');const initial=receipt(wire);
+    box.accept(x.deliveryId,at,pin,initial);
+    let second=id();const yw=box.begin(y.deliveryId,second,'send').wire;
+    assert.throws(()=>box.begin(x.deliveryId,id(),'query'),/lane-dispatching/);
+    box.accept(y.deliveryId,second,pin,receipt(yw));
+    at=id();assert.equal(box.begin(x.deliveryId,at,'query').method,'GET');
+    const anchor={documentId:id(),documentGeneration:1,revision:2,rangeStart:4,rangeEnd:4+Buffer.byteLength(wire.payload),rangeUnit:'utf8_bytes',rangeHash:wire.payloadHash,targetRef:'vscode'};
+    const applied={...initial,state:'APPLIED',applyStatus:'PROVED',revision:3,appliedAnchor:anchor};
+    assert.throws(()=>box.accept(x.deliveryId,at,pin,{...applied,appliedAnchor:{...anchor,rangeHash:sha('wrong')}}),/anchor-payload-conflict/);
+    assert.throws(()=>box.accept(x.deliveryId,at,pin,{...applied,appliedAnchor:{...anchor,rangeEnd:anchor.rangeEnd+1}}),/anchor-payload-conflict/);
+    assert.equal(box.accept(x.deliveryId,at,pin,applied).receipt.state,'APPLIED');
+    at=id();box.begin(x.deliveryId,at,'query');
+    const unknown={...applied,state:'UNKNOWN',applyStatus:'UNCERTAIN',revision:4};
+    assert.equal(box.accept(x.deliveryId,at,pin,unknown).status,'BLOCKED');
+    assert.throws(()=>box.begin(z.deliveryId,id(),'send'),/sequence-blocked/);
+    assert.equal(box.listLane(x.senderId,x.targetDeviceId,x.pairingEpoch)[0].receiptState,'UNKNOWN');
+    at=id();box.begin(x.deliveryId,at,'query');
+    const undone={...applied,state:'UNDONE',applyStatus:'UNDONE',revision:5};
+    assert.equal(box.accept(x.deliveryId,at,pin,undone).status,'ACKED');
+    assert.throws(()=>box.begin(x.deliveryId,id(),'query'),/action-not-allowed/);
+    assert.deepEqual(box.listLane(x.senderId,x.targetDeviceId,x.pairingEpoch).map(x=>x.sequence),[1,2,3]);
+    assert.equal(box.begin(z.deliveryId,id(),'send').method,'POST');
+  });
   console.log(`${n} tests passed; real SQLite disk and child SIGKILL; no native/TLS/phone claims`);
 }finally{db.close();rmSync(dir,{recursive:true,force:true});}
