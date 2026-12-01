@@ -1,0 +1,52 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {createHash,randomUUID}=require('node:crypto');
+const {DatabaseSync}=require('node:sqlite');
+const {mkdtempSync,rmSync}=require('node:fs');
+const {tmpdir}=require('node:os');
+const {join}=require('node:path');
+const {spawnSync}=require('node:child_process');
+const {ReceiverOutbox}=require('../../src/services/receiverOutbox');
+const sha=s=>createHash('sha256').update(s,'utf8').digest('hex');
+const open=p=>{const db=new DatabaseSync(p);db.exec('PRAGMA busy_timeout=2000; PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL');return {db,box:new ReceiverOutbox(db,sha)};};
+const id=randomUUID;
+const pin=sha('test-only-pin');
+const sample=(target=id(),epoch=id(),sender=id())=>({deliveryId:id(),segmentId:id(),senderId:sender,targetDeviceId:target,pairingEpoch:epoch,pin,kind:'segment',payload:'# 中文\r\n🙂 English'});
+const receipt=(d,state='RECEIVED',applyStatus='NOT_REQUESTED',revision=1,receiptId=id())=>{const {kind,formatVersion,payload,...identity}=d;return {...identity,receiptId,revision,state,applyStatus};};
+if(process.argv[2]==='kill-child'){
+  const {box}=open(process.argv[3]);box.begin(process.argv[4],process.argv[5],'send');process.kill(process.pid,'SIGKILL');
+}
+const dir=mkdtempSync(join(tmpdir(),'vi-outbox-'));const path=join(dir,'queue.sqlite');
+let {db,box}=open(path);let n=0;
+const test=(name,fn)=>{fn();console.log('PASS '+name);n++;};
+try{
+  const a=sample(),b={...a,deliveryId:id(),segmentId:id()},c=sample();
+  let d,attempt,rc;
+  test('immutable UTF-8 wire, exact hash, lane sequence and duplicate enqueue',()=>{
+    d=box.enqueue(a).wire;assert.equal(d.sequence,1);assert.equal(d.payload,a.payload);assert.equal(d.payloadHash,sha(a.payload));assert.equal(box.enqueue(a).wire.sequence,1);assert.equal(box.enqueue(b).wire.sequence,2);assert.equal(box.enqueue(c).wire.sequence,1);
+    assert.throws(()=>box.enqueue({...a,targetDeviceId:c.targetDeviceId}),/delivery-conflict/);assert.throws(()=>box.enqueue({...a,payload:'changed'}),/delivery-conflict/);
+  });
+  test('reject NUL, lone surrogate, excess UTF-8 bytes and changed pin',()=>{
+    for(const p of ['\0','\ud800','🙂'.repeat(16385)])assert.throws(()=>box.enqueue({...a,deliveryId:id(),payload:p}));
+    assert.throws(()=>box.enqueue({...a,deliveryId:id(),pin:sha('wrong')}),/lane-identity/);
+  });
+  test('single lane dispatcher, no out-of-order or duplicate dispatch',()=>{
+    assert.throws(()=>box.begin(b.deliveryId,id(),'send'),/sequence-blocked/);attempt=id();assert.equal(box.begin(a.deliveryId,attempt,'send').method,'POST');assert.throws(()=>box.begin(a.deliveryId,id(),'send'),/action-not-allowed/);
+  });
+  test('wrong pin, wrong target/hash, false APPLIED and stale attempt rejected',()=>{
+    rc=receipt(d);assert.throws(()=>box.accept(a.deliveryId,attempt,sha('evil'),rc));assert.throws(()=>box.accept(a.deliveryId,attempt,pin,{...rc,targetDeviceId:c.targetDeviceId}));assert.throws(()=>box.accept(a.deliveryId,attempt,pin,{...rc,payloadHash:sha('evil')}));assert.throws(()=>box.accept(a.deliveryId,attempt,pin,{...rc,state:'APPLIED',applyStatus:'PROVED'}));assert.throws(()=>box.accept(a.deliveryId,id(),pin,rc));assert.equal(box.inspect(a.deliveryId).status,'DISPATCHING');
+  });
+  test('lost ACK: explicit query or same-ID retry, never silent replay',()=>{
+    box.uncertain(a.deliveryId,attempt);assert.equal(box.inspect(a.deliveryId).status,'UNCONFIRMED');assert.throws(()=>box.begin(a.deliveryId,id(),'send'));assert.throws(()=>box.begin(a.deliveryId,attempt,'retry'));const q=id();assert.equal(box.begin(a.deliveryId,q,'query').method,'GET');box.uncertain(a.deliveryId,q);const retry=id();assert.deepEqual(box.begin(a.deliveryId,retry,'retry').wire,d);assert.throws(()=>box.accept(a.deliveryId,attempt,pin,rc));assert.equal(box.accept(a.deliveryId,retry,pin,rc).status,'ACKED');
+  });
+  test('UNKNOWN blocks same lane and re-pair; independent computer allowed',()=>{
+    const t=id(),wire=box.begin(b.deliveryId,t,'send').wire;const unknown=receipt(wire,'UNKNOWN','UNCERTAIN',2);assert.equal(box.accept(b.deliveryId,t,pin,unknown).status,'BLOCKED');const later={...b,deliveryId:id(),segmentId:id()};box.enqueue(later);assert.throws(()=>box.begin(later.deliveryId,id(),'send'),/sequence-blocked/);const other=sample(a.targetDeviceId,id(),a.senderId);box.enqueue(other);assert.throws(()=>box.begin(other.deliveryId,id(),'send'),/target-unresolved/);const ct=id(),cw=box.begin(c.deliveryId,ct,'send').wire;assert.equal(box.accept(c.deliveryId,ct,pin,receipt(cw)).status,'ACKED');const q=id();box.begin(b.deliveryId,q,'query');assert.throws(()=>box.accept(b.deliveryId,q,pin,{...unknown,revision:1}));assert.throws(()=>box.accept(b.deliveryId,q,pin,{...unknown,receiptId:id(),revision:3}));assert.throws(()=>box.accept(b.deliveryId,q,pin,{...unknown,state:'RECEIVED',applyStatus:'HELD',revision:3}));assert.equal(box.accept(b.deliveryId,q,pin,{...unknown,state:'NOT_APPLIED',applyStatus:'REJECTED',revision:3}).status,'ACKED');
+  });
+  test('transaction abort preserves payload and next sequence',()=>{
+    const x=sample();box.enqueue(x);const y={...x,deliveryId:id(),segmentId:id()};db.exec("CREATE TRIGGER deny_queue BEFORE INSERT ON vi_receiver_outbox BEGIN SELECT RAISE(ABORT,'injected'); END");assert.throws(()=>box.enqueue(y),/injected/);db.exec('DROP TRIGGER deny_queue');assert.equal(box.enqueue(y).wire.sequence,2);const t=id();box.begin(x.deliveryId,t,'send');db.exec("CREATE TRIGGER deny_ack BEFORE UPDATE ON vi_receiver_outbox BEGIN SELECT RAISE(ABORT,'injected'); END");assert.throws(()=>box.accept(x.deliveryId,t,pin,receipt(box.inspect(x.deliveryId).wire)),/injected/);assert.equal(box.inspect(x.deliveryId).status,'DISPATCHING');db.exec('DROP TRIGGER deny_ack');box.uncertain(x.deliveryId,t);
+  });
+  test('real SIGKILL and SQLite reopen: unresolved attempt survives, no auto POST',()=>{
+    const x=sample();box.enqueue(x);const t=id();db.close();const child=spawnSync(process.execPath,[__filename,'kill-child',path,x.deliveryId,t],{encoding:'utf8'});assert.equal(child.signal,'SIGKILL',child.stderr);({db,box}=open(path));assert.equal(box.inspect(x.deliveryId).attemptId,t);assert.throws(()=>box.begin(x.deliveryId,id(),'send'));box.uncertain(x.deliveryId,t);assert.equal(box.inspect(x.deliveryId).wire.payload,x.payload);const q=id();assert.equal(box.begin(x.deliveryId,q,'query').method,'GET');assert.equal(box.accept(x.deliveryId,q,pin,receipt(box.inspect(x.deliveryId).wire)).status,'ACKED');
+  });
+  console.log(`${n} tests passed; real SQLite disk and child SIGKILL; no native/TLS/phone claims`);
+}finally{db.close();rmSync(dir,{recursive:true,force:true});}

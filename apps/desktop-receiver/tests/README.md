@@ -90,3 +90,34 @@
 
 ## 4. 发布否决与剩余风险
 阶段一未通过。主要阻塞：macOS native Keychain 真实构建、真实手机 pinned TLS/outbox 与 LAN 发现、实际浏览器 UI 与一个独立日常编辑器、跨进程崩溃/双应用隔离。当前 JSON 快照成本、权限恢复、限额/拒绝状态和 UI 轮询需专项复审。未运行真实手机、未运行旧 GameJoyPad Desktop、未使用 macOS Accessibility、未验证第三方编辑器。不得将已通过子测试扩张为全 LF/LB/DR/ISO PASS。详细下一步见 ../NEXT.md。
+
+## 5. R2.1-A2 增量证据 — 手机 outbox 核心（2026-12-01）
+
+实际基线 `8bdcffd72effe2e73ccf862511ce05310a52e129`；Linux amd64，Node v22.16.0，内置 node:sqlite（实验性，仅测试驱动）。新增 `../../mobile/src/services/receiverOutbox.js` 和 `../../mobile/tests/receiver-r2.1/outbox.cjs`。使用实际磁盘 SQLite、BEGIN IMMEDIATE、synchronous=FULL、独立临时目录，真实子进程 SIGKILL，测试结束清理。不是手机原生 SQLite、网络或 Go Receiver 进程验收。
+
+命令（仓库根）：`node apps/mobile/tests/receiver-r2.1/outbox.cjs`。退出 0；8 项 PASS。实际标准输出：
+~~~text
+PASS immutable UTF-8 wire, exact hash, lane sequence and duplicate enqueue
+PASS reject NUL, lone surrogate, excess UTF-8 bytes and changed pin
+PASS single lane dispatcher, no out-of-order or duplicate dispatch
+PASS wrong pin, wrong target/hash, false APPLIED and stale attempt rejected
+PASS lost ACK: explicit query or same-ID retry, never silent replay
+PASS UNKNOWN blocks same lane and re-pair; independent computer allowed
+PASS transaction abort preserves payload and next sequence
+PASS real SIGKILL and SQLite reopen: unresolved attempt survives, no auto POST
+8 tests passed; real SQLite disk and child SIGKILL; no native/TLS/phone claims
+~~~
+已执行文件 Git blob SHA：receiverOutbox.js `e1a5756b2a223a4d4797888ffa24efd8a332f70d`；outbox.cjs `a097ebba3b4ccec2282ebf1c30ba74236481e00f`。提交前与远端 blob 核对一致。
+
+| 追踪 | 新证据 | 仍未完成 |
+|---|---|---|
+| DR16–21/LF05/LF18 | 手机核心精确 UTF8/hash、原始不可变 delivery、lane sequence、旧 ID 冲突、真实 SQLite | 真实手机 ASR 最终快照与 TLS/Go 联调 |
+| DR22–25 | SQLite trigger 事务中止、手机核心实际 SIGKILL 后 reopen 保留未决 attempt 与正文，显式同 ID 重试 | 非物理磁盘满；未杀 Go receiver、未实际断网/丢网络 ACK |
+| DR26 | 模拟 receipt 入参错 pin/id/hash/anchor/attempt、旧 revision 或状态回退拒绝 | 可信 native TLS、完整 JSON 边界、实际网络伪 ACK、已 ACK 后状态刷新 |
+| DR27/36 | 多目标独立、同目标跨 epoch 的已知未决阻塞；真实 SQLite | 非真实多电脑或外部 editor intent/UNKNOWN；服务端全局目标租约未补 |
+| DR28/45 | 单 lane 事务派发与有限持久容量 | 多手机真并发、规模性能、退役压缩仍未验 |
+| ISO05 | 本轮限于 mobile 新增两个文件与 receiver 文档 | 本地旧应用构建/并行运行未测 |
+
+核心采用与已有 LocalDraftJournal 一致的同步 SQLite 注入契约，不保存 bearer token。没有调用网络或修改 UI/ASR；原生 secure store/transport/独占 owner/私有 DB 目录及数据保护必须由实际平台补齐。尚缺受信凭据配对、历史地址、mDNS、真实 HTTP 错误/限速及重试调度、receipt 后续刷新/撤权/显式放弃和记录退役；UNKNOWN 未决不得盲重放。此候选只有 core-level evidence，不标记整个 DR/LF/ISO 通过。Go 源码未改，本轮未重新运行前序 Linux Go 测试。
+
+本机执行尝试：CodexPro open_current_workspace 返回 UNAVAILABLE: McpServerError: Connection failed；Mac Desktop status 返回 UNAVAILABLE: MCP SSE probe returned 429 from openai.org。容器为 Linux，git ls-remote GitHub 返回 Could not resolve host。通过 GitHub connector 核对远端和提交，不声称本地工作区已同步。macOS native/UI/Keychain、真实手机、外部编辑器、旧应用双运行、实际局域网延迟仍 BLOCKED；mDNS、外部 intent/修订及 native mobile 接入尚未实现。阶段一未通过。原始矩阵继续有效。

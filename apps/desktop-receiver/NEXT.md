@@ -17,6 +17,14 @@ README.md、tests/README.md（实际状态与代码/测试追踪）、../prototy
 ## 用户视角的最终成功
 手机是一台无线语音键盘：用户选定已授权电脑，在手机连续说话、手势排版；每次最终文字立即出现在电脑已绑定的实际编辑目标，无需复制粘贴。连续三段、Markdown/中文/英文/Emoji 原样、纠错后的最终段不重复、已发送文本可安全条件撤销；断网不丢稿不改投、重试不重复、换焦点不误输。接收端自己的文稿仅用于第一层验证，不是最终产品。ChatGPT 草稿、VS Code、原生文本编辑器是候选目标，不表示已支持。首阶段至少真实支持一个经本地明确授权的日常外部编辑器。
 
+## A2 本轮实际差量与唯一接续任务（2026-12-01）
+- 基线 8bdcffd72effe2e73ccf862511ce05310a52e129；相对 16d1ec58ed07ec13b544125a013bbdfb261aad96 仅 NEXT.md 改动。未触及旧应用、R1.22 UI、R1.24 ASR 或其他并行项目。
+- A2-DEV 已新增 `../mobile/src/services/receiverOutbox.js`：v1 SQLite 持久发送账本、原目标/pin/epoch/ID/hash、原序列、单 lane 派发、attempt 不复用、ACK 校验、UNKNOWN 阻塞、明确查询/同 ID 重试。8 项真实磁盘 SQLite 测试（含子进程 SIGKILL）通过。不得重写此核心；仅按后续实际缺陷修复。
+- 当前仍是平台无关核心候选。未接入 RN 原生 transport、SQLite/secure-store adapter、ASR final 路径、设备列表、mDNS 或自动重试调度；未提供完整 receipt refresh/撤权/放弃/retirement UX。无网络副作用；`verifiedPin` 必须来自可信 native TLS，不得由 HTTP/发现/UI 提供；重启回收 attempt 前须证明旧 dispatcher 已结束。不能把接口入参检查当成 TLS 证明。
+- 本机 CodexPro open_current_workspace 返回 UNAVAILABLE/Connection failed；Mac 桌面桥接 status 返回 SSE 429。当前可运行环境 Linux amd64；远端仓库可读写，但容器 git DNS 不通。真实 macOS CGO/Keychain/UI、真实手机、外部编辑器、双应用、真实磁盘满/LAN 延迟均 BLOCKED/未执行。手机目录缺 ios/android/Metro，HomeScreen 明确禁用语音，不能假定已可安装。
+- 下一条已验证可复跑命令（Node 22.16.0，测试工具，不是手机生产依赖）：从仓库根运行 `node apps/mobile/tests/receiver-r2.1/outbox.cjs`。证据见 tests/README.md 的 A2 增量节。A2-DEV 未结束，不派发重复的完整 A2-LOCAL。
+- 下一个差量工作包 A2-DEV-B：优先恢复可安装手机主线、接入真实 native pinned TLS/secure store/SQLite 与 final 快照到此 outbox；建立 mDNS/历史地址/网络代候选，固定原身份；补可信查询、撤权、未决记录的显式恢复及有界在线重试。并行可做 macOS AX 技术尖峰，但只有明确授权、真实效果可证才启用；没有真实设备不得声称通过。实机可达后才接续 A2-LOCAL 测试修复，保留原矩阵与一票否决。阶段一 NOT PASSED。
+
 ## 防止跨对话重复：两个互斥的工作包
 - **A2-DEV（当前，网页端差量功能开发）**：核对现有代码与 tests/README.md 中未实现/PARTIAL 项；只补产品代码缺口，包括现有手机入口与 R1.24 的最小通信接入、可信发现/配对/历史设备/outbox、一个受控日常外部目标的安全 adapter 候选及真实可运行的接口与测试、最小管理功能。先选择最小可证明的目标，不盲目写通用 AX 或模拟按键；无法安全实现的 native 部分停用并给具体实机技术验证入口。执行当前环境能运行的 build、单元/集成/故障测试；已有 PASS 只在相关修改后回归，不重新研究或重建。将实际代码、失败与证据写 main，NEXT.md 标记每项完成/未完成、唯一责任工作包及下一条可执行命令。**网页开发完成仅表示代码候选就绪，不等于产品验收。**
 - **A2-LOCAL（后续，本地 Codex 测试、修复、验收）**：以 A2-DEV 的实际提交和未通过清单为唯一输入，执行 macOS CGO/Keychain、实际 UI、真实手机与外部编辑器、双应用、故障注入及性能实机测试；只对失败项或确需本机技术验证的未完成 native 差量修改，不重新实现已完成协议/账本/手机 UI。仅在 A2-DEV 候选可构建且证据已提交后生成本地接续提示词；仍缺生产代码时保留 A2-DEV 差量，不同时派发重叠的提示词。缺外部设备/权限明确 BLOCKED。
