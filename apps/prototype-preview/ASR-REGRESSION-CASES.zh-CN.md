@@ -29,3 +29,7 @@ R12 HTML模拟成功不是实际输入；生产证据来自真机、服务、受
 
 ## R1.24 差量回归
 新增 `../mobile/tests/asr-r1.24/resource-regression.cjs`、`../mobile/tests/asr-r1.24/RESULT.txt`。反例：原生 start 拒绝后共享 owner 隔离；未知响应形状非终态；旧实例 dispose 不得释放其他实例；已 open 后旧 deadline 不关闭当前连接；旧 generation 帧/end 拒绝。初次 T42 替身 timer 回收断言失败，修正后全套重跑。S01–S10/S12 资源组件路径受控验证（真实 wrapper/provider/native 尚待验）；S11 真实 PCM 仍缺。见 [R1.24 状态](R1.24-EXECUTION-STATE.zh-CN.md)。原探针不变。
+
+
+## R1.24 独立段和持久事务增量
+真实 SQLite journal 12/12、归一化段+SQLite 13/13；旧 revision 的有声证据取消 pending undo、新 revision 覆盖回退拒绝、已持久化 review 的原 ID 不可 append/undo、清空旧代草稿及 tombstone、事务 fault rollback、文件 reopen。P03 本地数据库核心证据通过；P01/P02 远端仍未通过。真实 rpl/rg、PCM、native DB adapter 和实际静音待验。详见 [R1.24 证据](R1.24-EXECUTION-STATE.zh-CN.md)，不改原历史脚本。

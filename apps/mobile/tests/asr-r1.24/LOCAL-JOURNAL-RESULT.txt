@@ -1,0 +1,14 @@
+Node v22.16.0; SQLite 3.49.1
+T04/T05 duplicate ID once, equal text distinct IDs twice PASS [real SQLite, platform-neutral production journal]
+T06/T23 durable head ordering, independent documents PASS [real SQLite, platform-neutral production journal]
+T21 local analogue: same operation changed payload or identity rejected PASS [real SQLite, platform-neutral production journal]
+T22/P03 manual edit protects undo anchor even when suffix is unchanged PASS [real SQLite, platform-neutral production journal]
+T52 clear invalidates pending old generation and preserves tombstone PASS [real SQLite, platform-neutral production journal]
+T54 explicit skip then new operation; old skipped ID cannot append PASS [real SQLite, platform-neutral production journal]
+T56 missing silence proof rejected; anchored undo exactly once PASS [real SQLite, platform-neutral production journal]
+T30 local DB rollback after document update before journal update PASS [real SQLite, platform-neutral production journal]
+T25/T36 local analogue: file DB reopen preserves pending and applied records PASS [real SQLite, platform-neutral production journal]
+T55 local analogue: pending backpressure does not evict applied IDs PASS [real SQLite, platform-neutral production journal]
+T12/T54 review candidate persists separately and clears on invalidation PASS [real SQLite, platform-neutral production journal]
+T54 reviewed operation cannot commit; skip/new ID only; clear purges review text PASS [real SQLite, platform-neutral production journal]
+12/12 real SQLite journal scenarios passed. No native RN adapter, mic, provider or OS effects verified.

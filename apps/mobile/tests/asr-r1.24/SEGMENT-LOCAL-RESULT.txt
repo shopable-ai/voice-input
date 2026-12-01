@@ -1,0 +1,15 @@
+Node v22.16.0; normalized fixtures, real SQLite; no provider or native capture
+T01/T04 release then final; duplicate commit PASS [normalized adapter fixture + production segment/real SQLite]
+T02/T28 early final and release before start ack PASS [normalized adapter fixture + production segment/real SQLite]
+T03/T07 normalized full revisions only; stale revision ignored PASS [normalized adapter fixture + production segment/real SQLite]
+T05/T06/T24 independent identity and order; same text twice PASS [normalized adapter fixture + production segment/real SQLite]
+T08/T10/T11/T13/T14 cancellation, empty and error cannot delete PASS [normalized adapter fixture + production segment/real SQLite]
+T12/T51 exact hard deadline, late candidate only; ready wins before deadline PASS [normalized adapter fixture + production segment/real SQLite]
+T49 chunk and early final cannot truncate later frames PASS [normalized adapter fixture + production segment/real SQLite]
+T50 conflicting revision and unverified raw delta fail closed PASS [normalized adapter fixture + production segment/real SQLite]
+T56 missing frames/silence proof; undo disabled by default PASS [normalized adapter fixture + production segment/real SQLite]
+T09/T56 trusted fixture only: anchored undo with database journal PASS [normalized adapter fixture + production segment/real SQLite]
+T52 old generation READY cannot append after clear; cancel wins before commit PASS [normalized adapter fixture + production segment/real SQLite]
+T56 stale speech evidence cancels pending undo, even older revision PASS [normalized adapter fixture + production segment/real SQLite]
+T50 coverage regression rejected; review retained separately PASS [normalized adapter fixture + production segment/real SQLite]
+13/13 normalized segment + SQLite scenarios passed; real ASR/PCM/RN and gesture mapping remain unverified.

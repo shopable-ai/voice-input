@@ -15,3 +15,5 @@ R1.24-extra-01 PASS [controlled component] start failure does not guess release
 R1.24-extra-02 PASS [controlled component] invalid envelope is not terminal
 R1.24-extra-03 PASS [controlled component] dispose unowned instance cannot free another
 14/14 controlled scenarios passed. T47 BLOCKED.
+
+Post-commit readback: eaf325daebe67108bd6e56086c91218c124409d7, core blob 9feffd7ea2478995a436284fd4170ff5f33ef2ec, regression blob 58771297b6261f0444843056c5a2b5e3b408e51d. Exact fetched module and test function executed in V8 isolate: 14/14 PASS again. No Node CLI/native/provider acceptance.
