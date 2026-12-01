@@ -1,4 +1,7 @@
 # Desktop Receiver R1 — 通信协议 v1（候选）
+
+> R2.1 实现所有权：[独立 apps/desktop-receiver](../desktop-receiver/README.md)，不得接入旧 apps/desktop；API 字段与安全语义不变。下文 P0/P1 表示能力门禁，按最新 [NEXT.md](../desktop-receiver/NEXT.md) 的阶段一必须覆盖接收、真实受控自动插入及条件撤销；手动复制不是完整阶段一。
+
 2026-12-01，源码基线 8c0de46b6c6150a55ded49c2b40b7de793f9fd25。PROPOSED；与 ASR-STATE-MACHINE §2.3、ASR-DELIVERY-PRD 共用字段，不代表旧接口。正式联调前确认双方序列域、hash、错误/状态，不平行另立版本。
 ## 1 发现与加密认证
 HTTPS JSON/TLS1.3，禁明文、trust-all、重定向、0-RTT 变更、UPnP/公网、任意网页 CORS；独立 LAN listener/mux（用户明确允许的局域网接口），非 19527 快捷键/8765 ASR/8088 历史；端口配置/分配后 mDNS 发布。Host/Origin 不代替认证；拒绝非必要 Origin，管理只本地 UI/受权限保护 IPC。mDNS/DNS-SD 候选 _voice-input._tcp.local，SRV+TXT major=1、短期实例名，不发布凭据/文稿/授权列表；广播不可信。已授权历史地址优先→mDNS重定位原身份→用户明确触发有限扫描（实际前缀、初值并发16/3秒、取消、IPv6不暴力扫描）→手工地址。缓存沿 PRD §6.2.2，网络代隔离，自动探测只针对已授权身份，不补发不改投。

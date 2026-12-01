@@ -1,0 +1,70 @@
+# Voice Input · Desktop Receiver — 独立桌面接收应用
+架构裁决 R2.1；日期 2026-12-01；决策基线 7c4aae2db89ad7006c7c9d1a55ee80882d33990d。当前仅建立正式应用目录、边界与实施合同，尚无本应用生产 Go 代码、构建产物或真机验收。唯一执行入口 [NEXT.md](NEXT.md)。
+
+## 1. 原始目标与用户确认
+手机独立完成语音识别、手势 Markdown 与纠错，将最终文本可靠投递到已授权电脑；该电脑由独立接收应用完成设备发现、配对、可信接收与经本地授权的连续文字输入。保持旧产品的快速输入价值，不以收件箱/手工复制代替最终目标。用户明确现有桌面应用与新 Receiver 是独立应用，要求新目录；同仓库保留、目录命名 desktop-receiver、Go 为首选工程语言是本轮设计决定，不是新建仓库/指定 UI 框架的授权。
+
+## 2. 证据与现状
+- [旧桌面 README](../desktop/README.md) 标题 GameJoyPad Desktop；功能为桌面摇杆、Markdown 编辑器、语音弹窗、识别客户端。
+- [旧 main.go](../desktop/main.go) L66–155 初始化语音识别器，某些配置启动 Python；WebSocket 初始化可失败退出。
+- [旧 go.mod](../desktop/go.mod) module funasr-demo，含 PortAudio、Fyne、WebView；[hotkey.go](../desktop/hotkey.go) L72–100 依赖识别器，127.0.0.1:19527 用于本机快捷键。旧菜单栏 helper 和粘贴函数仅可作为平台参考，未证明符合远程输入安全与效果验证。
+- [历史功能恢复基线](../prototype-preview/LEGACY-DESKTOP-RECEIVER-FUNCTIONS.zh-CN.md) LF01–LF18、LB01–LB10；20条隔离观察已归档，不是旧程序真实 Windows 运行或新生产验收。
+- 之前 R2 提交 7c4aae2db89ad7006c7c9d1a55ee80882d33990d 的文件已回读；新路径在其树中尚不存在。本次文档提交创建新目录，不创建或重构旧应用代码。
+
+## 3. 仓库及应用所有权
+```text
+voice-input/
+  apps/
+    mobile/                 # 手机端（现有）
+    desktop/                # GameJoyPad Desktop（现有，独立应用）
+    desktop-receiver/       # Voice Input 独立接收应用（新）
+    prototype-preview/      # 手机原型、历史/共用研究合同（现有）
+    gamejoypad-preview/     # 既有预览
+  services/funasr/          # ASR 服务（现有）
+```
+独立 Receiver 拥有入口、Go module、依赖锁、构建/测试、发布包、应用标识、单实例锁、配置、凭据、存储、日志和生命周期；退出/升级/暂停互不影响旧桌面应用。两个程序应可独立安装、启动、卸载和同时运行。旧程序关闭、ASR 不可达、无 Python/麦克风/PortAudio 均不影响 Receiver 的接收闭环。Receiver 不 import funasr-demo，不 require/replace ../desktop，不调用旧进程/API 来实现自身必要能力；不扫描或共享旧配置、token、SQLite、bundle ID、IPC、日志目录，不复用 19527 或 8765。LAN listener 独立于本机管理 UI 和旧服务，实际端口需配置/发现与冲突检测；历史 8088 不作为无认证入口。无需第二仓库，避免拆仓协调；不预设宿主框架插件化或共用安装程序，若未来需要另行评审。
+
+## 4. 新目录最小实施形态（计划，不是现有文件）
+```text
+apps/desktop-receiver/
+  README.md                 # 本文件，正式边界
+  NEXT.md                   # 唯一执行入口
+  go.mod / go.sum           # 独立模块（首选 github.com/shopable-ai/voice-input/apps/desktop-receiver）
+  cmd/desktop-receiver/     # 唯一产品入口
+    main.go
+  internal/
+    receiver/              # 生命周期、监听、身份配对、投递账本与应用协调
+    platform/              # 目标编辑器/OS 能力适配，按 build tags 隔离
+    ui/                    # 最小菜单栏/管理界面，技术选型待验证
+  tests/                   # 本应用集成/真实设备测试及证据
+  scripts/                 # 本应用独立构建/发布（按实际平台添加）
+```
+目录按需要增长，不预建大量空 package。先用 Go 标准库与最少可验证依赖实现可独立测试的核心，SQLite/安全存储/菜单栏/原生平台依赖以真实技术尖峰确定。UI 框架不先强制 WebView/Fyne/Wails；验证打包、资源、权限后选。需要 CLI/headless 测试模式时用同一入口，不先建立多个后台服务。仅在至少两个真实消费者需要同一中性能力且接口/测试稳定后评审共享库；默认不为“代码复用”耦合两个程序。共用的是手机—电脑协议字段、fixture、产品需求和验收规则；不是旧代码所有权或进程。
+
+## 5. 责任边界
+手机：ASR/Markdown/纠错、最终快照、选择已授权电脑、outbox、原目标重试。Receiver：发现/配对/授权撤销、独立 HTTPS、严格 JSON/hash/sequence、durable inbox、RECEIVED/实际 APPLIED/UNKNOWN、受控插入与条件撤销。旧桌面端：维持自行录音/识别与快捷键职责。快捷搜索/打开应用和目录保留历史需求，但独立动作意图/本地白名单/确认；默认禁用，普通正文不触发，不暴露任意命令。共享 API：[协议](../prototype-preview/DESKTOP-RECEIVER-API.zh-CN.md)、[上游状态机](../prototype-preview/ASR-STATE-MACHINE.zh-CN.md)。不复制一份矛盾协议。
+最小常驻界面：接收状态、启用/暂停、授权设备、添加手机、目标绑定、最近接收/复制、退出。真实自动输入首阶段必须通过（受控编辑器+至少一个明确授权日常目标）；一般编辑器能力不足时降级，不谎称全平台通用。第二阶段才扩展平台/目标/性能、优化操作体验。配对码/扫码只按经过审查的安全合同，不能直接复用旧 HTTP 健康和输入机制。
+
+## 6. 方案比较与反方审查
+角色化架构设计评分（非独立专家认证，非生产验收）：独立性30、产品匹配25、复用/依赖15、安全可靠20、维护验证10。
+| 方案 | 独立 | 产品 | 复用 | 安全可靠 | 维护 | 总分 |
+|---|---:|---:|---:|---:|---:|---:|
+| A 在旧 apps/desktop/main.go 中混合功能 | 8 | 17 | 12 | 12 | 5 | 54 |
+| B 旧目录内新增 receiver-only 分支/命令 | 18 | 22 | 12 | 16 | 7 | 75 |
+| C 同仓库独立应用、独立 module/运行/发布 | 29 | 25 | 14 | 19 | 9 | 96 |
+| D 单独新仓库、独立开发发布 | 30 | 23 | 9 | 18 | 7 | 87 |
+选择 C；满足明确的应用所有权，不强行跨仓、不阻塞旧 ASR 主线。扣4分：实际 OS 安装标识/生命周期与并行运行未验1，最小依赖及可复用代码边界需构建尖峰1，跨平台安全输入/权限未验1，发布/卸载/端到端证据未验1。96 为设计评估，不能代替工程/实机得分；不得为了达到95硬凑生产分。
+反方：同目录分支虽能隔离运行却共享依赖/构建/发布，不满足应用独立；新仓库虽隔离但增加协议协调/版本漂移；复制旧实现导致旧缺陷复活；过早共享框架或拆微服务造成耦合/复杂；只做手工复制无法恢复原产品；通用盲粘贴/删除破坏安全。任一越权、误投、误删、重复副作用、伪 APPLIED、数据丢失、静默补发、破坏旧项目或接收需启动 ASR，否决发布。
+
+## 7. 本应用新增隔离验收
+| ID | 门禁 |
+|---|---|
+| ISO01 | 独立模块从新目录 build/test 成功；依赖图无 funasr-demo、PortAudio/旧 ASR/Python 等必要依赖 |
+| ISO02 | 旧 desktop 未启动、ASR 失联，独立应用仍真实配对/接收/插入 |
+| ISO03 | 两应用同时运行，listener、应用标识、IPC/锁、配置、凭据、数据互不冲突 |
+| ISO04 | 独立关闭/重启/升级/卸载，旧应用继续工作，配对/投递状态按策略保留，权限不可串用 |
+| ISO05 | 旧 apps/desktop 文件无改动、原有构建入口未受影响；协议/手机改动仅必要且显式追踪 |
+| ISO06 | 日常 Receiver idle 不启动 ASR/麦克风/模型、无旧进程；实测资源/延迟，不能凭设计声称更快 |
+| ISO07 | 独立产物与启动命令、README、版本、平台签名/权限/故障日志，目标平台按真实测试声明 |
+| ISO08 | 应用中自动插入、上下文锁、条件撤销/失败降级、局域网安全与用户隐私均满足 LF/LB/DR |
+当前 ISO01–08 全部 NOT_STARTED；目录与合同已建立不代表生产实现。先读 NEXT.md 继续，不重复逆向研究。

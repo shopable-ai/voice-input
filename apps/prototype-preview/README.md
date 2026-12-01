@@ -36,3 +36,6 @@ python3 -m playwright install chromium --only-shell
 | 上方实时转写与底部手势提示分离 | 交互预览、TEST.md 增量验收 |
 
 本包为原型和需求合同，不是可生产部署的手机 App。新增机制尚未实现，真实 ASR、AI、局域网、配对与接收仍待验证。
+
+## 桌面接收端独立专项（R2.1）
+新应用位于 [apps/desktop-receiver](../desktop-receiver/README.md)，[唯一执行入口](../desktop-receiver/NEXT.md)。历史功能、API 与测试研究保留在本目录，不再将 Receiver 放进既有 GameJoyPad Desktop。手机 NEXT.md 与 R1.24 主线继续独立推进。

@@ -19,7 +19,8 @@
 | [apps/prototype-preview](apps/prototype-preview) | 手机语音输入交互预览、需求、测试记录和浏览器回归 |
 | [apps/gamejoypad-preview](apps/gamejoypad-preview) | GameJoyPad 静态 HTML 原型和可选转写联调服务 |
 | [apps/mobile](apps/mobile) | 从既有代码提取的 React Native 起点，等待按预览确定的交互接入原生录音和识别接口 |
-| [apps/desktop](apps/desktop) | 从原仓库提取的 Go 桌面客户端，支持复用同一个 Mac96 转发 |
+| [apps/desktop](apps/desktop) | 既有独立 GameJoyPad Desktop（桌面录音/ASR/快捷键/编辑器），支持 Mac96 转发 |
+| [apps/desktop-receiver](apps/desktop-receiver) | 新独立 Voice Input 桌面接收器，目录/架构合同已建立，生产代码待实施；[执行入口](apps/desktop-receiver/NEXT.md) |
 | [services/funasr](services/funasr) | FunASR HTTP 后端源码。当前运行实例在 Mac96，模型和运行环境留在服务主机 |
 
 SSH 转发建立后，可在本仓库根目录运行桌面端。

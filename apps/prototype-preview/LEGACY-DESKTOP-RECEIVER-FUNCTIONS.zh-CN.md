@@ -1,4 +1,7 @@
 # Voice Input · 历史桌面接收器功能恢复与 MD 驱动需求基线
+
+> R2.1 仅修正新版实现所有权：Receiver 在 [独立应用目录](../desktop-receiver/README.md) 中实现，旧恢复源码事实、观察结果和 LF/LB 编号不变。
+
 任务 VOICE-INPUT-DESKTOP-RECEIVER-R2；日期 2026-12-01；前序 R1 c3b8ff386fcaa1598dab97bedc07de8e6d476e00。本轮用户提供 main.py、TextHelper.py、config.txt，解决 R1 的历史 handler 缺证问题。两 Python 文件自述从 aiPhone.exe Python 3.7 字节码重建，原始 exe/依赖/历史版本未实测；文件完整调用关系与历史手机源码高度吻合，不声称已核实原始发行物或真实 Windows 运行。
 ## 1 证据索引
 SOURCE=实际恢复源码；OBSERVED=隔离调用结果；INFERRED=推导；REQUIREMENT=新版必须满足的用户能力；BLOCKED=待实机。
@@ -15,7 +18,7 @@ SOURCE=实际恢复源码；OBSERVED=隔离调用结果；INFERRED=推导；REQU
 每项有旧源码位置、用户目标、现代迁移与验收。旧行为缺陷不能成为产品合同，危险分支只在 fake/受控编辑器复现；不打开旧 LAN 服务，不复用明文远程键盘/命令能力。
 | ID | 旧功能（SOURCE） | 用户能力 / 阶段一验收（REQUIREMENT） |
 |---|---|---|
-| LF01 | 启动、显示 IP、8088 LAN，main L7–28/118–121 | 同一桌面产品 receiver-only，自动识别可用 LAN 地址，真实手机发现/手工配对，独立于 ASR；认证 TLS，不上传 IP |
+| LF01 | 启动、显示 IP、8088 LAN，main L7–28/118–121 | 独立 desktop-receiver 应用，自动识别可用 LAN 地址，真实手机发现/手工配对，独立于 ASR；认证 TLS，不上传 IP |
 | LF02 | GET /text/input 无参报错，GET /text/check 返回 config ok，L49–51/113–115；手机 L699–761 | 专用可信健康，端口可达≠授权≠应用成功；错误码与手机 UI 一致 |
 | LF03 | 历史手机保存/扫描 baseUrl，L346–385/731–761 | 记住已授权电脑、优先历史地址、DHCP同身份、手工连接、不自动改投；双电脑验收 |
 | LF04 | 普通追加，main L92–96；TextHelper L12–18 | 一次语音最终段立即进入用户明确绑定且受支持的桌面编辑位置；连续3段逐段输入、无手工复制（受控编辑器真实事务）；中文/英文/emoji原样 |

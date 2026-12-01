@@ -1,4 +1,7 @@
 # Desktop Receiver R1 — 验收矩阵
+
+> R2.1 验收在独立应用 `apps/desktop-receiver/` 实施，[ISO01–08](../desktop-receiver/README.md) 为新增隔离门禁。原 DR01–48 编号保留；P0/P1 是能力门禁，不再表示整个第一/第二阶段；阶段一须验真实自动插入和安全撤销，不仅复制。旧 handler 已由 R2 恢复源码补证（原始发行物/Windows 实机仍未验），见 LEGACY-DESKTOP-RECEIVER-FUNCTIONS.zh-CN.md。
+
 2026-12-01；源码 8c0de46b6c6150a55ded49c2b40b7de793f9fd25。DR01–DR48 均待真实执行；关联上游 T18–T26/T30–T32/T36、PRD A18，不重复 ASR 资源测试。
 | ID | 场景 | 通过断言 |
 |---|---|---|
@@ -51,7 +54,7 @@
 | DR47 | 证书/密钥/DB丢失/复制 | 原key验证，新key重配，旧epoch不复活 |
 | DR48 | 桌面录音/快捷键并行 | 端口/资源隔离，无无关回归 |
 ## 测试分层与证据
-L0 静态证据：本轮关键入口/旧调用侧/手机 HTML 与 PRD 审计；旧 handler 未证。L1 pure reference/历史调用回放：tests/desktop-receiver-r1/，不连接网络/DB/OS，不能替代 Go。L2 真 handler/TLS/SQLite：临时目录、可控时钟、并发、进程 kill/restart、持久 DB/丢 ACK，计划 go test ./internal/receiver/... -race（尚无包）；记录工具链/driver/平台/原始日志。L3 P0 实机：至少一部 Android/iOS 与一台 macOS；另加第二台电脑验证发现、DHCP、身份/切换、重启、断网、撤权及真实粘贴。L4 P1：自有受控编辑器、真实范围/版本/hash证据、崩溃/焦点竞争/条件撤销，Windows/Linux分别验证。禁真实第三方应用自动提交/盲删实验。
+L0 静态证据：本轮关键入口/旧调用侧/手机 HTML 与 PRD 审计；旧 handler 未证。L1 pure reference/历史调用回放：tests/desktop-receiver-r1/，不连接网络/DB/OS，不能替代 Go。L2 真 handler/TLS/SQLite：临时目录、可控时钟、并发、进程 kill/restart、持久 DB/丢 ACK，计划在 apps/desktop-receiver/ 下 go test -race ./...（尚无生产包）；记录工具链/driver/平台/原始日志。L3 P0 实机：至少一部 Android/iOS 与一台 macOS；另加第二台电脑验证发现、DHCP、身份/切换、重启、断网、撤权及真实粘贴。L4 P1：自有受控编辑器、真实范围/版本/hash证据、崩溃/焦点竞争/条件撤销，Windows/Linux分别验证。禁真实第三方应用自动提交/盲删实验。
 ## 性能
 正常/弱网/重启每组合≥100段，冷/热启动分开；单调时钟 READY→durable RECEIVED/可信 APPLIED，p50/p95/p99、失败率、UNKNOWN/重复/丢稿数、RTT、fsync、CPU/RSS；失败样本不能被隐藏。起测目标：热启动可信在线P95≤2s（沿PRD）；正常LAN READY→RECEIVED P95≤350ms，受控 READY→APPLIED P95≤500ms，上游 release→APPLIED P95≤1200ms（AI单列），receiver-only RSS≤80MiB、idle CPU≤1%（按设备测）。均未实测。
 ## 发布门

@@ -1,4 +1,7 @@
 # GOAL：Voice Input · Desktop Receiver R2 — 第一阶段历史功能等价重建，第二阶段现代化优化
+
+> **已由 R2.1 新应用执行合同替代，不再直接执行本文。** 最新且唯一桌面 Receiver 实施入口：[apps/desktop-receiver/NEXT.md](../desktop-receiver/NEXT.md)。原 R2 阶段目标保留为历史记录；本文内旧工程复用/同应用部署要求失效。
+
 任务 ID VOICE-INPUT-DESKTOP-RECEIVER-R2；仓库 https://github.com/shopable-ai/voice-input；main；以包含本合同的最新 main 为基线。
 原始目标：手机作为独立语音输入设备，自动投递最终 Markdown 至已授权电脑，并可靠输入用户明确绑定的桌面编辑位置。保留原功能、不复制旧 Python 实现，复用现有 Go 项目；不改 R1.22 手机 UI、R1.24 ASR 主线。
 先读 LEGACY-DESKTOP-RECEIVER-FUNCTIONS.zh-CN.md（LF01–LF18、LB01–LB10）、DESKTOP-RECEIVER-R2-DESIGN.zh-CN.md、DESKTOP-RECEIVER-API.zh-CN.md、DESKTOP-RECEIVER-ARCHITECTURE.zh-CN.md、DESKTOP-RECEIVER-TEST-MATRIX.zh-CN.md、ASR-STATE-MACHINE §2.3、tests/desktop-receiver-r2/。R1 的旧 handler 缺证已由用户上传恢复源码补充；不要重复旧仓库搜索。当前两 Python AST valid，隔离20/20观察（含缺陷），生产未运行；R2 候选设计96/100（非独立认证/生产分）。

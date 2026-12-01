@@ -1,4 +1,7 @@
 # GOAL：Voice Input · Desktop Receiver R1 — 从手机端与历史接口反推桌面接收端、配对及可靠输入契约
+
+> **R2.1 架构裁决（2026-12-01）**：桌面接收器为同仓库内独立应用，正式实现目录 `apps/desktop-receiver/`，唯一后续执行入口 [NEXT.md](../desktop-receiver/NEXT.md)，目录及依赖边界见 [README.md](../desktop-receiver/README.md)。旧 `apps/desktop/` 为独立 GameJoyPad Desktop（录音/ASR/编辑器/快捷键），本专项只读参考，不在其 main.go、internal、配置、构建或进程中增加 Receiver。此前 R1/R2 的同宿主/同进程/旧工程内 receiver-only 分支等建议已废止。历史源码事实与共用通信/可靠投递契约仍有效；阶段一须验证真实自动输入及条件撤销，手动复制仅降级。 **本文件仅为历史研究执行合同，不再直接执行。**
+
 任务 ID：VOICE-INPUT-DESKTOP-RECEIVER-R1
 正式仓库：https://github.com/shopable-ai/voice-input
 分支：main；调研基线 c1dd995113260571db1abcccd43c56188509d073，以执行时最新 main 为准。

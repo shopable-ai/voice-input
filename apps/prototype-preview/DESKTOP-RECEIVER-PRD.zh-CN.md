@@ -1,4 +1,7 @@
 # Voice Input · Desktop Receiver R1 — 产品需求
+
+> **R2.1 架构裁决（2026-12-01）**：桌面接收器为同仓库内独立应用，正式实现目录 `apps/desktop-receiver/`，唯一后续执行入口 [NEXT.md](../desktop-receiver/NEXT.md)，目录及依赖边界见 [README.md](../desktop-receiver/README.md)。旧 `apps/desktop/` 为独立 GameJoyPad Desktop（录音/ASR/编辑器/快捷键），本专项只读参考，不在其 main.go、internal、配置、构建或进程中增加 Receiver。此前 R1/R2 的同宿主/同进程/旧工程内 receiver-only 分支等建议已废止。历史源码事实与共用通信/可靠投递契约仍有效；阶段一须验证真实自动输入及条件撤销，手动复制仅降级。
+
 任务 VOICE-INPUT-DESKTOP-RECEIVER-R1；2026-12-01。源码基线 8c0de46b6c6150a55ded49c2b40b7de793f9fd25；提交时保留并行 R1.24（eaf325daebe67108bd6e56086c91218c124409d7）。状态：候选设计合同，非生产实现。
 关联 [架构与证据](DESKTOP-RECEIVER-ARCHITECTURE.zh-CN.md)、[API](DESKTOP-RECEIVER-API.zh-CN.md)、[验收](DESKTOP-RECEIVER-TEST-MATRIX.zh-CN.md)、[下一轮](NEXT-DESKTOP-RECEIVER-R1.1-IMPLEMENTATION.md)。保留 PRD.md §2/§6/§11、ASR-STATE-MACHINE §2.3、NEXT.md 与 R1.24 主线，不改手机 UI。
 ## 1 原始目标与边界
