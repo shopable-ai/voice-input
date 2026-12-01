@@ -183,3 +183,6 @@ Simulated network refreshed on open/scan, internal prefix retained, existing dev
 
 ### R1.23 证据补存与复验
 [仓库内原始模型及测试日志](tests/asr-r1.23/README.md)；复跑 Python 3.13.5，26/26。补充三项反方探针均复现模型缺口（派发顺序、UNKNOWN 重执行边界、撤销版本锚点）。生产门禁仍未通过；详细见错题库与验收矩阵。无需依赖聊天压缩包。
+
+### R1.23 增量真实源码受控故障复现
+固定 TS 源码经 Git blob 校验；Node 22.16.0 / TS 5.8.3，fake Socket/timer/recorder；S01–S12 12/12 REPRODUCED，证明基线缺陷，不是修复通过。[脚本和原始日志](tests/asr-r1.23/README.md)，新增生产验收 T37–T56（全未执行），T01–T36 生产验收仍未完成。无原生/真实 ASR/电脑/UI/持久化崩溃验收，本轮无生产代码/UI 修改。

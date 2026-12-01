@@ -46,3 +46,7 @@ Blob 核对：document-ai.vue e5971ed668b239dde70aa1bd5c3f1e3de2c0d1fd；GameJoy
 
 ## 6. 可复现证据已入库
 [独立模型、原始26项运行日志、复验和反方探针](tests/asr-r1.23/README.md)。历史模型存在三项可复现的简化缺口，不能直接移植到生产；正式设计合同不变。所有真实手机、ASR和电脑副作用验收仍待执行。
+
+## 7. R1.23 差量复核（2026-12-01）
+实际 main 1baf7485650852591eee1f5cef9e2082063334a9 比用户给出的 9b1ddfe504b21b8cc1df4802dbd288128ce216da 超前两次提交、未分叉；已有历史审计、四设计合同、模型证据和 R1.24 入口，不重复旧仓库无目的搜索。历史 600ms/4000ms、旧接收器、R1.22 原件的证据边界不变。
+现有真实手机源码增量：WebSocketService 的 connect/onopen/onmessage/onclose/close/attemptReconnect/startHeartbeat 共用可变 this.ws，且无明确 generation、关闭授权或可取消重连句柄。AudioService 的 startRecording 在 native await 之后才标记 isRecording，stop/dispose 提前到达可能漏清理；同时没有真实 PCM 输出。实际基线两个 blob 的受控 TS 故障探针复现 S01–S12，详见 [原始脚本/日志](tests/asr-r1.23/README.md)。此外，HomeScreen 的直接 React 状态读取、无持久化文稿事务，以及 markdown.ts 的 processText 折叠空白、up 删除分支（入口空文本短路使该分支不可达）、down 直接换行不保留传入语音均需在真实已确认手势映射下复核；此处仅静态发现，未声称这些手势实际缺陷或真机事故。新合同以 R1.22 确认的产品语义为准，禁止直接把旧删除字符/行/全文的 sentinel 接上新静音撤销。所有历史接收器和真实 ASR 依赖仍未核实。

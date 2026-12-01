@@ -1,0 +1,16 @@
+Node v22.16.0; TypeScript 5.8.3
+WebSocketService blob 903ac976b64b7dac7540423388a06d8a67859960
+AudioService blob caac39cd9247af13ec6349f0bfe3938c89888dac
+S01 REPRODUCED empty terminal dropped
+S02 REPRODUCED concurrent connect creates two sockets
+S03 REPRODUCED stale socket result reaches current callback
+S04 REPRODUCED explicit close schedules reconnect
+S05 REPRODUCED old close invalidates newer open socket state
+S06 REPRODUCED concurrent open leaks heartbeat after close
+S07 REPRODUCED disconnected audio/end silently return undefined
+S08 REPRODUCED stop before start completion leaves recording active
+S09 REPRODUCED dispose before start completion leaves recording active
+S10 REPRODUCED concurrent starts call native recorder twice
+S11 REPRODUCED recording callback emits no PCM
+S12 REPRODUCED stop failure leaves capture state active
+12/12 baseline defects reproduced; 0 production acceptance claims
