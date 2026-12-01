@@ -1,5 +1,5 @@
 # Voice Input · Desktop Receiver — 独立桌面接收应用
-架构裁决 R2.1；日期 2026-12-01；决策基线 7c4aae2db89ad7006c7c9d1a55ee80882d33990d。当前仅建立正式应用目录、边界与实施合同，尚无本应用生产 Go 代码、构建产物或真机验收。唯一执行入口 [NEXT.md](NEXT.md)。
+架构裁决 R2.1；日期 2026-12-01；决策基线 7c4aae2db89ad7006c7c9d1a55ee80882d33990d。R2.1-A1 已建立独立 Go 实现候选，Linux 构建、真实 HTTPS 回环进程及受控文稿事务通过；macOS 原生构建、真实手机及外部编辑器尚未验收，不可发布。唯一执行入口 [NEXT.md](NEXT.md)。
 
 ## 1. 原始目标与用户确认
 手机独立完成语音识别、手势 Markdown 与纠错，将最终文本可靠投递到已授权电脑；该电脑由独立接收应用完成设备发现、配对、可信接收与经本地授权的连续文字输入。保持旧产品的快速输入价值，不以收件箱/手工复制代替最终目标。用户明确现有桌面应用与新 Receiver 是独立应用，要求新目录；同仓库保留、目录命名 desktop-receiver、Go 为首选工程语言是本轮设计决定，不是新建仓库/指定 UI 框架的授权。
@@ -9,7 +9,7 @@
 - [旧 main.go](../desktop/main.go) L66–155 初始化语音识别器，某些配置启动 Python；WebSocket 初始化可失败退出。
 - [旧 go.mod](../desktop/go.mod) module funasr-demo，含 PortAudio、Fyne、WebView；[hotkey.go](../desktop/hotkey.go) L72–100 依赖识别器，127.0.0.1:19527 用于本机快捷键。旧菜单栏 helper 和粘贴函数仅可作为平台参考，未证明符合远程输入安全与效果验证。
 - [历史功能恢复基线](../prototype-preview/LEGACY-DESKTOP-RECEIVER-FUNCTIONS.zh-CN.md) LF01–LF18、LB01–LB10；20条隔离观察已归档，不是旧程序真实 Windows 运行或新生产验收。
-- 之前 R2 提交 7c4aae2db89ad7006c7c9d1a55ee80882d33990d 的文件已回读；新路径在其树中尚不存在。本次文档提交创建新目录，不创建或重构旧应用代码。
+- 之前 R2 提交 7c4aae2db89ad7006c7c9d1a55ee80882d33990d 的文件已回读；新路径在其树中尚不存在。前序文档提交创建新目录；R2.1-A1 仅在新目录实现，不修改或重构旧应用。
 
 ## 3. 仓库及应用所有权
 ```text
@@ -24,7 +24,7 @@ voice-input/
 ```
 独立 Receiver 拥有入口、Go module、依赖锁、构建/测试、发布包、应用标识、单实例锁、配置、凭据、存储、日志和生命周期；退出/升级/暂停互不影响旧桌面应用。两个程序应可独立安装、启动、卸载和同时运行。旧程序关闭、ASR 不可达、无 Python/麦克风/PortAudio 均不影响 Receiver 的接收闭环。Receiver 不 import funasr-demo，不 require/replace ../desktop，不调用旧进程/API 来实现自身必要能力；不扫描或共享旧配置、token、SQLite、bundle ID、IPC、日志目录，不复用 19527 或 8765。LAN listener 独立于本机管理 UI 和旧服务，实际端口需配置/发现与冲突检测；历史 8088 不作为无认证入口。无需第二仓库，避免拆仓协调；不预设宿主框架插件化或共用安装程序，若未来需要另行评审。
 
-## 4. 新目录最小实施形态（计划，不是现有文件）
+## 4. 独立应用工程边界（原设计，实际文件见本目录）
 ```text
 apps/desktop-receiver/
   README.md                 # 本文件，正式边界
@@ -67,4 +67,20 @@ apps/desktop-receiver/
 | ISO06 | 日常 Receiver idle 不启动 ASR/麦克风/模型、无旧进程；实测资源/延迟，不能凭设计声称更快 |
 | ISO07 | 独立产物与启动命令、README、版本、平台签名/权限/故障日志，目标平台按真实测试声明 |
 | ISO08 | 应用中自动插入、上下文锁、条件撤销/失败降级、局域网安全与用户隐私均满足 LF/LB/DR |
-当前 ISO01–08 全部 NOT_STARTED；目录与合同已建立不代表生产实现。先读 NEXT.md 继续，不重复逆向研究。
+R2.1-A1 已完成独立 Linux 构建层及部分真实接收事务，ISO 其余实际状态和 LF/LB/DR 证据见 [tests/README.md](tests/README.md)。阶段一尚未通过。先读 NEXT.md 继续，不重复逆向研究。
+
+## 8. R2.1-A1 实际运行与验证
+
+```sh
+cd apps/desktop-receiver
+go test -race -count=1 ./...
+go vet ./...
+go build -trimpath -o desktop-receiver ./cmd/desktop-receiver
+./desktop-receiver -dev-loopback
+```
+
+测试模式仅 127.0.0.1/loopback，临时身份/状态，退出清理；禁止用于真实手机 LAN。打开终端仅本机显示的管理 URL（含短期能力，勿分享或保存到日志）。界面有接收启停、完整邀请、批准、授权设备、显式文稿绑定、最近接收和复制候选；浏览器 UI 仍待真实运行验收。终端 Ctrl+C 退出。Go 标准库，无第三方 module 依赖，因此无 go.sum。测试脚本可选 Python 依赖，不是产品运行依赖。
+
+macOS 生产候选需先在本机验证 `CGO_ENABLED=1 go build -o desktop-receiver ./cmd/desktop-receiver`（需 Xcode Command Line Tools 及 Keychain 权限）；明确选定局域网 IP 后再用 `./desktop-receiver -listen <实际私有LAN地址>:<独立端口>`，默认 loopback 动态端口。当前未验证 native Keychain，不将交叉编译当作 macOS 成功。无 OS secure store 时生产启动拒绝；不使用明文密钥回退。未绑定外部应用且不执行普通正文里的命令，避免不确定输入。
+
+实际追踪、验证命令、限制及性能基线：[tests/README.md](tests/README.md)。并行新增的 apps/aiphone 与 apps/aiphone-legacy 保留在其自身目录，其 Python/HTTP 兼容方案不是本应用的生产通信依赖，不作为安全 v1 门禁的通过证据。旧 GameJoyPad Desktop、手机与 ASR 主线不改。
