@@ -163,6 +163,7 @@ type peerRate struct {
 }
 type Server struct {
 	external *externalLease
+	externalToken string // initialized before listeners start; never persisted
 	peerRates  map[string]peerRate
 	boundUntil time.Time
 	mu         sync.Mutex
@@ -810,6 +811,10 @@ func (s *Server) undo(w http.ResponseWriter, r *http.Request, p Peer, id string)
 		rc.State = "CANCELLED"
 		rc.Apply = "CANCELLED"
 	case "APPLIED":
+		if rc.Anchor != nil && rc.Anchor.Target == "vscode" {
+			s.externalUndo(w, p, key, opKey, x, u)
+			return
+		}
 		a := rc.Anchor
 		if s.paused || s.bound != p.Epoch || a == nil || u.Anchor == nil || *a != *u.Anchor || a.Document != n.Doc.ID || a.Generation != n.Doc.Generation || a.Revision != n.Doc.Revision || a.Start < 0 || a.End != len(n.Doc.Text) || a.Start > a.End || Hash(n.Doc.Text[a.Start:a.End]) != a.Hash {
 			fail(w, 409, "ANCHOR_CONFLICT")
@@ -850,7 +855,9 @@ func (s *Server) Local() http.Handler {
 			_, _ = io.WriteString(w, editorHTML)
 			return
 		}
-		if !equal(bearer(r), s.adminToken) || s.adminToken == "" {
+		token := s.adminToken
+		if strings.HasPrefix(r.URL.Path, "/external/") { token = s.externalToken }
+		if !equal(bearer(r), token) || token == "" {
 			fail(w, 401, "AUTH_REQUIRED")
 			return
 		}

@@ -122,6 +122,7 @@ func run() error {
 	dir := flag.String("state-dir", "", "private state directory")
 	name := flag.String("name", "Voice Input Receiver", "device display name")
 	dev := flag.Bool("dev-loopback", false, "ephemeral test identity, loopback only; no real LAN use")
+	vscodeCandidate := flag.Bool("enable-vscode-candidate", false, "enable explicitly authorized experimental VS Code adapter")
 	flag.Parse()
 	ip, e := listenAddress(*listen, *dev)
 	if e != nil {
@@ -180,6 +181,11 @@ func run() error {
 	if e != nil {
 		return e
 	}
+	adapterToken := ""
+	if *vscodeCandidate {
+		adapterToken = receiver.Secret(32)
+		if e = s.EnableExternalCandidate(adapterToken); e != nil { return e }
+	}
 	newHTTP := func(h http.Handler) *http.Server {
 		return &http.Server{Handler: h, ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 20 * time.Second, MaxHeaderBytes: 16 << 10, ErrorLog: log.New(discard{}, "", 0)}
 	}
@@ -194,6 +200,7 @@ func run() error {
 	if *dev {
 		fmt.Println("DEVELOPMENT: loopback only, temporary state")
 	}
+	if adapterToken != "" { fmt.Println("VS Code adapter (private; do not share): http://" + adminHost + "/#" + adapterToken) }
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	select {

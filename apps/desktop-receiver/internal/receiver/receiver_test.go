@@ -18,13 +18,13 @@ import (
 type rig struct {
 	t                                               *testing.T
 	s                                               *Server
-	dir, device, admin, token, sender, epoch, claim string
+	dir, device, admin, adapter, token, sender, epoch, claim string
 	lan, local                                      *httptest.Server
 }
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
-	x := &rig{t: t, dir: t.TempDir(), device: UUID(), admin: Secret(32), token: Secret(32), sender: UUID()}
+	x := &rig{t: t, dir: t.TempDir(), device: UUID(), admin: Secret(32), adapter: Secret(32), token: Secret(32), sender: UUID()}
 	if e := os.Chmod(x.dir, 0700); e != nil {
 		t.Fatal(e)
 	}
@@ -39,6 +39,7 @@ func (x *rig) start() {
 	if e != nil {
 		x.t.Fatal(e)
 	}
+	if e=x.s.EnableExternalCandidate(x.adapter); e!=nil { x.t.Fatal(e) }
 	x.lan = httptest.NewUnstartedServer(x.s.LAN())
 	x.lan.TLS = &tls.Config{MinVersion: tls.VersionTLS13, MaxVersion: tls.VersionTLS13}
 	x.lan.StartTLS()
