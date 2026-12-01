@@ -10,6 +10,7 @@ import {WavDriver} from './capture';
 import {LocalVoiceController,type VoiceView} from './controller';
 import {validateEndpoint} from './asr';
 import {options,resolveLocale,translate,formatLabel,type Locale} from './i18n';
+import {RefinementPanel} from './refinement/RefinementPanel';
 
 const EMPTY:VoiceView={phase:'idle',message:'',text:''};
 const DEFAULT:Settings={endpoint:'',lang:'zh',uiLocale:'system',authorized:false,haptic:true,guide:true,farDouble:false,split:.4};
@@ -251,6 +252,7 @@ function Main(){
        <View style={s.line}><Text>{t("方向文字")}</Text><Switch value={config.guide} onValueChange={guide=>setConfig(v=>({...v,guide}))}/></View>
        <View style={s.line}><Text>{t("震动反馈")}</Text><Switch value={config.haptic} onValueChange={haptic=>setConfig(v=>({...v,haptic}))}/></View>
        <View style={s.line}><Text>{t("远档双短震")}</Text><Switch value={config.farDouble} onValueChange={farDouble=>setConfig(v=>({...v,farDouble}))}/></View>
+       <RefinementPanel locale={locale} load={()=>store.current?.refinementDraft()??null} save={value=>{if(!store.current)throw Error("store-unavailable");store.current.saveRefinementDraft(value)}}/>
        <Text style={s.sectionTitle}>{t("点选本次格式")}</Text>
        <View style={s.formats}>{FORMATS.filter(f=>f!=='cancel').map(f=><Pressable key={f} accessibilityRole="radio" accessibilityState={{selected:preferred===f}} onPress={()=>setPreferred(f)} style={[s.format,preferred===f&&s.selected]}><Text>{formatLabel(locale,f)}</Text></Pressable>)}</View>
        <Text style={s.help}>{t("选择后回到语音区，按住说话或使用屏幕阅读器的开始/结束操作；上滑仅取消当前段。静音撤销在证据齐备前禁用。")}</Text>

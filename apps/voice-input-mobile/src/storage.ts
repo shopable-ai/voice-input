@@ -63,6 +63,14 @@ export class Store {
  saveSettings(v:Settings){
   this.db.runSync("INSERT INTO vi_settings VALUES ('ui',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",JSON.stringify(v));
  }
+ // Independent, configuration-only trial draft. Never store text-model credentials, grants or trial transcripts here.
+ refinementDraft():string|null{
+  return this.db.getFirstSync<{value:string}>("SELECT value FROM vi_settings WHERE key='refinement-trial-v1'")?.value??null;
+ }
+ saveRefinementDraft(value:string){
+  if(typeof value!=='string'||value.length>1000000)throw Error('refinement-draft-limit');
+  this.db.runSync("INSERT INTO vi_settings VALUES ('refinement-trial-v1',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",value);
+ }
  edit(d:DocumentRow,body:string){return this.journal.edit(d.id,d.generation,d.revision,body)}
  clear(d:DocumentRow){return this.journal.clear(d.id,d.generation,d.revision)}
  close(){this.db.closeSync()}

@@ -207,6 +207,14 @@ const labels=Object.freeze({
 const options=Object.freeze(["system","zh","en","ja"]);
 function normalizePreference(v){return options.includes(v)?v:"system"}
 function resolveLocale(preference,systemTag){const p=normalizePreference(preference);if(p!=="system")return p;const code=typeof systemTag==="string"?systemTag.toLowerCase().split(/[-_]/)[0]:"";return code==="zh"?"zh":code==="ja"?"ja":"en"}
-function translate(locale,key){const d=locale==="en"?en:locale==="ja"?ja:null;return d&&Object.prototype.hasOwnProperty.call(d,key)?d[key]:key}
+const refinementLabels=require('./refinement/labels.json');
+const refinementEn=Object.freeze(Object.fromEntries(refinementLabels.map(([zh,en])=>[zh,en])));
+const refinementJa=Object.freeze(Object.fromEntries(refinementLabels.map(([zh,,ja])=>[zh,ja])));
+function translate(locale,key){
+ const d=locale==="en"?en:locale==="ja"?ja:null;
+ const extra=locale==="en"?refinementEn:locale==="ja"?refinementJa:null;
+ if(d&&Object.prototype.hasOwnProperty.call(d,key))return d[key];
+ return extra&&Object.prototype.hasOwnProperty.call(extra,key)?extra[key]:key;
+}
 function formatLabel(locale,format){return translate(locale,labels[format]||format)}
 module.exports={options,normalizePreference,resolveLocale,translate,formatLabel};

@@ -24,4 +24,11 @@ assert.ok(app.includes('uiLocale:p'));
 assert.ok(!app.includes('LABELS['));
 const controller=fs.readFileSync(path.join(__dirname,'../src/controller.ts'),'utf8');
 for(const match of controller.matchAll(/(['"])([^'"\n]*[\u3400-\u9fff][^'"\n]*)\1/g))assert.ok(messages.includes(match[2]),'missing controller message: '+match[2]);
+const refinementLabels=require('../src/refinement/labels.json');
+for(const [zh,en,ja] of refinementLabels){
+ assert.equal(translate('zh',zh),zh);
+ assert.equal(translate('en',zh),en,'missing refinement English: '+zh);
+ assert.equal(translate('ja',zh),ja,'missing refinement Japanese: '+zh);
+}
+console.log('i18n: '+refinementLabels.length+' refinement labels PASS');
 console.log('i18n: locale resolution, migration fallback, '+messages.length+' messages, 12 gesture labels, raw text boundary and controller coverage PASS');

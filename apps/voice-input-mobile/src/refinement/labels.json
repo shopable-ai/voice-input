@@ -1,0 +1,442 @@
+[
+  [
+    "语音纠错与处理",
+    "Text refinement",
+    "音声テキストの補正"
+  ],
+  [
+    "试运行仅处理输入文字，不改文稿、不发送电脑。正式语音仍为原样输入。",
+    "Trial only: no draft changes or PC delivery. Live voice still uses the original transcript.",
+    "試行は入力文のみを処理し、下書き変更やPC送信はしません。実際の音声入力は原文のままです。"
+  ],
+  [
+    "快速方案",
+    "Quick preset",
+    "プリセット"
+  ],
+  [
+    "原样输入",
+    "Original text",
+    "原文入力"
+  ],
+  [
+    "个人错词纠正",
+    "Personal dictionary",
+    "個人辞書補正"
+  ],
+  [
+    "上下文 AI 纠错",
+    "Contextual AI correction",
+    "文脈AI補正"
+  ],
+  [
+    "AI 纠错 + 口语清理",
+    "AI correction + speech cleanup",
+    "AI補正＋話し言葉整理"
+  ],
+  [
+    "自定义组合",
+    "Custom stages",
+    "カスタム段階"
+  ],
+  [
+    "识别配置",
+    "Recognition settings",
+    "認識設定"
+  ],
+  [
+    "原始转写",
+    "Raw transcript",
+    "元の文字起こし"
+  ],
+  [
+    "本地词库",
+    "Local dictionary",
+    "ローカル辞書"
+  ],
+  [
+    "口语清理",
+    "Speech cleanup",
+    "話し言葉整理"
+  ],
+  [
+    "Markdown 合成与保护",
+    "Markdown and protection",
+    "Markdown生成と保護"
+  ],
+  [
+    "全文优化（手动，尚未接入）",
+    "Full-text refinement (manual, not connected)",
+    "全文補正（手動、未接続）"
+  ],
+  [
+    "每段模型调用上限",
+    "Maximum model calls per segment",
+    "区間ごとの最大モデル呼び出し"
+  ],
+  [
+    "个人与专业词库",
+    "Personal and professional dictionary",
+    "個人・専門用語辞書"
+  ],
+  [
+    "个人",
+    "Personal",
+    "個人"
+  ],
+  [
+    "场景",
+    "Scene",
+    "場面"
+  ],
+  [
+    "项目",
+    "Project",
+    "プロジェクト"
+  ],
+  [
+    "中文",
+    "Chinese",
+    "中国語"
+  ],
+  [
+    "English",
+    "English",
+    "English"
+  ],
+  [
+    "日本語",
+    "Japanese",
+    "日本語"
+  ],
+  [
+    "中英混合文本",
+    "Mixed Chinese/English text",
+    "中英混在テキスト"
+  ],
+  [
+    "不限",
+    "Any",
+    "指定なし"
+  ],
+  [
+    "编辑",
+    "Edit",
+    "編集"
+  ],
+  [
+    "停用",
+    "Disable",
+    "無効化"
+  ],
+  [
+    "启用",
+    "Enable",
+    "有効化"
+  ],
+  [
+    "删除",
+    "Delete",
+    "削除"
+  ],
+  [
+    "新增词条",
+    "Add term",
+    "用語を追加"
+  ],
+  [
+    "误识别别名（每行一个）",
+    "Misrecognized variants (one per line)",
+    "誤認識の表記（1行ずつ）"
+  ],
+  [
+    "标准写法",
+    "Correct spelling",
+    "正しい表記"
+  ],
+  [
+    "作用域 ID",
+    "Scope ID",
+    "適用範囲ID"
+  ],
+  [
+    "完整词匹配",
+    "Whole-word match",
+    "単語一致"
+  ],
+  [
+    "语境匹配",
+    "Context match",
+    "文脈一致"
+  ],
+  [
+    "语境关键词（每行一个）",
+    "Context keywords (one per line)",
+    "文脈キーワード（1行ずつ）"
+  ],
+  [
+    "优先级（0–100）",
+    "Priority (0–100)",
+    "優先度（0–100）"
+  ],
+  [
+    "确认词条",
+    "Confirm term",
+    "用語を確認"
+  ],
+  [
+    "专业语境与提示词",
+    "Context and prompts",
+    "専門文脈とプロンプト"
+  ],
+  [
+    "专业背景 / 项目术语",
+    "Professional context / project terms",
+    "専門背景・プロジェクト用語"
+  ],
+  [
+    "补充提示词（不能覆盖保护约束）",
+    "Additional prompt (cannot override protections)",
+    "追加プロンプト（保護制約は上書き不可）"
+  ],
+  [
+    "独立文本模型服务",
+    "Separate text model service",
+    "独立したテキストモデルサービス"
+  ],
+  [
+    "本地",
+    "Local",
+    "ローカル"
+  ],
+  [
+    "公司",
+    "Company",
+    "社内"
+  ],
+  [
+    "模型 ID",
+    "Model ID",
+    "モデルID"
+  ],
+  [
+    "已核验协议 ID",
+    "Verified contract ID",
+    "検証済み契約ID"
+  ],
+  [
+    "认证方式",
+    "Authentication",
+    "認証方式"
+  ],
+  [
+    "无认证",
+    "No authentication",
+    "認証なし"
+  ],
+  [
+    "原生凭据",
+    "Native credentials",
+    "ネイティブ認証情報"
+  ],
+  [
+    "Bearer",
+    "Bearer",
+    "Bearer"
+  ],
+  [
+    "超时",
+    "Timeout",
+    "タイムアウト"
+  ],
+  [
+    "失败时待确认",
+    "Review on failure",
+    "失敗時は確認待ち"
+  ],
+  [
+    "失败时回退本地",
+    "Use local result on failure",
+    "失敗時はローカル結果"
+  ],
+  [
+    "检查配置（仅格式）",
+    "Check configuration (syntax only)",
+    "設定確認（形式のみ）"
+  ],
+  [
+    "AI 文本传输授权",
+    "Authorize AI text transfer",
+    "AIテキスト送信の許可"
+  ],
+  [
+    "自动采用 AI 结果",
+    "Auto-accept AI result",
+    "AI結果の自動採用"
+  ],
+  [
+    "真实模型与自动采用尚未接入；不会收集密钥或发送文本。",
+    "Real provider and auto-acceptance are not connected. No keys or text are transmitted.",
+    "実モデル・自動採用は未接続です。鍵やテキストを送信しません。"
+  ],
+  [
+    "保存配置草稿",
+    "Save configuration draft",
+    "設定の下書きを保存"
+  ],
+  [
+    "试运行与差异审阅",
+    "Trial and change review",
+    "試行と差分確認"
+  ],
+  [
+    "试运行项目 ID",
+    "Trial project ID",
+    "試行プロジェクトID"
+  ],
+  [
+    "试运行场景 ID",
+    "Trial scene ID",
+    "試行場面ID"
+  ],
+  [
+    "待修复文字",
+    "Text to refine",
+    "補正するテキスト"
+  ],
+  [
+    "填入示例原文",
+    "Load example transcript",
+    "サンプル原文を入力"
+  ],
+  [
+    "处理中…",
+    "Processing…",
+    "処理中…"
+  ],
+  [
+    "试运行",
+    "Run trial",
+    "試行"
+  ],
+  [
+    "实际模型调用",
+    "Actual model calls",
+    "実モデル呼び出し"
+  ],
+  [
+    "原文",
+    "Original",
+    "原文"
+  ],
+  [
+    "本地结果",
+    "Local result",
+    "ローカル結果"
+  ],
+  [
+    "AI 建议",
+    "AI suggestion",
+    "AI提案"
+  ],
+  [
+    "未生成",
+    "Not generated",
+    "未生成"
+  ],
+  [
+    "待确认",
+    "Needs review",
+    "確認待ち"
+  ],
+  [
+    "词条冲突",
+    "Dictionary conflict",
+    "辞書の競合"
+  ],
+  [
+    "保护或范围限制",
+    "Protection or scope limit",
+    "保護・範囲制約"
+  ],
+  [
+    "受保护片段",
+    "Protected spans",
+    "保護対象"
+  ],
+  [
+    "采用原文",
+    "Use original",
+    "原文を採用"
+  ],
+  [
+    "采用本地结果",
+    "Use local result",
+    "ローカル結果を採用"
+  ],
+  [
+    "采用 AI 建议",
+    "Use AI suggestion",
+    "AI提案を採用"
+  ],
+  [
+    "最终文字预览",
+    "Final text preview",
+    "最終テキストのプレビュー"
+  ],
+  [
+    "Markdown 预览",
+    "Markdown preview",
+    "Markdownプレビュー"
+  ],
+  [
+    "词条无效：检查别名长度、语境、范围和优先级",
+    "Invalid term: check alias length, context, scope and priority.",
+    "用語が無効です。別名の長さ、文脈、範囲、優先度を確認してください。"
+  ],
+  [
+    "请先确认或取消词条编辑",
+    "Confirm or cancel the term edit first.",
+    "用語編集を先に確定またはキャンセルしてください。"
+  ],
+  [
+    "已保存修复配置草稿",
+    "Refinement configuration draft saved.",
+    "補正設定の下書きを保存しました。"
+  ],
+  [
+    "修复配置保存失败",
+    "Could not save refinement configuration.",
+    "補正設定を保存できませんでした。"
+  ],
+  [
+    "试运行失败，请检查输入和配置",
+    "Trial failed. Check text and configuration.",
+    "試行に失敗しました。入力と設定を確認してください。"
+  ],
+  [
+    "格式通过，不代表服务已连接",
+    "Syntax valid; service connectivity is not verified.",
+    "形式は有効ですが、サービス接続は未検証です。"
+  ],
+  [
+    "文本模型配置无效",
+    "Invalid text model configuration.",
+    "テキストモデル設定が無効です。"
+  ],
+  [
+    "真实 AI 尚未授权或接入，本次仅执行本地阶段",
+    "AI not authorized or connected; only local stages ran.",
+    "AIは未許可または未接続です。ローカル段階のみ実行しました。"
+  ],
+  [
+    "有待确认内容，未擅自修改",
+    "Some text needs review; no ambiguous edits applied.",
+    "確認が必要な箇所があります。不明確な変更は適用していません。"
+  ],
+  [
+    "本地试运行完成",
+    "Local trial complete.",
+    "ローカル試行が完了しました。"
+  ]
+]
