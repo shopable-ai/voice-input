@@ -8,7 +8,7 @@
 
 ## 浏览器回归
 
-在已安装 Python Playwright 的环境中，从仓库根目录运行。
+这些脚本覆盖 R1.15.1 的交互基线。在已安装 Python Playwright 的环境中，从仓库根目录运行。
 
 ```bash
 python3 -m playwright install chromium --only-shell
