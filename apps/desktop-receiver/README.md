@@ -84,3 +84,22 @@ go build -trimpath -o desktop-receiver ./cmd/desktop-receiver
 macOS 生产候选需先在本机验证 `CGO_ENABLED=1 go build -o desktop-receiver ./cmd/desktop-receiver`（需 Xcode Command Line Tools 及 Keychain 权限）；明确选定局域网 IP 后再用 `./desktop-receiver -listen <实际私有LAN地址>:<独立端口>`，默认 loopback 动态端口。当前未验证 native Keychain，不将交叉编译当作 macOS 成功。无 OS secure store 时生产启动拒绝；不使用明文密钥回退。未绑定外部应用且不执行普通正文里的命令，避免不确定输入。
 
 实际追踪、验证命令、限制及性能基线：[tests/README.md](tests/README.md)。并行新增的 apps/aiphone 与 apps/aiphone-legacy 保留在其自身目录，其 Python/HTTP 兼容方案不是本应用的生产通信依赖，不作为安全 v1 门禁的通过证据。旧 GameJoyPad Desktop、手机与 ASR 主线不改。
+
+
+## R2.1-A2 当前真实外部编辑器候选（覆盖上述历史阶段的对应状态）
+
+已验证代码 SHA 5dbb4aaff87f732cdd23b37e0fef6e457566c656；CI https://github.com/shopable-ai/voice-input/actions/runs/46688974115 两 job completed/success。
+独立 Go 接收器与真实 VS Code 1.96.4 扩展宿主已在 Linux 使用 pinned TLS 测试发送器完成实际三段文字/Markdown 编辑、同文异 ID、全文、重复请求、精确条件末段撤销及手改保护。不是手机 ASR、Mac native 或人工交互绑定验收。
+
+候选启动（dev 仅 loopback，不用于真实手机 LAN）：
+~~~sh
+cd apps/desktop-receiver
+go test -race -count=1 ./...
+go vet ./...
+go build -trimpath -o desktop-receiver ./cmd/desktop-receiver
+./desktop-receiver -dev-loopback -enable-vscode-candidate
+# 另一终端，同目录，需安装 VS Code CLI
+code --extensionDevelopmentPath="$(pwd)/adapters/vscode"
+~~~
+生产 Mac 须先验证 CGO_ENABLED=1、Keychain 和显式私有 LAN bind。外部候选默认关闭；启用后终端显示独立 adapter URL，与一般管理 URL 分离，禁止泄露。管理端先启用/批准手机或测试发送器。VS Code 打开本地 LF 文件，光标 EOF，命令 Voice Input: Bind Current Editor，输入 adapter URL、选已授权手机并确认；Voice Input: Unbind Editor 或状态栏解除绑定，Ctrl+C 退出。上述人工交互尚未验收。
+目前 CR/CRLF 外部拒绝并保留原文；不支持任意光标、ChatGPT、通用 AX、显式已应用修订或 UNKNOWN 完整恢复界面；手机仍缺原生工程和 TLS/secure store/SQLite/ASR 接入、发现及历史设备。以 NEXT.md 为唯一接续入口。

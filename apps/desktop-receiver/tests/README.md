@@ -121,3 +121,39 @@ PASS real SIGKILL and SQLite reopen: unresolved attempt survives, no auto POST
 核心采用与已有 LocalDraftJournal 一致的同步 SQLite 注入契约，不保存 bearer token。没有调用网络或修改 UI/ASR；原生 secure store/transport/独占 owner/私有 DB 目录及数据保护必须由实际平台补齐。尚缺受信凭据配对、历史地址、mDNS、真实 HTTP 错误/限速及重试调度、receipt 后续刷新/撤权/显式放弃和记录退役；UNKNOWN 未决不得盲重放。此候选只有 core-level evidence，不标记整个 DR/LF/ISO 通过。Go 源码未改，本轮未重新运行前序 Linux Go 测试。
 
 本机执行尝试：CodexPro open_current_workspace 返回 UNAVAILABLE: McpServerError: Connection failed；Mac Desktop status 返回 UNAVAILABLE: MCP SSE probe returned 429 from openai.org。容器为 Linux，git ls-remote GitHub 返回 Could not resolve host。通过 GitHub connector 核对远端和提交，不声称本地工作区已同步。macOS native/UI/Keychain、真实手机、外部编辑器、旧应用双运行、实际局域网延迟仍 BLOCKED；mDNS、外部 intent/修订及 native mobile 接入尚未实现。阶段一未通过。原始矩阵继续有效。
+
+
+## 6. R2.1-A2 实际外部编辑器及发送核心增量（最新状态，覆盖旧阶段对应项）
+
+实际代码 SHA 5dbb4aaff87f732cdd23b37e0fef6e457566c656。GitHub Actions https://github.com/shopable-ai/voice-input/actions/runs/46688974115 两 job completed/success；candidate job 142790753628，real-editor-linux job 142790752908。此前首次真实编辑器成功 run 46688591585（代码 5b1abf03f76c8c7e2adb205ce4c7df144cbf746f，job 142789385515）。Linux/Xvfb、Go 1.23.2、Node 22.16.0、VS Code 1.96.4。
+
+| 命令/位置 | 实际结果 |
+|---|---|
+| go test -race -count=1 -v ./... | 14/14 Go test 函数 PASS（11 原有+3 外部）；无 race 报告 |
+| go vet ./...；go build -trimpath | PASS |
+| python3 tests/process_smoke.py /tmp/voice-input-receiver | 独立真实 HTTPS 进程原有 7 组 PASS |
+| adapters/vscode: node --check extension.cjs；node --test core.test.cjs | 4/4 PASS |
+| 仓库根：node apps/mobile/tests/receiver-r2.1/outbox.cjs | 9/9 PASS，实际磁盘 SQLite、子进程 SIGKILL；新增 GET refresh/lane 串行/精确 anchor |
+| adapters/vscode: xvfb-run -a node tests/real_runner.cjs | 实际 VS Code extension-host 退出0，真实 pinned TLS 测试发送器、独立 Go receiver、临时 Markdown 文件 |
+
+真实宿主日志（首次 job 142789385515）：
+~~~text
+PASS actual VS Code document: three pinned-TLS deliveries, Unicode Markdown, same text twice, draft, idempotent retry
+PASS actual VS Code conditional inverse, exact prefix preserved, duplicate undo no extra effect
+PASS actual VS Code rejects stale document version and preserves manual edit
+Exit code:   0
+~~~
+测试直接调用正式 adapter/editor、core 及 scoped API；未人工验收命令绑定或完整轮询事件。DBus 环境警告未影响真实编辑测试成功。测试发送器非手机，dev-loopback 非真实 LAN。CI 用测试依赖 @vscode/test-electron@2.4.1，非接收器生产依赖。
+
+| 追踪 | 当前状态/位置 | 剩余 |
+|---|---|---|
+| LF04/DR31–36 | PARTIAL，真实 Linux 编辑器子门禁 PASS；internal/receiver/external.go、external_test.go、adapters/vscode/extension.cjs、core.cjs、tests/real_editor.cjs、tests/vscode_fixture.py | Mac、手机、完整绑定/轮询 UI、焦点/锁屏/IME/撤权 in-flight、UNKNOWN reconciliation |
+| LF06 | NOT_STARTED 外部条件修订 | 原操作 ID、版本、范围/hash、可靠回执 |
+| LF10–11/DR37–39 | PARTIAL，实际 Linux 精确 inverse、重复撤销无额外效果、手改保护 PASS | 真机手势/并发/崩溃与撤权故障 |
+| LF07–09/LF12 | PARTIAL，实际 VS Code LF 中文/英文/Emoji/Markdown/draft PASS；受控文稿 CRLF PASS | 外部 CRLF 拒绝并保稿，精确 EOL 策略及真实手机手势 |
+| LF15/DR29–30 | PARTIAL，管理状态/最新复制基础 | 未处理列表、恢复/放弃、剪贴板、退出交互 |
+| LF03/DR04–08 | NOT_STARTED | 自动发现、历史、可信 DHCP 迁移 |
+| LF18/DR22–28 | PARTIAL，outbox 真实 SQLite/SIGKILL/GET 刷新与 lane 串行；Go 外部 reopen 保留 UNKNOWN，不重放 | 手机 native/最终 ASR/断线/物理磁盘满/Go SIGKILL、多设备 |
+| ISO01–08/DR43–48 | PARTIAL/BLOCKED | Mac CGO/Keychain、双应用、真实手机/LAN/资源仍未测 |
+
+安全边界：显式用户授权、local file/LF/EOF、单租约，独立本机 adapter bearer 默认禁用，无 LAN apply 路由。pull 前持久 UNKNOWN 与唯一 attempt，只有真实文档版本/内容读回才 APPLIED；条件 inverse 仅精确末段与 prefix hash。崩溃不盲重放，pause/revoke 后不得声称已跨越副作用边界的输入未发生。UNKNOWN 暂保守阻断新外部租约，显式解决/放弃与条件修订尚缺，不能伪造完成。容器 git DNS 不通，本轮使用真实 GitHub CI；Mac/手机设备验收 BLOCKED。阶段一 NOT PASSED，唯一剩余任务见 NEXT.md。
