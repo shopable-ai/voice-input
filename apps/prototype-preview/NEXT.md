@@ -1,5 +1,7 @@
 # GOAL：Voice Input R1.15.1 后续实施（PRD 补全，保留 R1.15 交互基线）
 
+> **最新手机任务路由：** 用户已确认旧 apps/mobile 不作为正式新 App，创建独立 React Native 手机应用 [apps/voice-input-mobile/NEXT.md](../voice-input-mobile/NEXT.md)。本页保留需求和 R1.24 历史证据，不再在旧目录重复建设手机产品；新 App 复用已验证核心，原型仍为交互合同。
+
 > **2026-12-01 接续索引：** 当前语音生命周期与可靠投递专项优先阅读 [R1.23 执行合同](NEXT-R1.23-ASR-DELIVERY.md)、[历史源码审计](HISTORICAL-ASR-AUDIT.zh-CN.md) 及 PRD 第11节。下方保留 R1.15.1 原计划；与最新决策冲突时以第11节为准，不重复执行已有证据检索。
 
 原始目标：独立手机语音输入 App，通过任意触点手势完成结构化 Markdown 语音输入，支持本地文稿与已授权电脑自动投递。将实际识别服务、错词纠正和接收端连接组成可靠闭环，不增加多余的首页功能。

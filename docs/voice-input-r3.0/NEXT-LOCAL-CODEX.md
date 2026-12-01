@@ -1,4 +1,6 @@
 # GOAL：Voice Input R3.1 — 本地真实替代与接口验收（唯一接续工作包）
+
+> **优先级更新：** 用户明确选择新独立 React Native 手机应用 [apps/voice-input-mobile/NEXT.md](../../apps/voice-input-mobile/NEXT.md)。本替代验证为可选研究/复用证据，不再作为手机工程初始化的阻塞门禁；不得与新手机开发任务重复搭建 UI、ASR adapter 或投递核心。保留历史研究，不假称候选已实测通过。
 任务 VOICE-INPUT-R3.1-LOCAL-REUSE-GATE；正式仓库 https://github.com/shopable-ai/voice-input；唯一 main。
 ## 原始目标
 手机语音识别→全屏方向/近远档手势控制Markdown→本地文稿或自动输入已授权电脑目标；支持盲操作震动、多电脑、可靠投递和可组合纠错；最大限度减少自研与维护。完整产品满足需求立即优先使用。保留已确认UI及已有安全/事务核心，绝不因开源热度或 README 重写。

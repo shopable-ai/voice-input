@@ -1,5 +1,7 @@
 # GOAL：Voice Input R2.1-A2-DEV-B — 手机真实投递与剩余产品闭环
 
+> **手机开发职责更新：** 新正式 RN 手机应用唯一执行入口 [apps/voice-input-mobile/NEXT.md](../voice-input-mobile/NEXT.md)。本页仅继续桌面端缺口（实际 Mac、编辑器修订/恢复、接收端发现及接口配合）；原 A2-DEV-B 的手机原生工程/UI/ASR adapter/outbox 集成已转交新目录，不在旧 apps/mobile 或本工作包重复实施。历史状态与测试证据保留。
+
 正式仓库 shopable-ai/voice-input；唯一分支 main；正式桌面应用 apps/desktop-receiver/。
 已实测代码基线 5dbb4aaff87f732cdd23b37e0fef6e457566c656；CI https://github.com/shopable-ai/voice-input/actions/runs/46688974115 。以最新 main 为准，保留并行修改。
 

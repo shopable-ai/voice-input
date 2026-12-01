@@ -1,4 +1,6 @@
 # GOAL：Voice Input R3.2 — 现有 ASR 复用、手机接入与模型性能选型
+
+> **正式手机目录更新：** 用户选择独立 React Native App [apps/voice-input-mobile/NEXT.md](../../apps/voice-input-mobile/NEXT.md)。本 ASR 专项只拥有现有部署/协议核验、MOBILE-ASR-API 合同及模型性能基准；RN 原生录音、UI、手机 adapter 和业务核心集成归新手机任务，不重复写入旧 apps/mobile。提供实测契约即可，不阻塞已工作的基线。
 任务 ID：VOICE-INPUT-R3.2-ASR-BENCHMARK；正式仓库 https://github.com/shopable-ai/voice-input；唯一 main。
 ## 原始目标
 手机语音输入→已确认的全屏方向手势/Markdown/触觉→本地文稿或可靠投递已授权电脑。用户确认本地桌面 ASR 已实现，优先复用其现有工作服务；本轮不重建 ASR、不重写手机 UI/桌面 Receiver、不重复 R3.0 全套竞品安装。主要解决：真实运行的 ASR 到底是什么、如何完成手机同服务对接、是否存在更准确/低内存/高并发的替代模型。性能研究独立于移动接入，不阻塞已可工作的基线。
