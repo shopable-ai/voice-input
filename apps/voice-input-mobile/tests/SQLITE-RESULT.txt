@@ -1,0 +1,16 @@
+Voice Input Mobile R1 — structured SQLite regression
+Date: 2026-12-02 (project local date)
+Source commit: 0351d0470122ab78dc23c00c3adeae56db80e743
+Runner: Linux isolated environment, Node v22.16.0, SQLite 3.49.1.
+Method: fetched exact contents from GitHub commit, transferred bytes into a temporary local tree, recomputed Git blob SHA-1 (blob header + content) before execution.
+Verified files:
+9594b3d7dc836f2c769a69f9916c8dc8a0d49bec packages/voice-input-core/localDraftJournal.js
+b484af0f051ffbd1b89e77034eae61639afb832a packages/voice-input-core/gesture.js
+8d7c9f1c99e3aa6939d0f8cea61e64cc198127f3 apps/voice-input-mobile/tests/structured-sqlite.test.cjs
+Command from temporary tree root:
+node apps/voice-input-mobile/tests/structured-sqlite.test.cjs
+Exit code: 0
+stdout:
+structured SQLite replay, same text, reopen, rollback, clear PASS
+stderr: Node experimental SQLite feature warning.
+Scope: actual on-disk shared journal SQL transactions, stable operation identity and conflict, independent identical segments, persisted reopen, injected SQL abort rollback, clear. NOT native RN/Expo SQLite adapter, app lifecycle/restart, microphone, ASR, editor delivery or complete historical regression. All those remain unverified or blocked.
