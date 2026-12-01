@@ -175,3 +175,7 @@ Simulated network refreshed on open/scan, internal prefix retained, existing dev
 ## 验收结论与未完成
 
 六组浏览器测试通过。仅显示一行 IP 摘要，网段值在内部保留；常态状态使用无障碍通知而非独立视觉行。扫描抽屉、已有列表、手动新增及编辑草稿不丢失。真实网络发现、配对和原生设备体验未验证，独立专家评审未完成，未写入正式仓库。
+
+
+## R1.23 ASR投递专项（设计，2026-12-01）
+新增 [T01–T36](ASR-DELIVERY-TEST-MATRIX.zh-CN.md)、[错题库](ASR-REGRESSION-CASES.zh-CN.md)。独立确定性模型实际26/26通过，脚本和原始日志随对话包交付；未运行现行HTML、生产App、真实ASR、电脑实际输入及持久化崩溃。不得以模拟代替真机或宣布生产通过。
