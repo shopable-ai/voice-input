@@ -1,0 +1,5 @@
+Flask>=3.1.3,<4
+waitress>=3.0.2,<4
+regex>=2025.9.1,<2027
+pynput>=1.8.1,<2; sys_platform == "darwin" or sys_platform == "win32"
+pyperclip>=1.11,<2; sys_platform == "win32"

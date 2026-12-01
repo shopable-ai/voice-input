@@ -1,0 +1,6 @@
+# 单行格式为 指令名：HTTPS 地址，或本机绝对路径
+# 搜索地址的查询参数可用 %s 接收指令后的文字。
+百度搜索：https://www.baidu.com/s?ie=UTF-8&wd=%s
+谷歌搜索：https://www.google.com/search?ie=UTF-8&q=%s
+哔哩哔哩搜索：https://search.bilibili.com/all?keyword=%s
+淘宝搜索：https://s.taobao.com/search?q=%s

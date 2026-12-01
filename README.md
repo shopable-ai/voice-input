@@ -21,6 +21,8 @@
 | [apps/mobile](apps/mobile) | 从既有代码提取的 React Native 起点，等待按预览确定的交互接入原生录音和识别接口 |
 | [apps/desktop](apps/desktop) | 既有独立 GameJoyPad Desktop（桌面录音/ASR/快捷键/编辑器），支持 Mac96 转发 |
 | [apps/desktop-receiver](apps/desktop-receiver) | 新独立 Voice Input 桌面接收器，目录/架构合同已建立，生产代码待实施；[执行入口](apps/desktop-receiver/NEXT.md) |
+| [apps/aiphone](apps/aiphone) | 恢复版 AI 麦克风，提供手机浏览器控制页、网页预览和桌面文字投递 |
+| [apps/aiphone-legacy](apps/aiphone-legacy) | 旧版 AI 麦克风 Windows 客户端的恢复源码、语音指令配置和接口说明 |
 | [services/funasr](services/funasr) | FunASR HTTP 后端源码。当前运行实例在 Mac96，模型和运行环境留在服务主机 |
 
 SSH 转发建立后，可在本仓库根目录运行桌面端。

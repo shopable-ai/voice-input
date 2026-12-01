@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 麦克风</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <main class="controller">
+    <header class="page-header">
+      <h1>AI 麦克风</h1>
+      <div class="connection">
+        <span id="connection-status" role="status" data-state="pending">正在连接…</span>
+        <button id="retry" type="button" hidden>重试连接</button>
+      </div>
+    </header>
+
+    <section class="panel" aria-label="输入控制">
+      <div class="pairing">
+        <label for="token">连接码</label>
+        <input id="token" type="password" placeholder="输入启动终端显示的连接码"
+          autocomplete="off" spellcheck="false">
+      </div>
+
+      <div class="editor">
+        <div class="editor-heading">
+          <label for="draft">待发送文字</label>
+          <select id="format" aria-label="输出格式">
+            <option value="plain">纯文本</option>
+            <option value="markdown">Markdown 加粗</option>
+          </select>
+        </div>
+        <textarea id="draft" rows="4" placeholder="轻点此处开始输入"
+          aria-describedby="dictation-hint draft-length"></textarea>
+        <div class="editor-help">
+          <span id="dictation-hint">可用手机键盘的麦克风听写。</span>
+          <span id="draft-length">0 / 4000</span>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="append" class="primary" type="button" disabled>追加</button>
+        <button id="replace" class="secondary" type="button" disabled>替换</button>
+        <button id="delete" type="button" disabled>删除上一句</button>
+        <button id="enter" type="button" disabled>回车</button>
+      </div>
+      <p id="send-status" class="send-status" role="status"></p>
+    </section>
+
+    <section id="preview-panel" class="panel preview" aria-labelledby="preview-heading" hidden>
+      <h2 id="preview-heading">输出预览</h2>
+      <pre id="preview-text"></pre>
+    </section>
+  </main>
+</body>
+</html>

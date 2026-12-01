@@ -1,0 +1,10 @@
+百度搜索：https://www.baidu.com/s?ie=UTF-8&wd=%s
+谷歌搜索：https://www.google.com/search?ie=UTF-8&q=%s
+哔哩哔哩搜索：https://search.bilibili.com/all?keyword=%s
+淘宝搜索：https://s.taobao.com/search?q=%s
+打开讯飞语记：C:\Program Files (x86)\voicenote\讯飞语记.exe
+打开QQ："C:\Program Files (x86)\Tencent\QQ\Bin\QQScLauncher.exe"
+打开语音文档："C:\Program Files\Typora\Typora.exe"
+打开麦克风手机版：D:\workspace\aiPhone_h5
+打开麦克风电脑版：D:\workspace_python\aiPhone
+打开麦克风APP：D:\workspace_app\aiPhone_app
