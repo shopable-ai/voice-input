@@ -37,3 +37,26 @@ jobs:
           node --test core.test.cjs
       - name: Mobile outbox core
         run: node apps/mobile/tests/receiver-r2.1/outbox.cjs
+  real-editor-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.2'
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Build standalone receiver
+        working-directory: apps/desktop-receiver
+        run: go build -trimpath -o /tmp/voice-input-receiver ./cmd/desktop-receiver
+      - name: Install test-only VS Code runner
+        working-directory: apps/desktop-receiver/adapters/vscode
+        run: npm install --no-save --package-lock=false --ignore-scripts @vscode/test-electron@2.4.1
+      - name: Actual VS Code extension-host plus pinned TLS process
+        working-directory: apps/desktop-receiver/adapters/vscode
+        env:
+          VOICE_INPUT_RECEIVER_BINARY: /tmp/voice-input-receiver
+        run: xvfb-run -a node tests/real_runner.cjs
