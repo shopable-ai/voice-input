@@ -25,3 +25,7 @@ R12 HTML模拟成功不是实际输入；生产证据来自真机、服务、受
 ## S01–S12：实际手机服务源码基线缺陷（替身实验）
 来源固定 main 1baf7485650852591eee1f5cef9e2082063334a9；实际脚本及日志见 [证据](tests/asr-r1.23/README.md)。这些不是生产事故记录，未修复；以 T37–T48 为对应正向验收。S01 空终态过滤；S02 并发双 Socket；S03 旧回包；S04 close 后重连；S05 旧 close 覆盖新状态；S06 心跳泄漏；S07 断开时无发送结果；S08 release 早于 start；S09 dispose 早于 start；S10 双 start；S11 无 PCM；S12 stop 失败仍活动。各项均 REPRODUCED。优先修资源 lease/连接 generation，不能只修改 HomeScreen final 等待。
 新增设计反例 T49–T56：早 final 截断、同 revision 冲突、截止竞态、文档代失效、授权 epoch、旧段恢复、幂等账本过期、静音缺证及撤销候选过期。尚未运行，禁止声称已修复。任何未知录音资源未释放/越权采集亦是发布否决项。
+
+
+## R1.24 差量回归
+新增 `../mobile/tests/asr-r1.24/resource-regression.cjs`、`../mobile/tests/asr-r1.24/RESULT.txt`。反例：原生 start 拒绝后共享 owner 隔离；未知响应形状非终态；旧实例 dispose 不得释放其他实例；已 open 后旧 deadline 不关闭当前连接；旧 generation 帧/end 拒绝。初次 T42 替身 timer 回收断言失败，修正后全套重跑。S01–S10/S12 资源组件路径受控验证（真实 wrapper/provider/native 尚待验）；S11 真实 PCM 仍缺。见 [R1.24 状态](R1.24-EXECUTION-STATE.zh-CN.md)。原探针不变。

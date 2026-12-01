@@ -19,6 +19,7 @@ export interface FunASRResult {
   text: string;
   is_final: boolean;
   timestamp?: number;
+  error?: string;
   mode?: string;
 }
 

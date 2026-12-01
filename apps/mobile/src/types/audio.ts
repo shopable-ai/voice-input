@@ -8,6 +8,9 @@ export interface AudioRecorderState {
   isRecording: boolean;
   currentTime: number;
   currentMetering?: number;
+  resourceState?: 'IDLE' | 'ACQUIRING' | 'RECORDING' | 'STOP_REQUESTED' | 'DRAINING' | 'RELEASED' | 'QUARANTINED' | 'DISPOSED';
+  leaseId?: number;
+  nativeStateUnknown?: boolean;
 }
 
 export type AudioEncoderAndroid =

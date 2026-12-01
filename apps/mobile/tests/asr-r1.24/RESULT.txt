@@ -1,0 +1,17 @@
+Execution: V8 JS isolate; exact production class definitions and test function serialized into repository files. Fake socket/timers/recorder, no Node CLI, RN build, physical mic, ASR or DB.
+Initial T42 fake-clock assertion failed (fired timer not removed); fixture corrected, queued stale deadline guard added, and full suite rerun.
+T37-component PASS [controlled component] empty final and error forwarded
+T38 PASS [controlled component] single flight and single initialization
+T39 PASS [controlled component] old generation result suppressed
+T40 PASS [controlled component] close rejects pending and invalidates retry
+T41 PASS [controlled component] stale close/error cannot change new state
+T42 PASS [controlled component] deadline, retry and disposal clean timers
+T43 PASS [controlled component] typed sends, stale frame, one end, uncertainty
+T44 PASS [controlled component] early stop shares pending release
+T45 PASS [controlled component] early dispose releases and suppresses observers
+T46 PASS [controlled component] single native start and cross-instance ownership
+T48 PASS [controlled component] stop failure quarantines across instances
+R1.24-extra-01 PASS [controlled component] start failure does not guess release
+R1.24-extra-02 PASS [controlled component] invalid envelope is not terminal
+R1.24-extra-03 PASS [controlled component] dispose unowned instance cannot free another
+14/14 controlled scenarios passed. T47 BLOCKED.
