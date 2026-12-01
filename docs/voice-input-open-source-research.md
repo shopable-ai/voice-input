@@ -144,3 +144,6 @@
 ## 7. 来源与限制
 
 GitHub REST 元数据和固定源码链接见上述表/章节；公开发现索引：[Awesome Voice Typing](https://github.com/primaprashant/awesome-voice-typing)、[Android Voice Keyboard Roundup](https://github.com/danielrosehill/Android-Voice-Keyboard-Roundup)。索引用于发现，不是竞品，也不作为实际运行证据。未做完整源码审计、依赖合规审计、下载/构建/真机实测；不得把本文当作已验收复用授权。本文保存链接、决策和测试入口，不 vendoring、不导入第三方源码、不创建每个候选的独立重复报告。
+
+## 8. R3.1 扩展研究（2026-12-02）
+[全球目录](research/voice-input/PRODUCT-CATALOG.md) 含78条发现记录、39正式比较，开源按类刷新真实Stars/Forks及部分release，保留既有固定源码。新增专项候选 TypeWhisper（1953 GPL-3.0，工作流设计参考）、Transcribro（771 ISC，Android接口候选，release较早）、OpenTypeless（715 MIT，文本增强）、Whisper IME（664 MIT）、Dictate Keyboard（343 Apache-2.0）。均未通过逐文件许可/实际运行，不引入代码。既有BiBi/CapsWriter/Voltip/VibeCast定位仍有效；现有手机/ASR工作版本无缺口则不集成。[竞品](research/voice-input/COMPETITIVE-ANALYSIS.md)、[战略](research/voice-input/PRODUCT-STRATEGY.md)、[状态](research/voice-input/RESEARCH-STATE.md)。R3.1 95门禁未达，替代验证非默认主线。
