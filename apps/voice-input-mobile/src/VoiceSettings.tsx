@@ -233,7 +233,7 @@ export function VoiceSettings({ locale, settings, store, canSave, storageError, 
         {toggle('haptic', '震动反馈')}
         {toggle('voiceSound', '识别提示音')}
         <Text style={styles.heading}>{t('反馈试听')}</Text>
-        <View style={styles.options}>{([['start','开始录音'],['stop','结束录音'],['local','本地完成'],['computer','电脑完成'],['failed','失败'],['pending','待确认'],['cancelled','取消']] as const).map(([kind,label])=><Pressable key={kind} accessibilityRole="button" onPress={()=>previewFeedback(kind)}><Text style={{padding:8}}>{t(label)}</Text></Pressable>)}</View>
+        <View style={styles.options}>{([['start','试听开始'],['stop','结束录音'],['local','本地完成'],['computer','电脑完成'],['failed','试听失败'],['pending','待确认'],['cancelled','取消']] as const).map(([kind,label])=><Pressable key={kind} accessibilityRole="button" onPress={()=>previewFeedback(kind)}><Text style={{padding:8}}>{t(label)}</Text></Pressable>)}</View>
         {toggle('farDouble', '远档双短震')}
         {NATIVE_REFINEMENT_GATE && toggle('localRefinement', '正式语音使用本地词库')}
       </View>}

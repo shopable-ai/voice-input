@@ -6,6 +6,8 @@ on:
       - 'apps/prototype-preview/voice-input.html'
       - 'apps/prototype-preview/tests/test_r23.py'
       - 'apps/prototype-preview/tests/test_device_overlay.py'
+      - 'apps/prototype-preview/tests/test_blind_feedback.py'
+      - 'apps/prototype-preview/tests/interaction-lab/**'
       - 'apps/prototype-preview/research/multi-segment-refinement/r24/build_r24.py'
       - '.github/workflows/voice-input-preview-r23.yml'
   workflow_dispatch:
@@ -29,8 +31,16 @@ jobs:
         run: |
           mkdir -p "$VOICE_EVIDENCE"
           python -u apps/prototype-preview/tests/test_device_overlay.py | tee "$VOICE_EVIDENCE/test-log.txt"
-      - name: Rebuild staged R2.4 candidate (not promotion)
-        run: python apps/prototype-preview/research/multi-segment-refinement/r24/build_r24.py apps/prototype-preview/voice-input.html "${{ runner.temp }}/voice-input-r24.html"
+      # R2.4 builder deliberately accepts only its historical exact blob.
+      # Do not reapply it to the advancing official preview. Test main directly.
+      - name: Run R2.5 blind feedback browser acceptance
+        shell: bash
+        env:
+          BF_EVIDENCE: ${{ runner.temp }}/voice-input-bf
+        run: |
+          set -o pipefail
+          mkdir -p "$BF_EVIDENCE"
+          python -u apps/prototype-preview/tests/test_blind_feedback.py | tee "$BF_EVIDENCE/test-log.txt"
       - name: Run browser acceptance
         shell: bash
         env:
@@ -47,4 +57,5 @@ jobs:
             apps/prototype-preview/voice-input.html
             ${{ runner.temp }}/voice-input-r23/
             ${{ runner.temp }}/voice-input-device-overlay/
+            ${{ runner.temp }}/voice-input-bf/
           if-no-files-found: warn

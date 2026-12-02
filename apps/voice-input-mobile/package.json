@@ -13,7 +13,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "typecheck": "tsc --noEmit",
-    "test": "node tests/gesture.test.cjs && node tests/segment.test.cjs && node tests/structured-sqlite.test.cjs && node tests/i18n.test.cjs && node tests/refinement.test.cjs && node tests/segment-refinement.test.cjs && node tests/text-model.test.cjs && node tests/native-text-adapter.test.cjs && node tests/pcm-worklet.test.cjs && node --experimental-strip-types tests/streaming-asr.test.cjs && node tests/direct-voice.test.cjs",
+    "test": "node tests/gesture.test.cjs && node tests/segment.test.cjs && node tests/structured-sqlite.test.cjs && node tests/i18n.test.cjs && node tests/refinement.test.cjs && node tests/segment-refinement.test.cjs && node tests/text-model.test.cjs && node tests/native-text-adapter.test.cjs && node tests/pcm-worklet.test.cjs && node --experimental-strip-types tests/streaming-asr.test.cjs && node tests/direct-voice.test.cjs && node tests/blind-feedback.test.cjs",
     "test:ui:i18n": "node --test tests/web-i18n.acceptance.cjs",
     "verify:legacy": "node ../mobile/tests/asr-r1.24/resource-regression.cjs && node ../mobile/tests/asr-r1.24/local-journal.cjs && node ../mobile/tests/asr-r1.24/segment-local.cjs && node ../mobile/tests/receiver-r2.1/outbox.cjs",
     "android:debug-key": "node scripts/ensure-debug-keystore.cjs",

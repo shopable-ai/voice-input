@@ -29,7 +29,7 @@ export function useVoiceFeedback(prefs:{current:Prefs}) {
   s.current=e;const generation=s.generation;
   const valid=()=>generation===s.generation&&!s.held&&prefs.current.voiceSound&&AppState.currentState==='active';
   // Serialize session mutations and seeking with subsequent microphone acquisition.
-  s.task=(async()=>{
+  s.task=s.task.then(async()=>{
    try{
     if(!valid())return;
     if(Platform.OS!=='web')await setAudioModeAsync({allowsRecording:false,playsInSilentMode:false,interruptionMode:'mixWithOthers'});
@@ -41,7 +41,7 @@ export function useVoiceFeedback(prefs:{current:Prefs}) {
     s.audioTimer=setTimeout(()=>{s.audioTimer=null;if(s.current===e)s.current=null;try{player.pause()}catch{}drainAudio()},duration);
    }catch{if(__DEV__)console.warn('[voice-feedback] playback unavailable',e.stage);}
    finally{if(generation===s.generation&&s.audioTimer===null){s.current=null;drainAudio()}}
-  })();
+  });
  },[prefs]);
  const drainHaptic:()=>void=useCallback(()=>{
   const s=state.current;if(s.hapticTimer!==null||AppState.currentState!=='active')return;
@@ -72,14 +72,18 @@ export function useVoiceFeedback(prefs:{current:Prefs}) {
   await s.task;pause();
  },[pause]);
  const releaseCapture=useCallback(()=>{state.current.held=false;drainAudio()},[drainAudio]);
- const clear=useCallback(()=>{
-  const s=state.current;s.generation++;s.audio=[];s.haptics=[];s.current=null;
-  if(s.audioTimer!==null)clearTimeout(s.audioTimer);s.audioTimer=null;
-  if(s.hapticTimer!==null)clearTimeout(s.hapticTimer);s.hapticTimer=null;
-  pause();try{Vibration.cancel()}catch{}
+ const clearSound=useCallback(()=>{
+  const s=state.current;s.generation++;s.audio=[];s.current=null;
+  if(s.audioTimer!==null)clearTimeout(s.audioTimer);s.audioTimer=null;pause();
  },[pause]);
+ const clearHaptic=useCallback(()=>{
+  const s=state.current;s.haptics=[];
+  if(s.hapticTimer!==null)clearTimeout(s.hapticTimer);s.hapticTimer=null;
+  try{Vibration.cancel()}catch{}
+ },[]);
+ const clear=useCallback(()=>{clearSound();clearHaptic()},[clearSound,clearHaptic]);
  useEffect(()=>clear,[clear]);
  const gesture=useCallback((kind:FeedbackKind)=>emit(feedbackEvent(kind,null,'gesture')),[emit]);
  const preview=useCallback((kind:FeedbackKind)=>emit(feedbackEvent(kind,null,'preview','PREVIEW')),[emit]);
- return {emit,holdCapture,releaseCapture,clear,gesture,preview};
+ return {emit,holdCapture,releaseCapture,clear,clearSound,clearHaptic,gesture,preview};
 }

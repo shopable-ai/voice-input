@@ -122,7 +122,7 @@ function fakeWavDriver(samples) {
   };
 }
 
-function harness(t, route, { samples = 962 } = {}) {
+function harness(t, route, { samples = 962, feedback = false } = {}) {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
   t.mock.method(performance, 'now', () => Date.now());
   const sockets = [];
@@ -156,8 +156,8 @@ function harness(t, route, { samples = 962 } = {}) {
 
   const driver = fakeWavDriver(samples);
   const store = fakeStore();
-  const views = [];
-  const controller = new LocalVoiceController(store, driver, view => views.push(view), () => {});
+  const views = [], cues = [], barriers = [];
+  const controller = new LocalVoiceController(store, driver, view => views.push(view), () => {},undefined,feedback?{emit:e=>cues.push(e),holdCapture:async()=>{barriers.push('held')},releaseCapture:()=>barriers.push('released')}:undefined);
   t.after(async () => {
     try {
       await controller.dispose();
@@ -208,7 +208,7 @@ function harness(t, route, { samples = 962 } = {}) {
     assert.deepEqual(store.pending(), []);
   }
 
-  return { controller, driver, store, views, record, waiting, untouched, ended, view };
+  return { controller, driver, store, views, record, waiting, untouched, ended, view, cues, barriers };
 }
 
 for (const route of Object.keys(ENDPOINTS)) {
@@ -347,3 +347,31 @@ for (const route of Object.keys(ENDPOINTS)) {
     h.untouched();
   });
 }
+
+test('R2.5 start/stop/local commit are separate proved events, duplicate final has no cue', async t=>{
+  const h=harness(t,'wav',{feedback:true});
+  const socket=await h.record();
+  assert.deepEqual(h.cues.map(e=>e.kind),['start']);
+  assert.equal(h.cues[0].evidenceLevel,'CAPTURE_CONFIRMED');
+  const finished=h.controller.finish('plain');await settle();
+  assert.deepEqual(h.cues.map(e=>e.kind),['start','stop']);
+  assert.equal(h.store.commits.length,0);
+  const result=h.waiting(socket);result.answer('test');result.answer('duplicate');await finished;
+  assert.deepEqual(h.cues.map(e=>e.kind),['start','stop','local']);
+  assert.equal(h.cues[2].evidenceLevel,'LOCAL_COMMITTED');
+  assert.equal(new Set(h.cues.map(e=>e.segmentId)).size,1);
+  assert.equal(new Set(h.cues.map(e=>e.eventId)).size,3);
+});
+test('R2.5 late failed ASR cannot claim local completion; a new segment owns its own events', async t=>{
+  const h=harness(t,'wav',{feedback:true});
+  let socket=await h.record();let finished=h.controller.finish('plain');await settle();
+  h.waiting(socket).fail(Error('fixture failure'));await finished;
+  assert.deepEqual(h.cues.map(e=>e.kind),['start','stop','failed']);
+  assert.equal(h.store.commits.length,0);
+  const first=h.cues[0].segmentId;
+  socket=await h.record();assert.notEqual(h.cues.at(-1).segmentId,first);
+  await h.controller.cancel();
+  assert.equal(h.cues.at(-1).kind,'failed');
+  assert.equal(h.cues.at(-1).stage,'captureInterrupted');
+  assert.ok(!h.cues.some(e=>e.kind==='local'));
+});

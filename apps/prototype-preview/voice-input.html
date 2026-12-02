@@ -552,31 +552,31 @@ function drainFeedback(channel){
  if(channel==='sound'?soundTimer!==null:vibrationTimer!==null)return;
  if(document.hidden){q.length=0;return;}
  // No result sound during a newer gesture, including queued old results.
- if(channel==='sound'&&active&&q[0]?.result)return;
- const e=q.shift();if(!e)return;
+ let next=0;if(channel==='sound'&&active){next=q.findIndex(e=>!e.result&&e.segmentId===active.plan.captureId);if(next<0)return;}
+ const e=q.splice(next,1)[0];if(!e)return;
  let duration=0;
  try{
   if(channel==='sound'){
-   if(sound){const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('unsupported');
+   if(e.preview?$('soundToggle').checked:sound){const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('unsupported');
     if(!audioCtx)audioCtx=new C();if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{e.soundStatus='unavailable'});
     const start=audioCtx.currentTime, notes=tones[e.kind]||[520];
     notes.forEach((hz,i)=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain(),t=start+i*.085;o.type='sine';o.frequency.value=hz;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.065,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+.055);o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+.06)});
     duration=notes.length*85+35;e.soundStatus='requested';
    }else e.soundStatus='disabled';
-  }else if(haptic&&navigator.vibrate){const pattern=e.kind==='far'&&e.style==='double'?[35,45,35]:patterns[e.kind]||[15];duration=pattern.reduce((a,b)=>a+b,0)+35;e.hapticStatus=navigator.vibrate(pattern)?'requested':'unavailable';}
-  else e.hapticStatus=haptic?'unsupported':'disabled';
+  }else if((e.preview?$('hapticToggle').checked:haptic)&&navigator.vibrate){const pattern=e.kind==='far'&&e.style==='double'?[35,45,35]:patterns[e.kind]||[15];duration=pattern.reduce((a,b)=>a+b,0)+35;e.hapticStatus=navigator.vibrate(pattern)?'requested':'unavailable';}
+  else e.hapticStatus=(e.preview?$('hapticToggle').checked:haptic)?'unsupported':'disabled';
  }catch{e[channel==='sound'?'soundStatus':'hapticStatus']='unavailable';}
  const done=()=>{if(channel==='sound')soundTimer=null;else vibrationTimer=null;drainFeedback(channel)};
  if(channel==='sound')soundTimer=setTimeout(done,duration);else vibrationTimer=setTimeout(done,duration);
 }
 function feedback(kind,detail='',style=hapticStyle,meta={}){
  const eventId=meta.eventId||uid();if(feedbackSeen.has(eventId))return;
- feedbackSeen.add(eventId);
- const result=resultKinds.has(kind), e={kind,detail,style,result,eventId,segmentId:meta.segmentId??active?.plan.captureId??null,targetId:meta.targetId??active?.dest.id??null,stage:meta.stage??'interaction',outcome:kind,revision:meta.revision??0,attempt:meta.attempt??0,timestamp:performance.now(),reasonCode:meta.reasonCode??kind,evidenceLevel:'SIMULATED',preview:detail==='试听',soundStatus:sound?'queued':'disabled',hapticStatus:haptic?'queued':'disabled'};
+ feedbackSeen.add(eventId);if(feedbackSeen.size>2048)feedbackSeen.delete(feedbackSeen.values().next().value);
+ const result=resultKinds.has(kind),soundEnabled=meta.preview?$('soundToggle').checked:sound,hapticEnabled=meta.preview?$('hapticToggle').checked:haptic,e={kind,detail,style,result,eventId,segmentId:meta.segmentId??active?.plan.captureId??null,targetId:meta.targetId??active?.dest.id??null,stage:meta.stage??'interaction',outcome:kind,revision:meta.revision??0,attempt:meta.attempt??0,timestamp:performance.now(),reasonCode:meta.reasonCode??kind,evidenceLevel:'SIMULATED',preview:!!meta.preview,soundStatus:soundEnabled?'queued':'disabled',hapticStatus:hapticEnabled?'queued':'disabled'};
  feedbackEvents.push(e);if(feedbackEvents.length>100)feedbackEvents.shift();
  $('debugLog').textContent=feedbackEvents.slice(-6).map(e=>e.kind+(e.detail?' · '+e.detail:'')).join('\n');
  if(document.hidden){e.soundStatus=e.hapticStatus='background-not-played';return;}
- for(const [channel,q,enabled] of [['sound',soundQueue,sound],['haptic',vibrationQueue,haptic]]){
+ for(const [channel,q,enabled] of [['sound',soundQueue,soundEnabled],['haptic',vibrationQueue,hapticEnabled]]){
   if(!enabled)continue;
   if(result){for(let i=q.length-1;i>=0;i--)if(!q[i].result&&!['start','stop'].includes(q[i].kind)){q[i][channel==='sound'?'soundStatus':'hapticStatus']='coalesced';q.splice(i,1)}}
   else if(!['start','stop'].includes(kind)){if(q.some(x=>x.result)){e[channel==='sound'?'soundStatus':'hapticStatus']='coalesced';continue;}for(let i=q.length-1;i>=0;i--)if(!q[i].result&&!['start','stop'].includes(q[i].kind)){q[i][channel==='sound'?'soundStatus':'hapticStatus']='coalesced';q.splice(i,1)}}
@@ -586,7 +586,7 @@ function feedback(kind,detail='',style=hapticStyle,meta={}){
 function segmentFeedback(s,state){
  const kind={asrFailed:'error',asrConfirm:'pending',review:s.result?.status==='fallback'?'error':'pending',local:'commit',localFailed:'error',deliveryFailed:'error',deliveryUnknown:'pending',sent:'send',cancelled:'cancelled'}[state];
  if(!kind)return;
- feedback(kind,s.dest.name,hapticStyle,{eventId:[s.id,state,s.revision,s.deliveryAttempt??0].join(':'),segmentId:s.id,targetId:s.dest.id,stage:state,revision:s.revision,attempt:s.deliveryAttempt??0,reasonCode:s.error||state});
+ feedback(kind,s.dest.name,hapticStyle,{eventId:[s.id,state,s.revision,s.deliveryAttempt??s.localAttempt??0].join(':'),segmentId:s.id,targetId:s.dest.id,stage:state,revision:s.revision,attempt:s.deliveryAttempt??s.localAttempt??0,reasonCode:s.error||state});
 }
 function lastUndoableLocal(){const h=history.at(-1);return h&&md.length===h.start+h.suffix.length&&md.slice(h.start)===h.suffix?h:null;}
 function lastRemoteRecord(destination){const d=devices[destination];return d?[...deliveries].reverse().find(r=>r.deviceId===d.id&&r.status!=='retracted'):null;}
@@ -670,6 +670,7 @@ function finishGesture(cancelled){
   const confirmedSilence=active.speech==='no-speech';
   // Clear ownership before releasing capture, which can itself report a lost capture.
   active=null;
+  for(let i=soundQueue.length-1;i>=0;i--)if(!soundQueue[i].result&&soundQueue[i].segmentId===plan.captureId){soundQueue[i].soundStatus='expired';soundQueue.splice(i,1);}
   format='plain';
   toucharea.classList.remove('active','moving','cancel');
   delete toucharea.dataset.tier;
@@ -787,7 +788,7 @@ $('apply').onclick=()=>{
   commit(selected.value,sample);
   updateSend();
 };
-$('full').onclick=()=>{if(active)return;saveEditor();full=!full;updateLayout();renderTabs();renderDoc();updateSend()};$('edit').onclick=()=>{editing=!editing;$('editor').hidden=!editing;$('textView').hidden=editing;$('edit').setAttribute('aria-pressed',String(editing));setEditIcon(editing);if(editing){$('editor').value=md;$('editor').focus()}else{if(md!==$('editor').value){md=$('editor').value;history=[];}save()}renderDoc()};$('copy').onclick=async()=>{try{const ed=$('editor');const text=editing?ed.value:md;await navigator.clipboard.writeText(text);toast('已复制 Markdown')}catch(e){toast('复制权限受限，请用编辑视图复制')}};$('send').onclick=()=>{openDelivery(false);closeMenu()};$('openDocMenu').onclick=()=>{closeMenu();saveEditor();renderDoc();$('docMenu').hidden=false};$('closeDocMenu').onclick=()=>{$('docMenu').hidden=true};$('openDraftSend').onclick=()=>{$('docMenu').hidden=true;saveEditor();renderDoc();openDelivery(true)};$('closeDelivery').onclick=()=>{$('deliverySheet').hidden=true};$('confirmDraftSend').onclick=()=>{const d=devices.find(d=>d.id===$('draftTarget').value);if(deliver(d,md,'plain','draft')){$('sendDraft').hidden=true;renderDeliveries()}};function closeMenu(){$('menu').hidden=true;$('more').setAttribute('aria-expanded','false')} $('more').onclick=()=>{const open=$('menu').hidden;$('menu').hidden=!open;$('more').setAttribute('aria-expanded',String(open))};document.addEventListener('pointerdown',e=>{if(!$('menu').hidden&&!e.target.closest('#menu,#more'))closeMenu()});$('openSettings').onclick=()=>{closeMenu();saveEditor();renderDoc();$('sample').value=sample;$('debugToggle').checked=debug;$('guideToggle').checked=showGuide;$('soundToggle').checked=sound;$('hapticToggle').checked=haptic;$('hapticStyle').value=hapticStyle;$('pipelineSummary').textContent=profileNames[processing.profile]||'原样输入';updateServiceSummary();$('settings').hidden=false};$('done').onclick=()=>{if(devMode&&$('sample').value.trim()===''){nextSilent=true;sample=samples[idx];}else{sample=$('sample').value.trim()||samples[idx];}debug=$('debugToggle').checked;showGuide=$('guideToggle').checked;sound=$('soundToggle').checked;haptic=$('hapticToggle').checked;hapticStyle=$('hapticStyle').value;$('shell').classList.toggle('debug',debug);$('shell').classList.toggle('quiet-guide',!showGuide);setFormat(format);save();$('settings').hidden=true};$('closeSettings').onclick=()=>$('done').click();function previewFeedback(kind){const oldSound=sound,oldHaptic=haptic;sound=$('soundToggle').checked;haptic=$('hapticToggle').checked;feedback(kind,'试听',$('hapticStyle').value);sound=oldSound;haptic=oldHaptic;}
+$('full').onclick=()=>{if(active)return;saveEditor();full=!full;updateLayout();renderTabs();renderDoc();updateSend()};$('edit').onclick=()=>{editing=!editing;$('editor').hidden=!editing;$('textView').hidden=editing;$('edit').setAttribute('aria-pressed',String(editing));setEditIcon(editing);if(editing){$('editor').value=md;$('editor').focus()}else{if(md!==$('editor').value){md=$('editor').value;history=[];}save()}renderDoc()};$('copy').onclick=async()=>{try{const ed=$('editor');const text=editing?ed.value:md;await navigator.clipboard.writeText(text);toast('已复制 Markdown')}catch(e){toast('复制权限受限，请用编辑视图复制')}};$('send').onclick=()=>{openDelivery(false);closeMenu()};$('openDocMenu').onclick=()=>{closeMenu();saveEditor();renderDoc();$('docMenu').hidden=false};$('closeDocMenu').onclick=()=>{$('docMenu').hidden=true};$('openDraftSend').onclick=()=>{$('docMenu').hidden=true;saveEditor();renderDoc();openDelivery(true)};$('closeDelivery').onclick=()=>{$('deliverySheet').hidden=true};$('confirmDraftSend').onclick=()=>{const d=devices.find(d=>d.id===$('draftTarget').value);if(deliver(d,md,'plain','draft')){$('sendDraft').hidden=true;renderDeliveries()}};function closeMenu(){$('menu').hidden=true;$('more').setAttribute('aria-expanded','false')} $('more').onclick=()=>{const open=$('menu').hidden;$('menu').hidden=!open;$('more').setAttribute('aria-expanded',String(open))};document.addEventListener('pointerdown',e=>{if(!$('menu').hidden&&!e.target.closest('#menu,#more'))closeMenu()});$('openSettings').onclick=()=>{closeMenu();saveEditor();renderDoc();$('sample').value=sample;$('debugToggle').checked=debug;$('guideToggle').checked=showGuide;$('soundToggle').checked=sound;$('hapticToggle').checked=haptic;$('hapticStyle').value=hapticStyle;$('pipelineSummary').textContent=profileNames[processing.profile]||'原样输入';updateServiceSummary();$('settings').hidden=false};$('done').onclick=()=>{if(devMode&&$('sample').value.trim()===''){nextSilent=true;sample=samples[idx];}else{sample=$('sample').value.trim()||samples[idx];}debug=$('debugToggle').checked;showGuide=$('guideToggle').checked;sound=$('soundToggle').checked;haptic=$('hapticToggle').checked;if(!sound){for(const e of soundQueue)e.soundStatus='disabled';soundQueue.length=0;}if(!haptic){for(const e of vibrationQueue)e.hapticStatus='disabled';vibrationQueue.length=0;try{navigator.vibrate?.(0)}catch{}}hapticStyle=$('hapticStyle').value;$('shell').classList.toggle('debug',debug);$('shell').classList.toggle('quiet-guide',!showGuide);setFormat(format);save();$('settings').hidden=true};$('closeSettings').onclick=()=>$('done').click();function previewFeedback(kind){feedback(kind,'试听',$('hapticStyle').value,{preview:true,stage:'preview'});}
 for(const [id,kind] of Object.entries({testNear:'near',testFar:'far',testCancel:'cancelled',testStart:'start',testStop:'stop',testLocal:'commit',testComputer:'send',testFailure:'error',testPending:'pending'}))$(id).onclick=()=>previewFeedback(kind);$('openManual').onclick=()=>{$('done').click();openManual()};$('simulateSilence').onclick=()=>{nextSilent=true;$('done').click();toast('下一段模拟无语音 · 上滑撤销');};$('newDoc').onclick=()=>{$('docMenu').hidden=true;closeMenu();if(!confirm('新建文稿？当前内容将暂存为上一稿。'))return;prior=md;md='';history=[];save();renderDoc();toast('已新建，旧稿已暂存')};$('restore').onclick=()=>{$('docMenu').hidden=true;closeMenu();if(!prior){toast('没有上一稿');return}if(!confirm('将当前稿与上一稿交换？'))return;[md,prior]=[prior,md];history=[];save();renderDoc();toast('已恢复上一稿')};$('reset').onclick=()=>{if(!confirm('恢复示例？当前文稿将保留为上一稿。'))return;$('done').click();closeMenu();prior=md;md=defaults;history=[];save();renderDoc();toast('已恢复示例')};function renderDeviceList(){
  const box=$('deviceList');box.replaceChildren();$('deviceCount').textContent=devices.length+' 台';
  if(!devices.length)box.append(el('div','暂无电脑，可查找电脑或手动添加，也可继续使用本地文稿。','empty-devices'));
@@ -1019,7 +1020,7 @@ function makeSegmentQueue(host, initial=[]){
    if(s.state!=="ready"){blocked.add(k);continue}
    if(k==="local"){
     if(!host.canWrite()){blocked.add(k);continue}
-    const anchor=host.write(s);if(anchor===false){s.state="localFailed";s.error="模拟本地保存失败，保留原文";notify();blocked.add(k);continue;}s.anchor=anchor;s.state="local";notify();
+    s.localAttempt=(s.localAttempt??0)+1;const anchor=host.write(s);if(anchor===false){s.state="localFailed";s.error="模拟本地保存失败，保留原文";notify();blocked.add(k);continue;}s.anchor=anchor;s.state="local";notify();
    }else{
     if(host.hasOlderPending(k)){blocked.add(k);continue}
     s.deliveryAttempt=(s.deliveryAttempt??0)+1;const d=host.device(k);if(!d?.online){s.state="deliveryFailed";s.error=d?"原目标离线":"原目标已解除配对";notify();blocked.add(k);continue}
@@ -1107,9 +1108,9 @@ function installR23(){
   }
   body.scrollTop=scroll;if(range){const ed=$("r23Edit");if(ed){ed.focus({preventScroll:true});ed.setSelectionRange(...range)}}else if(focusSegment&&!selected){[...body.querySelectorAll("[data-segment]")].find(b=>b.dataset.segment===focusSegment)?.focus({preventScroll:true});}
  }
- const lastFeedbackState=new Map((saved.r23Segments??[]).map(s=>[s.id,s.state]));
+ const lastFeedbackState=new Map((Array.isArray(saved.r23Segments)?saved.r23Segments:[]).map(s=>[s.id,s.state]));
  const host={
-  id:uid,changed:rows=>{const persisted=save();for(const s of rows){const previous=lastFeedbackState.get(s.id);lastFeedbackState.set(s.id,s.state);if(previous===s.state)continue;if(!persisted&&["local","sent"].includes(s.state)){segmentFeedback({...s,error:"storage-unconfirmed"},"deliveryUnknown");}else segmentFeedback(s,s.state);}if(queueReady)update();},process:processText,format:formatText,protectedEqual,
+  id:uid,changed:rows=>{save();for(const s of rows){const previous=lastFeedbackState.get(s.id);lastFeedbackState.set(s.id,s.state);if(previous!==s.state)segmentFeedback(s,s.state);}if(queueReady)update();},process:processText,format:formatText,protectedEqual,
   onChoice:s=>{lastProcess={...s.result,raw:s.rawText,applied:s.finalText,format:s.format,target:s.dest.id,choice:s.choice};},
   hasOlderPending:id=>deliveries.some(r=>r.deviceId===id&&r.status==="pending"),
   autoAllowed:s=>!!s.plan.autoApply&&!!s.plan.cloudConsent&&!!processing.autoApply&&!!processing.cloudConsent&&!validateAiService(processing.aiService)&&JSON.stringify(s.plan.aiService)===JSON.stringify(processing.aiService),

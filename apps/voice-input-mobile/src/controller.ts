@@ -37,7 +37,7 @@ export class LocalVoiceController {
  private emit(phase:VoicePhase,message:string,text=''){
   if(this.disposed)return;
   const id=this.active?.row.id??null;
-  if(phase==='failed')this.signal('failed',id,'failed');
+  if(phase==='failed')this.signal('failed',id,message.includes('权限')||message.includes('麦克风')?'captureFailed':message.includes('超时')?'timeout':message.includes('有效文字')?'asrEmpty':message.includes('存储')||message.includes('写入')?'localSaveFailed':'failed');
   else if(phase==='committed')this.signal('local',id,'localCommitted','LOCAL_COMMITTED');
   else if(phase==='saved')this.signal('pending',id,'rawSaved');
   else if(phase==='cancelled')this.signal('cancelled',id,'cancelled');
@@ -212,7 +212,7 @@ export class LocalVoiceController {
 
  private reportCancellation(c:Context){
   if(c.failure)this.emit('failed',c.failure);
-  else if(c.interrupted)this.emit('failed','录音已中断');
+  else if(c.interrupted){this.signal('failed',c.row.id,'captureInterrupted');if(!this.disposed)this.update({phase:'cancelled',message:'录音已中断',text:''})}
   else this.emit('cancelled','已取消本段');
  }
 

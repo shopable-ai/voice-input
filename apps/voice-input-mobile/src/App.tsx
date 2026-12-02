@@ -149,7 +149,7 @@ function Main(){
  const [voiceActionSize,setVoiceActionSize]=useState({width:0,height:0});
  const [ratio,setRatio]=useState(.4);
  const settingsRef=useRef(settings);
- const {emit:emitVoiceFeedback,clear:stopVoiceFeedback,holdCapture,releaseCapture,gesture:gestureFeedback,preview:previewVoiceFeedback}=useVoiceFeedback(settingsRef);
+ const {emit:emitVoiceFeedback,clear:stopVoiceFeedback,clearSound,clearHaptic,holdCapture,releaseCapture,gesture:gestureFeedback,preview:previewVoiceFeedback}=useVoiceFeedback(settingsRef);
  const trialStatusSeen=useRef(new Map<string,string>());
  const busy=voiceHold==='record'||['starting','recording','finalizing'].includes(view.phase);
  const controlled=isControlledVoice();
@@ -268,7 +268,7 @@ function Main(){
    return false;
   }
   settingsRef.current=next;setSettings(next);
-  if(patch.voiceSound===false||patch.haptic===false)stopVoiceFeedback();
+  if(patch.voiceSound===false)clearSound();if(patch.haptic===false)clearHaptic();
   if(patch.endpoint!==undefined||patch.authorized!==undefined||patch.lang!==undefined){
    setView(v=>v.phase==='failed'&&(SERVICE_FAILURES.includes(v.message)||v.message===STREAM_LANGUAGE||
     v.message==='需要已授权的 WSS 或 HTTPS /recognize 服务')?EMPTY:v);
@@ -316,7 +316,7 @@ function Main(){
   if(!pendingFinal?.refinement||!store.current||controller.current?.busy)return;
   const r=pendingFinal.refinement;
   try{store.current.acknowledgeHead(pendingFinal.operation_id,r.rawHash,r.reviewHash);refresh()}
-  catch{notify('确认失败，文稿状态待核验');refresh()}
+  catch{emitVoiceFeedback(feedbackEvent('failed',null,'asrConfirmationFailed'));notify('确认失败，文稿状态待核验');refresh()}
  }
  function confirm(choice:Choice='raw'){
   if(!pendingFinal||!store.current||controller.current?.busy||editing)return;
@@ -330,9 +330,9 @@ function Main(){
    // ASR confirmation and choice are separate actions and separately persisted.
    if(r&&!r.review&&r.state==='RAW_SAVED'&&choice==='raw')store.current.acknowledgeHead(operationId,r.rawHash,r.reviewHash);
    const saved=store.current.confirmHead(operationId,choice,r?.rawHash,r?.reviewHash??null);
+   if(store.current.journal.operation(operationId)?.status!=='COMMITTED')throw Error('confirmation-unproven');
    lastConfirmed.current=operationId;
    setDoc(saved);refresh();setSheet(null);
-   if(store.current.journal.operation(operationId)?.status!=='COMMITTED')throw Error('confirmation-unproven');
    setView({phase:'committed',message:'已保存到本地文稿',text});
    emitVoiceFeedback(feedbackEvent('local',operationId,'localCommitted','LOCAL_COMMITTED'));
   }catch{emitVoiceFeedback(feedbackEvent('failed',null,'confirmFailed'));notify('确认失败，文稿状态待核验');refresh()}

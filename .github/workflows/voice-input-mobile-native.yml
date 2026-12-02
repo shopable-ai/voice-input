@@ -28,7 +28,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
-      - name: Real Node and SQLite regressions without npm registry dependencies
+      - name: Resolve dependencies for TypeScript controller and feedback tests
+        run: npm ci --no-audit --no-fund
+      - name: Real Node and SQLite regressions
         run: |
           node --version
           node -e "console.log(require('node:sqlite').DatabaseSync ? 'node:sqlite available' : 'missing')"
