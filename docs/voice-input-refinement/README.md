@@ -68,3 +68,7 @@ python3 concurrency_bench.py voice-input-eval-qwen35:4b-4k
 - [候选小模型的同题结果](SMALL-MODELS.zh-CN.md)收录 MiniCPM5-2B、Qwen3.5-2B 与 4B 参照，以及按需策略的收益和假阴性。
 - [技术决策与阻塞](DECISION.zh-CN.md)列出矩阵、真人音频、共存、保护与尚未达到的门槛。
 - [十维工程评分](REVIEW.zh-CN.md)区分设计、实现和真实验收。
+- [独立留出复验](holdout-results.zh-CN.md)保存冻结策略、四路对照、真实回包、失败项和复跑脚本。
+- [缩写冲突](acronym-decision.zh-CN.md)复现正式保护对 48 项精确编辑的拒绝，附人工预览授权待决定设计及回归。
+- [ASR 非录音窗口验证](idle-window.md)包含配对回放、时间戳及负载中止条件。
+- [许可自然中英技术口述](natural-speech.zh-CN.md)包含 ASCEND 小样本、实际 ASR、四路径结果和数据来源。

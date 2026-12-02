@@ -1,0 +1,108 @@
+{
+  "dataset": "CAiRE/ASCEND",
+  "revision": "737e9800ae31be9932ba8464c80366559bd28424",
+  "license": "CC-BY-SA-4.0",
+  "config": "main",
+  "split": "test",
+  "source_file": "main/test-00000-of-00001.parquet",
+  "source_sha256": "a4c81d2b5ed6124f052089a695972808c16e0ce0c365ec9773c5d1a8fcf043a7",
+  "language": "mixed",
+  "topic": "technology",
+  "session_id": 4,
+  "original_speaker_id": 17,
+  "sample_rate_hz": 16000,
+  "samples": [
+    {
+      "id": "01124",
+      "row_idx": 1124,
+      "source_basename": "ses4_spk17_L22605_177.1400_1.5600.wav",
+      "duration_s": 1.56,
+      "frames": 24960,
+      "bytes": 49964,
+      "sha256": "e070d668164cb25bf33ebe63637f186d5b0afb5bcc893fa80b1bcde4dde0bf54",
+      "reference": "都得学R语言",
+      "technical_terms": [
+        "R"
+      ]
+    },
+    {
+      "id": "01129",
+      "row_idx": 1129,
+      "source_basename": "ses4_spk17_L22618_198.5900_2.3300.wav",
+      "duration_s": 2.33,
+      "frames": 37280,
+      "bytes": 74604,
+      "sha256": "383c601e88871755c58b4d163fee918fcc4d7ba1557bdc61ea0814dec8ed1c9f",
+      "reference": "就是说给一些data set然后你",
+      "technical_terms": [
+        "data set"
+      ]
+    },
+    {
+      "id": "01130",
+      "row_idx": 1130,
+      "source_basename": "ses4_spk17_L22620_201.7700_2.2500.wav",
+      "duration_s": 2.25,
+      "frames": 36000,
+      "bytes": 72044,
+      "sha256": "da5f931383771bf20440ecb4fe0ee9f79e27d2d5c7168e39894bc41f44f72d72",
+      "reference": "做一些优化啊cleaning啊",
+      "technical_terms": [
+        "cleaning"
+      ]
+    },
+    {
+      "id": "01131",
+      "row_idx": 1131,
+      "source_basename": "ses4_spk17_L22622_205.1800_3.4900.wav",
+      "duration_s": 3.49,
+      "frames": 55840,
+      "bytes": 111724,
+      "sha256": "3f096bdfa733a9a71706c6bb9754aa8c1685d7bc695c87c108bc6cdc62f06633",
+      "reference": "然后再建一个model去optimization这样",
+      "technical_terms": [
+        "model",
+        "optimization"
+      ]
+    },
+    {
+      "id": "01132",
+      "row_idx": 1132,
+      "source_basename": "ses4_spk17_L22624_209.4200_4.8000.wav",
+      "duration_s": 4.8,
+      "frames": 76800,
+      "bytes": 153644,
+      "sha256": "72c04590f8c4876ffeb325412b25ae5ad9f69af6586ff187b325fe238edc2e57",
+      "reference": "做optimization然后再去做预测主要还是做预测",
+      "technical_terms": [
+        "optimization"
+      ]
+    },
+    {
+      "id": "01136",
+      "row_idx": 1136,
+      "source_basename": "ses4_spk17_L22634_229.5000_3.3800.wav",
+      "duration_s": 3.38,
+      "frames": 54080,
+      "bytes": 108204,
+      "sha256": "ff41e0d869531b7038093abb0ed42fbd90ce921803e911300998e44be612f23c",
+      "reference": "就之前运用到的一些都是一些现存的package",
+      "technical_terms": [
+        "package"
+      ]
+    },
+    {
+      "id": "01140",
+      "row_idx": 1140,
+      "source_basename": "ses4_spk17_L22642_240.4100_6.6500.wav",
+      "duration_s": 6.65,
+      "frames": 106400,
+      "bytes": 212844,
+      "sha256": "4afceee79fdb06acff94c3f7153a5f73040c6c1542e0143d6ba85c16d7745f83",
+      "reference": "整个过程是怎么去做怎么去洗数据怎么去最后去建模到做prediction但是",
+      "technical_terms": [
+        "prediction"
+      ]
+    }
+  ]
+}

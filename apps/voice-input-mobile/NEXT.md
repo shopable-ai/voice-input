@@ -18,10 +18,11 @@
 
 ## shopme 本地文本模型独立试验
 
-[shopme 小模型续测](../../docs/voice-input-refinement/DECISION.zh-CN.md)已完成 216 条开发矩阵、56 条真人英语数字和 50 条真人中文朗读。MiniCPM 限定候选命中 128/176，但同音反例 12/14 误改；自动修复仍未通过。
+[独立留出复验](../../docs/voice-input-refinement/holdout-results.zh-CN.md)在 shopme 对照了保留原文、现有词典、人工候选预览和按需 MiniCPM。49 条合成留出中，按需模型修对 13/19、误改 12/30，术语 11/17，严格 CER 从 10.01% 升至 10.69%。单段 P95 为 0.334 秒。相同当前段配不同历史的 10 条都没有跨段净收益，未启动 4B 升级。人工预览保持原文，33 个候选中有 13 个能修对，实际人工采纳待验。
 
+[缩写保护复现与待决定设计](../../docs/voice-input-refinement/acronym-decision.zh-CN.md)证实正式编辑校验拦下全部 48 次精确缩写引入。原开发集分母为 176，现行保护下上限 128/176。待用户决定是否试点项目内逐次确认的本地缩写预览。原验收门槛和旧证据见[专项技术决策](../../docs/voice-input-refinement/DECISION.zh-CN.md)。手机基础、安全、独立文本授权以及生产开关沿用上文。
 
-[本地复跑工具和证据](../../docs/voice-input-refinement/README.md)已使用正式 JS 授权、HTTPS transport、模型协议和编辑校验。已完成 216 条合成词典对照以及 56 条有许可的真人英语数字 ASR 转写。1.5B 的原始 JSON 输出在三条烟测中均未生成合法建议。4B 复用词典且约束标准写法时实测术语 117/176，较原始 CER 下降 64.95%，76 条正确句无误改；既有保护导致 48 条缩写参考无法按要求生成。5 条有时间重叠证据的配对 ASR 终稿 P95 增加 38.51%。见[专项技术决策](../../docs/voice-input-refinement/DECISION.zh-CN.md)。专项仍待验收；手机真实文本模型调用门禁、T1–T4 和生产开关沿用上文。
+[ASR 非录音窗口回放](../../docs/voice-input-refinement/idle-window.md)用同 6 条许可英语数字交替测基线和延后推理，ASR 与热态 MiniCPM 推理零重叠，终稿 P95 增加 3.05%，低于 10% 小样本门槛。[自然技术口述补充](../../docs/voice-input-refinement/natural-speech.zh-CN.md)为一位说话者的 7 条许可中英对话，未触发候选，术语仍为 3/8，CER 仍为 20.53%。更广的真实混语覆盖、多段端到端时延和手机验收待补。
 
 ## 语音托盘、设置与提示音验收（2026-12-02）
 
