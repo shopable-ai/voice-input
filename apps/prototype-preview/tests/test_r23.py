@@ -59,6 +59,7 @@ with sync_playwright() as p:
         ctx=b.new_context(viewport={'width':w,'height':h},has_touch=True,is_mobile=True)
         page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
         page.goto(URL);expect(page.locator('#r23Chip')).to_be_hidden()
+        original=page.locator('#toucharea').bounding_box()
         page.screenshot(path=EVIDENCE/f'home-{w}.png')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),w
         gesture(page)
@@ -68,8 +69,16 @@ with sync_playwright() as p:
         assert page.locator('#r23Dialog').evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
         page.screenshot(path=EVIDENCE/f'review-{w}.png')
         close(page)
+        # Show the header entry without consuming gesture area; use a delayed final.
+        start_fixture(page,{'asr':3500});gesture(page)
+        expect(page.locator('#r23Chip')).to_be_visible()
+        assert page.locator('#r23Chip').bounding_box()['height']>=44
+        assert page.locator('#toucharea').bounding_box()==original
+        page.locator('#r23Chip').click();expect(page.locator('#r23Dialog')).to_be_visible()
+        page.keyboard.press('Escape');expect(page.locator('#r23Dialog')).to_be_hidden()
+        page.screenshot(path=EVIDENCE/f'pending-{w}.png')
         assert not errors,(w,errors)
-        ctx.close();print('PASS responsive canonical HTML / raw gesture / review',w,h)
+        ctx.close();print('PASS responsive canonical HTML / raw gesture / review / 44px entry / unchanged gesture area',w,h)
     ctx=b.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
     page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.on('dialog',lambda d:d.accept())
