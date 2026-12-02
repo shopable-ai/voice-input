@@ -1,43 +1,107 @@
 import { getRecordingPermissionsAsync, useAudioStream } from 'expo-audio';
-import { File } from 'expo-file-system';
+import { File, FileMode, type FileHandle } from 'expo-file-system';
 import type { Driver } from './core';
+import { recognizeWav, validateWav, type AsrConfig } from './asr';
 export type NativeStream=ReturnType<typeof useAudioStream>['stream'];
+export interface VoiceCapture extends Driver {
+ prepare(signal:AbortSignal):Promise<boolean>;
+ configure(pcmAvailable:(()=>void)|null,interrupted:()=>void):void;
+ readPcmFrame(frameBytes:number,flush:boolean):Uint8Array<ArrayBuffer>|null;
+ readonly finalizedBytes:number;
+ batchFrames(uri:string):Promise<number>;
+ recognizeBatch(config:AsrConfig,uri:string,signal:AbortSignal):Promise<string>;
+ cleanup():void;
+}
 // Adapter owns the native stream for one capture lease. No meter-as-audio,
 // no fake final/stop proof. Native interruption and release must be device-tested.
-export class WavDriver implements Driver {
+export class WavDriver implements VoiceCapture {
  private uri:string|null=null;
+ private pcm:FileHandle|null=null;
+ private removeBufferListener:(()=>void)|null=null;
+ private removeStatusListener:(()=>void)|null=null;
+ private format:'pcm'|'wav'='wav';
+ private pcmAvailable:(()=>void)|null=null;
+ private interrupted:(()=>void)|null=null;
+ finalizedBytes=0;
+
  constructor(private stream:NativeStream){}
+
+ async prepare(){return (await getRecordingPermissionsAsync()).granted}
+
+ configure(pcmAvailable:(()=>void)|null,interrupted:()=>void){
+  this.pcmAvailable=pcmAvailable;
+  this.interrupted=interrupted;
+  this.format=pcmAvailable?'pcm':'wav';
+  this.finalizedBytes=0;
+ }
+
  async start(){
   if(this.uri||this.stream.isStreaming)throw Error('native-capture-busy');
-  const p=await getRecordingPermissionsAsync();
-  if(!p.granted)throw Error('microphone-permission-required');
   try{
    await this.stream.start();
    if(!this.stream.isStreaming||this.stream.sampleRate!==16000||this.stream.channels!==1)throw Error('unsupported-native-pcm');
-   const result=await this.stream.startFileRecordingAsync({format:'wav',directory:'cache'});
+   const result=await this.stream.startFileRecordingAsync({format:this.format,directory:'cache'});
    this.uri=result.uri;
    if(!this.uri||!this.stream.isStreaming)throw Error('native-recording-not-started');
+   if(this.pcmAvailable){
+    // The native recorder appends before publishing its buffer event. Reading
+    // from one file cursor keeps the live prefix and the finalized tail contiguous.
+    this.pcm=new File(this.uri).open(FileMode.ReadOnly);
+    const subscription=this.stream.addListener('audioStreamBuffer',this.pcmAvailable);
+    this.removeBufferListener=()=>subscription.remove();
+   }
+   const status=this.stream.addListener('audioStreamStatus',({isStreaming})=>{
+    if(!isStreaming)this.interrupted?.();
+   });
+   this.removeStatusListener=()=>status.remove();
    return this.uri;
   }catch(error){
    try{this.stream.stop()}catch{}
    throw error;
   }
  }
+
+ readPcmFrame(frameBytes:number,flush:boolean){
+  if(!this.pcm)throw Error('pcm-capture-not-open');
+  const position=this.pcm.offset;
+  const size=flush?this.finalizedBytes:this.pcm.size;
+  if(position===null||size===null||position>size)throw Error('invalid-pcm-offset');
+  const available=size-position;
+  const count=flush?Math.min(frameBytes,available):available>=frameBytes?frameBytes:0;
+  if(!count)return null;
+  const bytes=this.pcm.readBytesSync(count);
+  if(bytes.byteLength!==count)throw Error('pcm-read-incomplete');
+  return bytes;
+ }
+
  async stop(){
+  this.removeStatusListener?.();
+  this.removeStatusListener=null;
   if(!this.uri||!this.stream.isStreaming)throw Error('native-stop-unconfirmed');
+  this.removeBufferListener?.();
+  this.removeBufferListener=null;
   const uri=this.uri;
   let result:Awaited<ReturnType<NativeStream['stopFileRecordingAsync']>>;
   try{result=await this.stream.stopFileRecordingAsync()}
   finally{this.stream.stop()}
-  if(this.stream.isStreaming||result.uri!==uri||result.sampleRate!==16000||result.channels!==1||result.encoding!=='int16'||result.size<100)throw Error('native-stop-unconfirmed');
+  if(this.stream.isStreaming||result.uri!==uri||result.sampleRate!==16000||result.channels!==1||result.encoding!=='int16')throw Error('native-stop-unconfirmed');
   const file=new File(uri);
   if(!file.exists||file.size!==result.size)throw Error('native-file-incomplete');
+  this.finalizedBytes=result.size;
   return uri;
  }
  listen(_fn:(v:{currentPosition:number;currentMetering?:number})=>void){}
  unlisten(){}
+ async batchFrames(uri:string){return this.finalizedBytes<684?0:validateWav(await new File(uri).bytes())}
+ recognizeBatch(config:AsrConfig,uri:string,signal:AbortSignal){return recognizeWav(config,uri,signal)}
  // Only after lease stop was verified or its failure is quarantined.
  cleanup(){
+  this.removeStatusListener?.();
+  this.removeStatusListener=null;
+  this.removeBufferListener?.();
+  this.removeBufferListener=null;
+  try{this.pcm?.close()}catch{}
+  this.pcm=null;
   if(this.stream.isStreaming)return;
   if(this.uri){try{const f=new File(this.uri);if(f.exists)f.delete()}catch{}}
   this.uri=null;

@@ -1,20 +1,27 @@
 import { fetch } from 'expo/fetch';
 import { File } from 'expo-file-system';
+import { Platform } from 'react-native';
+import { asrRoute } from './asrRoute';
+export const allowLocalAsr = __DEV__ && (
+ (Platform.OS==='android' && process.env.EXPO_PUBLIC_VOICE_INPUT_USB_ASR==='1') ||
+ (Platform.OS==='web' && typeof location!=='undefined' && location.protocol==='http:' &&
+  (location.hostname==='localhost'||location.hostname==='127.0.0.1'))
+);
+export const resolveAsrRoute = (value:string) => asrRoute(value,allowLocalAsr);
+export const validateEndpoint = (value:string) => resolveAsrRoute(value).endpoint;
 export type AsrConfig={endpoint:string;lang:'zh'|'en';authorized:boolean};
-// This is ONLY the repository's services/funasr/server.py /recognize contract.
-// The active deployment has not been verified. No guessed address or cleartext fallback.
-export function validateEndpoint(value:string):string{
- const u=new URL(value.trim());
- if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||u.pathname!=='/recognize')throw Error('requires-authorized-https-recognize');
- return u.href;
-}
 export async function recognizeWav(config:AsrConfig,uri:string,signal:AbortSignal):Promise<string>{
- if(!config.authorized)throw Error('asr-not-authorized');
- const endpoint=validateEndpoint(config.endpoint);
  const audio=new File(uri);
  if(!audio.exists||audio.size<100||audio.size>4_000_000)throw Error('invalid-audio-file');
+ return recognizeAudio(config,audio,signal);
+}
+export async function recognizeAudio(config:AsrConfig,audio:Blob,signal:AbortSignal):Promise<string>{
+ if(!config.authorized)throw Error('asr-not-authorized');
+ const {kind,endpoint}=asrRoute(config.endpoint);
+ if(kind!=='http')throw Error('requires-authorized-https-recognize');
  const body=new FormData();
- body.append('lang',config.lang);body.append('audio',audio);
+ body.append('lang',config.lang);
+ if(Platform.OS==='web')body.append('audio',audio,'voice.wav');else body.append('audio',audio);
  // Native fetch must respect redirect:error; verify this on real devices before release.
  const response=await fetch(endpoint,{method:'POST',body,signal,redirect:'error'});
  if(!response.ok||response.redirected||response.url!==endpoint)throw Error('asr-http-failed');

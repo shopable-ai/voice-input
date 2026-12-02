@@ -12,6 +12,7 @@ const freeze=v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v)){Object.values(v
 const json=JSON.stringify;
 const validText=t=>typeof t==='string'&&t.trim().length>0&&t.length<=100000;
 const bounded=(v,n)=>typeof v==='string'&&v.length<=n;
+const matchesPlan=(version,binding)=>version==='http-wav-refinement-v1:'+binding||version==='stream-pcm-refinement-v1:'+binding;
 const rawProfile=()=>engine.normalizeProfile({id:'mobile-default',version:'initial',preset:'raw'});
 // Settings are captured once, not reread on final/late responses. A trial save
 // is not production authorization; explicit opt-in AND the native gate are needed.
@@ -32,7 +33,7 @@ function capturePlan(draft,{localOptIn=false,nativeGate=false,aiGate=false,local
  return freeze({profile:effective,binding,sceneId,projectId,locale:textLocale,localEnabled,aiEnabled});
 }
 function makeContext(identity,documentVersion,formatIntent,plan){
- if(!formats.includes(formatIntent)||identity.configVersion!=='http-wav-refinement-v1:'+plan.binding)fail('context-config');
+ if(!formats.includes(formatIntent)||!matchesPlan(identity.configVersion,plan.binding))fail('context-config');
  return freeze({schema,identityHash:identity.identityHash,configVersion:identity.configVersion,profileId:plan.profile.id,
   identity:{segmentId:identity.segmentId,attemptId:identity.attemptId,documentId:identity.documentId,documentGeneration:identity.documentGeneration,
    documentVersion,sequence:identity.sequence,profileVersion:plan.profile.version,formatIntent,locale:plan.locale,targetId:null,sceneId:plan.sceneId,projectId:plan.projectId},
@@ -41,7 +42,7 @@ function makeContext(identity,documentVersion,formatIntent,plan){
 // Engine-issued choices are validated *before* serialization. Reopen never
 // calls the engine again, and only the persisted validated choices are offered.
 async function prepareReview(context,raw,plan,render,options={}){
- if(context.configVersion!=='http-wav-refinement-v1:'+plan.binding||context.profileId!==plan.profile.id||
+ if(!matchesPlan(context.configVersion,plan.binding)||context.profileId!==plan.profile.id||
   context.identity.profileVersion!==plan.profile.version||context.localEnabled!==plan.localEnabled||context.aiEnabled!==plan.aiEnabled)fail('review-plan-conflict');
  if(options.signal?.aborted)fail('cancelled');
  if(!context.localEnabled&&!context.aiEnabled)return null;
@@ -84,7 +85,7 @@ class SegmentRefinementStore{
   const context=JSON.parse(r.context_json),review=r.review_json===null?null:JSON.parse(r.review_json),final=r.final_json===null?null:JSON.parse(r.final_json);
   return freeze({context,rawText:r.raw_text,rawHash:r.raw_hash,finalRevision:r.final_revision,state:r.state,review,reviewHash:r.review_hash,final,finalHash:r.final_hash});
  }
- // Must be called inside the same transaction as the existing HTTP confirmation
+ // Must be called inside the same transaction as the ASR confirmation
  // INSERT. A verified READY candidate, not a model response, authorizes raw storage.
  saveRaw(input,context){
   const o=this.j.checked(input),d=this.j.head(o),id=context.identity;

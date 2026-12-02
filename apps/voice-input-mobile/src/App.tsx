@@ -8,7 +8,7 @@ import {type Store,type Settings,type PendingFinal} from './storage';
 import type {VoiceView} from './controller';
 import {createVoiceController,getPermission,isBrowser,isControlledVoice,openStore,requestPermission,useVoiceStream,type VoiceController} from './voiceRuntime';
 import {useWebPointer} from './webPointer';
-import {validateEndpoint} from './asr';
+import {allowLocalAsr,validateEndpoint} from './asr';
 import {options,resolveLocale,translate,formatLabel,type Locale} from './i18n';
 import {RefinementPanel} from './refinement/RefinementPanel';
 import {nativeTextModel} from './refinement/nativeTextModel';
@@ -194,7 +194,6 @@ function Main(){
  function cancelPointer(){resetPointer();void controller.current?.cancel()}
  function startVoice(){
   if(AppState.currentState!=='active'||editing||sheet||confirmation||drag.current||controller.current?.busy)return false;
-  if(isBrowser&&!isControlledVoice()){notify('浏览器版的录音当前不可用');return false}
   if(!isBrowser&&!permission){notify('请先在设置中授权麦克风');return false}
   if(!controller.current?.begin(settings))return false;
   controller.current.setFormat?.(preferred);
@@ -359,14 +358,13 @@ function Main(){
        {!isBrowser&&<View style={s.line}><Text>{ip==='无法读取'?t(ip):ip||t('读取手机 IP…')}</Text><IconButton label={t("重新读取 IP")} glyph="↻" onPress={refreshIp}/></View>}
        <Text style={s.help}>{t("电脑自动发现、安全配对与发送尚未接入；不会向未授权电脑发送文字。")}</Text>
       </>:<>
-       {isBrowser?<Text style={s.help}>{t('浏览器版的录音当前不可用')}</Text>:<>
        <View style={s.line}><Text style={s.sectionTitle}>{t("麦克风权限")}</Text><Pressable onPress={()=>{void requestPermission().then(setPermission).catch(()=>setPermission(false))}}><Text style={s.link}>{t(permission?'已授权':'授权')}</Text></Pressable></View>
        <Text style={s.sectionTitle}>{t("语音识别服务")}</Text>
-       <TextInput accessibilityLabel={t('语音识别服务')} autoCapitalize="none" autoCorrect={false} keyboardType="url" value={config.endpoint} onChangeText={endpoint=>{setConfigError(false);setConfig(v=>({...v,endpoint,authorized:false}))}} placeholder="https://…/recognize" style={s.field}/>
-       {configError&&<Text accessibilityRole="alert" style={s.error}>{t('请填写实际授权的 HTTPS /recognize 地址，或关闭服务授权。')}</Text>}
-       <View style={s.line}><Text style={s.sectionTitle}>{t("已确认并授权此 HTTPS 服务")}</Text><Switch accessibilityLabel={t("已确认并授权此 HTTPS 服务")} value={config.authorized} onValueChange={authorized=>setConfig(v=>({...v,authorized}))}/></View>
-       <Text style={s.help}>{t("当前只支持仓库 FunASR HTTP 文件契约候选（松手后识别，再确认全文）。必须使用您核验过的服务；尚未接入实时 WS，不会自动上传至默认地址。")}</Text>
-       </>}
+       <TextInput accessibilityLabel={t('语音识别服务')} autoCapitalize="none" autoCorrect={false} keyboardType="url" value={config.endpoint} onChangeText={endpoint=>{setConfigError(false);setConfig(v=>({...v,endpoint,authorized:false}))}} placeholder="wss://…" style={s.field}/>
+       {configError&&<Text accessibilityRole="alert" style={s.error}>{t('请填写有效的 WSS 或 HTTPS /recognize 地址。')}</Text>}
+       <View style={s.line}><Text style={s.sectionTitle}>{t('授权此识别服务')}</Text><Switch accessibilityLabel={t('授权此识别服务')} value={config.authorized} onValueChange={authorized=>setConfig(v=>({...v,authorized}))}/></View>
+       <Text style={s.help}>{t('WSS 实时显示中文转写。HTTPS /recognize 在松手后转写。两者均须确认终稿。')}</Text>
+       {allowLocalAsr&&<Text style={s.help}>{t('本机调试地址')} ws://127.0.0.1:18767</Text>}
        <Text style={s.sectionTitle}>{t('界面语言')}</Text>
        <View style={s.formats}>{options.map(p=><Pressable key={p} accessibilityRole="radio" accessibilityState={{selected:config.uiLocale===p}} onPress={()=>setConfig(v=>({...v,uiLocale:p}))} style={[s.format,config.uiLocale===p&&s.selected]}><Text>{localeTitle(p)}</Text></Pressable>)}</View>
        <Text style={s.help}>{t('界面语言与识别语言独立；当前 HTTP 仅支持中文和英文，不保证混合语音识别。')}</Text>
