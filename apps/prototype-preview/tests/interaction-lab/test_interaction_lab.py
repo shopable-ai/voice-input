@@ -13,7 +13,13 @@ with sync_playwright() as pw:
  def wait_text(id,pattern):expect(p.locator(id)).to_contain_text(pattern,timeout=7000)
  def reset():
   p.locator('#reset').click();wait_text('#target','本地文稿');expect(phone.locator('#thumbDisc')).to_be_visible(timeout=6000)
- def case(name):reset();p.locator(f'[data-case={name}]').click()
+ def case(name):
+  p.locator('#scenesTab').click()
+  group={'one':0,'normal':0,'live':0,'async':1,'six':1,'review':2,'auto':2,'uncertain':2,'repairFail':2,'send':3,'asrFail':3,'deliveryFail':3}[name]
+  p.locator('#groups button').nth(group).click()
+  p.locator(f'[data-case={name}]').click()
+  p.locator('#run').click()
+  wait_text('#runState','运行：')
  def frame():return p.locator('#phone').element_handle().content_frame()
  def boxes():return frame().eval_on_selector_all('#tabs .tab,#tabs .add','a=>a.map(e=>{let r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height]})')
  def hold():
@@ -26,7 +32,7 @@ with sync_playwright() as pw:
  check('boundary',boundary)
  p.screenshot(path=str(out/'lab-home.png'))
  def motion(mode):
-  reset();p.locator(f'[name=policy][value={mode}]').check();p.locator('#device').click();wait_text('#target','Mac A');p.wait_for_timeout(300)
+  reset();p.locator('#policyTab').click();p.locator(f'[name=policy][value={mode}]').check();p.locator('#device').click();wait_text('#target','Mac A');p.wait_for_timeout(300)
   before=boxes();hold();during=boxes();assert before==during,(before,during); wait_text('#status','录音中');
   if mode!='current':wait_text('#status','已淡出');assert frame().eval_on_selector('#tabs .tab','e=>Number(getComputedStyle(e).opacity)')<.01
   if mode=='focus':p.screenshot(path=str(out/'lab-recording.png'))
@@ -53,6 +59,52 @@ with sync_playwright() as pw:
  check('asr failure',asrfail)
  def deliveryfail():case('deliveryFail');wait_text('#counts','投递失败 1');phone.get_by_role('button',name='重试原目标').click();wait_text('#counts','模拟送达 1');return 'retry original target'
  check('delivery failure',deliveryfail)
+ def normal():
+  case('normal');wait_text('#counts','已写入 3')
+  t=phone.locator('#textView').inner_text()
+  assert t.index('先连接手机')<t.index('然后打开语音输入')<t.index('最后检查文稿')
+  return 'three normal segments in order'
+ check('normal sequence',normal)
+ def async_order():
+  case('async');wait_text('#counts','等待前段 1')
+  assert '第二段' not in phone.locator('#textView').inner_text()
+  wait_text('#counts','已写入 2');t=phone.locator('#textView').inner_text()
+  assert t.index('第一段')<t.index('第二段')
+  return 'later row ready first, commits in sequence'
+ check('async order',async_order)
+ def live():
+  case('live');wait_text('#counts','修复中 1')
+  hold();wait_text('#status','录音中');release()
+  wait_text('#counts','语音段 2')
+  return 'new gesture accepted during prior repair'
+ check('live input',live)
+ def uncertain():
+  case('uncertain');wait_text('#counts','待审阅 1')
+  assert '已写入 1' not in p.locator('#counts').inner_text()
+  expect(phone.locator('#r23Dialog')).to_contain_text('三峡')
+  return 'ambiguity not auto applied'
+ check('uncertain',uncertain)
+ def repair_fail():
+  case('repairFail');wait_text('#counts','待审阅 1')
+  phone.get_by_role('button',name='采用原文',exact=True).click();wait_text('#counts','已写入 1')
+  expect(phone.locator('#r23Dialog')).to_contain_text('先先检查语音服务')
+  return 'original survives simulated AI failure'
+ check('repair failure',repair_fail)
+ def selection():
+  reset();p.locator('#scenesTab').click();p.locator('#groups button').nth(2).click()
+  p.locator('[data-case=review]').click()
+  wait_text('#caseTitle','术语');wait_text('#expected','Kubernetis')
+  wait_text('#counts','语音段 0');return 'selection is non-mutating, instructions before run'
+ check('scenario guidance',selection)
+ def embedded():
+  p.set_viewport_size({'width':350,'height':760});p.locator('#size').select_option('430x932')
+  assert p.locator('#phone').evaluate('e=>e.clientWidth')==430
+  assert p.locator('.frameWrap').evaluate('e=>e.scrollWidth>e.clientWidth')
+  assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+  p.screenshot(path=str(out/'lab-narrow.png'))
+  p.set_viewport_size({'width':1240,'height':1000});p.locator('#size').select_option('390x844')
+  return 'fixed phone viewport, narrow wrapper scroll only'
+ check('embedded narrow width',embedded)
  check('page errors',lambda: 'none' if not errors else (_ for _ in ()).throw(AssertionError(errors)))
  b.close()
 (out/'results.json').write_text(json.dumps(results,ensure_ascii=False,indent=2));sys.exit(any(x['result']=='FAIL' for x in results))

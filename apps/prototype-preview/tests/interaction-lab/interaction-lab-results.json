@@ -1,87 +1,113 @@
 {
-  "product_sha256": "33531dc53645b5b5471d5008faed1c687217d50580c481682041e2de1fb2aabf",
-  "lab_sha256": "692189e02e9dbe59c7cb710b1f0eaed43c0c3b3964c57d5ea619b0e60e2f9c95",
-  "environment": "Chromium Playwright set_content; file:// and localhost navigation blocked by environment policy",
-  "results": [
-    {
-      "name": "boundary",
-      "result": "PASS",
-      "detail": "sandbox storage denied; no product test buttons"
+  "history_R1": {
+    "product_sha256": "33531dc53645b5b5471d5008faed1c687217d50580c481682041e2de1fb2aabf",
+    "lab_sha256": "692189e02e9dbe59c7cb710b1f0eaed43c0c3b3964c57d5ea619b0e60e2f9c95",
+    "environment": "Chromium Playwright set_content; file:// and localhost navigation blocked by environment policy",
+    "results": [
+      {
+        "name": "boundary",
+        "result": "PASS",
+        "detail": "sandbox storage denied; no product test buttons"
+      },
+      {
+        "name": "motion focus",
+        "result": "PASS",
+        "detail": "all device rectangles unchanged; focus"
+      },
+      {
+        "name": "motion restore",
+        "result": "PASS",
+        "detail": "all device rectangles unchanged; restore"
+      },
+      {
+        "name": "motion current",
+        "result": "PASS",
+        "detail": "all device rectangles unchanged; current"
+      },
+      {
+        "name": "motion focus 320x480",
+        "result": "PASS",
+        "detail": "all device rectangles unchanged; focus"
+      },
+      {
+        "name": "motion focus 360x640",
+        "result": "PASS",
+        "detail": "all device rectangles unchanged; focus"
+      },
+      {
+        "name": "motion focus 430x932",
+        "result": "PASS",
+        "detail": "all device rectangles unchanged; focus"
+      },
+      {
+        "name": "one",
+        "result": "PASS",
+        "detail": "local draft"
+      },
+      {
+        "name": "six",
+        "result": "PASS",
+        "detail": "six review rows"
+      },
+      {
+        "name": "review",
+        "result": "PASS",
+        "detail": "manual adoption"
+      },
+      {
+        "name": "auto",
+        "result": "PASS",
+        "detail": "auto adoption + restore"
+      },
+      {
+        "name": "send",
+        "result": "PASS",
+        "detail": "simulated receipt"
+      },
+      {
+        "name": "asr failure",
+        "result": "PASS",
+        "detail": "no empty document"
+      },
+      {
+        "name": "delivery failure",
+        "result": "PASS",
+        "detail": "retry original target"
+      },
+      {
+        "name": "page errors",
+        "result": "PASS",
+        "detail": "none"
+      }
+    ],
+    "limits": [
+      "Real ChatGPT embed / native touch / human preference not tested",
+      "No real ASR, network model or computer delivery",
+      "Motion comparisons are injected in lab only, not product HTML"
+    ]
+  },
+  "R2": {
+    "task": "VOICE-INPUT-INTERACTION-LAB-R2-UX",
+    "baseline": "10ddf81bfa5a1327edcc03fa6d4d99764cf374db",
+    "status": "IMPLEMENTATION_CANDIDATE_FULL_BROWSER_PENDING",
+    "evidence": {
+      "source_roundtrip": "PASS: original base64 decodes and re-encodes identically; bridge exact substitution; new payload roundtrip",
+      "syntax": "JS compile passed",
+      "full_browser": "NOT_RUN",
+      "screenshots": "NOT_AVAILABLE",
+      "human_ux": "NOT_RUN",
+      "scores": "NOT_SCORED"
     },
-    {
-      "name": "motion focus",
-      "result": "PASS",
-      "detail": "all device rectangles unchanged; focus"
-    },
-    {
-      "name": "motion restore",
-      "result": "PASS",
-      "detail": "all device rectangles unchanged; restore"
-    },
-    {
-      "name": "motion current",
-      "result": "PASS",
-      "detail": "all device rectangles unchanged; current"
-    },
-    {
-      "name": "motion focus 320x480",
-      "result": "PASS",
-      "detail": "all device rectangles unchanged; focus"
-    },
-    {
-      "name": "motion focus 360x640",
-      "result": "PASS",
-      "detail": "all device rectangles unchanged; focus"
-    },
-    {
-      "name": "motion focus 430x932",
-      "result": "PASS",
-      "detail": "all device rectangles unchanged; focus"
-    },
-    {
-      "name": "one",
-      "result": "PASS",
-      "detail": "local draft"
-    },
-    {
-      "name": "six",
-      "result": "PASS",
-      "detail": "six review rows"
-    },
-    {
-      "name": "review",
-      "result": "PASS",
-      "detail": "manual adoption"
-    },
-    {
-      "name": "auto",
-      "result": "PASS",
-      "detail": "auto adoption + restore"
-    },
-    {
-      "name": "send",
-      "result": "PASS",
-      "detail": "simulated receipt"
-    },
-    {
-      "name": "asr failure",
-      "result": "PASS",
-      "detail": "no empty document"
-    },
-    {
-      "name": "delivery failure",
-      "result": "PASS",
-      "detail": "retry original target"
-    },
-    {
-      "name": "page errors",
-      "result": "PASS",
-      "detail": "none"
-    }
-  ],
-  "limits": [
-    "Real ChatGPT embed / native touch / human preference not tested",
-    "No real ASR, network model or computer delivery",
-    "Motion comparisons are injected in lab only, not product HTML"
-  ]
+    "limits": [
+      "GitHub connector data accessible but container GitHub raw/clone unavailable; CodexPro unavailable",
+      "Python generator byte-for-byte rebuild not executed",
+      "No production model/ASR/delivery or promotion"
+    ],
+    "required": [
+      "run full updated browser suite",
+      "compare three strategies under consecutive real gesture, cancellation and failure",
+      "review screenshots and real user comprehension",
+      "score independently; average only after evidence"
+    ]
+  }
 }
