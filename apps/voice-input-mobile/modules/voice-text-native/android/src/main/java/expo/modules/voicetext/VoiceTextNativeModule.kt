@@ -106,7 +106,10 @@ class VoiceTextNativeModule : Module() {
         // Even if the HTTP implementation attempts a follow-up (e.g. 503),
         // never allow a second network exchange to write the request.
         if (!once.compareAndSet(false, true) || chain.call().isCanceled()) throw IOException("cancelled")
-        chain.proceed(chain.request())
+        val response = chain.proceed(chain.request())
+        // OkHttp follows 503 with Retry-After: 0 before returning the response.
+        // Preserve the HTTP status for the caller and suppress that follow-up.
+        if (response.code == 503) response.newBuilder().removeHeader("Retry-After").build() else response
       }.build()
     try {
       val c = synchronized(lock) {
