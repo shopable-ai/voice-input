@@ -533,5 +533,100 @@
     "失败原因",
     "Failure reason",
     "失敗の理由"
+  ],
+  [
+    "安全存储不可用",
+    "Secure storage unavailable",
+    "安全なストレージを利用できません"
+  ],
+  [
+    "登记已核验服务",
+    "Register verified service",
+    "確認済みサービスを登録"
+  ],
+  [
+    "确认您已独立核实地址、模型、协议、认证、TLS 和数据保留政策，并获准使用此服务。保存不会发送文本。",
+    "Confirm you verified the address, model, protocol, authentication, TLS and retention policy, and are permitted to use this service. Saving sends no text.",
+    "アドレス、モデル、プロトコル、認証、TLS、データ保持方針を確認し、利用許可を得たことを確認してください。保存時にテキストは送信されません。"
+  ],
+  [
+    "确认登记",
+    "Confirm registration",
+    "登録を確認"
+  ],
+  [
+    "请填写已核验服务资料和凭据",
+    "Enter verified service details and credentials",
+    "確認済みサービス情報と認証情報を入力"
+  ],
+  [
+    "已删除安全凭据与登记",
+    "Secure credentials and registration deleted",
+    "認証情報と登録を削除しました"
+  ],
+  [
+    "已登记服务并安全保存凭据；尚未授权文本传输",
+    "Service registered and credential saved securely; text transfer is not authorized",
+    "サービスと認証情報を保存しました。テキスト送信は未許可です"
+  ],
+  [
+    "安全存储或服务登记失败；本次未授权传输",
+    "Secure storage or registration failed; no transfer authorized",
+    "安全な保存または登録に失敗しました。送信は未許可です"
+  ],
+  [
+    "删除安全凭据与登记？",
+    "Delete secure credential and registration?",
+    "認証情報と登録を削除しますか？"
+  ],
+  [
+    "删除后必须重新登记，且旧授权失效。",
+    "Registration is required again; previous consent is revoked.",
+    "再登録が必要です。以前の同意は無効になります。"
+  ],
+  [
+    "仅登记您已经核验并获准使用的服务。资料中不要填写密钥；凭据仅在下方输入。",
+    "Register only a verified service you may use. Enter secrets only in the credential field below.",
+    "確認済みで利用許可のあるサービスのみ登録してください。秘密情報は下の認証欄だけに入力してください。"
+  ],
+  [
+    "已登记服务",
+    "Registered service",
+    "登録済みサービス"
+  ],
+  [
+    "使用已登记服务",
+    "Use registered service",
+    "登録済みサービスを使用"
+  ],
+  [
+    "核验资料引用",
+    "Verification evidence reference",
+    "確認資料の参照"
+  ],
+  [
+    "数据保留与处理政策",
+    "Data retention and processing policy",
+    "データ保持・処理方針"
+  ],
+  [
+    "新 Bearer 凭据（不显示已保存密钥）",
+    "New bearer credential (saved secret is never shown)",
+    "新しいBearer認証情報（保存済みの秘密情報は非表示）"
+  ],
+  [
+    "删除安全凭据与登记",
+    "Delete credential and registration",
+    "認証情報と登録を削除"
+  ],
+  [
+    "安全存储处理中…",
+    "Working with secure storage…",
+    "安全なストレージで処理中…"
+  ],
+  [
+    "原生安全模块不可用；仅本地试运行",
+    "Native security module unavailable; local trial only",
+    "ネイティブセキュリティモジュールを利用できません。ローカル試行のみ"
   ]
 ]

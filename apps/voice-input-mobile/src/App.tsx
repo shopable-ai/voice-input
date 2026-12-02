@@ -11,6 +11,7 @@ import {LocalVoiceController,type VoiceView} from './controller';
 import {validateEndpoint} from './asr';
 import {options,resolveLocale,translate,formatLabel,type Locale} from './i18n';
 import {RefinementPanel} from './refinement/RefinementPanel';
+import {nativeTextModel} from './refinement/nativeTextModel';
 import {NATIVE_REFINEMENT_GATE,type Choice} from './refinement/segmentStore';
 
 const EMPTY:VoiceView={phase:'idle',message:'',text:''};
@@ -288,7 +289,7 @@ function Main(){
        <View style={s.line}><Text>{t("远档双短震")}</Text><Switch value={config.farDouble} onValueChange={farDouble=>setConfig(v=>({...v,farDouble}))}/></View>
        <View style={s.line}><Text style={{flex:1}}>{t('正式语音使用本地词库')}</Text><Switch accessibilityLabel={t('正式语音使用本地词库')} disabled={!NATIVE_REFINEMENT_GATE} value={NATIVE_REFINEMENT_GATE&&config.localRefinement} onValueChange={localRefinement=>setConfig(v=>({...v,localRefinement}))}/></View>
        {!NATIVE_REFINEMENT_GATE&&<Text style={s.help}>{t('正式修复尚未通过真机验收；当前保留原样输入。')}</Text>}
-       <RefinementPanel locale={locale} load={()=>store.current?.refinementDraft()??null} save={value=>{if(!store.current)throw Error("store-unavailable");store.current.saveRefinementDraft(value)}}/>
+       <RefinementPanel nativeModel={nativeTextModel} locale={locale} load={()=>store.current?.refinementDraft()??null} save={value=>{if(!store.current)throw Error("store-unavailable");store.current.saveRefinementDraft(value)}}/>
        <Text style={s.sectionTitle}>{t("点选本次格式")}</Text>
        <View style={s.formats}>{FORMATS.filter(f=>f!=='cancel').map(f=><Pressable key={f} accessibilityRole="radio" accessibilityState={{selected:preferred===f}} onPress={()=>setPreferred(f)} style={[s.format,preferred===f&&s.selected]}><Text>{formatLabel(locale,f)}</Text></Pressable>)}</View>
        <Text style={s.help}>{t("选择后回到语音区，按住说话或使用屏幕阅读器的开始/结束操作；上滑仅取消当前段。静音撤销在证据齐备前禁用。")}</Text>

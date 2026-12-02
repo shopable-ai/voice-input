@@ -65,6 +65,10 @@ jobs:
           npx --no-install expo install --check
       - name: TypeScript check
         run: npm run typecheck
+      - name: Verify native text module autolinking (Android)
+        run: |
+          npx --no-install expo-modules-autolinking resolve --platform android > "$RUNNER_TEMP/voice-text-link.json"
+          grep -q 'expo.modules.voicetext.VoiceTextNativeModule' "$RUNNER_TEMP/voice-text-link.json"
       - name: Generate Android project if absent
         run: |
           if [ ! -f android/gradlew ]; then npx --no-install expo prebuild --platform android --no-install; fi
@@ -128,6 +132,10 @@ jobs:
           if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
           npx --no-install expo install --check
           npm run typecheck
+      - name: Verify native text module autolinking (Apple)
+        run: |
+          npx --no-install expo-modules-autolinking resolve --platform apple > "$RUNNER_TEMP/voice-text-link.json"
+          grep -q 'VoiceTextNativeModule' "$RUNNER_TEMP/voice-text-link.json"
       - name: Generate iOS project if absent
         run: |
           if [ ! -d ios ]; then npx --no-install expo prebuild --platform ios --no-install; fi

@@ -3,7 +3,8 @@ import {Alert,AppState,Pressable,StyleSheet,Switch,Text,TextInput,View} from 're
 import {renderAppend,uuid,type Format} from '../core';
 import {translate,formatLabel,type Locale} from '../i18n';
 import {PRESETS,normalizeProfile,validateService,refine,choose,protectedSpans,type Profile,type Preset,type Term,type Scope,type TextLocale,type Service,type Review,type Selection} from './engine';
-import type {Diagnostics,TextModelRuntime,TrialTicket} from './textModel';
+import {CONTRACT,type Diagnostics,type TextModelRuntime,type TrialTicket} from './textModel';
+import type {NativeModelManager,Registration} from './nativeAdapter';
 type Draft={profile:Profile;service:Service;sceneId:string;projectId:string;textLocale:TextLocale};
 const initial=():Draft=>({profile:{id:'mobile-default',version:'initial',preset:'raw',s2:false,s3:false,s4:false,terms:[],context:'',prompt:'',timeoutMs:2000,failure:'review'},service:{location:'local',endpoint:'',modelId:'',contractId:'',auth:'none'},sceneId:'',projectId:'',textLocale:'mixed'});
 function readDraft(load:()=>string|null):Draft{
@@ -29,25 +30,66 @@ function Choice({label,selected,onPress}:{label:string;selected?:boolean;onPress
 function Line({label,value,onChange,disabled=false}:{label:string;value:boolean;onChange?:(v:boolean)=>void;disabled?:boolean}){
  return <View style={s.line}><Text style={s.flex}>{label}</Text><Switch accessibilityLabel={label} value={value} onValueChange={onChange} disabled={disabled}/></View>;
 }
-// Settings-only candidate. An independently verified composition root may inject
-// the text runtime; the current app passes none. No document or outbox access.
-export function RefinementPanel({locale,load,save,modelRuntime}:{locale:Locale;load:()=>string|null;save:(value:string)=>void;modelRuntime?:TextModelRuntime}){
+// Settings-only trial. No document or outbox access.
+export function RefinementPanel({locale,load,save,modelRuntime:injectedRuntime,nativeModel}:{locale:Locale;load:()=>string|null;save:(value:string)=>void;modelRuntime?:TextModelRuntime;nativeModel?:NativeModelManager}){
  const t=(key:string)=>translate(locale,key);
  const [expanded,setExpanded]=useState(false),[draft,setDraft]=useState<Draft>(()=>readDraft(load)),[message,setMessage]=useState('');
  const [editing,setEditing]=useState<Term|null>(null),[aliasText,setAliasText]=useState(''),[hintText,setHintText]=useState(''),[priority,setPriority]=useState('50');
  const [raw,setRaw]=useState(''),[format,setFormat]=useState<Exclude<Format,'cancel'>>('plain'),[review,setReview]=useState<Review|null>(null),[selection,setSelection]=useState<Selection|null>(null),[running,setRunning]=useState(false);
  const generation=useRef(0);
+ const [registered,setRegistered]=useState<Registration|null>(null),[credentialWorking,setCredentialWorking]=useState(!!nativeModel);
+ const [secret,setSecret]=useState(''),[evidenceRef,setEvidenceRef]=useState(''),[dataPolicy,setDataPolicy]=useState('');
+ const credentialBusy=useRef(!!nativeModel),mounted=useRef(false);
+ const modelRuntime=injectedRuntime??registered?.runtime;
+ const registrationDirty=!!(secret||evidenceRef||dataPolicy);
+ useEffect(()=>{
+  mounted.current=true;
+  if(nativeModel){
+   credentialBusy.current=true;setCredentialWorking(true);
+   void nativeModel.load().then(v=>{if(mounted.current)setRegistered(v)}).catch(()=>{if(mounted.current)setMessage('安全存储不可用')}).finally(()=>{credentialBusy.current=false;if(mounted.current)setCredentialWorking(false)});
+  }
+  return()=>{mounted.current=false;nativeModel?.revoke()};
+ },[nativeModel]);
  const [diagnostics,setDiagnostics]=useState<Diagnostics|null>(null);
  const cancelTrial=useRef<AbortController|null>(null);
  useEffect(()=>{
   generation.current++;cancelTrial.current?.abort();cancelTrial.current=null;setReview(null);setSelection(null);setDiagnostics(null);setRunning(false);
-  const sub=AppState.addEventListener('change',state=>{if(state!=='active'){generation.current++;cancelTrial.current?.abort();modelRuntime?.revoke();setReview(null);setSelection(null);setDiagnostics(null);setRunning(false)}});
+  const sub=AppState.addEventListener('change',state=>{if(state!=='active'){generation.current++;cancelTrial.current?.abort();modelRuntime?.revoke();setSecret('');setReview(null);setSelection(null);setDiagnostics(null);setRunning(false)}});
   return()=>{sub.remove();generation.current++;cancelTrial.current?.abort();modelRuntime?.revoke()};
  },[modelRuntime]);
  function invalidate(){generation.current++;cancelTrial.current?.abort();cancelTrial.current=null;modelRuntime?.revoke();setDiagnostics(null);setReview(null);setSelection(null);setRunning(false);setMessage('')}
  function update(value:Draft){invalidate();setDraft(value)}
  function profile(p:Partial<Profile>){update({...draft,profile:{...draft.profile,...p}})}
- function service(p:Partial<Service>){update({...draft,service:{...draft.service,...p}})}
+ function service(p:Partial<Service>){setSecret('');setEvidenceRef('');setDataPolicy('');update({...draft,service:{...draft.service,...p}})}
+ function configureNative(){
+  if(!nativeModel||credentialBusy.current||running)return;
+  try{
+   const checked=validateService(draft.service);
+   if(checked.contractId!==CONTRACT||!['bearer','none'].includes(checked.auth)||!evidenceRef.trim()||!dataPolicy.trim()||(checked.auth==='bearer'&&!secret))throw Error('missing-configuration');
+   const seq=generation.current;
+   Alert.alert(t('登记已核验服务'),t('确认您已独立核实地址、模型、协议、认证、TLS 和数据保留政策，并获准使用此服务。保存不会发送文本。')+'\n\n'+checked.endpoint+'\n'+checked.modelId,[
+    {text:t('取消'),style:'cancel'},
+    {text:t('确认登记'),onPress:()=>{if(generation.current===seq&&AppState.currentState==='active')void writeNative(false)}}
+   ]);
+  }catch{setMessage('请填写已核验服务资料和凭据')}
+ }
+ async function writeNative(remove:boolean){
+  if(!nativeModel||credentialBusy.current)return;
+  credentialBusy.current=true;setCredentialWorking(true);invalidate();setRegistered(null);
+  const token=secret;setSecret('');
+  try{
+   const result=remove?await nativeModel.remove():await nativeModel.save({service:draft.service,evidenceRef,dataPolicy,secret:draft.service.auth==='none'?'':token,attested:true});
+   if(mounted.current){setRegistered(result);setEvidenceRef('');setDataPolicy('');setMessage(remove?'已删除安全凭据与登记':'已登记服务并安全保存凭据；尚未授权文本传输')}
+  }catch{if(mounted.current)setMessage('安全存储或服务登记失败；本次未授权传输')}
+  finally{credentialBusy.current=false;if(mounted.current)setCredentialWorking(false)}
+ }
+ function removeNative(){
+  if(!nativeModel||credentialBusy.current)return;
+  const seq=generation.current;
+  Alert.alert(t('删除安全凭据与登记？'),t('删除后必须重新登记，且旧授权失效。'),[
+   {text:t('取消'),style:'cancel'},{text:t('删除'),style:'destructive',onPress:()=>{if(generation.current===seq&&AppState.currentState==='active')void writeNative(true)}}
+  ]);
+ }
  function preset(p:Preset){if(p==='custom'){profile({preset:p});return}const [s2,s3,s4]=PRESETS[p];profile({preset:p,s2,s3,s4})}
  function toggle(k:'s2'|'s3'|'s4',v:boolean){profile({preset:'custom',[k]:v})}
  function startEdit(term:Term){invalidate();setEditing({...term});setAliasText(term.aliases.join('\n'));setHintText(term.hints.join('\n'));setPriority(String(term.priority))}
@@ -70,18 +112,18 @@ export function RefinementPanel({locale,load,save,modelRuntime}:{locale:Locale;l
   }catch{setMessage('修复配置保存失败')}
  }
  function requestRemoteTrial(){
-  if(editing||running||!raw.trim()||!modelRuntime)return;
+  if(editing||running||credentialBusy.current||registrationDirty||!raw.trim()||!modelRuntime||(!draft.profile.s3&&!draft.profile.s4))return;
   try{
    const d=modelRuntime.describe(draft.service),seq=generation.current;
    Alert.alert(t('独立 AI 文本传输授权'),t('仅本次：发送原文、本地修复结果、专业语境、词库和提示词；不发送音频、文稿或电脑身份。')+'\n\n'+d.service.endpoint+'\n'+d.service.modelId+'\n'+d.dataPolicy,[
     {text:t('取消'),style:'cancel'},
-    {text:t('授权并试运行'),onPress:()=>{if(generation.current===seq)void trial(true)}}
+    {text:t('授权并试运行'),onPress:()=>{if(generation.current===seq&&AppState.currentState==='active'&&!credentialBusy.current)void trial(true)}}
    ]);
   }catch{setMessage('真实文本服务未连接')}
  }
  async function trial(remote=false){
   if(editing){setMessage('请先确认或取消词条编辑');return}
-  if(remote&&!modelRuntime)return;
+  if(remote&&(!modelRuntime||credentialBusy.current||AppState.currentState!=='active'))return;
   invalidate();
   const seq=generation.current,ac=new AbortController();cancelTrial.current=ac;setRunning(true);
   let ticket:TrialTicket|undefined;
@@ -96,10 +138,10 @@ export function RefinementPanel({locale,load,save,modelRuntime}:{locale:Locale;l
  }
  const p=draft.profile;
  let remoteAvailable=false;
- try{remoteAvailable=!!modelRuntime?.describe(draft.service)}catch{}
+ try{remoteAvailable=!credentialWorking&&!registrationDirty&&!!modelRuntime?.describe(draft.service)}catch{}
  const status=(r:Review)=>r.status==='blocked'?t('真实 AI 尚未授权或接入，本次仅执行本地阶段'):r.status==='suggestion-ready'?t('已收到 AI 建议，需手动审阅'):r.error?t('修复失败，原文已保留'):r.uncertain.length?t('有待确认内容，未擅自修改'):t('本地试运行完成');
  return <View style={s.root}>
-  <Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={()=>{invalidate();setExpanded(v=>!v)}} style={s.line}><Text style={s.heading}>{t('语音纠错与处理')}</Text><Text style={s.choiceText}>{expanded?'−':'＋'}</Text></Pressable>
+  <Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={()=>{invalidate();setSecret('');setExpanded(v=>!v)}} style={s.line}><Text style={s.heading}>{t('语音纠错与处理')}</Text><Text style={s.choiceText}>{expanded?'−':'＋'}</Text></Pressable>
   {expanded&&<>
    <Text style={s.help}>{t('试运行仅处理输入文字，不改文稿、不发送电脑。正式语音仍为原样输入。')}</Text>
    <Text style={s.heading}>{t('快速方案')}</Text>
@@ -137,8 +179,9 @@ export function RefinementPanel({locale,load,save,modelRuntime}:{locale:Locale;l
    <Field label="HTTPS URL" value={draft.service.endpoint} onChange={endpoint=>service({endpoint})} maxLength={500}/>
    <Field label={t('模型 ID')} value={draft.service.modelId} onChange={modelId=>service({modelId})} maxLength={150}/>
    <Field label={t('已核验协议 ID')} value={draft.service.contractId} onChange={contractId=>service({contractId})} maxLength={120}/>
+   <Choice label={CONTRACT} onPress={()=>service({contractId:CONTRACT})}/>
    <Text style={s.label}>{t('认证方式')}</Text>
-   <View style={s.wrap}>{(['none','bearer','native'] as const).map(id=><Choice key={id} label={t(id==='none'?'无认证':id==='native'?'原生凭据':'Bearer')} selected={draft.service.auth===id} onPress={()=>service({auth:id})}/>)}</View>
+   <View style={s.wrap}>{(['none','bearer'] as const).map(id=><Choice key={id} label={t(id==='none'?'无认证':'Bearer')} selected={draft.service.auth===id} onPress={()=>service({auth:id})}/>)}</View>
    <Text style={s.label}>{t('超时')}</Text>
    <View style={s.wrap}>{[1000,2000,5000,10000].map(ms=><Choice key={ms} label={String(ms)+' ms'} selected={p.timeoutMs===ms} onPress={()=>profile({timeoutMs:ms})}/>)}</View>
    <View style={s.wrap}><Choice label={t('失败时待确认')} selected={p.failure==='review'} onPress={()=>profile({failure:'review'})}/><Choice label={t('失败时回退本地')} selected={p.failure==='local'} onPress={()=>profile({failure:'local'})}/></View>
@@ -146,6 +189,24 @@ export function RefinementPanel({locale,load,save,modelRuntime}:{locale:Locale;l
    <Text style={s.help}>{t(remoteAvailable?'每次真实试运行需要独立授权':'真实文本服务未连接')}</Text>
    <Line label={t('自动采用 AI 结果')} value={false} disabled/>
    <Text style={s.help}>{t('凭据由原生安全存储提供，未核验的服务禁止传输。')}</Text>
+   {nativeModel?<View style={s.term}>
+    <Text style={s.help}>{t('仅登记您已经核验并获准使用的服务。资料中不要填写密钥；凭据仅在下方输入。')}</Text>
+    {registered&&<>
+     <Text style={s.label}>{t('已登记服务')} · {registered.descriptor.service.modelId}</Text>
+     <Text selectable style={s.help}>{registered.descriptor.service.endpoint}</Text>
+     <Text style={s.help}>{registered.descriptor.dataPolicy}</Text>
+     <Choice label={t('使用已登记服务')} onPress={()=>service(registered.descriptor.service)}/>
+    </>}
+    <Field label={t('核验资料引用')} value={evidenceRef} onChange={v=>{invalidate();setEvidenceRef(v)}} maxLength={300}/>
+    <Field label={t('数据保留与处理政策')} value={dataPolicy} onChange={v=>{invalidate();setDataPolicy(v)}} multiline maxLength={1000}/>
+    {draft.service.auth==='bearer'&&<View style={s.fieldWrap}>
+     <Text style={s.label}>{t('新 Bearer 凭据（不显示已保存密钥）')}</Text>
+     <TextInput accessibilityLabel={t('新 Bearer 凭据（不显示已保存密钥）')} value={secret} onChangeText={v=>{invalidate();setSecret(v)}} secureTextEntry autoCorrect={false} autoCapitalize="none" autoComplete="off" contextMenuHidden maxLength={4096} style={s.field}/>
+    </View>}
+    <Pressable accessibilityRole="button" disabled={credentialWorking||running} onPress={configureNative} style={[s.run,(credentialWorking||running)&&{opacity:.45}]}><Text style={s.runText}>{t('登记已核验服务')}</Text></Pressable>
+    <Pressable accessibilityRole="button" disabled={credentialWorking||running} onPress={removeNative} style={[s.choice,(credentialWorking||running)&&{opacity:.45}]}><Text style={s.choiceText}>{t('删除安全凭据与登记')}</Text></Pressable>
+    {credentialWorking&&<Text style={s.help}>{t('安全存储处理中…')}</Text>}
+   </View>:<Text style={s.help}>{t('原生安全模块不可用；仅本地试运行')}</Text>}
    <Choice label={t('保存配置草稿')} onPress={saveDraft}/>
    {message!==''&&<Text accessibilityLiveRegion="polite" style={s.help}>{t(message)}</Text>}
    <Text style={s.heading}>{t('试运行与差异审阅')}</Text>
