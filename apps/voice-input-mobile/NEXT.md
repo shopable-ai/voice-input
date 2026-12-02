@@ -16,6 +16,10 @@
 
 > 从本文件接续正式 main，解析最新手机源码和实际 APK。先对当前正式录音结束流程做 Pixel 5 复跑，按[声学回放经验](../../docs/voice-input-asr/MOBILE-ACOUSTIC-REPLAY.zh-CN.md)用已授权的真实音频校准环境，复测中文、混语术语与长段，补足可信 WSS、断连失败、重连后下一段和现场口述证据。对本地采用文本、Markdown、段序、强停恢复复查真实 Expo SQLite。T1–T3 通过后复用现有独立接收器及 ReceiverOutbox，完成一台已授权电脑的真实 LAN 编辑器输入、APPLIED/PROVED 回执、离线恢复、同 ID 重试和去重。T1–T4 均达到 95 分以上且对应设计获批后再迁移交互。仅按现有证据修复，更新本文件和 evidence，保留 AI 自动修复、自动采用与电脑自动投递关闭状态至各自门禁通过。
 
+## shopme 本地文本模型独立试验
+
+[本地复跑工具和证据](../../docs/voice-input-refinement/README.md)已使用正式 JS 授权、HTTPS transport、模型协议和编辑校验。已完成 216 条合成词典对照以及 56 条有许可的真人英语数字 ASR 转写。1.5B 的原始 JSON 输出在三条烟测中均未生成合法建议。专项仍待验收；手机真实文本模型调用门禁、T1–T4 和生产开关沿用上文。
+
 ## 先前 R2.2-C 本地验收（2026-12-02）
 
 任务 VOICE-INPUT-MOBILE-R2.2-C-LOCAL-ACCEPTANCE，正式工程为本目录，集成分支为 `main`。参见[本轮真机验收记录](evidence/r2.2-c-local/ACCEPTANCE.zh-CN.md)和 [R2.2 技术记录](REFINEMENT-R2.2.md#r22-c-本地原生验收2026-12-02)。R2.2 验收未闭合。保留 R1.2 并行工作和以下历史记录。
