@@ -438,5 +438,35 @@
     "本地试运行完成",
     "Local trial complete.",
     "ローカル試行が完了しました。"
+  ],
+  [
+    "确认识别原文（不写入文稿）",
+    "Confirm ASR transcript (do not write yet)",
+    "認識原文を確認（まだ書き込まない）"
+  ],
+  [
+    "采用原文并写入",
+    "Use original and save",
+    "原文を採用して保存"
+  ],
+  [
+    "采用本地结果并写入",
+    "Use local result and save",
+    "ローカル結果を採用して保存"
+  ],
+  [
+    "采用 AI 建议并写入",
+    "Use AI suggestion and save",
+    "AI提案を採用して保存"
+  ],
+  [
+    "正式语音使用本地词库",
+    "Use dictionary for live voice",
+    "実際の音声入力で辞書を使用"
+  ],
+  [
+    "正式修复尚未通过真机验收；当前保留原样输入。",
+    "Live refinement awaits device acceptance; original input remains active.",
+    "実機検証まで実際の音声入力は原文のままです。"
   ]
 ]

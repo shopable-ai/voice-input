@@ -3,13 +3,14 @@ import { FORMATS, CaptureLease, SegmentLifecycle, hash, uuid, reservation, type 
 import { validateEndpoint, validateWav, recognizeWav } from './asr';
 import type { Store, Settings } from './storage';
 import type { WavDriver } from './capture';
-import { identitySnapshot } from './pipeline';
+import { makeContext,prepareReview,type Plan } from './refinement/segmentStore';
+import { renderAppend } from './core';
 export type VoicePhase='idle'|'starting'|'recording'|'finalizing'|'awaiting_confirmation'|'committed'|'cancelled'|'failed';
 export type VoiceView={phase:VoicePhase;text:string;message:string};
 type Context={
  row:OpRow;identity:Identity;seg:Segment;config:Settings;cancelled:boolean;
  start:Promise<void>;finish:Promise<void>|null;abort:AbortController;
- raw:string|null;releasedAt:number|null;recordTimer:ReturnType<typeof setTimeout>|null;
+ plan:Plan;documentVersion:number;raw:string|null;releasedAt:number|null;recordTimer:ReturnType<typeof setTimeout>|null;
 };
 const FINAL_WAIT=30000; // provisional HTTP batch deadline, not a measured SLO
 const RECORD_MAX=60000;
@@ -37,11 +38,12 @@ export class LocalVoiceController {
   try{
    if(this.store.pending().length){this.emit('failed','请先处理上次未确认的语音段');return false}
    const d=this.store.document(),id=uuid(),attempt=uuid(),generation=++this.count;
-   const frozen={sessionId:this.session,segmentId:id,attemptId:attempt,generation,connectionGeneration:generation,captureLeaseId:this.lease.sequence+1,documentId:d.id,documentGeneration:d.generation,sequence:d.next_seq,configVersion:'http-wav-identity-v1'};
+   const plan=this.store.captureRefinement(settings);
+   const frozen={sessionId:this.session,segmentId:id,attemptId:attempt,generation,connectionGeneration:generation,captureLeaseId:this.lease.sequence+1,documentId:d.id,documentGeneration:d.generation,sequence:d.next_seq,configVersion:'http-wav-refinement-v1:'+plan.binding};
    const identity:Identity={...frozen,identityHash:hash(JSON.stringify(frozen))};
    const row=this.store.journal.reserve(d.id,id,identity.identityHash);
    if(row.seq!==identity.sequence||row.generation!==identity.documentGeneration)throw Error('reservation-race');
-   const c:Context={row,identity,seg:new SegmentLifecycle(identity,{hardWaitMs:FINAL_WAIT,structuredFormats:FORMATS,allowVerifiedSilenceUndo:false}),config:{...settings},cancelled:false,start:Promise.resolve(),finish:null,abort:new AbortController(),raw:null,releasedAt:null,recordTimer:null};
+   const c:Context={row,identity,seg:new SegmentLifecycle(identity,{hardWaitMs:FINAL_WAIT,structuredFormats:FORMATS,allowVerifiedSilenceUndo:false}),config:{...settings},plan,documentVersion:d.revision,cancelled:false,start:Promise.resolve(),finish:null,abort:new AbortController(),raw:null,releasedAt:null,recordTimer:null};
    this.active=c;
    this.emit('starting','启动麦克风…');
    c.start=this.lease.start().then(()=>{
@@ -91,8 +93,8 @@ export class LocalVoiceController {
    const raw=await Promise.race([recognizeWav(c.config,uri,c.abort.signal),timeout,cancelled]);
    if(c.cancelled||this.active!==c){this.store.discardHead(c.row.id);this.emit('cancelled','已取消本段');return}
    c.raw=raw;
-   const snapshot=identitySnapshot(raw);
-   this.event(c,'snapshot',{revision:1,throughFrame:frames,text:snapshot.processed,kind:'utteranceFinal',fullSnapshot:true,speechEvidence:!!raw.trim()});
+   // The lifecycle reducer always receives the original full ASR snapshot.
+   this.event(c,'snapshot',{revision:1,throughFrame:frames,text:raw,kind:'utteranceFinal',fullSnapshot:true,speechEvidence:!!raw.trim()});
    if(!raw.trim()){
     this.store.discardHead(c.row.id);this.emit('failed','没有有效文字，未修改文稿');return;
    }
@@ -100,7 +102,19 @@ export class LocalVoiceController {
    // HTTP has no visible realtime preview; PRD 4.1 requires explicit confirmation.
    const candidate=c.seg.candidate();
    if(!candidate)throw Error('missing-final-candidate');
-   this.store.saveConfirmation(candidate);
+   const context=makeContext(c.identity,c.documentVersion,candidate.formatIntent,c.plan);
+   const saved=this.store.saveConfirmation(candidate,context);
+   // Raw and the explicit HTTP confirmation are already durable. Refinement
+   // failure cannot consume them. No provider is supplied by this controller.
+   try{
+    const prepared=await prepareReview(context,raw,c.plan,renderAppend,{signal:c.abort.signal});
+    if(c.cancelled||this.active!==c||c.abort.signal.aborted)throw Error('cancelled');
+    if(prepared)this.store.attachRefinement(c.row.id,saved.rawHash,prepared);
+   }catch(error){
+    if(c.cancelled||this.active!==c||c.abort.signal.aborted)throw error;
+    // Fail closed to the durable original, not a new segment or model retry.
+   }
+   if(c.cancelled||this.active!==c||c.abort.signal.aborted)throw Error('cancelled');
    this.emit('awaiting_confirmation','请确认最终文字',raw);
   }catch{
    // Preserve a real nonempty result for explicit review instead of retrying

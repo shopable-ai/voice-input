@@ -63,22 +63,33 @@ class LocalDraftJournal {
   }
   // Initial path is intentionally raw plain paragraphs only. No inferred R1.22
   // gesture map or old destructive Markdown sentinel is accepted here.
-  append(input) {
+  // Optional R2.1 refinement metadata is bound into the replay hash. The
+  // synchronous finalizer writes the supplemental snapshot inside this same
+  // transaction; legacy callers and payload hashes are unchanged.
+  append(input, finalize) {
     if(!input||(this.render ? !['plain','h1','h2','h3','h4','nl','nn','list','todo','quote','bold'].includes(input.formatIntent) : input.formatIntent!=='plain')||typeof input.text!=='string'||!input.text.trim()||input.text.length>100000||!Number.isSafeInteger(input.finalRevision)||input.finalRevision<0)fail('invalid-final-snapshot');
+    const refined=input.refinement!==undefined;
+    const r=input.refinement;
+    if(refined&&(!this.render||!r||typeof r.rawText!=='string'||!r.rawText.trim()||r.rawText.length>100000||!Number.isSafeInteger(r.documentVersion)||r.documentVersion<0||!validHash(r.binding)||typeof finalize!=='function'))fail('invalid-refinement-snapshot');
+    if(!refined&&finalize!==undefined)fail('unexpected-finalizer');
     return this.tx(()=>{
       const o=this.checked(input);
-      const hash=this.hash(JSON.stringify([this.render?'APPEND-STRUCTURED-v1':'APPEND',o.identity_hash,input.finalRevision,input.formatIntent,input.text]));
+      const payload=[this.render?'APPEND-STRUCTURED-v1':'APPEND',o.identity_hash,input.finalRevision,input.formatIntent,input.text];
+      if(refined)payload.push('REFINEMENT-v1',r.rawText,r.documentVersion,r.binding);
+      const hash=this.hash(JSON.stringify(payload));
       const old=this.replay(o,'APPEND',hash);if(old)return old;
       if(o.review_revision!==null)fail('review-requires-new-operation');
       const d=this.head(o);
+      if(refined&&d.revision!==r.documentVersion)fail('document-version-conflict');
       const prefix=!d.body||d.body.endsWith('\n\n')?'':'\n\n';
       const inserted=this.render?this.render(d.body,input.formatIntent,input.text):prefix+input.text;
       if(typeof inserted!=='string'||!inserted.trim())fail('invalid-rendered-snapshot');
       if(d.body.length+inserted.length>1000000)fail('document-capacity');
       const revision=d.revision+1,start=d.body.length,end=start+inserted.length;
+      if(refined)finalize(Object.freeze({inserted,revision}));
       this.run('UPDATE vi_document SET body=?,revision=?,resolved_seq=?,last_voice_op=? WHERE id=? AND generation=? AND revision=? AND resolved_seq=?',d.body+inserted,revision,o.seq,o.id,d.id,d.generation,d.revision,d.resolved_seq);
       this.run('UPDATE vi_operation SET status=\'COMMITTED\',kind=\'APPEND\',review_text=NULL,review_revision=NULL,review_reason=NULL,payload_hash=?,applied_revision=?,range_start=?,range_end=?,inserted_hash=? WHERE id=? AND status=\'PENDING\'',hash,revision,start,end,this.hash(inserted),o.id);
-      if(this.render)this.run('INSERT INTO vi_voice_snapshot VALUES (?,?,?,?,?)',o.id,input.text,inserted,input.formatIntent,input.finalRevision);
+      if(this.render)this.run('INSERT INTO vi_voice_snapshot VALUES (?,?,?,?,?)',o.id,refined?r.rawText:input.text,inserted,input.formatIntent,input.finalRevision);
       return {status:'committed',operation:this.operation(o.id)};
     });
   }

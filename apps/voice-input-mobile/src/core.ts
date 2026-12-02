@@ -12,7 +12,8 @@ export type FinalCandidate=Reservation&{formatIntent:Exclude<Format,'cancel'>;te
 export interface Journal {
  createDocument(id:string):DocumentRow; document(id:string):DocumentRow; operation(id:string):OpRow|null;
  reserve(docId:string,id:string,hash:string):OpRow;
- append(input:FinalCandidate):{status:string};
+ tx<T>(fn:()=>T):T;
+ append(input:FinalCandidate&{refinement?:{rawText:string;documentVersion:number;binding:string}},finalize?:(v:Readonly<{inserted:string;revision:number}>)=>void):{status:string};
  skip(input:Reservation):{status:string};
  edit(id:string,generation:number,revision:number,body:string):DocumentRow;
  clear(id:string,generation:number,revision:number):DocumentRow;

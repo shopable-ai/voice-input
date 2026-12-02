@@ -11,9 +11,10 @@ import {LocalVoiceController,type VoiceView} from './controller';
 import {validateEndpoint} from './asr';
 import {options,resolveLocale,translate,formatLabel,type Locale} from './i18n';
 import {RefinementPanel} from './refinement/RefinementPanel';
+import {NATIVE_REFINEMENT_GATE,type Choice} from './refinement/segmentStore';
 
 const EMPTY:VoiceView={phase:'idle',message:'',text:''};
-const DEFAULT:Settings={endpoint:'',lang:'zh',uiLocale:'system',authorized:false,haptic:true,guide:true,farDouble:false,split:.4};
+const DEFAULT:Settings={endpoint:'',lang:'zh',uiLocale:'system',authorized:false,haptic:true,guide:true,farDouble:false,split:.4,localRefinement:false};
 const FAR=new Set<Format>(['h1','h4','nn']);
 type Pointer={x:number;y:number;format:Format};
 function IconButton({label,glyph,onPress,disabled=false}:{label:string;glyph:string;onPress:()=>void;disabled?:boolean}){
@@ -127,10 +128,22 @@ function Main(){
    }}
   ]);
  }
- function confirm(){
-  if(!pendingFinal||!store.current||controller.current?.busy)return;
+ function acknowledge(){
+  if(!pendingFinal?.refinement||!store.current||controller.current?.busy)return;
+  const r=pendingFinal.refinement;
+  try{store.current.acknowledgeHead(pendingFinal.operation_id,r.rawHash,r.reviewHash);refresh()}
+  catch{notify('确认失败，文稿状态待核验');refresh()}
+ }
+ function confirm(choice:Choice='raw'){
+  if(!pendingFinal||!store.current||controller.current?.busy||editing)return;
   try{
-   const text=pendingFinal.text;setDoc(store.current.confirmHead(pendingFinal.operation_id));refresh();setSheet(null);
+   const r=pendingFinal.refinement;
+   const text=choice==='raw'?pendingFinal.text:choice==='local'?r?.review?.review.localText:r?.review?.review.suggestionText;
+   if(!text)throw Error('missing-selection');
+   // One explicit click for an original-only segment. When a review exists,
+   // ASR confirmation and choice are separate actions and separately persisted.
+   if(r&&!r.review&&r.state==='RAW_SAVED'&&choice==='raw')store.current.acknowledgeHead(pendingFinal.operation_id,r.rawHash,r.reviewHash);
+   setDoc(store.current.confirmHead(pendingFinal.operation_id,choice,r?.rawHash,r?.reviewHash??null));refresh();setSheet(null);
    setView({phase:'committed',message:'已保存到本地文稿',text});
    if(settings.haptic)Vibration.vibrate([0,35,40,70]);
   }catch{notify('确认失败，文稿状态待核验');refresh()}
@@ -190,7 +203,7 @@ function Main(){
    {!full&&<View style={[s.draft,{height:Math.max(70,Math.min(layout.height-130,layout.height*ratio))}]}>
     <View style={s.tools}>
      <Text style={s.sectionTitle}>{t("文稿")}</Text>
-     <IconButton label={t(editing?'保存文稿':'编辑文稿')} glyph={editing?'✓':'✎'} disabled={busy||!doc} onPress={toggleEdit}/>
+     <IconButton label={t(editing?'保存文稿':'编辑文稿')} glyph={editing?'✓':'✎'} disabled={busy||!doc||pending.length>0} onPress={toggleEdit}/>
      <IconButton label={t("复制全文")} glyph="▣" disabled={!doc} onPress={()=>void copy(editing?edit:doc?.body??'')}/>
      <IconButton label={t("清空文稿")} glyph="⌫" disabled={busy||!doc} onPress={clear}/>
     </View>
@@ -233,8 +246,23 @@ function Main(){
      <View style={s.sheetHeader}><Text style={s.sheetTitle}>{t(sheet==='devices'?'电脑连接':sheet==='confirm'?'确认终稿':'设置')}</Text><IconButton label={t("关闭并保存")} glyph="×" onPress={closeSheet}/></View>
      <ScrollView keyboardShouldPersistTaps="handled">
       {sheet==='confirm'?<>
-       {pendingFinal?<><Text style={s.sectionTitle}>{formatLabel(locale,pendingFinal.format_intent)}</Text><Text selectable style={[s.paragraph,{marginVertical:12}]}>{pendingFinal.text}</Text>
-       <View style={s.line}><Pressable onPress={()=>{if(head)discard(head)}}><Text style={{color:'#a03832'}}>{t("取消本段")}</Text></Pressable><Pressable style={[s.format,s.selected]} onPress={confirm}><Text style={s.link}>{t("确认写入文稿")}</Text></Pressable></View></>:<Text style={s.help}>{t("暂无可确认终稿")}</Text>}
+       {pendingFinal?<><Text style={s.sectionTitle}>{formatLabel(locale,pendingFinal.format_intent)}</Text>
+       <Text style={s.help}>{t('原始转写')}</Text><Text selectable style={[s.paragraph,{marginBottom:12}]}>{pendingFinal.text}</Text>
+       {pendingFinal.refinement?.review&&<View>
+        <Text style={s.sectionTitle}>{t('本地结果')}</Text><Text selectable style={s.paragraph}>{pendingFinal.refinement.review.review.localText}</Text>
+        <Text style={[s.sectionTitle,{marginTop:10}]}>{t('AI 建议')}</Text><Text selectable style={s.paragraph}>{pendingFinal.refinement.review.review.suggestionText??t('未生成')}</Text>
+        {[...pendingFinal.refinement.review.review.localChanges,...pendingFinal.refinement.review.review.aiChanges].map((c,i)=><Text selectable key={i} style={s.help}>{c.from} → {c.to} · {c.source} · {c.reason}</Text>)}
+        {pendingFinal.refinement.review.review.uncertain.map((u,i)=><Text selectable key={i} style={s.help}>{t('待确认')}：{u.text} · {u.source} · {u.reason}</Text>)}
+        <Text style={s.help}>{t('实际模型调用')}：{pendingFinal.refinement.review.review.modelCalls}</Text>
+       </View>}
+       {pendingFinal.refinement?.review&&pendingFinal.refinement.state==='RAW_SAVED'?
+        <Pressable style={[s.format,s.selected]} accessibilityRole="button" onPress={acknowledge}><Text style={s.link}>{t('确认识别原文（不写入文稿）')}</Text></Pressable>:
+        <View style={s.formats}>
+         <Pressable style={[s.format,s.selected]} accessibilityRole="button" onPress={()=>confirm('raw')}><Text style={s.link}>{t('采用原文并写入')}</Text></Pressable>
+         {pendingFinal.refinement?.review?.allowed.includes('local')&&<Pressable style={s.format} accessibilityRole="button" onPress={()=>confirm('local')}><Text style={s.link}>{t('采用本地结果并写入')}</Text></Pressable>}
+         {pendingFinal.refinement?.review?.allowed.includes('suggestion')&&<Pressable style={s.format} accessibilityRole="button" onPress={()=>confirm('suggestion')}><Text style={s.link}>{t('采用 AI 建议并写入')}</Text></Pressable>}
+        </View>}
+       <View style={s.line}><Pressable accessibilityRole="button" onPress={()=>{if(head)discard(head)}}><Text style={{color:'#a03832'}}>{t("取消本段")}</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>void copy(pendingFinal.text)}><Text style={s.link}>{t("复制待确认文字")}</Text></Pressable></View></>:<Text style={s.help}>{t("暂无可确认终稿")}</Text>}
       </>:sheet==='devices'?<>
        <View style={s.line}><Text style={s.sectionTitle}>{t("本地文稿")}</Text><Text style={{color:'#08796b'}}>✓</Text></View>
        <View style={s.line}><Text>{ip==='无法读取'?t(ip):ip||t('读取手机 IP…')}</Text><IconButton label={t("重新读取 IP")} glyph="↻" onPress={()=>{void Network.getIpAddressAsync().then(setIp).catch(()=>setIp('无法读取'))}}/></View>
@@ -252,6 +280,8 @@ function Main(){
        <View style={s.line}><Text>{t("方向文字")}</Text><Switch value={config.guide} onValueChange={guide=>setConfig(v=>({...v,guide}))}/></View>
        <View style={s.line}><Text>{t("震动反馈")}</Text><Switch value={config.haptic} onValueChange={haptic=>setConfig(v=>({...v,haptic}))}/></View>
        <View style={s.line}><Text>{t("远档双短震")}</Text><Switch value={config.farDouble} onValueChange={farDouble=>setConfig(v=>({...v,farDouble}))}/></View>
+       <View style={s.line}><Text style={{flex:1}}>{t('正式语音使用本地词库')}</Text><Switch accessibilityLabel={t('正式语音使用本地词库')} disabled={!NATIVE_REFINEMENT_GATE} value={NATIVE_REFINEMENT_GATE&&config.localRefinement} onValueChange={localRefinement=>setConfig(v=>({...v,localRefinement}))}/></View>
+       {!NATIVE_REFINEMENT_GATE&&<Text style={s.help}>{t('正式修复尚未通过真机验收；当前保留原样输入。')}</Text>}
        <RefinementPanel locale={locale} load={()=>store.current?.refinementDraft()??null} save={value=>{if(!store.current)throw Error("store-unavailable");store.current.saveRefinementDraft(value)}}/>
        <Text style={s.sectionTitle}>{t("点选本次格式")}</Text>
        <View style={s.formats}>{FORMATS.filter(f=>f!=='cancel').map(f=><Pressable key={f} accessibilityRole="radio" accessibilityState={{selected:preferred===f}} onPress={()=>setPreferred(f)} style={[s.format,preferred===f&&s.selected]}><Text>{formatLabel(locale,f)}</Text></Pressable>)}</View>
