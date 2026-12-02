@@ -20,4 +20,19 @@ jobs:
           python-version: '3.12'
       - run: pip install playwright
       - run: python -m playwright install --with-deps chromium
-      - run: python apps/prototype-preview/tests/test_r23.py
+      - name: Run browser acceptance
+        shell: bash
+        env:
+          R23_EVIDENCE: ${{ runner.temp }}/voice-input-r23
+        run: |
+          mkdir -p "$R23_EVIDENCE"
+          python -u apps/prototype-preview/tests/test_r23.py | tee "$R23_EVIDENCE/test-log.txt"
+      - name: Upload runnable preview and evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: voice-input-r23-preview-evidence
+          path: |
+            apps/prototype-preview/voice-input.html
+            ${{ runner.temp }}/voice-input-r23/
+          if-no-files-found: warn
