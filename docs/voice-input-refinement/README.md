@@ -64,3 +64,7 @@ python3 concurrency_bench.py voice-input-eval-qwen35:4b-4k
 每个命令向 stdout 写 JSONL。要复算保留、保护及上下文收益，使用本目录的 measure.py、audit.cjs 和 quality.py。真人音频及其对应的 4b-speech.jsonl 派生结果同样遵循 FSDD 的 CC BY-SA 4.0。服务端采样按 2 秒间隔记录 llama-server RSS 与 Ollama 的 GPU 分配；采样最大值是观测下界。并发脚本也包含新建测试客户端的 TLS 初始化成本。
 
 部署形态、手机存储与运行内存、个人按需使用和企业私有部署见[部署手册](DEPLOYMENT-PLAYBOOK.zh-CN.md)。本目录中的模型和加载配置限于 shopme 独立试验。
+
+- [候选小模型的同题结果](SMALL-MODELS.zh-CN.md)收录 MiniCPM5-2B、Qwen3.5-2B 与 4B 参照，以及按需策略的收益和假阴性。
+- [技术决策与阻塞](DECISION.zh-CN.md)列出矩阵、真人音频、共存、保护与尚未达到的门槛。
+- [十维工程评分](REVIEW.zh-CN.md)区分设计、实现和真实验收。

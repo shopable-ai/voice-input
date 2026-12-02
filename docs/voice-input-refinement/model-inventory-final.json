@@ -1,0 +1,138 @@
+[
+  {
+    "name": "qwen3.5:2b-q4_K_M",
+    "size": 1945781358,
+    "digest": "1e2d21a4f03ab9e4a9c1976a4b7e88f21de61d65f2c5485d8fde8942be73f1e7",
+    "details": {
+      "parent_model": "model.gguf",
+      "format": "gguf",
+      "family": "qwen35",
+      "families": [
+        "qwen35"
+      ],
+      "parameter_size": "1.9B",
+      "quantization_level": "Q4_K_M",
+      "context_length": 262144,
+      "embedding_length": 2048
+    }
+  },
+  {
+    "name": "voice-input-eval-qwen35:2b-4k",
+    "size": 1945781419,
+    "digest": "d556107c1fe83e75194f332a4544cde3431230061780f461eec93a1a59e82418",
+    "details": {
+      "parent_model": "qwen3.5:2b-q4_K_M",
+      "format": "gguf",
+      "family": "qwen35",
+      "families": [
+        "qwen35"
+      ],
+      "parameter_size": "1.9B",
+      "quantization_level": "Q4_K_M",
+      "context_length": 262144,
+      "embedding_length": 2048
+    }
+  },
+  {
+    "name": "voice-input-minicpm5:2b-q4",
+    "size": 1561318748,
+    "digest": "07af1b3511083a9be8cefbad044ef97b4192862774a5c1feaf7a2645e16f94d5",
+    "details": {
+      "parent_model": "",
+      "format": "gguf",
+      "family": "llama",
+      "families": [
+        "llama"
+      ],
+      "parameter_size": "2.5B",
+      "quantization_level": "Q4_K_M",
+      "context_length": 131072,
+      "embedding_length": 2048
+    }
+  },
+  {
+    "name": "voice-input-eval-qwen35:4b-4k",
+    "size": 3324173995,
+    "digest": "c9621dd1e6adc7b5cf66886bd1c9c2d7b42703bb96ff211e74db84b528eb3912",
+    "details": {
+      "parent_model": "qwen3.5:4b",
+      "format": "gguf",
+      "family": "qwen35",
+      "families": [
+        "qwen35"
+      ],
+      "parameter_size": "4.2B",
+      "quantization_level": "Q4_K_M",
+      "context_length": 262144,
+      "embedding_length": 2560
+    }
+  },
+  {
+    "name": "qwen3.5:4b",
+    "size": 3324173934,
+    "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+    "details": {
+      "parent_model": "model.gguf",
+      "format": "gguf",
+      "family": "qwen35",
+      "families": [
+        "qwen35"
+      ],
+      "parameter_size": "4.2B",
+      "quantization_level": "Q4_K_M",
+      "context_length": 262144,
+      "embedding_length": 2560
+    }
+  },
+  {
+    "name": "qwen2.5:1.5b",
+    "size": 986061892,
+    "digest": "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
+    "details": {
+      "parent_model": "",
+      "format": "gguf",
+      "family": "qwen2",
+      "families": [
+        "qwen2"
+      ],
+      "parameter_size": "1.5B",
+      "quantization_level": "Q4_K_M",
+      "context_length": 32768,
+      "embedding_length": 1536
+    }
+  },
+  {
+    "name": "nomic-embed-text:latest",
+    "size": 274302450,
+    "digest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+    "details": {
+      "parent_model": "",
+      "format": "gguf",
+      "family": "nomic-bert",
+      "families": [
+        "nomic-bert"
+      ],
+      "parameter_size": "137M",
+      "quantization_level": "F16",
+      "context_length": 2048,
+      "embedding_length": 768
+    }
+  },
+  {
+    "name": "qwen3.8-27b-uc:latest",
+    "size": 18665930721,
+    "digest": "9fe463988569d1ec6b6bf0fb4c59ca16e02bec2a2580fe0a338c400b6407a3a4",
+    "details": {
+      "parent_model": "jikepjikep_16HEX/qwen3.8-27b-nightshift-heretic-uncensored-q4:numctx32768-backup-20260818T1036Z",
+      "format": "gguf",
+      "family": "qwen35",
+      "families": [
+        "qwen35"
+      ],
+      "parameter_size": "27.3B",
+      "quantization_level": "Q4_K_M",
+      "context_length": 262144,
+      "embedding_length": 5120
+    }
+  }
+]

@@ -1,0 +1,1 @@
+{"timestamp": 1796200534.232933, "runner_rss_kib": [3050176], "models": [{"name": "voice-input-minicpm5:2b-q4", "digest": "07af1b3511083a9be8cefbad044ef97b4192862774a5c1feaf7a2645e16f94d5", "size": 1782673571, "size_vram": 1782673571, "context_length": 4096}]}
