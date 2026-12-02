@@ -1,0 +1,36 @@
+name: Voice Input Interaction Lab R3
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/prototype-preview/tests/interaction-lab/**'
+      - '.github/workflows/voice-input-interaction-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - name: Rebuild exact standalone artifact
+        run: |
+          python apps/prototype-preview/tests/interaction-lab/build_interaction_lab.py apps/prototype-preview/voice-input.html /tmp/voice-input-interaction-lab.html
+          cmp /tmp/voice-input-interaction-lab.html apps/prototype-preview/tests/interaction-lab/voice-input-interaction-lab.html
+      - run: node apps/prototype-preview/tests/interaction-lab/test_interaction_lab_core.js
+      - name: Browser gestures and evidence
+        run: python -u apps/prototype-preview/tests/interaction-lab/test_interaction_lab_r3.py apps/prototype-preview/tests/interaction-lab/voice-input-interaction-lab.html /tmp/voice-input-lab-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: voice-input-interaction-lab-r3-evidence
+          path: |
+            apps/prototype-preview/tests/interaction-lab/voice-input-interaction-lab.html
+            /tmp/voice-input-lab-evidence/
+          if-no-files-found: warn

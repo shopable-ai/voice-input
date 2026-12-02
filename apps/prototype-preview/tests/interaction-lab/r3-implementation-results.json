@@ -1,0 +1,248 @@
+{
+  "baseline": "53f5c66129edc8bc25044eed30349a0e334aa6aa",
+  "product_blob": "6f83da9df369c9f5ec472717a747871ba35e3f66",
+  "status": "LAB_CHROMIUM_PASS_UX_GATE_PENDING",
+  "actual": {
+    "syntax": {
+      "scripts": 4,
+      "result": "PASS",
+      "environment": "V8 JS syntax compile"
+    },
+    "legacy_logic": {
+      "results": [
+        {
+          "name": "one",
+          "result": "PASS"
+        },
+        {
+          "name": "normal",
+          "result": "PASS"
+        },
+        {
+          "name": "async",
+          "result": "PASS"
+        },
+        {
+          "name": "live queue only; no gesture",
+          "result": "PASS"
+        },
+        {
+          "name": "six original combined fixture",
+          "result": "PASS"
+        },
+        {
+          "name": "review",
+          "result": "PASS"
+        },
+        {
+          "name": "auto",
+          "result": "PASS"
+        },
+        {
+          "name": "uncertain",
+          "result": "PASS"
+        },
+        {
+          "name": "repairFail",
+          "result": "PASS"
+        },
+        {
+          "name": "send",
+          "result": "PASS"
+        },
+        {
+          "name": "asrFail",
+          "result": "PASS"
+        },
+        {
+          "name": "deliveryFail",
+          "result": "PASS"
+        }
+      ],
+      "environment": "V8 original queue/functions with simulated clock and URL; not browser"
+    },
+    "rebuild": {
+      "result": "PASS",
+      "cmp": "byte-for-byte identical",
+      "workflow_run": 46862627860
+    },
+    "chromium": {
+      "result": "PASS",
+      "passed": 21,
+      "total": 21,
+      "workflow_run": 46862627860,
+      "job": 143395607766,
+      "results": [
+        {
+          "id": "MP-01",
+          "result": "PASS",
+          "record": "three identical gestures three pointer cycles; unique IDs and ordered Markdown"
+        },
+        {
+          "id": "MP-02/05/06",
+          "result": "PASS",
+          "record": "parallel repair and ordered delivery actual gestures; later ready first; original/rules/AI/format; one mock application each"
+        },
+        {
+          "id": "MP-03",
+          "result": "PASS",
+          "record": "target switch target frozen and distinct target independent"
+        },
+        {
+          "id": "MP-03/09",
+          "result": "PASS",
+          "record": "first discovery vs first recording actual simulated discovery and device save; NOT real pairing"
+        },
+        {
+          "id": "MP-04",
+          "result": "PASS",
+          "record": "cancel and late final interruption and late final ignored; new capture succeeds"
+        },
+        {
+          "id": "MP-04/07",
+          "result": "PASS",
+          "record": "asrFail asrFailed"
+        },
+        {
+          "id": "MP-04/07",
+          "result": "PASS",
+          "record": "timeout asrFailed"
+        },
+        {
+          "id": "MP-04/07",
+          "result": "PASS",
+          "record": "empty asrFailed"
+        },
+        {
+          "id": "MP-05",
+          "result": "PASS",
+          "record": "aiFail original preserved and explicit adoption; no automatic unsafe commit"
+        },
+        {
+          "id": "MP-05",
+          "result": "PASS",
+          "record": "uncertain original preserved and explicit adoption; no automatic unsafe commit"
+        },
+        {
+          "id": "MP-05",
+          "result": "PASS",
+          "record": "protected original preserved and explicit adoption; no automatic unsafe commit"
+        },
+        {
+          "id": "MP-06",
+          "result": "PASS",
+          "record": "save retry same identity and snapshot; one successful simulated commit"
+        },
+        {
+          "id": "MP-06",
+          "result": "PASS",
+          "record": "delivery retry same identity and snapshot; one successful simulated commit"
+        },
+        {
+          "id": "MP-06/07",
+          "result": "PASS",
+          "record": "unknown unknown is not success or retryable"
+        },
+        {
+          "id": "MP-06/07",
+          "result": "PASS",
+          "record": "offline deliveryFailed"
+        },
+        {
+          "id": "MP-07",
+          "result": "PASS",
+          "record": "concurrent failure feedback old failure survives new capture; later same-target row waits"
+        },
+        {
+          "id": "MP-08/09",
+          "result": "PASS",
+          "record": "file and isolation file:// load, sandbox, zero real network, narrow wrapper"
+        },
+        {
+          "id": "MP-09",
+          "result": "PASS",
+          "record": "device policy current two real gestures; stable DOM nodes and rectangles"
+        },
+        {
+          "id": "MP-09",
+          "result": "PASS",
+          "record": "device policy restore two real gestures; stable DOM nodes and rectangles"
+        },
+        {
+          "id": "MP-09",
+          "result": "PASS",
+          "record": "device policy focus two real gestures; stable DOM nodes and rectangles"
+        },
+        {
+          "id": "MP-08",
+          "result": "PASS",
+          "record": "page errors none"
+        }
+      ],
+      "artifact": {
+        "id": 15593149388,
+        "url": "https://github.com/shopable-ai/voice-input/actions/runs/46862627860/artifacts/15593149388",
+        "bytes": 1313187,
+        "sha256": "3a71606e39ee9980b979104b7c114b9e9de66c06c8d27aa1e626fe9316640536",
+        "download_verified": true,
+        "expires_at": "2027-03-02T10:35:00Z",
+        "screenshots": [
+          "01-home.png",
+          "02-local-complete.png",
+          "03-recording-and-waiting.png",
+          "04-ordered-delivery.png",
+          "05-repair-detail.png",
+          "06-first-discovery.png",
+          "07-unknown.png",
+          "08-narrow.png"
+        ]
+      }
+    },
+    "compatibility": {
+      "result": "PASS",
+      "workflow_run": 46862627893,
+      "job": 143395607638,
+      "device_overlay_cycles": 110,
+      "checks": [
+        "R2.5 BF browser acceptance",
+        "canonical R2.3 browser regression"
+      ],
+      "evidence_artifact": 15594711993
+    },
+    "visual_review": {
+      "reviewed": [
+        "03-recording-and-waiting.png",
+        "04-ordered-delivery.png"
+      ],
+      "observation": "实际三段重叠、等待前段与顺序模拟输出清晰；截图为固定桌面视口，输出区下方内容需滚动。未做真人操作、真实移动浏览器、独立评审或全量视觉逐屏验收。"
+    }
+  },
+  "pending": [
+    "MP-09 真人无指引易理解与真实移动浏览器体验评估、独立角色百分制评分和算术平均",
+    "MP-03/06/07 的真实授权、实际事务与可信 APPLIED/PROVED、物理反馈（原生专项）",
+    "MP-10 真实模型质量与延迟（模型专项）"
+  ],
+  "production_flags_changed": false,
+  "tested_commit": "625d0afb6eacd298bd506429eec890faa7373e49",
+  "product_sha256": "bfe25b84f21bca8d1afc9bab573963b17fd7c723b0291fed77b59aa3c91602fb",
+  "expert_scores": {
+    "status": "NOT_EVALUATED",
+    "independent_reviewers": false,
+    "roles": [
+      "产品需求",
+      "交互体验",
+      "视觉与可访问性",
+      "异步并发",
+      "数据可靠性",
+      "安全与授权",
+      "盲操作反馈",
+      "测试质量",
+      "架构复用",
+      "维护性"
+    ],
+    "individual_scores": null,
+    "arithmetic_mean": null,
+    "threshold_each": 95,
+    "threshold_mean": 95
+  }
+}
