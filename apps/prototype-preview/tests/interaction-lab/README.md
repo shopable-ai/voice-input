@@ -9,11 +9,10 @@
 
 ## 运行
 
-`voice-input-interaction-lab.html` 为完整自包含成品。下载后用浏览器打开。生成器使用原 R2.4 候选及原状态机；`lab-shell.template.html` 仅为生成模板，不能单独打开作为产品预览。
+`voice-input-interaction-lab.html` 为完整自包含成品。下载后用浏览器打开。R2.5 生成器直接使用正式 voice-input.html 及其状态机（旧 R2.4 构建器仍是固定历史基线，不对新 main 强行重放）；`lab-shell.template.html` 仅为生成模板，不能单独打开作为产品预览。
 
 ```sh
-python apps/prototype-preview/research/multi-segment-refinement/r24/build_r24.py apps/prototype-preview/voice-input.html /tmp/voice-input-r24-clean.html
-python apps/prototype-preview/tests/interaction-lab/build_interaction_lab.py /tmp/voice-input-r24-clean.html /tmp/voice-input-interaction-lab.html
+python apps/prototype-preview/tests/interaction-lab/build_interaction_lab.py apps/prototype-preview/voice-input.html /tmp/voice-input-interaction-lab.html
 cmp /tmp/voice-input-interaction-lab.html apps/prototype-preview/tests/interaction-lab/voice-input-interaction-lab.html
 python apps/prototype-preview/tests/interaction-lab/test_interaction_lab.py /tmp/voice-input-interaction-lab.html /tmp/voice-input-lab-evidence
 ```
@@ -57,3 +56,7 @@ A：现有固定层级；B：录音期间逐项淡出，松手恢复录音前折
 - R2 增补正常序列、乱序独立、续录、歧义、AI 失败、选择无副作用、窄容器测试；保留原三策略、视口、七场景和隔离用例；扩充两段连续真实手柄、节点身份、目标名称、pointercancel 和 B 原折叠状态恢复，以及识别失败后取消再输入。未实际执行完整 HTML 的 Chromium 回归，不能报告通过数。
 - 本轮 GitHub API 可读取并写入；运行环境无法从 GitHub raw/clone 获取完整 HTML，CodexPro 连接失败。没有真实新截图、没有真人体验评分。不得伪造 95 分或将历史证据冒充当前。
 - 待验证：真实浏览器和嵌入宿主，三策略连续两段/取消/失败/折叠/目标稳定矩阵；AI 修复实际结果、恢复、视口、键盘焦点及产品边界；人工场景理解和视觉评价。十个独立百分制维度及平均值在证据齐备后评分，低于 95 不通过。UX_GATE_PENDING 维持。
+
+## R2.5 盲操作反馈补充（不替代 R3）
+
+在现有独立测试台内增补失败、未知、取消、等待及连续段反馈夹具；显示事件类别、段 ID、阶段、证据等级、声音/震动调度状态。iframe 的存储为隔离内存，仅模拟保存和回执，不能接触正式文稿或真实电脑。R2.5 Chromium 专项验证通过（包含独立生成 HTML 的加载及日志），全量 R3 用户体验及物理反馈不因此通过。见 [实施证据](../../BLIND-FEEDBACK-ACCEPTANCE.zh-CN.md)。

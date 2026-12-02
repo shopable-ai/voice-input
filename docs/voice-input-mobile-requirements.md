@@ -223,4 +223,4 @@ H2      "## 检查 API，保留 `go test`。 继续验证\n"
 
 ## R2.5 P0：非视觉结果反馈
 
-[正式盲操作反馈专项 PRD 与 BF-01～15 验收](../apps/prototype-preview/BLIND-FEEDBACK-PRD.zh-CN.md) 细化录音开始/结束、失败、持久化成功、电脑实际应用、未知及取消的非视觉反馈。复用现有 voiceFeedback.ts、声音资源、手势与本地提交；补齐失败触觉与按段结果、录音音频焦点、并发去重和恢复。不得把模拟、接收确认或仅调用震动 API 当作真实写入或可辨识性证据；不改变当前 NEXT/T1–T4、安全配对及 AI 授权门禁。当前仅需求审计，接线及真机待验。
+[正式盲操作反馈专项 PRD 与 BF-01～15 验收](../apps/prototype-preview/BLIND-FEEDBACK-PRD.zh-CN.md) 细化录音开始/结束、失败、持久化成功、电脑实际应用、未知及取消的非视觉反馈。复用现有 voiceFeedback.ts、声音资源、手势与本地提交；补齐失败触觉与按段结果、录音音频焦点、并发去重和恢复。不得把模拟、接收确认或仅调用震动 API 当作真实写入或可辨识性证据；不改变当前 NEXT/T1–T4、安全配对及 AI 授权门禁。当前 HTML 模拟及真实 Chromium 回归通过；RN 本地反馈源码及 Node/SQLite 受控回归通过。真实设备声音/震动、录音保护、真实电脑投递及独立评审仍待验。详见 [R2.5 实施证据](../apps/prototype-preview/BLIND-FEEDBACK-ACCEPTANCE.zh-CN.md)。
