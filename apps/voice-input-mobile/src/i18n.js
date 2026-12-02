@@ -1,6 +1,14 @@
 'use strict';
 // UI localization only; user text and ASR protocol language never pass through this catalog.
 const en=Object.freeze({
+  "文稿为空": "Draft is empty",
+  "按住说话，拖动选格式": "Hold to speak, drag to choose a format",
+  "默认档": "Default",
+  "近档": "Near",
+  "远档": "Far",
+  "浏览器版的录音当前不可用": "Recording is currently unavailable in the browser",
+  "关闭": "Close",
+  "UI 测试 · 受控输入": "UI test · controlled input",
   "本地存储读取失败": "Could not read local storage",
   "无法打开本地文稿数据库": "Could not open the draft database",
   "设置保存失败": "Could not save settings",
@@ -96,6 +104,14 @@ const en=Object.freeze({
   "界面语言与识别语言独立；当前 HTTP 仅支持中文和英文，不保证混合语音识别。": "App and speech languages are independent. The current HTTP API only supports Chinese and English; mixed speech recognition is not guaranteed."
 });
 const ja=Object.freeze({
+  "文稿为空": "下書きは空です",
+  "按住说话，拖动选格式": "長押しで話し、ドラッグで形式を選択",
+  "默认档": "標準",
+  "近档": "近距離",
+  "远档": "遠距離",
+  "浏览器版的录音当前不可用": "ブラウザー版では現在録音できません",
+  "关闭": "閉じる",
+  "UI 测试 · 受控输入": "UI テスト · テスト入力",
   "本地存储读取失败": "ローカルストレージを読み込めません",
   "无法打开本地文稿数据库": "下書きデータベースを開けません",
   "设置保存失败": "設定を保存できません",

@@ -1,0 +1,11 @@
+{ spaceId: 1 }
+320x568 split 12 endings, edges, hysteresis, fixed anchors and return passed
+320x568 full 12 endings, edges, hysteresis, fixed anchors and return passed
+360x640 split 12 endings, edges, hysteresis, fixed anchors and return passed
+360x640 full 12 endings, edges, hysteresis, fixed anchors and return passed
+390x844 split 12 endings, edges, hysteresis, fixed anchors and return passed
+390x844 full 12 endings, edges, hysteresis, fixed anchors and return passed
+844x390 split 12 endings, edges, hysteresis, fixed anchors and return passed
+844x390 full 12 endings, edges, hysteresis, fixed anchors and return passed
+Settings: 12 format options, keyboard start and end, and accessible dialog close passed
+96 endings, 32 edge starts, 8 hysteresis and fixed-anchor suites, interruption, haptic calls, settings, document tools and SQLite reload passed

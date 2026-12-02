@@ -1,0 +1,378 @@
+[
+  {
+    "name": "320x568",
+    "reference": {
+      "width": 320,
+      "height": 568,
+      "scrollHeight": 568,
+      "header": [
+        0,
+        0,
+        320,
+        52
+      ],
+      "draft": [
+        0,
+        52,
+        320,
+        202
+      ],
+      "splitter": [
+        0,
+        254,
+        320,
+        12
+      ],
+      "extension": null,
+      "voice": [
+        0,
+        266,
+        320,
+        302
+      ],
+      "transcript": [
+        12,
+        270,
+        296,
+        42
+      ],
+      "board": [
+        0,
+        316,
+        320,
+        222
+      ],
+      "alert": null
+    },
+    "production": {
+      "width": 320,
+      "height": 568,
+      "scrollHeight": 568,
+      "header": [
+        0,
+        0,
+        320,
+        52
+      ],
+      "draft": [
+        0,
+        52,
+        320,
+        202
+      ],
+      "splitter": [
+        0,
+        254,
+        320,
+        12
+      ],
+      "extension": [
+        116,
+        222,
+        88,
+        32
+      ],
+      "voice": [
+        0,
+        266,
+        320,
+        302
+      ],
+      "transcript": [
+        12,
+        270,
+        296,
+        42
+      ],
+      "board": [
+        49,
+        316,
+        222,
+        222
+      ],
+      "alert": null
+    }
+  },
+  {
+    "name": "360x640",
+    "reference": {
+      "width": 360,
+      "height": 640,
+      "scrollHeight": 640,
+      "header": [
+        0,
+        0,
+        360,
+        52
+      ],
+      "draft": [
+        0,
+        52,
+        360,
+        230
+      ],
+      "splitter": [
+        0,
+        282,
+        360,
+        12
+      ],
+      "extension": null,
+      "voice": [
+        0,
+        294,
+        360,
+        346
+      ],
+      "transcript": [
+        12,
+        298,
+        336,
+        42
+      ],
+      "board": [
+        0,
+        344,
+        360,
+        266
+      ],
+      "alert": null
+    },
+    "production": {
+      "width": 360,
+      "height": 640,
+      "scrollHeight": 640,
+      "header": [
+        0,
+        0,
+        360,
+        52
+      ],
+      "draft": [
+        0,
+        52,
+        360,
+        230
+      ],
+      "splitter": [
+        0,
+        282,
+        360,
+        12
+      ],
+      "extension": [
+        136,
+        250,
+        88,
+        32
+      ],
+      "voice": [
+        0,
+        294,
+        360,
+        346
+      ],
+      "transcript": [
+        12,
+        298,
+        336,
+        42
+      ],
+      "board": [
+        47,
+        344,
+        266,
+        266
+      ],
+      "alert": null
+    }
+  },
+  {
+    "name": "390x844",
+    "reference": {
+      "width": 390,
+      "height": 844,
+      "scrollHeight": 844,
+      "header": [
+        0,
+        0,
+        390,
+        52
+      ],
+      "draft": [
+        0,
+        52,
+        390,
+        312
+      ],
+      "splitter": [
+        0,
+        364,
+        390,
+        12
+      ],
+      "extension": null,
+      "voice": [
+        0,
+        376,
+        390,
+        468
+      ],
+      "transcript": [
+        12,
+        380,
+        366,
+        42
+      ],
+      "board": [
+        0,
+        426,
+        390,
+        388
+      ],
+      "alert": null
+    },
+    "production": {
+      "width": 390,
+      "height": 844,
+      "scrollHeight": 844,
+      "header": [
+        0,
+        0,
+        390,
+        52
+      ],
+      "draft": [
+        0,
+        52,
+        390,
+        312
+      ],
+      "splitter": [
+        0,
+        364,
+        390,
+        12
+      ],
+      "extension": [
+        151,
+        332,
+        88,
+        32
+      ],
+      "voice": [
+        0,
+        376,
+        390,
+        468
+      ],
+      "transcript": [
+        12,
+        380,
+        366,
+        42
+      ],
+      "board": [
+        10,
+        435,
+        370,
+        370
+      ],
+      "alert": null
+    }
+  },
+  {
+    "name": "844x390",
+    "reference": {
+      "width": 844,
+      "height": 390,
+      "scrollHeight": 390,
+      "header": [
+        0,
+        0,
+        844,
+        52
+      ],
+      "draft": [
+        0,
+        52,
+        844,
+        130
+      ],
+      "splitter": [
+        0,
+        182,
+        844,
+        12
+      ],
+      "extension": null,
+      "voice": [
+        0,
+        194,
+        844,
+        196
+      ],
+      "transcript": [
+        12,
+        198,
+        820,
+        42
+      ],
+      "board": [
+        212,
+        244,
+        420,
+        116
+      ],
+      "alert": null
+    },
+    "production": {
+      "width": 844,
+      "height": 390,
+      "scrollHeight": 390,
+      "header": [
+        0,
+        0,
+        844,
+        52
+      ],
+      "draft": [
+        0,
+        52,
+        844,
+        130
+      ],
+      "splitter": [
+        0,
+        182,
+        844,
+        12
+      ],
+      "extension": [
+        378,
+        150,
+        88,
+        32
+      ],
+      "voice": [
+        0,
+        194,
+        844,
+        196
+      ],
+      "transcript": [
+        12,
+        198,
+        820,
+        42
+      ],
+      "board": [
+        322,
+        244,
+        200,
+        116
+      ],
+      "alert": null
+    }
+  }
+]
