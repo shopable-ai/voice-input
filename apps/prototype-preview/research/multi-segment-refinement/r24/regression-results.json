@@ -1,0 +1,37 @@
+[
+  {
+    "test": "simulated first-user exploration",
+    "result": "PASS",
+    "detail": "visual-coordinate exploration; 0.67s machine elapsed; NOT participant study"
+  },
+  {
+    "test": "direction gestures and splitter",
+    "result": "PASS",
+    "detail": {
+      "gesture_before": 463,
+      "gesture_after_split": 513,
+      "left_far": "H1",
+      "right_far": "H4"
+    }
+  },
+  {
+    "test": "six overlapping segments and ordered adoption",
+    "result": "PASS",
+    "detail": "6 IDs; later segment waits; all 6 original texts retained; ordered document anchors"
+  },
+  {
+    "test": "failed delivery target/order/dedup",
+    "result": "PASS",
+    "detail": "3 unique mock receipts, original target preserved, independent B, A order maintained"
+  },
+  {
+    "test": "document and full-text navigation",
+    "result": "PASS",
+    "detail": "delivery subpage back, document management, full-text preview back/close"
+  },
+  {
+    "test": "supplemental page errors",
+    "result": "PASS",
+    "detail": []
+  }
+]
