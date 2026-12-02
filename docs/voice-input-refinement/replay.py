@@ -13,6 +13,7 @@ WORDS = 'zero one two three four five six seven eight nine'.split()
 
 async def replay(path):
     pcm = subprocess.check_output(['ffmpeg', '-v', 'error', '-i', str(path), '-ar', '16000', '-ac', '1', '-f', 's16le', '-'])
+    started_at = time.time()
     async with connect('ws://127.0.0.1:18767', open_timeout=3) as socket:
         await socket.send(json.dumps(dict(mode='online', is_speaking=True, chunk_size=[5,10,5], chunk_interval=10, wav_name=path.stem)))
         for offset in range(0,len(pcm),1920):
@@ -28,7 +29,7 @@ async def replay(path):
             text += msg['text']
             if msg['is_final']:
                 break
-        return dict(id=path.stem, audio_sha256=hashlib.sha256(path.read_bytes()).hexdigest(), reference=WORDS[int(path.name[0])], raw=text, final_ms=round(1000*(time.monotonic()-start),2))
+        return dict(id=path.stem,started_at=started_at,finished_at=time.time(), audio_sha256=hashlib.sha256(path.read_bytes()).hexdigest(), reference=WORDS[int(path.name[0])], raw=text, final_ms=round(1000*(time.monotonic()-start),2))
 
 async def main():
     folder = Path(sys.argv[1]) / 'recordings'

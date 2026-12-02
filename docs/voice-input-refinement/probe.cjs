@@ -16,15 +16,16 @@ const smoke = [
 async function main() {
   const modelId = process.argv[2] || 'qwen2.5:1.5b';
   const mode = process.argv[3] || 'smoke';
-  if(!['smoke','matrix','context','dictionary','cascade','speech','paired-single','paired-context'].includes(mode)) throw Error('unknown run mode');
+  if(!['smoke','matrix','context','dictionary','cascade','speech','paired-single','paired-context','shortlist'].includes(mode)) throw Error('unknown run mode');
   const matrix = require('./matrix.cjs');
-  const anchored = process.argv.includes('--anchored');
+  const canonical = process.argv.includes('--canonical');
+  const anchored = canonical || process.argv.includes('--anchored');
   const indexed = anchored || process.argv.includes('--indexed');
   const guided = indexed || process.argv.includes('--guided');
   const structured = guided || process.argv.includes('--structured');
   const fsdd = mode === 'speech' ? ['fsdd-baseline.jsonl','fsdd-paced.jsonl'].flatMap(name => fs.readFileSync(path.join(__dirname,name),'utf8').trim().split('\n').map(line=>JSON.parse(line))).filter(row=>row.raw.trim()).map(row=>[row.raw,row.reference,'','en']) : [];
   const paired = ['paired-single','paired-context'].includes(mode) ? require('./ambiguity.cjs').map(([raw,ref,context])=>[raw,ref,mode==='paired-context'?context:'']) : [];
-  const samples = paired.length ? paired : mode === 'speech' ? fsdd : mode === 'smoke' ? smoke : matrix.cases.map(c=>[c.raw,c.reference,['context','cascade'].includes(mode)?c.context:'',c.locale]);
+  const samples = mode==='shortlist' ? require('./shortlist.cjs') : paired.length ? paired : mode === 'speech' ? fsdd : mode === 'smoke' ? smoke : matrix.cases.map(c=>[c.raw,c.reference,['context','cascade'].includes(mode)?c.context:'',c.locale]);
   const offset = Number(process.env.SAMPLE_OFFSET || 0);
   const limit = Number(process.env.SAMPLE_LIMIT || samples.length);
   if(!Number.isSafeInteger(offset) || !Number.isSafeInteger(limit) || offset<0 || limit<1) throw Error('invalid sample range');
@@ -49,7 +50,8 @@ async function main() {
           chunks.push(chunk);
         }
         let body = Buffer.concat(chunks);
-        if(structured) body = JSON.stringify(require('./structured.cjs').constrain(JSON.parse(body),guided,indexed,anchored));
+        if(mode==='shortlist' && !structured) body=JSON.stringify({...JSON.parse(body),reasoning_effort:'none',seed:42});
+        if(structured) body = JSON.stringify(require('./structured.cjs').constrain(JSON.parse(body),guided,indexed,anchored,canonical));
         const response = await fetch('http://127.0.0.1:11434/v1/chat/completions',{method:'POST',redirect:'error',signal:AbortSignal.any([aborted.signal,AbortSignal.timeout(30000)]),headers:{'Content-Type':'application/json'},body});
         res.writeHead(response.status,{'Content-Type':response.headers.get('content-type')}).end(await response.text());
       } catch { res.writeHead(502).end(); }
@@ -59,8 +61,9 @@ async function main() {
     const httpsTransport = createHttpsTransport({ca});
     let envelope;
     const transport = {async request(request) {
+      const startedMs = Date.now();
       const reply = await httpsTransport.request(request);
-      envelope = {status:reply.status,body:reply.body};
+      envelope = {startedMs,finishedMs:Date.now(),status:reply.status,body:reply.body};
       return reply;
     }};
     const runtime = createTextModelRuntime({deployments:[{id:'loopback',revision:'1',credentialRevision:'ephemeral',evidenceRef:'probe.cjs',dataPolicy:'Synthetic local test only',service}],transport,credentials:{read:async()=>token}});
@@ -78,7 +81,7 @@ async function main() {
       }
       const ticket = profile.preset==='dictionary'?null:runtime.authorize({service,profile,identity,rawText,approved:true,purpose:'text-refinement-trial'});
       const review = await refine({identity,rawText},profile,ticket?.options);
-      console.log(JSON.stringify({modelId,structured,guided,indexed,anchored,mode,rawText,reference,context,envelope,review}));
+      console.log(JSON.stringify({modelId,structured,guided,indexed,anchored,canonical,mode,rawText,reference,context,envelope,review}));
     }
   } finally { server?.close(); fs.rmSync(temp,{recursive:true,force:true}); }
 }

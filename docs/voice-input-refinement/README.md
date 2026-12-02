@@ -41,3 +41,26 @@ git -C /tmp/voice-input-fsdd checkout 26eb9aaf76e81b692f806f9140c2d2777410d7a1
 - 基础引擎、语音段以及 HTTPS 受控模型共三个 Node 测试文件均通过。手机、SQLite 与电脑投递的实际状态仍以既有 NEXT 为准。模型辅助内容始终只进入本地审查结果。
 
 本机的计算机名为 shadow的MacBook Pro，账户为 shopme，机型 Mac14,6，CPU 12 核。可见 Homebrew llama-server 和用户目录下的 Ollama.app。常见目录及 PATH 未发现 LM Studio/lms。Hugging Face 缓存中另有 MLX Qwen2.5 0.5B 4-bit（约 276 MiB）；Qwen3.6 35B 目录约 4 KiB，未发现权重。未安装额外框架。ASR 进程回放前约 106 MiB RSS，回放后快照约 995 MiB；macOS RSS 和 Ollama 的分配报告使用不同口径。
+
+## 量化与位置信息对照
+
+本地标签 qwen3.5:4b 实际为 4.2B、GGUF Q4_K_M，3,324,173,934 字节，digest d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04。下载后约 29 GiB 可用。默认运行配置分配 262144 上下文，在短句任务中实测 Ollama 报告约 12.9 GB GPU 分配。Modelfile 复用所有已有权重层，只设置 4096 的试验上下文，没有第二次下载。短句结果不可外推至完整协议允许的 12000 字符；生产使用前需上界检查及拒绝超窗输入，禁止静默截断。
+
+输出 grammar 约束 schema、身份和字段类型。--guided 加入零改动示例；--indexed 加入 UTF-16 位置表；--anchored 对已登记术语别名及三个严格定义的句首重复提供实际输入中的位置候选，模型仍须选择是否修改及输出目标，正式引擎继续校验。未使用参考答案构造目标文字。三条 4B 烟测里，前两种方式均因 offset 或编辑类型错误被拒两条。锚点方案三条均合法，修复了 Markdown 术语和“我我”，保留了否定、版本和路径；Markdown 修复没有参考两侧的空格，逐字仅 2/3。详见 [语料分层](language-notes.md)。
+
+## 工程验收步骤
+
+```sh
+ollama pull qwen3.5:4b
+ollama create voice-input-eval-qwen35:4b-4k -f Modelfile
+node probe.cjs qwen3.5:4b context --anchored
+node probe.cjs qwen3.5:4b speech --anchored
+node probe.cjs voice-input-eval-qwen35:4b-4k cascade --anchored
+node probe.cjs voice-input-eval-qwen35:4b-4k paired-single --anchored
+node probe.cjs voice-input-eval-qwen35:4b-4k paired-context --anchored
+python3 concurrency_bench.py voice-input-eval-qwen35:4b-4k
+```
+
+每个命令向 stdout 写 JSONL。要复算保留、保护及上下文收益，使用本目录的 measure.py、audit.cjs 和 quality.py。真人音频及其对应的 4b-speech.jsonl 派生结果同样遵循 FSDD 的 CC BY-SA 4.0。服务端采样按 2 秒间隔记录 llama-server RSS 与 Ollama 的 GPU 分配；采样最大值是观测下界。并发脚本也包含新建测试客户端的 TLS 初始化成本。
+
+部署形态、手机存储与运行内存、个人按需使用和企业私有部署见[部署手册](DEPLOYMENT-PLAYBOOK.zh-CN.md)。本目录中的模型和加载配置限于 shopme 独立试验。
