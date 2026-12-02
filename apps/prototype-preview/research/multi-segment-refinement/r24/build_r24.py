@@ -3,13 +3,13 @@ import argparse
 import hashlib
 
 HERE=Path(__file__).resolve().parent
-BASE='da120f16abcf0831097d8b401c80eda37b7348fc'
+BASE='c9bf6d93ec9307636db9a52e757bc4c595b4905b' # R2.4-A tested device-overlay baseline
 def git_blob(data):
     return hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
 def build(source,css,js):
     s=source.decode('utf-8')
     if git_blob(source)!=BASE:
-        raise ValueError('R2.4 patch requires exact R2.3 blob; inspect and reconcile a changed main before applying.')
+        raise ValueError('R2.4 patch requires exact R2.4-A blob; inspect and reconcile a changed main before applying.')
     def replace(old,new):
         nonlocal s
         if s.count(old)!=1: raise ValueError('Expected one occurrence: '+old[:90])
