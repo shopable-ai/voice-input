@@ -1,0 +1,43 @@
+VOICE-INPUT-R2.5-A-DEVICE-ACCEPTANCE | 2026-12-02 CST (UTC+08:00)
+Verification host: Darwin arm64, Node v24.14.0, npm 11.9.0, Android API 37 build-tools, OpenJDK 17
+Device: USB Pixel 5 (redfin), Android 13 API 33, 1080x2340, 440 dpi
+Isolation: applicationId=com.shopable.voiceinput.mobile.r25a; versionName=0.1.0; versionCode=1; arm64-v8a; debug signing; embedded index.android.bundle.
+Build: :app:assembleDebug --offline -PreactNativeArchitectures=arm64-v8a with an external Gradle init script.
+Init script changes applicationId, bundles the debug variant, and passes --dev true to Expo Metro.
+EXPO_PUBLIC_VOICE_INPUT_USB_ASR=1; no change to tracked files for USB routing.
+Build artifacts on this host: /private/tmp/voice-input-r25a.9jZKLT/r25a-53f5c66-usb.apk and /private/tmp/voice-input-r25a.9jZKLT/r25a-fixed-usb.apk
+
+Baseline source: 53f5c66129edc8bc25044eed30349a0e334aa6aa
+APK SHA-256: fcef8a426ce87254b976bc348f4b5c0faad7d4adf272ec8bbb5eb7a816d52dad
+Bundle SHA-256: 9e9d1ef9170313e93f9480c96bbd29c057eb50f7c940b0dcc46a9d7c817e6c44
+Android Bundled 4020ms index.ts (852 modules)
+BUILD SUCCESSFUL in 14s
+ADB install: Success
+am start -W: Status: ok, LaunchState: COLD, TotalTime: 1271 ms
+npm ci: PASS
+npm run typecheck: PASS
+npm test: PASS
+npm run verify:legacy: PASS
+Chrome mobile test: 21 pass, 6 fail (includes one failed suite and its failing subtest). Four false failure cues in practice, one duplicate completion cue regression.
+
+Fixed source: 64a9a39cab847c859039d8444753d8c34b513c7c
+APK SHA-256: 960f0bb63986d11a2335a7a18bbccfaf6701dade6fb24d3428cb72c2479f0c04
+Bundle SHA-256: 462794896277434e78fb5b7a1bca0db6ec9c33e100c0ad7be4f46aa8514175cf
+Android Bundled 4138ms index.ts (852 modules)
+BUILD SUCCESSFUL in 12s
+Pixel adb install -r: Success, installed base.apk SHA-256: 960f0bb63986d11a2335a7a18bbccfaf6701dade6fb24d3428cb72c2479f0c04
+npm run typecheck: PASS
+npm test: PASS
+npm run verify:legacy: PASS
+ℹ tests 27
+ℹ pass 27
+ℹ fail 0
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+SQLite verification: real Node SQLite; whole process close/reopen on disk; independent fault-injection review separately reproduced rollback and retry.
+
+GitHub native workflow 46860562002, source 5cee88dbe26d74a613f8da384140ab227987503c, runtime-equivalent to baseline.
+logic job 143388734185: success. Android job 143388733459: success, APK artifact 15595025815. iOS job 143388734194: success, SDK build for iOS Simulator (no device install).
+
+Fixed APK Pixel cold launch: 955 ms. After injected Expo SQLite failure, the same segment was retried as H2 and recovered on another cold restart.

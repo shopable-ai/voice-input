@@ -14,6 +14,8 @@
 
 **R2.5 反馈差量（继承本页 T1–T4，非新研发入口）：** [专项验收证据、BF-01～15 剩余事项](../prototype-preview/BLIND-FEEDBACK-ACCEPTANCE.zh-CN.md)。已实现本地开始/停止事实、成功/失败/待确认/取消、声音与震动开关及采集前音频保护；`5cee88dbe26d74a613f8da384140ab227987503c` 的 CI logic 通过（控制器 20/20，反馈调度 2/2），Android TypeScript/autolink/JS bundle 通过。仅下一阶段真机安装、BF 故障注入、听辨/触辨、录音完整性及失败修复；开始/手势目前真实录音期间只提供触觉，声音单通道门禁尚未通过。T4 接收和真实应用仍未接入，禁止提前启用。先读最新 main 和原有 T1–T4 证据，不重复实现 ASR/AI/Outbox/接收器。Android/iOS 构建最终状态查对应 CI，不能当作真机证据。
 
+**R2.5-A 真机检查点（2026-12-02）。** Pixel 5 / Android 13 的 20 次连续声学回放中，13 段写入 Expo SQLite，10 段去除标点、空格并忽略大小写后完整匹配，7 段终稿超时且文稿未变。修复完成音重播、练习误报和写入失败无法原段重试，Pixel 5 已验证事务失败后显式重试按原 H2 写入一次，冷启保持一致。未播放测试语音时，有一次 FunASR 返回文字并落库，须在受控安静条件复测。声音单通道开始、反馈实际听辨和触辨、可信 WSS、T4 及专家评分仍待验。 [专项报告](../prototype-preview/BLIND-FEEDBACK-ACCEPTANCE.zh-CN.md#5-r25-a-真机验收2026-12-02) · [Pixel 5 逐段证据](evidence/r2.5-a-device/pixel5-acoustic-replay.json)
+
 **下一阶段唯一接续提示词**
 
 > 从本文件接续正式 main，解析最新手机源码和实际 APK。先对当前正式录音结束流程做 Pixel 5 复跑，按[声学回放经验](../../docs/voice-input-asr/MOBILE-ACOUSTIC-REPLAY.zh-CN.md)用已授权的真实音频校准环境，复测中文、混语术语与长段，补足可信 WSS、断连失败、重连后下一段和现场口述证据。对本地采用文本、Markdown、段序、强停恢复复查真实 Expo SQLite。T1–T3 通过后复用现有独立接收器及 ReceiverOutbox，完成一台已授权电脑的真实 LAN 编辑器输入、APPLIED/PROVED 回执、离线恢复、同 ID 重试和去重。T1–T4 均达到 95 分以上且对应设计获批后再迁移交互。仅按现有证据修复，更新本文件和 evidence，保留 AI 自动修复、自动采用与电脑自动投递关闭状态至各自门禁通过。

@@ -2,7 +2,7 @@
 
 任务：VOICE-INPUT-R2.5-BLIND-FEEDBACK；2026-12-02。正式分支 main。执行起点 83cc7952baf41eb3de80e7c45a73e2a2aab9f0cf。本报告只记录本轮差量，不重新审计历史 Todo User，不另建正式预览或业务执行入口。
 
-**状态：HTML_BROWSER_PASS / RN_CONTROLLED_LOGIC_PASS / DEVICE_AND_TRUSTED_APPLIED_PENDING。** 整体 BF 门禁未通过，独立专家评分未执行。
+**状态：HTML 浏览器和 RN 受控逻辑通过，Pixel 5 局部真机证据已补，整体 BF 门禁未通过。** 本轮修复与剩余门禁见第 5 节。独立专家评分未执行。
 
 ## 1. 已实现
 
@@ -22,7 +22,7 @@
 | 5cee88dbe26d74a613f8da384140ab227987503c | 修复完整翻译字符串契约与测试替身加载，补权限/本地写入失败回归 |
 
 - Chromium 正式 HTML 源码 3d3017bb 的 [run 46859745954](https://github.com/shopable-ai/voice-input/actions/runs/46859745954/job/143385563736) SUCCESS。实际日志：110 次设备浮层循环及固定目标/折叠检查；真实浏览器触控事件；四种视口、六段乱序、迟到 AI、失败/重试、独立确认、原文恢复。新增 BF 专项九组 PASS：开始/停止/本地完成；ASR 错误与超时；保存回滚与明确重试；发起前离线；未知保留且无重试/完成；模拟回执区分和历史成功不重播；旧失败不覆盖新采集；取消、独立开关/试听/持久化；独立 Lab 加载并显示真实模拟事件日志。产物 voice-input-r23-preview-evidence（ID 15591534415，含 HTML/截图/证据）。不代表真机或实际电脑。
-- RN 精确源码 5cee88db 的 [run 46860562002 / logic](https://github.com/shopable-ai/voice-input/actions/runs/46860562002/job/143388734185) SUCCESS。真实安装依赖、npm test 与 verify:legacy 回归完成：控制器 20/20（其中本轮 4 条）；调度器 2/2；151 个 refinement labels、114 条消息与 12 手势标签；真实 Node SQLite 回滚、重启、SIGKILL、同文不同段和去重；26 组受控真实 HTTPS 集成与旧 outbox 安全回归。麦克风、音频/震动是测试替身，不代表物理设备。Android 实际 TypeScript、autolink、项目生成、JS bundle 已通过，APK 构建进行中；iOS 依赖、autolink、项目生成通过，CocoaPods 进行中。完整原生编译结果查 [run](https://github.com/shopable-ai/voice-input/actions/runs/46860562002)；本轮无安装或真机证据。
+- RN 精确源码 5cee88db 的 [run 46860562002 / logic](https://github.com/shopable-ai/voice-input/actions/runs/46860562002/job/143388734185) SUCCESS。真实安装依赖、npm test 与 verify:legacy 回归完成：控制器 20/20（其中本轮 4 条）；调度器 2/2；151 个 refinement labels、114 条消息与 12 手势标签；真实 Node SQLite 回滚、重启、SIGKILL、同文不同段和去重；26 组受控真实 HTTPS 集成与旧 outbox 安全回归。麦克风、音频、震动使用测试替身。GitHub 后续确认 Android APK 构建上传和 iOS 模拟器编译均通过。本轮真机安装见第 5 节。 [完整 CI](https://github.com/shopable-ai/voice-input/actions/runs/46860562002)
 - 初次浏览器 CI 46858185120 的固定历史 R2.4 blob 构建失败；保留历史构建器，修正当前工作流直接验正式 main HTML。初次 RN logic 46859035425、46859745728 分别暴露重复翻译标签、中文片段误作完整 UI 文案；已修复并由最新 logic SUCCESS 证实，不隐匿旧失败。
 
 ## 3. BF-01～15 分层验收
@@ -52,3 +52,42 @@
 从最新 main 获取现有源码及确切 APK/构建证据，保持其他对话成果。npm ci、npm run typecheck、npm test、npm run verify:legacy；先安装到已授权 Pixel 5 等实体设备，核实 App 版本与 SHA。采用真实口述和已授权声学样本，针对上述 BF 未验项逐项录屏/录音及实际振动观察、存储前后读回、时间戳、匿名段/目标及故障重现。尤其验证声/震开关、录音开始提示在仅声音模式下的安全实现、前后台/来电/蓝牙切换、上一段结果与下一段录音争用，不得发假完成。T1–T3 通过后按既有 NEXT 完成 T4 真实配对/授权及可信实际应用证据，再仅接入反馈差量。保持未通过的 AI 自动修复/自动采用/电脑自动投递门禁关闭。所有物理证据入库后，由五个角色独立百分制评审：产品、触觉、音频、异步可靠性、QA；算术平均和各项 >=95，P0 否决项不得由评分覆盖。当前没有独立评审人及物理样本，分项/平均分均不评定。
 
 不复刻研发任务，不将本报告变成第二 NEXT。未完成即保持 DEVICE_AND_TRUSTED_APPLIED_PENDING。
+
+## 5. R2.5-A 真机验收（2026-12-02）
+
+任务 ID `VOICE-INPUT-R2.5-A-DEVICE-ACCEPTANCE`。正式应用仍从 [NEXT.md](../voice-input-mobile/NEXT.md) 接续。
+
+### A. 源码、构建和设备
+
+- 按顺序执行 `git fetch origin`、`git status --short`、`git switch main`、`git pull --ff-only origin main`、`git rev-parse HEAD`，开始时为 `53f5c66129edc8bc25044eed30349a0e334aa6aa`。应用与共享核心均从独立的干净源码构建。验收期间合入并行 R3 Lab，确认移动工程与共享核心无运行源码差异。共享工作区的改动保留。
+- GitHub CI 对等效的原始手机运行源码 `5cee88dbe26d74a613f8da384140ab227987503c` 已全部通过。Android 实际编译并上传 APK（artifact `15595025815`）。iOS 完成无签名模拟器编译，无 iPhone 安装。当前可见的 iPhone 11 不可连接。开始提交 `53f5c66` 是文档变更，没有独立 CI run。 [原生 CI](https://github.com/shopable-ai/voice-input/actions/runs/46860562002)
+- 本轮用 USB Pixel 5（Android 13，API 33，1080×2340，440 dpi），隔离包 `com.shopable.voiceinput.mobile.r25a`、版本 `0.1.0 (1)`、arm64、调试签名、内嵌 JS 及仅此包启用的 USB 环回调试条件。基线声学包安装成功，冷启 1271 ms。修复源码 `64a9a39cab847c859039d8444753d8c34b513c7c` 的 APK 已安装，设备上的 APK SHA-256 与构建产物一致。原应用和其他包的数据保留。 [构建标识与检查输出](../voice-input-mobile/evidence/r2.5-a-device/builds-and-checks.txt)
+
+### B. 本地语音、持久化和故障
+
+- 用 Mac 内置扬声器播放 20 个 Tingting TTS 段，经 Pixel 5 实麦重新采样，经 USB 透传到既有 FunASR Paraformer 中文 v2.0.4。20 次均发送 PCM 和停采标记，15 次收到实时文字，13 次收到终帧并按所选格式各落库一次，7 次终稿超时且未写。音频为 102,400–406,400 字节。成功终帧在停采标记后 487–5447 ms。10/20 在去除标点、空格并忽略大小写后与样本完整一致。长段保留首尾，句中有误识别。SQLite integrity_check 为 ok，13 段正文逐段拼接与数据库正文一致。现场口述、可信 WSS、20 段连续准确写入仍待验。 [逐段来源、转写、Markdown、时序及哈希](../voice-input-mobile/evidence/r2.5-a-device/pixel5-acoustic-replay.json)
+- 基线真机从系统权限弹窗拒绝后恢复授权。快速按放、未播放语音的一次试验和受控空终稿均跳过。修复版冷启 955 ms，覆盖安装后读回基线 13 条提交。真机空终稿、断线、超时、主动取消、前后台中断均没有为对应操作新增正文，恢复后下一段可写。将终稿延迟 2.5 秒时，期间发起的下一段没有新的 PCM 会话，旧段完成后才可接录。另一次未播放测试语音时，FunASR 返回非空文字并落库；现场环境声与识别误报暂无法区分，留作静音门禁失败样本，保留已写入事实，转写内容已遮盖。 [故障和通道记录](../voice-input-mobile/evidence/r2.5-a-device/faults-and-channels.json)
+- 独立 QA 复核及磁盘 SQLite 回归复现了实际提交失败后只有可复制原文、缺少按原 H2 恢复入口。修复同事务保存原文、冻结格式和恢复记录，复用「恢复语音段 → 采用原文并写入」。Pixel 5 的 Expo SQLite 用触发器中止一次，正文保持原样，冷启仍挂起同一段。撤除触发器、关闭开发包的 LogBox 浮层，再从应用显式采用，按 H2 写入一次。再次强停冷启后同段及正文一致。失败事件与完成事件的区分由控制器回归验证。
+
+### C. 音频、触觉和录音保护
+
+- Chrome 基线显示下一段起录会把已播放的上一段完成音重新排队。也复现了未配置时四种视口的手势练习和进入设置误播失败音。修复后，有效的本地或电脑完成音一旦交给播放器便不再为下一段重放，尚未播放的结果留队，失败和待确认仍可延后。下一段立即起录可截短已经开始的提示音。明确申请麦克风失败仍会请求失败反馈。修复后 Chrome 27/27、原生调度 3/3、控制器 20/20。Chrome 中的音频由测试挂钩观测。
+- Pixel 5 的 Android 音频与振动服务留下实麦及振动执行记录。将四组通道设置写入隔离包后分别冷启和录制空终稿段，四段都跳过。双开及仅震动各有 1 条系统振动执行记录，仅声音及双关均为 0 条。系统铃声为振动模式，走扬声器路由，未观测到应用音频播放开始。这组试验核对了原生通道开关和系统执行，正常铃声模式的听感、触感及提示音或振动串入采集仍须物理对照。默认直写已实测在等终稿期间保持单段占用，真实并发接录和上一段异步结果提示仍待验。
+- 实录开始目前保留触觉，声音单通道的开始确认未通过。现有 Expo 播放器在录音窗口外串行调度。Android 原生 SoundPool 可用来比较低延迟提示，仍需验证扬声器回采和音频焦点。iOS 可比较固定 `playAndRecord` 会话配合播放器及系统提示音；锁定版 ExpoAudio 的会话延迟释放也需要在 iPhone 上测快速续录。没有首字、首 500 ms PCM 和提示音串入的物理对照前保持保守播放策略。 [Android SoundPool](https://developer.android.com/reference/android/media/SoundPool) · [Apple playAndRecord](https://developer.apple.com/documentation/avfaudio/avaudiosession/category-swift.struct/playandrecord)
+
+### D. 可信电脑投递
+
+T1–T3 仍有未闭合条件，正式手机未实例化 ReceiverOutbox，实际电脑编辑器写入及可信 `APPLIED/PROVED` 均为 0。本轮未执行 T4。独立复核曾用受控回执发现现有 Outbox 对 `macos_ax` 范围证明校验比 VS Code 分支弱，列为 T4 接线回归。手机、接收和编辑器证据仍须分别对账。AI 自动修复、自动采用和自动投递保持关闭。 [基础门禁](../voice-input-mobile/evidence/mobile-foundation-gate/ACCEPTANCE.zh-CN.md) · [桌面接收器验收](../desktop-receiver/tests/README.md)
+
+### E. 盲操作和独立评审
+
+本轮真人随机盲测 0 人，三种通道混淆矩阵和各类正确判断率无样本。BF-01～15 的真实状态继承第 3 节并补充本节实测。声音单通道开始、系统静音和勿扰、蓝牙、来电、实体触辨和真实授权电脑仍有未验项。
+
+| 角色 | 本轮复核来源 | 正式分数 /100 |
+| --- | --- | --- |
+| 语音输入产品 | Codex 子代理 Averroes，复核练习、设置与真实完成语义 | 待评 |
+| 移动端盲操作与触觉 | Codex 子代理 Locke，复核开关、振动映射和盲测方法 | 待评 |
+| 音频与 ASR | Codex 子代理 Boyle，复现排队时序并检查原生音频会话 | 待评 |
+| 异步状态机与可靠投递 | Codex 子代理 Raman，复核延迟完成、本地恢复及 T4 回执门禁 | 待评 |
+| QA 与故障注入 | Codex 子代理 Mencius，受控 SQLite 中止及重开后恢复 | 待评 |
+| **算术平均** | **缺独立专家正式评分及真人样本** | **未计算** |

@@ -1,0 +1,1154 @@
+{
+  "pixel": {
+    "source": "53f5c66129edc8bc25044eed30349a0e334aa6aa",
+    "device": "Pixel 5 / Android 13",
+    "permission": [
+      "System RECORD_AUDIO dialog denied",
+      "App showed microphone authorization missing and settings recovery",
+      "System permission subsequently granted using foreground-only option"
+    ],
+    "baseFaults": [
+      {
+        "epoch_ms": 1796208568888,
+        "case": "quick",
+        "integrity": "ok",
+        "unchanged": true,
+        "recent": [
+          [
+            20,
+            "COMMITTED",
+            "plain",
+            "前台录音检查开始现在让这段内容持续一小会二语音输入应该继续接收后半段文字最后结束录音测试",
+            " 前台录音检查开始现在让这段内容持续一小会二语音输入应该继续接收后半段文字最后结束录音测试",
+            null
+          ],
+          [
+            21,
+            "SKIPPED",
+            null,
+            null,
+            null,
+            null
+          ]
+        ],
+        "visible": [
+          "↑ 取消",
+          "已取消本段"
+        ]
+      },
+      {
+        "epoch_ms": 1796208582082,
+        "case": "real-silence",
+        "integrity": "ok",
+        "unchanged": true,
+        "recent": [
+          [
+            21,
+            "SKIPPED",
+            null,
+            null,
+            null,
+            null
+          ],
+          [
+            22,
+            "SKIPPED",
+            null,
+            null,
+            null,
+            null
+          ]
+        ],
+        "visible": [
+          "↑ 取消",
+          "没有有效文字，未修改文稿"
+        ]
+      },
+      {
+        "epoch_ms": 1796208587669,
+        "case": "empty-fixture",
+        "integrity": "ok",
+        "unchanged": true,
+        "recent": [
+          [
+            22,
+            "SKIPPED",
+            null,
+            null,
+            null,
+            null
+          ],
+          [
+            23,
+            "SKIPPED",
+            null,
+            null,
+            null,
+            null
+          ]
+        ],
+        "visible": [
+          "↑ 取消",
+          "没有有效文字，未修改文稿"
+        ]
+      }
+    ],
+    "osTelemetry": {
+      "replay-20": {
+        "audioRecordingEvents": [
+          "12-02 18:45:24:827 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:45:28:250 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:45:40:969 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:45:45:373 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:45:47:183 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:45:51:590 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:45:53:754 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:45:58:163 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:46:00:647 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:46:05:154 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:46:11:185 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:46:15:599 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:46:17:396 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:46:22:299 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:46:34:630 rec start src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:46:39:042 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:46:51:427 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:46:55:733 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:47:08:171 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:47:12:388 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:47:25:475 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:47:28:871 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:47:41:207 rec start src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:47:46:116 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:47:59:010 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:03:515 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:07:664 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:12:071 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:13:957 rec start src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:18:350 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:19:857 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:24:564 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:25:685 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:30:389 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:31:525 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:37:426 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:41:361 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:46:167 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:50:872 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:49:03:774 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a"
+        ],
+        "matchingAppPlaybackStarts": 0,
+        "vibrationServiceTail": [
+          "    createTime: 12-02 18:48:14.001, startTime: 12-02 18:48:14.002, endTime: 12-02 18:48:14.072, durationMs: 71, status: finished,",
+          "    createTime: 12-02 18:48:14.337, startTime: 12-02 18:48:14.339, endTime: 12-02 18:48:14.374, durationMs: 36, status: finished,",
+          "    createTime: 12-02 18:48:18.363, startTime: 12-02 18:48:18.364, endTime: 12-02 18:48:18.414, durationMs: 50, status: finished,",
+          "    createTime: 12-02 18:48:19.901, startTime: 12-02 18:48:19.902, endTime: 12-02 18:48:19.972, durationMs: 72, status: finished,",
+          "    createTime: 12-02 18:48:20.256, startTime: 12-02 18:48:20.257, endTime: 12-02 18:48:20.352, durationMs: 96, status: finished,",
+          "    createTime: 12-02 18:48:24.580, startTime: 12-02 18:48:24.581, endTime: 12-02 18:48:24.631, durationMs: 50, status: finished,",
+          "    createTime: 12-02 18:48:25.731, startTime: 12-02 18:48:25.732, endTime: 12-02 18:48:25.802, durationMs: 71, status: finished,",
+          "    createTime: 12-02 18:48:26.073, startTime: 12-02 18:48:26.074, endTime: 12-02 18:48:26.109, durationMs: 36, status: finished,",
+          "    createTime: 12-02 18:48:30.395, startTime: 12-02 18:48:30.396, endTime: 12-02 18:48:30.446, durationMs: 50, status: finished,",
+          "    createTime: 12-02 18:48:31.564, startTime: 12-02 18:48:31.565, endTime: 12-02 18:48:31.635, durationMs: 71, status: finished,",
+          "    createTime: 12-02 18:48:37.461, startTime: 12-02 18:48:37.462, endTime: 12-02 18:48:37.512, durationMs: 51, status: finished,",
+          "    createTime: 12-02 18:48:41.407, startTime: 12-02 18:48:41.408, endTime: 12-02 18:48:41.478, durationMs: 71, status: finished,",
+          "    createTime: 12-02 18:48:46.172, startTime: 12-02 18:48:46.173, endTime: 12-02 18:48:46.223, durationMs: 51, status: finished,",
+          "    createTime: 12-02 18:48:50.914, startTime: 12-02 18:48:50.914, endTime: 12-02 18:48:50.985, durationMs: 71, status: finished,",
+          "    createTime: 12-02 18:49:03.780, startTime: 12-02 18:49:03.782, endTime: 12-02 18:49:03.832, durationMs: 52, status: finished,"
+        ]
+      },
+      "quick": {
+        "audioRecordingEvents": [
+          "12-02 18:47:25:475 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:47:28:871 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:47:41:207 rec start src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:47:46:116 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:47:59:010 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:03:515 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:07:664 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:12:071 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:13:957 rec start src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:18:350 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:19:857 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:24:564 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:25:685 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:30:389 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:31:525 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:37:426 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:41:361 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:46:167 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:50:872 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:49:03:774 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:49:30:246 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:49:32:245 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:49:43:599 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:49:45:402 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a"
+        ],
+        "matchingAppPlaybackStarts": 0,
+        "vibrationServiceTail": [
+          "    createTime: 12-02 18:49:33.342, startTime: 12-02 18:49:33.343, endTime: 12-02 18:49:33.567, durationMs: 225, status: finished,",
+          "    createTime: 12-02 18:49:45.536, startTime: 12-02 18:49:45.537, endTime: 12-02 18:49:45.766, durationMs: 230, status: finished,",
+          "    createTime: 12-02 19:04:42.698, startTime: 12-02 19:04:42.699, endTime: 12-02 19:04:42.900, durationMs: 202, status: finished,",
+          "    createTime: 12-02 18:48:26.073, startTime: 12-02 18:48:26.074, endTime: 12-02 18:48:26.109, durationMs: 36, status: finished,",
+          "    createTime: 12-02 18:48:30.395, startTime: 12-02 18:48:30.396, endTime: 12-02 18:48:30.446, durationMs: 50, status: finished,",
+          "    createTime: 12-02 18:48:31.564, startTime: 12-02 18:48:31.565, endTime: 12-02 18:48:31.635, durationMs: 71, status: finished,",
+          "    createTime: 12-02 18:48:37.461, startTime: 12-02 18:48:37.462, endTime: 12-02 18:48:37.512, durationMs: 51, status: finished,",
+          "    createTime: 12-02 18:48:41.407, startTime: 12-02 18:48:41.408, endTime: 12-02 18:48:41.478, durationMs: 71, status: finished,",
+          "    createTime: 12-02 18:48:46.172, startTime: 12-02 18:48:46.173, endTime: 12-02 18:48:46.223, durationMs: 51, status: finished,",
+          "    createTime: 12-02 18:48:50.914, startTime: 12-02 18:48:50.914, endTime: 12-02 18:48:50.985, durationMs: 71, status: finished,",
+          "    createTime: 12-02 18:49:03.780, startTime: 12-02 18:49:03.782, endTime: 12-02 18:49:03.832, durationMs: 52, status: finished,",
+          "    createTime: 12-02 18:49:30.297, startTime: 12-02 18:49:30.298, endTime: 12-02 18:49:30.368, durationMs: 71, status: finished,",
+          "    createTime: 12-02 18:49:32.255, startTime: 12-02 18:49:32.256, endTime: 12-02 18:49:32.306, durationMs: 51, status: finished,",
+          "    createTime: 12-02 18:49:43.648, startTime: 12-02 18:49:43.649, endTime: 12-02 18:49:43.719, durationMs: 71, status: finished,",
+          "    createTime: 12-02 18:49:45.409, startTime: 12-02 18:49:45.410, endTime: 12-02 18:49:45.462, durationMs: 52, status: finished,"
+        ]
+      },
+      "real-silence": {
+        "audioRecordingEvents": [
+          "12-02 18:47:41:207 rec start src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:47:46:116 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:47:59:010 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:03:515 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:07:664 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:12:071 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:13:957 rec start src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:18:350 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:19:857 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:24:564 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:25:685 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:30:389 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:31:525 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:37:426 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:41:361 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:46:167 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:50:872 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:49:03:774 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:49:30:246 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:49:32:245 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:49:43:599 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:49:45:402 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 19:04:46:658 rec start src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 19:04:48:665 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a"
+        ],
+        "matchingAppPlaybackStarts": 0,
+        "vibrationServiceTail": [
+          "    createTime: 12-02 18:49:45.536, startTime: 12-02 18:49:45.537, endTime: 12-02 18:49:45.766, durationMs: 230, status: finished,",
+          "    createTime: 12-02 19:04:42.698, startTime: 12-02 19:04:42.699, endTime: 12-02 19:04:42.900, durationMs: 202, status: finished,",
+          "    createTime: 12-02 19:04:49.883, startTime: 12-02 19:04:49.884, endTime: 12-02 19:04:50.030, durationMs: 147, status: finished,",
+          "    createTime: 12-02 18:48:31.564, startTime: 12-02 18:48:31.565, endTime: 12-02 18:48:31.635, durationMs: 71, status: finished,",
+          "    createTime: 12-02 18:48:37.461, startTime: 12-02 18:48:37.462, endTime: 12-02 18:48:37.512, durationMs: 51, status: finished,",
+          "    createTime: 12-02 18:48:41.407, startTime: 12-02 18:48:41.408, endTime: 12-02 18:48:41.478, durationMs: 71, status: finished,",
+          "    createTime: 12-02 18:48:46.172, startTime: 12-02 18:48:46.173, endTime: 12-02 18:48:46.223, durationMs: 51, status: finished,",
+          "    createTime: 12-02 18:48:50.914, startTime: 12-02 18:48:50.914, endTime: 12-02 18:48:50.985, durationMs: 71, status: finished,",
+          "    createTime: 12-02 18:49:03.780, startTime: 12-02 18:49:03.782, endTime: 12-02 18:49:03.832, durationMs: 52, status: finished,",
+          "    createTime: 12-02 18:49:30.297, startTime: 12-02 18:49:30.298, endTime: 12-02 18:49:30.368, durationMs: 71, status: finished,",
+          "    createTime: 12-02 18:49:32.255, startTime: 12-02 18:49:32.256, endTime: 12-02 18:49:32.306, durationMs: 51, status: finished,",
+          "    createTime: 12-02 18:49:43.648, startTime: 12-02 18:49:43.649, endTime: 12-02 18:49:43.719, durationMs: 71, status: finished,",
+          "    createTime: 12-02 18:49:45.409, startTime: 12-02 18:49:45.410, endTime: 12-02 18:49:45.462, durationMs: 52, status: finished,",
+          "    createTime: 12-02 19:04:46.711, startTime: 12-02 19:04:46.712, endTime: 12-02 19:04:46.783, durationMs: 72, status: finished,",
+          "    createTime: 12-02 19:04:48.676, startTime: 12-02 19:04:48.677, endTime: 12-02 19:04:48.727, durationMs: 51, status: finished,"
+        ]
+      },
+      "empty-fixture": {
+        "audioRecordingEvents": [
+          "12-02 18:47:59:010 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:03:515 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:07:664 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:12:071 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:13:957 rec start src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:18:350 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:19:857 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:24:564 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:25:685 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:30:389 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:31:525 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:37:426 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:41:361 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:46:167 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:48:50:872 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:49:03:774 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:49:30:246 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:49:32:245 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:49:43:599 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 18:49:45:402 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 19:04:46:658 rec start src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 19:04:48:665 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 19:04:59:906 rec update src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a",
+          "12-02 19:05:01:716 rec stop src:MIC not silenced pack:com.shopable.voiceinput.mobile.r25a"
+        ],
+        "matchingAppPlaybackStarts": 0,
+        "vibrationServiceTail": [
+          "    createTime: 12-02 19:04:42.698, startTime: 12-02 19:04:42.699, endTime: 12-02 19:04:42.900, durationMs: 202, status: finished,",
+          "    createTime: 12-02 19:04:49.883, startTime: 12-02 19:04:49.884, endTime: 12-02 19:04:50.030, durationMs: 147, status: finished,",
+          "    createTime: 12-02 19:05:01.856, startTime: 12-02 19:05:01.857, endTime: 12-02 19:05:02.086, durationMs: 231, status: finished,",
+          "    createTime: 12-02 18:48:41.407, startTime: 12-02 18:48:41.408, endTime: 12-02 18:48:41.478, durationMs: 71, status: finished,",
+          "    createTime: 12-02 18:48:46.172, startTime: 12-02 18:48:46.173, endTime: 12-02 18:48:46.223, durationMs: 51, status: finished,",
+          "    createTime: 12-02 18:48:50.914, startTime: 12-02 18:48:50.914, endTime: 12-02 18:48:50.985, durationMs: 71, status: finished,",
+          "    createTime: 12-02 18:49:03.780, startTime: 12-02 18:49:03.782, endTime: 12-02 18:49:03.832, durationMs: 52, status: finished,",
+          "    createTime: 12-02 18:49:30.297, startTime: 12-02 18:49:30.298, endTime: 12-02 18:49:30.368, durationMs: 71, status: finished,",
+          "    createTime: 12-02 18:49:32.255, startTime: 12-02 18:49:32.256, endTime: 12-02 18:49:32.306, durationMs: 51, status: finished,",
+          "    createTime: 12-02 18:49:43.648, startTime: 12-02 18:49:43.649, endTime: 12-02 18:49:43.719, durationMs: 71, status: finished,",
+          "    createTime: 12-02 18:49:45.409, startTime: 12-02 18:49:45.410, endTime: 12-02 18:49:45.462, durationMs: 52, status: finished,",
+          "    createTime: 12-02 19:04:46.711, startTime: 12-02 19:04:46.712, endTime: 12-02 19:04:46.783, durationMs: 72, status: finished,",
+          "    createTime: 12-02 19:04:48.676, startTime: 12-02 19:04:48.677, endTime: 12-02 19:04:48.727, durationMs: 51, status: finished,",
+          "    createTime: 12-02 19:04:59.949, startTime: 12-02 19:04:59.950, endTime: 12-02 19:05:00.021, durationMs: 72, status: finished,",
+          "    createTime: 12-02 19:05:01.724, startTime: 12-02 19:05:01.726, endTime: 12-02 19:05:01.776, durationMs: 52, status: finished,"
+        ]
+      }
+    },
+    "observedRingerMode": "VIBRATE, zen off",
+    "foregroundConflict": "Subsequent physical fault sequence paused when a parallel acceptance took foreground.",
+    "snapshotAfterInstall": {
+      "source": "64a9a39cab847c859039d8444753d8c34b513c7c",
+      "coldLaunchMs": 955,
+      "sqliteIntegrity": "ok",
+      "draftSha256": "dc72330715891d91f8d8f549e475a47265de66599322cab3b6477c8b59b7b15b",
+      "committedRows": 13
+    },
+    "unexpectedRecognition": {
+      "case": "real-silence",
+      "pcmBytes": 57600,
+      "pcmRms": 455,
+      "upstreamPartialEvents": 2,
+      "upstreamFinalReceived": true,
+      "environmentSourceUnconfirmed": true
+    },
+    "priorFinalizationOverlap": {
+      "firstStopToFinalMs": 2501,
+      "newPcmConnectionBeforeFirstFinal": false,
+      "confirmedNewPcmAfterFirstFinal": true
+    },
+    "fixed-pixel-faults": {
+      "source": "64a9a39cab847c859039d8444753d8c34b513c7c",
+      "events": [
+        {
+          "epoch_ms": 1796209485293,
+          "case": "quick",
+          "integrity": "ok",
+          "recent": [
+            [
+              23,
+              "SKIPPED",
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              24,
+              "SKIPPED",
+              null,
+              null,
+              null,
+              null
+            ]
+          ],
+          "visible": [
+            "↑ 取消",
+            "已取消本段"
+          ],
+          "unchangedSincePrecedingSnapshot": true
+        },
+        {
+          "epoch_ms": 1796209498542,
+          "case": "real-silence",
+          "integrity": "ok",
+          "recent": [
+            [
+              24,
+              "SKIPPED",
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              25,
+              "COMMITTED",
+              "plain",
+              "[unexpected transcript redacted]",
+              " [unexpected transcript redacted]",
+              null
+            ]
+          ],
+          "visible": [
+            "↑ 取消"
+          ],
+          "unchangedSincePrecedingSnapshot": false
+        },
+        {
+          "epoch_ms": 1796209504060,
+          "case": "empty-fixture",
+          "integrity": "ok",
+          "recent": [
+            [
+              25,
+              "COMMITTED",
+              "plain",
+              "[unexpected transcript redacted]",
+              " [unexpected transcript redacted]",
+              null
+            ],
+            [
+              26,
+              "SKIPPED",
+              null,
+              null,
+              null,
+              null
+            ]
+          ],
+          "visible": [
+            "↑ 取消",
+            "没有有效文字，未修改文稿"
+          ],
+          "unchangedSincePrecedingSnapshot": true
+        },
+        {
+          "epoch_ms": 1796209510315,
+          "case": "disconnect",
+          "integrity": "ok",
+          "recent": [
+            [
+              26,
+              "SKIPPED",
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              27,
+              "SKIPPED",
+              null,
+              null,
+              null,
+              null
+            ]
+          ],
+          "visible": [
+            "↑ 取消",
+            "流式识别连接已中断，请重说"
+          ],
+          "unchangedSincePrecedingSnapshot": true
+        },
+        {
+          "epoch_ms": 1796209523796,
+          "case": "timeout",
+          "integrity": "ok",
+          "recent": [
+            [
+              27,
+              "SKIPPED",
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              28,
+              "SKIPPED",
+              null,
+              null,
+              null,
+              null
+            ]
+          ],
+          "visible": [
+            "↑ 取消",
+            "识别超时，请重说"
+          ],
+          "unchangedSincePrecedingSnapshot": true
+        },
+        {
+          "epoch_ms": 1796209529300,
+          "case": "cancel",
+          "integrity": "ok",
+          "recent": [
+            [
+              28,
+              "SKIPPED",
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              29,
+              "SKIPPED",
+              null,
+              null,
+              null,
+              null
+            ]
+          ],
+          "visible": [
+            "↑ 取消",
+            "已取消本段"
+          ],
+          "unchangedSincePrecedingSnapshot": true
+        },
+        {
+          "epoch_ms": 1796209536111,
+          "case": "background",
+          "integrity": "ok",
+          "recent": [
+            [
+              29,
+              "SKIPPED",
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              30,
+              "SKIPPED",
+              null,
+              null,
+              null,
+              null
+            ]
+          ],
+          "visible": [
+            "↑ 取消",
+            "录音已中断"
+          ],
+          "unchangedSincePrecedingSnapshot": true
+        },
+        {
+          "epoch_ms": 1796209544373,
+          "case": "reopened",
+          "integrity": "ok",
+          "recent": [
+            [
+              29,
+              "SKIPPED",
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              30,
+              "SKIPPED",
+              null,
+              null,
+              null,
+              null
+            ]
+          ],
+          "visible": [
+            "↑ 取消"
+          ],
+          "unchangedSincePrecedingSnapshot": true
+        },
+        {
+          "epoch_ms": 1796209546179,
+          "case": "delayed",
+          "event": "try-next-before-final"
+        },
+        {
+          "epoch_ms": 1796209549296,
+          "case": "delayed",
+          "event": "after-attempt",
+          "saved": [
+            31,
+            "COMMITTED",
+            "h2",
+            "夹具确认段",
+            "\n\n## 夹具确认段\n",
+            null
+          ]
+        },
+        {
+          "epoch_ms": 1796209551471,
+          "case": "post-fault-recovery",
+          "saved": [
+            32,
+            "COMMITTED",
+            "plain",
+            "夹具确认段",
+            "夹具确认段",
+            null
+          ]
+        }
+      ]
+    },
+    "fixed-pixel-transaction": {
+      "source": "64a9a39cab847c859039d8444753d8c34b513c7c",
+      "events": [
+        {
+          "epoch_ms": 1796209563554,
+          "case": "write-fault",
+          "integrity": "ok",
+          "unchanged": true,
+          "recent": [
+            [
+              32,
+              "COMMITTED",
+              "plain",
+              "夹具确认段",
+              "夹具确认段",
+              null
+            ],
+            [
+              33,
+              "PENDING",
+              null,
+              null,
+              null,
+              null
+            ]
+          ],
+          "visible": [
+            "↑ 取消",
+            "请先处理上次未确认的语音段",
+            "本段未能写入文稿"
+          ]
+        },
+        {
+          "epoch_ms": 1796209572131,
+          "case": "write-fault-after-reopen",
+          "integrity": "ok",
+          "unchanged": true,
+          "recent": [
+            [
+              32,
+              "COMMITTED",
+              "plain",
+              "夹具确认段",
+              "夹具确认段",
+              null
+            ],
+            [
+              33,
+              "PENDING",
+              null,
+              null,
+              null,
+              null
+            ]
+          ],
+          "visible": [
+            "↑ 取消",
+            "请先处理上次未确认的语音段"
+          ]
+        },
+        {
+          "epoch_ms": 1796209580865,
+          "case": "write-fault-after-retry",
+          "integrity": "ok",
+          "unchanged": true,
+          "recent": [
+            [
+              32,
+              "COMMITTED",
+              "plain",
+              "夹具确认段",
+              "夹具确认段",
+              null
+            ],
+            [
+              33,
+              "PENDING",
+              null,
+              null,
+              null,
+              null
+            ]
+          ],
+          "visible": [
+            "采用原文并写入",
+            "采用原文并写入",
+            "取消本段",
+            "取消本段"
+          ]
+        },
+        {
+          "epoch_ms": 1796209604302,
+          "case": "explicit-transaction-retry",
+          "lastRow": [
+            33,
+            "COMMITTED",
+            "h2",
+            "夹具确认段",
+            "\n\n## 夹具确认段\n",
+            null
+          ],
+          "sqliteIntegrity": "ok",
+          "sameAfterColdRestart": true
+        }
+      ]
+    },
+    "fixed-pixel-channels": {
+      "source": "64a9a39cab847c859039d8444753d8c34b513c7c",
+      "events": [
+        {
+          "epoch_ms": 1796209610156,
+          "case": "channel-both",
+          "phase": "start",
+          "voiceSound": true,
+          "haptic": true,
+          "ringer": "1"
+        },
+        {
+          "epoch_ms": 1796209612968,
+          "case": "channel-both",
+          "phase": "end",
+          "unchanged": true,
+          "operation": "SKIPPED",
+          "vibrationServiceStartsInWindow": [
+            "12-02 19:06:51.375"
+          ]
+        },
+        {
+          "epoch_ms": 1796209619053,
+          "case": "channel-sound",
+          "phase": "start",
+          "voiceSound": true,
+          "haptic": false,
+          "ringer": "1"
+        },
+        {
+          "epoch_ms": 1796209621867,
+          "case": "channel-sound",
+          "phase": "end",
+          "unchanged": true,
+          "operation": "SKIPPED",
+          "vibrationServiceStartsInWindow": []
+        },
+        {
+          "epoch_ms": 1796209628042,
+          "case": "channel-haptic",
+          "phase": "start",
+          "voiceSound": false,
+          "haptic": true,
+          "ringer": "1"
+        },
+        {
+          "epoch_ms": 1796209630859,
+          "case": "channel-haptic",
+          "phase": "end",
+          "unchanged": true,
+          "operation": "SKIPPED",
+          "vibrationServiceStartsInWindow": [
+            "12-02 19:07:09.249"
+          ]
+        },
+        {
+          "epoch_ms": 1796209636885,
+          "case": "channel-off",
+          "phase": "start",
+          "voiceSound": false,
+          "haptic": false,
+          "ringer": "1"
+        },
+        {
+          "epoch_ms": 1796209639708,
+          "case": "channel-off",
+          "phase": "end",
+          "unchanged": true,
+          "operation": "SKIPPED",
+          "vibrationServiceStartsInWindow": []
+        }
+      ]
+    }
+  },
+  "controlledNode": {
+    "source": "64a9a39cab847c859039d8444753d8c34b513c7c",
+    "asyncControllerChecks": 20,
+    "feedbackSchedulerChecks": 3,
+    "diskSqliteChecksInTrialPersistence": 5,
+    "parts": [
+      "Abort actual SQLite document update, verify rollback and absence of completion in controller fixture",
+      "Persist original and h2 intent; reopen; keep rollback on explicit retry while fault remains",
+      "Remove trigger; retry original once; reopen again and verify exact Markdown"
+    ]
+  },
+  "androidEmulator": {
+    "source": "64a9a39cab847c859039d8444753d8c34b513c7c",
+    "device": "Android emulator; app binary and native Expo SQLite",
+    "events": [
+      {
+        "epoch_ms": 1796209185146,
+        "case": "quick",
+        "integrity": "ok",
+        "unchanged": true,
+        "recent": [
+          [
+            1,
+            "SKIPPED",
+            null,
+            null,
+            null,
+            null
+          ]
+        ],
+        "visible": [
+          "↑ 取消",
+          "已取消本段"
+        ]
+      },
+      {
+        "epoch_ms": 1796209197796,
+        "case": "real-silence",
+        "integrity": "ok",
+        "unchanged": true,
+        "recent": [
+          [
+            1,
+            "SKIPPED",
+            null,
+            null,
+            null,
+            null
+          ],
+          [
+            2,
+            "SKIPPED",
+            null,
+            null,
+            null,
+            null
+          ]
+        ],
+        "visible": [
+          "↑ 取消",
+          "没有有效文字，未修改文稿"
+        ]
+      },
+      {
+        "epoch_ms": 1796209203597,
+        "case": "empty-fixture",
+        "integrity": "ok",
+        "unchanged": true,
+        "recent": [
+          [
+            2,
+            "SKIPPED",
+            null,
+            null,
+            null,
+            null
+          ],
+          [
+            3,
+            "SKIPPED",
+            null,
+            null,
+            null,
+            null
+          ]
+        ],
+        "visible": [
+          "↑ 取消",
+          "没有有效文字，未修改文稿"
+        ]
+      },
+      {
+        "epoch_ms": 1796209209223,
+        "case": "disconnect",
+        "integrity": "ok",
+        "unchanged": true,
+        "recent": [
+          [
+            3,
+            "SKIPPED",
+            null,
+            null,
+            null,
+            null
+          ],
+          [
+            4,
+            "SKIPPED",
+            null,
+            null,
+            null,
+            null
+          ]
+        ],
+        "visible": [
+          "↑ 取消",
+          "流式识别连接已中断，请重说"
+        ]
+      },
+      {
+        "epoch_ms": 1796209222121,
+        "case": "timeout",
+        "integrity": "ok",
+        "unchanged": true,
+        "recent": [
+          [
+            4,
+            "SKIPPED",
+            null,
+            null,
+            null,
+            null
+          ],
+          [
+            5,
+            "SKIPPED",
+            null,
+            null,
+            null,
+            null
+          ]
+        ],
+        "visible": [
+          "↑ 取消",
+          "识别超时，请重说"
+        ]
+      },
+      {
+        "epoch_ms": 1796209226970,
+        "case": "cancel",
+        "integrity": "ok",
+        "unchanged": true,
+        "recent": [
+          [
+            5,
+            "SKIPPED",
+            null,
+            null,
+            null,
+            null
+          ],
+          [
+            6,
+            "SKIPPED",
+            null,
+            null,
+            null,
+            null
+          ]
+        ],
+        "visible": [
+          "↑ 取消",
+          "已取消本段"
+        ]
+      },
+      {
+        "epoch_ms": 1796209231742,
+        "case": "background",
+        "integrity": "ok",
+        "unchanged": true,
+        "recent": [
+          [
+            6,
+            "SKIPPED",
+            null,
+            null,
+            null,
+            null
+          ],
+          [
+            7,
+            "SKIPPED",
+            null,
+            null,
+            null,
+            null
+          ]
+        ],
+        "visible": [
+          "↑ 取消",
+          "录音已中断"
+        ]
+      },
+      {
+        "epoch_ms": 1796209237188,
+        "case": "reopened",
+        "integrity": "ok",
+        "unchanged": true,
+        "recent": [
+          [
+            6,
+            "SKIPPED",
+            null,
+            null,
+            null,
+            null
+          ],
+          [
+            7,
+            "SKIPPED",
+            null,
+            null,
+            null,
+            null
+          ]
+        ],
+        "visible": [
+          "↑ 取消"
+        ]
+      },
+      {
+        "epoch_ms": 1796209238636,
+        "case": "delayed",
+        "event": "try-next-before-final"
+      },
+      {
+        "epoch_ms": 1796209241533,
+        "case": "delayed",
+        "event": "after-attempt",
+        "saved": [
+          8,
+          "COMMITTED",
+          "h2",
+          "夹具确认段",
+          "## 夹具确认段\n",
+          null
+        ]
+      },
+      {
+        "epoch_ms": 1796209243271,
+        "case": "post-fault-recovery",
+        "saved": [
+          9,
+          "COMMITTED",
+          "plain",
+          "夹具确认段",
+          "夹具确认段",
+          null
+        ]
+      },
+      {
+        "epoch_ms": 1796209359240,
+        "case": "write-fault",
+        "integrity": "ok",
+        "unchanged": true,
+        "recent": [
+          [
+            9,
+            "COMMITTED",
+            "plain",
+            "夹具确认段",
+            "夹具确认段",
+            null
+          ],
+          [
+            10,
+            "PENDING",
+            null,
+            null,
+            null,
+            null
+          ]
+        ],
+        "visible": [
+          "↑ 取消",
+          "请先处理上次未确认的语音段",
+          "本段未能写入文稿"
+        ]
+      },
+      {
+        "epoch_ms": 1796209367547,
+        "case": "write-fault-after-reopen",
+        "integrity": "ok",
+        "unchanged": true,
+        "recent": [
+          [
+            9,
+            "COMMITTED",
+            "plain",
+            "夹具确认段",
+            "夹具确认段",
+            null
+          ],
+          [
+            10,
+            "PENDING",
+            null,
+            null,
+            null,
+            null
+          ]
+        ],
+        "visible": [
+          "↑ 取消",
+          "请先处理上次未确认的语音段"
+        ]
+      },
+      {
+        "epoch_ms": 1796209375311,
+        "case": "write-fault-after-retry",
+        "integrity": "ok",
+        "unchanged": true,
+        "recent": [
+          [
+            9,
+            "COMMITTED",
+            "plain",
+            "夹具确认段",
+            "夹具确认段",
+            null
+          ],
+          [
+            10,
+            "PENDING",
+            null,
+            null,
+            null,
+            null
+          ]
+        ],
+        "visible": [
+          "采用原文并写入",
+          "采用原文并写入",
+          "取消本段",
+          "取消本段"
+        ]
+      },
+      {
+        "epoch_ms": 1796209454056,
+        "case": "explicit-transaction-retry",
+        "navigation": [
+          "×",
+          "sheet-content",
+          "H2",
+          "原始转写",
+          "夹具确认段",
+          "采用原文并写入",
+          "采用原文并写入",
+          "取消本段",
+          "取消本段",
+          "复制待确认文字",
+          "复制待确认文字",
+          "!, Open debugger to view warnings.",
+          "!",
+          "Open debugger to view warnings."
+        ],
+        "lastRow": [
+          10,
+          "PENDING",
+          null,
+          null,
+          null,
+          null
+        ],
+        "sqliteIntegrity": "ok",
+        "snapshotState": [
+          "RAW_SAVED"
+        ],
+        "triggerPresent": false,
+        "markdown": "## 夹具确认段\n夹具确认段"
+      },
+      {
+        "epoch_ms": 1796209505076,
+        "case": "explicit-transaction-retry-after-dismissing-logbox",
+        "lastRow": [
+          10,
+          "COMMITTED",
+          "h2",
+          "夹具确认段",
+          "\n\n## 夹具确认段\n",
+          null
+        ],
+        "unchanged": false,
+        "sqliteIntegrity": "ok"
+      }
+    ]
+  }
+}
