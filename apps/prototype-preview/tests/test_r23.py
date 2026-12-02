@@ -3,7 +3,9 @@ python apps/prototype-preview/tests/test_r23.py
 """
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
-import json
+import json, os
+EVIDENCE=Path(os.environ.get('R23_EVIDENCE','/tmp/voice-input-r23-evidence'))
+EVIDENCE.mkdir(parents=True,exist_ok=True)
 ROOT = Path(__file__).resolve().parents[1]
 URL = (ROOT / 'voice-input.html').as_uri() + '?dev=1'
 def gesture(page, dx=0, dy=0):
@@ -33,7 +35,7 @@ def configure(page, profile, auto=False):
     page.locator('#more').click();page.locator('#openSettings').click();page.locator('#openPipeline').click()
     page.select_option('#processProfile',profile)
     if auto:
-        page.locator('#aiServiceConfig summary').click()
+        if not page.locator('#aiServiceUrl').is_visible():page.locator('#aiServiceConfig summary').click()
         page.select_option('#aiServiceMode','local')
         page.fill('#aiServiceUrl','http://127.0.0.1:8001')
         page.fill('#aiModelId','simulated-test')
@@ -57,15 +59,26 @@ with sync_playwright() as p:
         ctx=b.new_context(viewport={'width':w,'height':h},has_touch=True,is_mobile=True)
         page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
         page.goto(URL);expect(page.locator('#r23Chip')).to_be_hidden()
+        original=page.locator('#toucharea').bounding_box()
+        page.screenshot(path=EVIDENCE/f'home-{w}.png')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),w
         gesture(page)
         assert len(queue(page))==1 and queue(page)[0]['state']=='local',(w,queue(page))
         open_queue(page);row(page,1)
         expect(page.get_by_text('原始转写',exact=True)).to_be_visible()
         assert page.locator('#r23Dialog').evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
+        page.screenshot(path=EVIDENCE/f'review-{w}.png')
         close(page)
+        # Show the header entry without consuming gesture area; use a delayed final.
+        start_fixture(page,{'asr':3500});gesture(page)
+        expect(page.locator('#r23Chip')).to_be_visible()
+        assert page.locator('#r23Chip').bounding_box()['height']>=44
+        assert page.locator('#toucharea').bounding_box()==original
+        page.locator('#r23Chip').click();expect(page.locator('#r23Dialog')).to_be_visible()
+        page.keyboard.press('Escape');expect(page.locator('#r23Dialog')).to_be_hidden()
+        page.screenshot(path=EVIDENCE/f'pending-{w}.png')
         assert not errors,(w,errors)
-        ctx.close();print('PASS responsive canonical HTML / raw gesture / review',w,h)
+        ctx.close();print('PASS responsive canonical HTML / raw gesture / review / 44px entry / unchanged gesture area',w,h)
     ctx=b.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
     page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.on('dialog',lambda d:d.accept())
@@ -73,12 +86,13 @@ with sync_playwright() as p:
     open_queue(page);page.locator('#r23Dialog .r23-dev summary').click()
     button(page,'连续 6 段 · 乱序/失败/审阅').click()
     wait_state(page,2,'review')
-    row(page,2);button(page,'采用 AI 建议').click();wait_state(page,2,'ready')
+    page.screenshot(path=EVIDENCE/'queue-multiple.png')
+    row(page,2);page.screenshot(path=EVIDENCE/'review-diff.png');button(page,'采用 AI 建议').click();wait_state(page,2,'ready')
     assert state(page)['md']==before
     back(page);wait_state(page,1,'review');row(page,1);button(page,'采用原文').click()
     wait_state(page,1,'local');wait_state(page,2,'local')
     assert state(page)['md'].index(queue(page)[0]['rawText'])<state(page)['md'].index(queue(page)[1]['finalText'])
-    back(page);row(page,3);expect(page.get_by_text('模拟 AI 处理失败',exact=False).first).to_be_visible();button(page,'采用词库').click()
+    back(page);row(page,3);expect(page.locator('#r23Dialog').get_by_text('模拟 AI 处理失败',exact=False)).to_be_visible();button(page,'采用词库').click()
     back(page);row(page,4);expect(page.get_by_text('需确认「三峡」',exact=False)).to_be_visible()
     page.locator('#r23Edit').fill('这里的专业术语暂时保留原文。');button(page,'确认手动编辑').click()
     back(page);row(page,5);button(page,'采用原文').click()
@@ -86,6 +100,7 @@ with sync_playwright() as p:
     assert all(s['state']=='local' for s in queue(page)),queue(page)
     back(page);row(page,2);frozen=queue(page)[1]['finalText'];button(page,'恢复文稿中的原文').click()
     assert queue(page)[1]['finalText']==frozen and queue(page)[1]['rawText'] in state(page)['md']
+    button(page,'恢复已采用结果').click();assert frozen in state(page)['md'] and queue(page)[1]['restoration'] is None
     close(page);print('PASS six segments / out-of-order / explicit review / ambiguity / original restoration')
     # Delayed final / cancel current gesture / late AI after early raw commit.
     configure(page,'clean');sample(page,'嗯，先先检查 Markdown。')
@@ -101,6 +116,7 @@ with sync_playwright() as p:
     configure(page,'clean',False);sample(page,'需要保留 API v2 的 timeout=30s。'+'中文技术术语。'*80);gesture(page);wait_state(page,9,'review')
     open_queue(page);row(page,9)
     page.locator('#r23Edit').focus();page.set_viewport_size({'width':390,'height':470})
+    page.screenshot(path=EVIDENCE/'review-short-viewport.png')
     assert page.locator('#r23Dialog').evaluate('(e)=>e.getBoundingClientRect().bottom<=innerHeight+1')
     page.locator('#r23Edit').fill('保留原文');button(page,'采用原文').click();close(page)
     page.set_viewport_size({'width':390,'height':844});print('PASS independent auto-adopt / disabled review / long text / keyboard-like viewport')
@@ -121,4 +137,22 @@ with sync_playwright() as p:
     close(page);page.reload();assert len(state(page)['deliveries'])==n
     assert not errors,errors
     print('PASS explicit whole-draft adoption / no new delivery / reload / zero page errors')
+    # ASR confirmation is separate from AI adoption; cancel of an ASR failure unblocks successors.
+    configure(page,'clean');sample(page,'嗯，先先验证 React Native。')
+    start_fixture(page,{'confirmRaw':True});gesture(page);wait_state(page,13,'asrConfirm')
+    gesture(page);wait_state(page,14,'review')
+    open_queue(page);row(page,13)
+    assert not button(page,'采用原文').count()
+    page.locator('#r23Dialog .r23-stage-details summary').click()
+    expect(page.locator('#r23Dialog').get_by_text('等待确认',exact=True)).to_be_visible()
+    page.screenshot(path=EVIDENCE/'asr-confirm-stages.png')
+    button(page,'确认识别原文').click();wait_state(page,13,'review')
+    button(page,'采用原文').click();back(page);row(page,14);button(page,'采用原文').click();close(page)
+    wait_state(page,13,'local');wait_state(page,14,'local')
+    start_fixture(page,{'asrFail':True});gesture(page);wait_state(page,15,'asrFailed')
+    gesture(page);wait_state(page,16,'review')
+    open_queue(page);row(page,16);button(page,'采用原文').click();wait_state(page,16,'ready')
+    back(page);row(page,15);button(page,'取消该段').click();wait_state(page,16,'local');close(page)
+    assert not errors,errors
+    print('PASS independent ASR confirmation, per-segment stages, ASR failure skip, further input')
     ctx.close();b.close()
