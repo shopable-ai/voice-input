@@ -37,7 +37,7 @@ export class LocalVoiceController {
  private emit(phase:VoicePhase,message:string,text=''){
   if(this.disposed)return;
   const id=this.active?.row.id??null;
-  if(phase==='failed')this.signal('failed',id,message.includes('权限')||message.includes('麦克风')?'captureFailed':message.includes('超时')?'timeout':message.includes('有效文字')?'asrEmpty':message.includes('存储')||message.includes('写入')?'localSaveFailed':'failed');
+  if(phase==='failed')this.signal('failed',id,[NO_MICROPHONE,'请先在设置中授权麦克风','无法启动麦克风，请检查权限后重说'].includes(message)?'captureFailed':['识别超时，请重说','录音超时，未保存本段'].includes(message)?'timeout':message==='没有有效文字，未修改文稿'?'asrEmpty':['无法创建可靠语音段，请检查本地存储','本段未能写入文稿'].includes(message)?'localSaveFailed':'failed');
   else if(phase==='committed')this.signal('local',id,'localCommitted','LOCAL_COMMITTED');
   else if(phase==='saved')this.signal('pending',id,'rawSaved');
   else if(phase==='cancelled')this.signal('cancelled',id,'cancelled');

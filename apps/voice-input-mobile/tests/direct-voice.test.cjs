@@ -208,7 +208,7 @@ function harness(t, route, { samples = 962, feedback = false } = {}) {
     assert.deepEqual(store.pending(), []);
   }
 
-  return { controller, driver, store, views, record, waiting, untouched, ended, view, cues, barriers };
+  return { controller, driver, store, views, record, waiting, untouched, ended, view, cues, barriers, settings };
 }
 
 for (const route of Object.keys(ENDPOINTS)) {
@@ -374,4 +374,20 @@ test('R2.5 late failed ASR cannot claim local completion; a new segment owns its
   assert.equal(h.cues.at(-1).kind,'failed');
   assert.equal(h.cues.at(-1).stage,'captureInterrupted');
   assert.ok(!h.cues.some(e=>e.kind==='local'));
+});
+
+test('R2.5 denied microphone does not emit start or local completion',async t=>{
+ const h=harness(t,'wav',{feedback:true});h.driver.prepare=async()=>false;
+ assert.equal(h.controller.begin(h.settings),true);await settle();await settle();
+ h.ended('failed');h.untouched();
+ assert.deepEqual(h.cues.map(e=>e.kind),['failed']);
+ assert.equal(h.cues[0].stage,'captureFailed');
+});
+test('R2.5 failed local write cannot emit completion',async t=>{
+ const h=harness(t,'wav',{feedback:true});h.store.commitOriginal=()=>{throw Error('injected transaction failure')};
+ const socket=await h.record();const finished=h.controller.finish('plain');await settle();
+ h.waiting(socket).answer('not committed');await finished;
+ assert.equal(h.view().phase,'failed');assert.equal(h.store.commits.length,0);
+ assert.deepEqual(h.cues.map(e=>e.kind),['start','stop','failed']);
+ assert.equal(h.cues.at(-1).stage,'localSaveFailed');
 });

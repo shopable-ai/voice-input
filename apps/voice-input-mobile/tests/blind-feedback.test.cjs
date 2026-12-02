@@ -10,12 +10,12 @@ function harness(t){
  Module._load=function(request,...args){if(request==='react-native')return RN;if(request==='expo-audio')return audio;if(request==='react')return react;return load.call(this,request,...args)};
  Module._extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule('const __DEV__=false;\n'+readFileSync(file,'utf8'),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,file);
  Module._extensions['.wav']=Module._extensions['.mp3']=(mod,file)=>{mod.exports=file.split('/').at(-1)};
- let use,feedbackEvent;
- try{use=require('../src/voiceFeedback.ts').useVoiceFeedback;feedbackEvent=require('../src/feedbackEvents.ts').feedbackEvent}
- finally{Module._load=load;if(compile)Module._extensions['.ts']=compile;else delete Module._extensions['.ts'];if(wav)Module._extensions['.wav']=wav;else delete Module._extensions['.wav'];if(mp3)Module._extensions['.mp3']=mp3;else delete Module._extensions['.mp3']}
  const prefs={current:{voiceSound:true,haptic:true,farDouble:false}};
  t.mock.timers.enable({apis:['setTimeout']});
- const q=use(prefs);t.after(()=>q.clear());
+ let q,feedbackEvent;
+ try{delete require.cache[require.resolve('../src/voiceFeedback.ts')];const use=require('../src/voiceFeedback.ts').useVoiceFeedback;feedbackEvent=require('../src/feedbackEvents.ts').feedbackEvent;q=use(prefs)}
+ finally{Module._load=load;if(compile)Module._extensions['.ts']=compile;else delete Module._extensions['.ts'];if(wav)Module._extensions['.wav']=wav;else delete Module._extensions['.wav'];if(mp3)Module._extensions['.mp3']=mp3;else delete Module._extensions['.mp3']}
+ t.after(()=>q.clear());
  return {q,prefs,log,modes,event:feedbackEvent,play:()=>log.filter(x=>x[0]==='play').map(x=>x[1]),vibrations:()=>log.filter(x=>x[0]==='vibrate')};
 }
 test('R2.5 in-flight audio mode settles before capture; old failure is retained until release',async t=>{
