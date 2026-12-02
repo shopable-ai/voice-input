@@ -139,6 +139,7 @@ export function RefinementPanel({locale,load,save,modelRuntime:injectedRuntime,n
  const p=draft.profile;
  let remoteAvailable=false;
  try{remoteAvailable=!credentialWorking&&!registrationDirty&&!!modelRuntime?.describe(draft.service)}catch{}
+ const failureReason=review?.error==='timeout'?'timeout':diagnostics?.code??review?.error;
  const status=(r:Review)=>r.status==='blocked'?t('真实 AI 尚未授权或接入，本次仅执行本地阶段'):r.status==='suggestion-ready'?t('已收到 AI 建议，需手动审阅'):r.error?t('修复失败，原文已保留'):r.uncertain.length?t('有待确认内容，未擅自修改'):t('本地试运行完成');
  return <View style={s.root}>
   <Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={()=>{invalidate();setSecret('');setExpanded(v=>!v)}} style={s.line}><Text style={s.heading}>{t('语音纠错与处理')}</Text><Text style={s.choiceText}>{expanded?'−':'＋'}</Text></Pressable>
@@ -221,7 +222,7 @@ export function RefinementPanel({locale,load,save,modelRuntime:injectedRuntime,n
    {running&&<Choice label={t('取消试运行')} onPress={()=>{invalidate();setMessage('试运行已取消')}}/>}
    {review&&<View style={s.term}>
     <Text style={s.help}>{status(review)} · {t('模型请求尝试')}: {diagnostics?.attempts??0} · {review.elapsedMs} ms</Text>
-    {(review.error||diagnostics?.code)&&<Text selectable style={s.help}>{t('失败原因')}: {diagnostics?.code??review.error}</Text>}
+    {failureReason&&<Text selectable style={s.help}>{t('失败原因')}: {failureReason}</Text>}
     <Text style={s.heading}>{t('原文')}</Text><Text selectable>{review.rawText}</Text>
     <Text style={s.heading}>{t('本地结果')}</Text><Text selectable>{review.localText}</Text>
     <Text style={s.heading}>{t('AI 建议')}</Text><Text>{review.suggestionText??t('未生成')}</Text>

@@ -15,6 +15,7 @@ import java.io.IOException
 import java.net.Proxy
 import java.net.URI
 import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 import java.security.KeyStore
 import java.util.concurrent.TimeUnit
@@ -149,6 +150,7 @@ class VoiceTextNativeModule : Module() {
         return mapOf("status" to 200, "contentType" to type, "body" to decoded)
       }
     } catch (_: SSLException) { return failed("network-tls") }
+    catch (_: CharacterCodingException) { return failed("response-json") }
     catch (_: java.io.InterruptedIOException) { return failed(if (synchronized(lock) { pending != id }) "cancelled" else "timeout") }
     catch (_: Exception) { return failed(if (synchronized(lock) { pending != id }) "cancelled" else "network-failed") }
     finally {
