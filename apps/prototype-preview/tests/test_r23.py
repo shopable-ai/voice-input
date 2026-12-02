@@ -91,6 +91,7 @@ with sync_playwright() as p:
     assert all(s['state']=='local' for s in queue(page)),queue(page)
     back(page);row(page,2);frozen=queue(page)[1]['finalText'];button(page,'恢复文稿中的原文').click()
     assert queue(page)[1]['finalText']==frozen and queue(page)[1]['rawText'] in state(page)['md']
+    button(page,'恢复已采用结果').click();assert frozen in state(page)['md'] and queue(page)[1]['restoration'] is None
     close(page);print('PASS six segments / out-of-order / explicit review / ambiguity / original restoration')
     # Delayed final / cancel current gesture / late AI after early raw commit.
     configure(page,'clean');sample(page,'嗯，先先检查 Markdown。')
@@ -127,4 +128,22 @@ with sync_playwright() as p:
     close(page);page.reload();assert len(state(page)['deliveries'])==n
     assert not errors,errors
     print('PASS explicit whole-draft adoption / no new delivery / reload / zero page errors')
+    # ASR confirmation is separate from AI adoption; cancel of an ASR failure unblocks successors.
+    configure(page,'clean');sample(page,'嗯，先先验证 React Native。')
+    start_fixture(page,{'confirmRaw':True});gesture(page);wait_state(page,13,'asrConfirm')
+    gesture(page);wait_state(page,14,'review')
+    open_queue(page);row(page,13)
+    assert not button(page,'采用原文').count()
+    page.locator('#r23Dialog .r23-stage-details summary').click()
+    expect(page.locator('#r23Dialog').get_by_text('等待确认',exact=True)).to_be_visible()
+    page.screenshot(path=EVIDENCE/'asr-confirm-stages.png')
+    button(page,'确认识别原文').click();wait_state(page,13,'review')
+    button(page,'采用原文').click();back(page);row(page,14);button(page,'采用原文').click();close(page)
+    wait_state(page,13,'local');wait_state(page,14,'local')
+    start_fixture(page,{'asrFail':True});gesture(page);wait_state(page,15,'asrFailed')
+    gesture(page);wait_state(page,16,'review')
+    open_queue(page);row(page,16);button(page,'采用原文').click();wait_state(page,16,'ready')
+    back(page);row(page,15);button(page,'取消该段').click();wait_state(page,16,'local');close(page)
+    assert not errors,errors
+    print('PASS independent ASR confirmation, per-segment stages, ASR failure skip, further input')
     ctx.close();b.close()
