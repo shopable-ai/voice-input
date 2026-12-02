@@ -23,3 +23,10 @@ Task: VOICE-INPUT-R3-APP-SHELL-AI-NOTES · 2026-12-03 · **设计候选 / UX_GAT
 
 验证：受控 Chromium 内容载入 + 存储适配器 14 组成功（含双端模拟同步），真正 URL/file:// 导航被运行环境策略阻止；正式设备、SQLite migration、系统反馈、真实投递和生产同步未验收。原型代码及截图证据另行交付；此文档提交本身不是 UI 发布门禁。
 
+
+## 已交付证据（锁定版本）
+
+- 原型代码提交 [9d1835bf](https://github.com/shopable-ai/voice-input/commit/9d1835bf16ee867b7247725fff296b789b1764f9)；手机 blob `3f668991fe9ebd7e6837ef6a5fa0b2254d1f2dbe`，Web blob `8dd8fdc8361e827d32a411893bb19970f2ee51cf`，已与受控测试文件逐字节一致。
+- [测试脚本](tests/test_preview.py)、[14组结果](tests/results.json)、[真实截图拼图](tests/review-contact-sheet.jpg)。复跑：安装 Python Playwright 和 Chromium 后执行 `python tests/test_preview.py`（在本目录或指定脚本路径）；默认 /usr/bin/chromium，按平台调整。拼图为原受控运行的10张截图缩放合成；完整原图另在交付 ZIP。
+- 测试使用 reduced-motion；仅证明 DOM 交互、受控存储和静态尺寸，不能证明真实 URL、跨标签持久化、系统动画/返回键、原生盲操作或云端生产。模拟语音板为导航实验示意，不是正式手势规格，禁止反向覆盖正式原型。
+- 复审发现：录音期间同步按钮仍可能触发渲染（需同步门禁与捕获回归）；Web 左栏只有全部/最近/收藏/回收站，具体轻量分类及独立全文优化未达正式设计目标；同步过程未展示可感知的进行中/单独失败注入；模拟队列仅内存、同模式多标签并发无 CAS；Markdown 为简化预览。补充候选全量复跑超时，未替换锁定版本。上述为 UX_GATE_PENDING 差量，不重做已验证14组。

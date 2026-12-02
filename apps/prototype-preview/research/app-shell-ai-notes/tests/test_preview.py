@@ -2,6 +2,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 import threading,http.server,socketserver,json,time
 ROOT=Path(__file__).resolve().parent
+if ROOT.name=='tests': ROOT=ROOT.parent
 class Handler(http.server.SimpleHTTPRequestHandler):
  def __init__(self,*a,**kw):super().__init__(*a,directory=str(ROOT),**kw)
  def log_message(self,*a):pass
