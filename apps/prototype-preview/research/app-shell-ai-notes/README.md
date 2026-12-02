@@ -1,32 +1,18 @@
-# Voice Input · App Shell & AI Notes R3
+# Voice Input R3.1 · 跨屏输入优先 / 轻量 SaaS
+任务：VOICE-INPUT-R3.1-PRODUCT-ARCHITECTURE-UX；2026-12-03；**设计候选，UX_GATE_PENDING，未批准进入业务实现**。
 
-Task: VOICE-INPUT-R3-APP-SHELL-AI-NOTES · 2026-12-03 · **设计候选 / UX_GATE_PENDING**。
+## 产品定位纠偏
+手机首先替代电脑键盘：连续按住、口述、方向/距离排版、松开，自动 ASR、受原有门禁保护的 AI 纠错、按序可靠输入电脑。不要求为每次输入创建文档，不要求先登录。未选电脑则持续编辑同一份可恢复当前稿。只有主动保存长期文档才进入独立 SaaS 文档系统。不是三种频繁切换的模式，也不是笔记软件附带语音。保留原语音首页、手势、右侧设备、反馈、原文/段身份/幂等和可靠本地 journal；不改变任何正式业务代码和已有关门禁。
 
-目标：保持打开 App 立即进入竖屏语音输入、手势/距离档位/盲反馈及原电脑投递合同，在此基础上增量提供左侧导航、本地多文档、独立 SaaS Web 文档工作台。登录不是启动条件；不默认上传文字或音频。本轮不修改正式 App、正式 voice-input.html、PRD 或 NEXT，也不启用真实云服务。
+## 当前唯一专项候选
+- [手机交互](mobile-preview.html) / [Web 交互](web-preview.html)：下载 HTML 后浏览器打开，GitHub blob 显示源码。虚构录音、处理、回执及文档存储。两页仅同源浏览器存储可共享；file:// 不保证共享；绝非真实网络或生产服务。
+- [产品及手机 Shell](APP-SHELL-PRD.zh-CN.md) · [场景与文稿](DOCUMENT-MANAGEMENT-PRD.zh-CN.md) · [SaaS 网页](WEB-NOTES-PRD.zh-CN.md)。
+- [官方竞品证据](COMPETITOR-EVIDENCE.zh-CN.md) · [数据边界与方案决策](DOCUMENT-DATA-ARCHITECTURE.zh-CN.md) · [三条执行链](USER-ACTION-PIPELINE.zh-CN.md) · [时序可视化](document-sync-timeline.svg)。
+- [验收矩阵](ACCEPTANCE-MATRIX.zh-CN.md) · [分项自评和反方](DESIGN-REVIEW.zh-CN.md) · [设计批准门禁](NEXT.md)。
+- [历史源码审计](LEGACY-TODO-USER-AUDIT.zh-CN.md)仍为原始事实来源，不重跑。其关于 R3 的三栏、完整 Local-first、分类、版本及多文档语音建议已由本轮决定替代；源码证据不变。
 
-审计基线：Voice Input [08b2158b809fbfe98e60283b0d876f224f05b68e](https://github.com/shopable-ai/voice-input/commit/08b2158b809fbfe98e60283b0d876f224f05b68e)；Todo User [4edb7d0](https://github.com/shopable-ai/todo-user/commit/4edb7d0b59f008684c43f6c6213cf46d8d6e548b)。最新 main 复核：专项目录不存在，无等价文件需要覆盖；R3 interaction lab 与此专项互不替代。
+## 历史留痕
+R3 审计基线 main = [6d680887](https://github.com/shopable-ai/voice-input/commit/6d6808871c0bc2ae2980c897a1170732dd202bd7)。旧候选手机/Web、全部旧设计和截图保留于 [R3 锁定目录](https://github.com/shopable-ai/voice-input/tree/6d6808871c0bc2ae2980c897a1170732dd202bd7/apps/prototype-preview/research/app-shell-ai-notes)，旧原型提交 [9d1835bf](https://github.com/shopable-ai/voice-input/commit/9d1835bf16ee867b7247725fff296b789b1764f9)。14组旧测试不算 R3.1 通过证据；旧 tests 文件不覆盖。Todo User 审计提交 4edb7d0b59f008684c43f6c6213cf46d8d6e548b。正式语音入口 apps/prototype-preview/voice-input.html blob 6f83da9df369c9f5ec472717a747871ba35e3f66 不动。
 
-## 入口
-
-- [历史源码审计](LEGACY-TODO-USER-AUDIT.zh-CN.md)
-- [App Shell](APP-SHELL-PRD.zh-CN.md)
-- [多文档](DOCUMENT-MANAGEMENT-PRD.zh-CN.md)
-- [独立 Web](WEB-NOTES-PRD.zh-CN.md)
-- [统一数据合同](DOCUMENT-DATA-ARCHITECTURE.zh-CN.md)
-- [端到端链路](USER-ACTION-PIPELINE.zh-CN.md)
-- [时序图](document-sync-timeline.svg)
-- [手机原型](mobile-preview.html)、[Web 原型](web-preview.html)（下载 HTML 用浏览器打开；GitHub blob 页只显示源码。两端联动需同一浏览器同源，本地文件来源的存储规则不保证共享）
-- [验收矩阵](ACCEPTANCE-MATRIX.zh-CN.md)、[设计评审](DESIGN-REVIEW.zh-CN.md)
-- [下一阶段差量执行](NEXT.md)
-
-原型使用虚构文本和浏览器本地存储，模拟录音/修复/投递/云同步；不使用真实账号、网络或正式数据。并行语音段仅用于演示，队列非生产持久化。不要以演示覆盖原产品。预览通过用户试用、浏览器实际导航与正式回归后再批准合并。
-
-验证：受控 Chromium 内容载入 + 存储适配器 14 组成功（含双端模拟同步），真正 URL/file:// 导航被运行环境策略阻止；正式设备、SQLite migration、系统反馈、真实投递和生产同步未验收。原型代码及截图证据另行交付；此文档提交本身不是 UI 发布门禁。
-
-
-## 已交付证据（锁定版本）
-
-- 原型代码提交 [9d1835bf](https://github.com/shopable-ai/voice-input/commit/9d1835bf16ee867b7247725fff296b789b1764f9)；手机 blob `3f668991fe9ebd7e6837ef6a5fa0b2254d1f2dbe`，Web blob `8dd8fdc8361e827d32a411893bb19970f2ee51cf`，已与受控测试文件逐字节一致。
-- [测试脚本](tests/test_preview.py)、[14组结果](tests/results.json)、[真实截图拼图](tests/review-contact-sheet.jpg)。复跑：安装 Python Playwright 和 Chromium 后执行 `python tests/test_preview.py`（在本目录或指定脚本路径）；默认 /usr/bin/chromium，按平台调整。拼图为原受控运行的10张截图缩放合成；完整原图另在交付 ZIP。
-- 测试使用 reduced-motion；仅证明 DOM 交互、受控存储和静态尺寸，不能证明真实 URL、跨标签持久化、系统动画/返回键、原生盲操作或云端生产。模拟语音板为导航实验示意，不是正式手势规格，禁止反向覆盖正式原型。
-- 复审发现：录音期间同步按钮仍可能触发渲染（需同步门禁与捕获回归）；Web 左栏只有全部/最近/收藏/回收站，具体轻量分类及独立全文优化未达正式设计目标；同步过程未展示可感知的进行中/单独失败注入；模拟队列仅内存、同模式多标签并发无 CAS；Markdown 为简化预览。补充候选全量复跑超时，未替换锁定版本。上述为 UX_GATE_PENDING 差量，不重做已验证14组。
+## 本轮证据
+[12组受控结果](tests/r31-results.json)，[复跑脚本](tests/test_r31.py)。手机 blob c2f74f46c8b669368782f17d26533d6939e38729，Web blob 4519a8ae2d9275e2286b184cf60633dbcd71c892，与本轮实际受控测试文件匹配。浏览器直接 URL 被环境阻断，采用 set_content 及显式存储适配器；实际截图另随对话交付，可由脚本重建。模拟不是正式手势规范，不覆盖原有生产流程。已修复设备浮层遮挡、文本焦点不更新、跨目标最近输入混淆、受控重新载入脚本重复声明；正式 ASR/AI、真实目标回执、系统声音震动、崩溃恢复、云端权限及跨设备同步未验。

@@ -1,25 +1,21 @@
-# 验收矩阵（截至 2026-12-03）
-
-阶段 A：源码审计完成；阶段 B：专项候选，非正式产品。受控 Chromium 载入 HTML 内容，浏览器策略拒绝 URL/file:// 导航；为运行交互显式注入同步存储适配器。适配器重建页面时传入状态，非真实 localStorage/SQLite 跨标签或强停测试。原型外部网络未启用。完整测试输出和截图随交付包提供，尚需将证据与仓库 blob 哈希逐一核对。
-
-| ID | 场景 | 受控证据 | 生产门禁 |
+# R3.1 验收矩阵（候选，2026-12-03）
+历史 R3 14组结果只对应旧 blob；见历史提交 6d680887。R3.1 受控 Chromium set_content + storage adapter（真实 localhost URL 被环境阻断），reduced-motion；[脚本](tests/test_r31.py)、[结果](tests/r31-results.json)。先前失败：设备 rail 遮挡、文本焦点不更新、重复装载脚本声明，已修正并复跑 12组 PASS。截图 5 张由脚本生成，随对话交付。测试数据虚构。
+| ID | 验收场景 | 受控证据 | 未完成门禁 |
 |---|---|---|---|
-| A01–05 | 320/360/390/430/480，抽屉比例、Esc关闭、焦点恢复、页面无横溢 | PASS；235.31/264.91/287.11/316.72/320 CSS px（扣2px边框） | 动画常速、遮罩、Back、读屏、SafeArea、真触摸待测 |
-| A06 | 按下禁导航，松手后切 B，原段写 A | PASS，虚构语音结果 | 原生 lease、连续段及跨文档真实 ASR/AI 待测 |
-| A07 | 新建/编辑/收藏/预览/版本列表/删除/恢复/搜索 | PASS，受控交互 | 真 SQLite/版本恢复点击、排序、复制、空态等全覆盖待测 |
-| A08 | 手机→Web→模拟 AI 候选采用→手机 | PASS，适配器传递共享模拟云 | 真实跨标签、真实服务均未验 |
-| A09 | 离线编辑、并发版本冲突、保留本地副本且取远端 | PASS | 服务端 CAS/ACK/幂等/恢复冲突/账号隔离待实现 |
-| A10 | 模拟写入失败、保留文字、重试及重建页面恢复 | PASS（适配器） | 真实磁盘故障/进程强停/SQLite 恢复待测 |
-| A11–14 | Web 1280/1024/768/390 无横溢；1440布局截图 | PASS | 真实浏览器、更多软键盘与高文字缩放待验 |
-| P01 | 原 local-draft 非空、pending/confirmation/segment、重复 migration、kill during transaction | NOT_RUN | 必须逐字节/hash 和 DB identity 校验，无损 |
-| P02 | 语音段原 ID，乱序、重复、clear/undo、切 A/B、不同目标、旧代回包 | NOT_RUN | 正式单元/真实 ASR |
-| P03 | 原语音页面、设备浮层 110 循环、盲反馈 R2.5、真实目标确认 | NOT_RUN | 原有测试重新运行、原生震感与实际编辑器一次性投递 |
-| P04 | 同步断网、丢 ACK、并发 CAS、tombstone、撤销授权、重启 | NOT_RUN | 正式接口实现后；无云时 mock adapter + fault injection |
-| P05 | 真实 URL/file://、移动宿主、全子页截图、真人无提示可用性 | BLOCKED/PENDING | 不可用受控测试替代 |
-
-通过率不是专家评分。即使候选通过14组，不代表正式语音、生产同步或用户验收通过。未过门禁不得合并正式入口。
-
-
-## 锁定证据及差量
-
-[实际结果](tests/results.json)、[复跑脚本](tests/test_preview.py)、[十张截图拼图](tests/review-contact-sheet.jpg)已入库，原型 blob 核验一致。A01–A14 为受控 PASS；未验证项：录音中同步锁、80/60/95% 对比常速动画、全量子页和真实浏览器/无障碍、扁平分类、全文优化独立候选、模拟同步中/失败可见性。补充候选复跑超过环境限制，未提交。未通过 UX_GATE，不允许替换正式入口。
+| U01 | 启动语音首页、抽屉74%/320、Esc | PASS mobile-home-drawer, mobile-home-screenshot | 正式原生动画/Back/读屏/焦点、安全区、短屏 |
+| U02 | 当前稿两段乱序完成、依序追加、恢复 | PASS local-order-reload | 真实 ASR、SQLite、进程崩溃/撤销/清空、容量 |
+| U03 | 电脑投递不写当前稿 | PASS computer-no-draft-write | 真机编辑器实际插入、无自动提交、真实回执 |
+| U04 | 已知失败重试 | PASS known-failure-retry | 持久化同 ID/hash、幂等和重启 |
+| U05 | 未知核对不重发 | PASS unknown-query-not-retry | 实际 receipt 查询、失败分支、同目标 FIFO 阻塞、多段 |
+| U06 | 捕获期禁导航/切设备，松手后冻结旧目标 | PASS capture-gate-frozen-target | capture lease、目标编辑区域/授权变更、迟到、并行真实模型 |
+| U07 | 明确当前稿保存副本，打开列表 | PASS explicit-doc-promotion | 权限、真实云保存失败/未确认稿、手机↔Web真实服务 |
+| U08 | Web 新建编辑、自动保存、预览、模拟优化、恢复 | PASS web-create-autosave-preview-ai-reload | Markdown完整、候选真实 diff、拒绝/冲突、导出和删除恢复 |
+| U09 | 搜索、列表收起 | PASS web-search-focus | 大列表、手机文档页、真正用户可用性 |
+| U10 | 手机5宽+Web4宽无横溢 | PASS responsive-9-widths | 横竖切换、软键盘、大字体、所有命中区域/动画 |
+| U11 | JS异常检查 | PASS no-pageerrors | 不等于安全性/生产通过 |
+| P01 | 真机几十段连续输入、p50/p95 延迟、无漏/重/乱序 | NOT_RUN | 与 R2 基线对照，先用户实际输入，定义阈值；发生串写/丢段即失败 |
+| P02 | 录音/取消/失败/成功/未知真实声震反馈可辨 | NOT_RUN | 保留 R2.5 合同，盲操试验，屏幕关闭/打断恢复 |
+| P03 | 旧库与已有段、回执不变，无回归 | NOT_RUN | 读取现有正式测试与真机结果，禁止直接替换正式入口 |
+| P04 | SaaS auth/owner/幂等/CAS/断网/崩溃恢复 | NOT_RUN | 独立云阶段，不阻塞核心输入 |
+| P05 | 真 URL/file://、跨标签、触摸、无障碍和真人评审 | BLOCKED/PENDING | 不能以 adapter 替代 |
+本候选仅模拟；本地稿与队列采用独立 browser storage 写入，非原子生产 journal，异常中断不能证明安全；模拟未知核对采用固定成功回执，不能推断真实编辑器状态。键盘空格路径、浏览器导出、全部手势、文档删除/撤销/清空、真实读屏、完整 Markdown 未测或未实现。各关键专项与综合≥95且真实门禁通过前不得合并正式交互或实现。

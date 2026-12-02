@@ -1,12 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 610" role="img" aria-labelledby="title desc">
-<title id="title">Voice Input R3 文档与投递独立时序</title><desc id="desc">手机冻结文档，处理语音并本地提交，选择同步后网页取得版本；并发冲突保留两版；电脑投递独立。</desc>
-<rect width="1100" height="610" fill="#f7faf8"/><style>text{font-family:system-ui,sans-serif;fill:#20352d;font-size:16px}.h{font-size:25px;font-weight:700}.lane{fill:#e0eee6;stroke:#a8c9b6}.dash{stroke:#a5b9ad;stroke-dasharray:6 5}.a{stroke:#1c7658;stroke-width:2;fill:none;marker-end:url(#arrow)}.b{stroke:#ad7538;stroke-width:2;fill:none;marker-end:url(#warn)}.s{font-size:13px;fill:#52685c}</style><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#1c7658"/></marker><marker id="warn" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#ad7538"/></marker></defs>
-<text class="h" x="30" y="37">本地优先 · 文档版本与投递分离</text><text class="s" x="30" y="60">设计时序 / 非真实服务运行证据</text>
-<g><rect class="lane" x="28" y="80" width="174" height="44" rx="9"/><rect class="lane" x="245" y="80" width="174" height="44" rx="9"/><rect class="lane" x="460" y="80" width="174" height="44" rx="9"/><rect class="lane" x="675" y="80" width="174" height="44" rx="9"/><rect class="lane" x="890" y="80" width="174" height="44" rx="9"/><text x="75" y="108">手机交互</text><text x="273" y="108">本地 journal</text><text x="501" y="108">同步服务</text><text x="727" y="108">网页端</text><text x="928" y="108">电脑投递</text></g>
-<path class="dash" d="M115 124V570 M332 124V570 M547 124V570 M762 124V570 M977 124V570"/>
-<path class="a" d="M115 160H332"/><text x="128" y="151">起录冻结 A / seq</text><path class="a" d="M115 205H332"/><text x="128" y="195">ASR → 修复 → Markdown</text><path class="a" d="M332 245H115"/><text x="130" y="235">本地事务 revision 1</text>
-<path class="b" d="M332 276H977"/><text x="610" y="266">电脑目标分支：独立冻结投递（非云 ACK）</text>
-<path class="a" d="M332 313H547"/><text x="348" y="303">授权后 push op1</text><path class="a" d="M547 349H332"/><text x="344" y="339">ACK serverVersion 1</text><path class="a" d="M547 386H762"/><text x="560" y="376">pull 文档 A@1</text>
-<path class="a" d="M762 425H547"/><text x="566" y="415">Web 编辑 CAS @1 → 2</text><path class="a" d="M547 465H332"/><text x="348" y="455">手机 pull A@2</text><path class="b" d="M332 505H547"/><text x="345" y="495">离线本地修改仍 @1</text><path class="b" d="M547 542H332"/><text x="346" y="532">CONFLICT 保留两版</text>
-<text class="s" x="30" y="592">约束：冻结 ID 不随导航变化；本地提交与 outbox 原子；冲突不静默覆盖；UNKNOWN 不盲重发。</text></svg>
-
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="740" viewBox="0 0 1040 740">
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#417e68"/></marker></defs>
+<rect width="1040" height="740" fill="#f8faf9"/><g font-family="sans-serif" fill="#243b32">
+<text x="32" y="38" font-size="24" font-weight="bold">Voice Input R3.1 · 三条独立执行链</text>
+<text x="32" y="62" font-size="13" fill="#65796e">文档不在跨屏投递关键路径；以下为设计时序，不代表生产测试通过。</text>
+<g fill="white" stroke="#d4e2da"><rect x="24" y="82" width="992" height="298" rx="12"/><rect x="24" y="395" width="992" height="144" rx="12"/><rect x="24" y="554" width="992" height="164" rx="12"/></g>
+<g font-size="17" font-weight="bold"><text x="42" y="108">D1 跨屏输入 · 同目标 FIFO</text><text x="42" y="422">D2 当前稿 · 持久化恢复</text><text x="42" y="581">D3 SaaS 文档 · 显式保存</text></g>
+<g font-size="13" text-anchor="middle"><text x="130" y="136">手机</text><text x="390" y="136">ASR / 修复 / 排版</text><text x="650" y="136">目标 FIFO / outbox</text><text x="900" y="136">电脑编辑器</text></g>
+<g stroke="#becdc5" stroke-dasharray="4 5"><path d="M130 146V348M390 146V348M650 146V348M900 146V348"/></g>
+<g stroke="#417e68" stroke-width="1.6" marker-end="url(#arrow)" fill="none"><path d="M130 162H390"/><path d="M130 193H390"/><path d="M390 220H650"/><path d="M390 250H650"/><path d="M650 277H900"/><path d="M900 305H650"/><path d="M650 333H900"/></g>
+<g font-size="12" text-anchor="middle"><text x="260" y="157">段1 冻结目标/身份</text><text x="260" y="188">段2 可继续录音</text><text x="520" y="215">2先完成（等待1）</text><text x="520" y="245">1完成，持久化</text><text x="775" y="272">1 投递（核验焦点/权限）</text><text x="775" y="300">已证明成功</text><text x="775" y="328">2 按序投递</text></g>
+<text x="42" y="365" font-size="13" fill="#8b5a34">明确失败：同身份重试；UNKNOWN：核对回执，暂停同目标后续；不自动重发或提交。</text>
+<g fill="#e7f1eb" stroke="#bdd4c6"><rect x="48" y="445" width="208" height="56" rx="8"/><rect x="416" y="445" width="208" height="56" rx="8"/><rect x="784" y="445" width="208" height="56" rx="8"/><rect x="48" y="604" width="208" height="54" rx="8"/><rect x="416" y="604" width="208" height="54" rx="8"/><rect x="784" y="604" width="208" height="54" rx="8"/></g>
+<g font-size="13" text-anchor="middle"><text x="152" y="470">手机连续录音</text><text x="152" y="488">无电脑</text><text x="520" y="470">独立语音引擎</text><text x="520" y="488">排序 / 排版</text><text x="888" y="470">local-draft journal</text><text x="888" y="488">自动保存 / 启动恢复</text><text x="152" y="627">手机当前稿</text><text x="152" y="646">明确存为副本</text><text x="520" y="627">SaaS 服务端权威</text><text x="520" y="646">owner + revision</text><text x="888" y="627">Web 正文编辑</text><text x="888" y="646">自动保存</text></g>
+<g stroke="#417e68" stroke-width="1.6" marker-end="url(#arrow)"><path d="M256 473H416M624 473H784M256 631H416M624 621H784M784 641H624"/></g>
+<g font-size="12" text-anchor="middle"><text x="336" y="463">识别</text><text x="704" y="463">按序追加</text><text x="336" y="621">授权 / 创建</text><text x="704" y="615">读取</text><text x="704" y="654">条件保存</text></g>
+<text x="42" y="521" font-size="12">失败保留原文与当前稿；不因打开文档改变目标。</text><text x="42" y="698" font-size="12">失败或版本冲突：保留未确认文字、重试或导出；无需完整双向离线同步。</text>
+</g></svg>

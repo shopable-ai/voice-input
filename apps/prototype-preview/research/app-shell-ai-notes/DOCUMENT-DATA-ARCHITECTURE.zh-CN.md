@@ -1,30 +1,27 @@
-# Local-first 数据架构 / 合同 v1（提案）
-
-## 权威和实体
-保留 packages/voice-input-core/localDraftJournal.js 的 vi_document、vi_operation、vi_voice_snapshot；vi_document.body/revision/generation 为本地权威。增加 vi_document_meta(doc_id PK FK, title, kind, created_at, updated_at, owner_scope, favorite, deleted_at, sync_opt_in)，vi_document_revision(doc_id, revision, generation, parent_revision, body_hash, body, title, metadata_snapshot, source_op_id UNIQUE, created_at)，vi_sync_outbox(op_id PK, doc_id, owner_scope, device_id, base_server_version, local_revision, payload_hash, payload, state, attempt, next_retry_at, created_at)，vi_sync_cursor(owner_scope, cursor)，vi_recovery_draft(doc_id, expected_revision, text, title, updated_at)。现有 segmentStore 表保持唯一权威，不复制原文到第二套可变表。新增外键/索引须在迁移测试中验证。
-
-| 合同 | 必填字段及约束 |
-|---|---|
-| Document | id(UUID，新稿；旧 local-draft 特例), ownerScope(本地安装或已授权账户), title, kind, bodyMarkdown, createdAt, updatedAt, generation, localRevision, serverVersion|null, deletedAt|null, favorite |
-| DocumentRevision | documentId, generation, revision, parentRevision, bodyHash, markdown, title/meta, sourceOpId, createdAt；不可变，恢复创建新 revision |
-| VoiceSegment | segmentId, operationId, sessionId, documentId, documentGeneration, baseRevision, seq, targetId, formatIntent, rawText, correction/AI candidate, adoptedText, finalRevision, identityHash, lifecycle; 沿用现有 identity、保护校验 |
-| SyncOperation | opId(UUID), documentId, ownerScope, deviceId, baseServerVersion, localRevision, payloadHash, kind(UPSERT/TOMBSTONE/RESTORE), body/meta snapshot, status, retryAt |
-| DeliveryOperation | 独立既有 outbox，operationId, frozen targetId/auth generation, payloadHash, immutable final text, delivery status / receipt; 不读取活动文档或同步状态。UNKNOWN 不能盲重发。 |
-
-本地 revision 是每文档的 CAS 版本，serverVersion 是服务端每文档条件提交版本，不混用；generation 用于现有清空/撤销/失效身份，删除与恢复不靠 clear。SQLite journal transaction 是原子性边界；revision 记录和 sync outbox 必须在正文同一事务内写入，不得发生提交后漏队列。检查现有 journal.tx 内外嵌套策略，优先引入 transaction 内部 hook/单事务接口而非嵌套 BEGIN。标题/收藏/删除也是 CAS 元数据版本；语音 append 顺序由现有 journal 管理。
-
-## 无损迁移
-1. 先读 schema_version/PRAGMA、校验 integrity，关闭捕获/投递新增入口，保持旧 db 备份并验证可恢复；不上传。
-2. 单事务创建新增表/索引；若 local-draft 存在，保留 id、body、revision、generation、next_seq、resolved_seq、last_voice_op、所有 operation IDs/confirmation/refinement/outbox；新增一条 metadata 和当前基线 revision（历史不可推造）。未完成操作仍关联原 ID。禁止改主键/clear/重新导入导致重复。
-3. 建立 activeDocId=local-draft（仅 UI 偏好）。没有旧库时仅创建一份空稿；重复迁移 INSERT-if-absent，按 schema marker 校验后提交。新增文档 UUID。未来若账户绑定要求全局 ID，使用稳定 ownerScope+local ID → server UUID 映射，不能原地修改旧操作键。
-4. document(id)/pending(id)/pendingFinal(id)/trialSegments(id)/choose/flush/confirm/restore 等参数显式；捕获端在 reserve 读取当前文档一次，后续从 frozen operation identity 查 docId，不读 UI 当前值。回调按 ID 刷新 view。
-5. migration 中断、磁盘满/损坏/旧 schema、重复运行、待确认段、撤销、历史版本和真实 native/Web SQLite 分别测试；失败回滚，保持只读或旧版恢复路径；不得 silent reseed。
-
-## 同步接口（未搭建）
-授权按 ownerScope 绑定服务端主体并校验文档归属；本地匿名无需账号；云端明确 opt-in，撤销后停队列但保留本地。建议 push(operation) -> APPLIED(serverVersion, receipt) / DUPLICATE(same receipt) / CONFLICT(remoteVersion, snapshot) / REJECTED(code); pull(cursor, limit) -> changes, nextCursor。TLS、鉴权、大小/类型校验、加密本地凭据、最小上传，仅明确选择的文档最终 Markdown/元数据，不上传录音、原始 ASR、词库、授权信息、诊断日志。模型授权和同步授权分别管理。
-
-服务端对 (ownerScope,opId) 持久唯一幂等账本，重复 hash 相同返原 receipt，hash 不同拒绝；compare baseServerVersion 原子 CAS 同时存 receipt。丢 ACK 使用相同 opId+hash 查询/重放，不创建新操作。每文档 FIFO，指数退避+jitter，网络/5xx 可重试，401 停待重新授权，409/412 进入 CONFLICT。客户端确认时按 opId CAS；若本地已有更高版本只更新 ack/base，不覆盖正文。pull 只在本地无未决修改/语音及匹配版本时应用；否则保留两版、显式解决，不靠时间戳覆盖。cursor 和应用变更同事务。跨设备删除冲突不自动复活；冲突可保留副本或人工合并再基于最新 remoteVersion 提交；tombstone 留存策略需单独决策。分区、重复、掉线、重启、并发、乱序、权限撤销均需故障注入。
-
-## 投递独立
-仅 local target 执行本地稿追加；已授权 computer target 按原发送合同，允许用户明确的本地留稿但禁止因同步自动发送。既有电脑投递门禁保持关闭直到真机验收。云 ACK 不是电脑 APPLIED/PROVED；桌面成功不代表云保存；电脑失败不触发盲目重新发送。
-
+# R3.1 数据边界与架构决策（候选）
+决策：C，独立语音引擎 + 可恢复单一当前稿 + 可选 Cloud-authoritative SaaS 文档。首发可只做 D（核心输入＋当前稿），后续加 C 的 SaaS 服务，不引入完整 Local-first 文档复制体系。已有本地保护保留，不迁移删除。
+## 比较
+评分是角色设计估计，0–100 非实测。列分别为效率/操作简洁/文稿安全/投递可靠/维护成本/跨端编辑/弱网/隐私存储/商业化，算术均值：
+| 方案 | 效率 | 操作 | 安全 | 投递 | 成本 | 编辑 | 弱网 | 隐私 | 商业 | 均值 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| A 完整 Local-first |90|76|96|94|60|92|94|72|64|82.00|
+| B 全部 Cloud-first |65|83|85|72|87|94|60|76|89|79.00|
+| C 独立输入+当前稿+可选 SaaS |97|97|94|95|91|95|96|94|95|94.89|
+| D 纯输入+当前稿 |98|98|94|96|98|40|98|98|66|87.33|
+A 的离线优势被全量副本、outbox、冲突、迁移和成本抵消；B 让云/登录成为核心可用性风险；D 最轻首发但无跨端长期文档。C 的边界有额外接口和授权成本，尚待验证。
+## 数据职责
+| 数据 | 权威/生命周期 | 是否必须 |
+|---|---|---|
+| 临时转写、候选、原始音频 | 现有原文快照和必要恢复缓冲；音频在获授权的失败恢复需要时保留，成功后最小化；禁止默默上传云笔记 | 必要保护 |
+| 未决语音/投递 | 原有 segmentStore、journal、outbox、operationId/身份/hash/状态；直到明确处置，不能为短期清理误删 | 必须 |
+| 近期成功输入 | 当前会话按目标最近一段内存可见/复制；重启不要求显示 | 可短期 |
+| 成功正文长期历史 | 默认不追加当前稿或正式文档、不默认建历史库；如将来增加可选历史，留存期/删除由用户决策 | 可选 |
+| 当前稿 | 现有 local-draft SQLite journal，body/revision/generation 与相关操作身份；自动保存与恢复 | 必须 |
+| SaaS 文档 | server ownerId+UUID,title,markdown,revision,createdAt,updatedAt,deletedAt；独立服务端权威 | 用户显式创建后 |
+| SaaS 未保存编辑 | 必要的本地恢复缓冲：docId、baseRevision、内容、时间，ACK 后清除；不形成全量离线镜像 | 必须保护未确认稿 |
+既有真实数据、快照、操作/回执不得擅自清理或迁移；新留存策略只针对未来写入，需显式批准且先审计旧保留合同。失败和未知不能按正常历史 TTL 删除；音频保留必须受权限、容量和隐私策略约束。
+## 业务与接口
+起录冻结 segmentId/sessionId/operationId/seq、targetId、authGeneration 和 profile；本地分支沿用 local-draft documentId/generation；电脑分支保留既有身份字段但不创建/更新正式 SaaS 文档。松手冻结格式，最终文本与 hash 不可变。每已授权目标保持 FIFO，前一项 UNKNOWN 阻止该目标后续执行；跨设备可独立，起录期间禁切换，松手/lease 释放后新任务才可选新目标。电脑接收端校验授权与焦点/会话绑定；不能证实当前目标编辑区域时停待用户处理，不把 RECEIVED 当 APPLIED/PROVED。仅已确认未执行可同 ID/hash 重试，ACK 丢失查回执，不盲重发；不自动按 Enter/提交消息。云笔记故障不影响本地/授权 LAN 输入；若实际选用云 ASR/模型，网络需求单独提示。
+本地稿通过现有 journal 原子追加、编辑 CAS、原文/撤销保护，不新增多文档 migration、revision table、sync cursor/outbox。保留所有既有存储和投递门禁；若已有未决段需原机制恢复，禁止直接替换或清空。
+SaaS 服务未来最小接口：GET /documents（分页、搜索）、POST /documents（显式创建，clientMutationId 去重）、GET /documents/:id、PATCH（If-Match revision + clientMutationId，原子校验 owner/version 与保存回执）、DELETE（软删除）、restore（期限待定）。服务端鉴权按 ownerId 隔离，TLS、容量限额、凭据保护、最小内容上传；不上传语音历史、音频/原始 ASR、词库、诊断或配对凭据。账号与模型授权分离；无账号不影响核心。编辑约500ms防抖，失败保留未确认缓冲；409/412 提示保存副本/导出后重新加载；不默认 CRDT、全量历史、后台双向合并、同步状态面板。并发只需要基础 CAS，ACK 不明先查询/同 mutationId 安全重试。退出或清除缓存前告知未保存，不能仅靠 beforeunload。
+尚未实现真实服务/事务/身份迁移/焦点证据；建议保留简化决策但不宣布验收通过。
