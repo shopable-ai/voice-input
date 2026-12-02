@@ -79,6 +79,39 @@ async function runSuite(E,assert,makeAbort,render) {
  r=await go('不要修改 API v2；Kubernetis。',ai,withAI(q=>response(q,[edit(q,'Kubernetis','Kubernetes')])));eq(r.suggestionText,'不要修改 API v2；Kubernetes。');
  r=await go('Kubernetis', {...ai,terms:[...terms,term('private','privateWord','SecretTerm',{scopeId:'other'})]},withAI(q=>{ok(!JSON.stringify(q.data.terms).includes('SecretTerm'),'other project not sent');return response(q)}));eq(r.modelCalls,1);
  r=await go('路径 /用户/Kubernetis；路径 "C:\\Program Files\\Kubernetis"；Kubernetis。',local);eq(r.localText,'路径 /用户/Kubernetis；路径 "C:\\Program Files\\Kubernetis"；Kubernetes。');
+ // R2 adversarial delta: previous implementation accepted these unsafe edits.
+ for(const [raw,from,to,kind] of [
+  ['不要打开页面','打开','关闭','recognition'],
+  ['金额 １２３ 元','１２３','９９９','recognition'],
+  ['金额 ١٢٣ 元','١٢٣','٩٩٩','recognition'],
+  ['保留草稿','保留草稿','删除文稿','recognition'],
+  ['这是重要信息','重要信息','','recognition'],
+  ['Please keep the draft','keep','delete','recognition'],
+  ['金額は１２３円','１２３','９９９','recognition'],
+  ['不要修改版本三','版本三','版本四','recognition'],
+  ['Please don’t change this','don’t','do','recognition'],
+  ['重要重要内容','重要重要','重要','repetition'],
+  ['人人有责','人人','人','repetition'],
+  ['very very important','very very','very','repetition'],
+  ['那个嗯字','嗯','','filler'],
+  ['这是惊讶啊','啊','','filler'],
+  ['内容','内容','新增。另一个需求','recognition']
+ ]){
+  r=await go(raw,clean,withAI(q=>response(q,[edit(q,from,to,kind)])));
+  eq(r.suggestionText,null,'adversarial rejected: '+raw);
+  eq(r.rawText,raw);eq(r.localText,raw);
+  eq(r.status,'needs-review');eq(r.modelCalls,1);
+ }
+ r=await go('嗯，先先把 Kubernetis 写到文档里。',clean,withAI(q=>response(q,[edit(q,'嗯，','','filler'),edit(q,'先先','先','repetition'),edit(q,'Kubernetis','Kubernetes')])));
+ eq(r.suggestionText,'先把 Kubernetes 写到文档里。');eq(r.modelCalls,1);
+ r=await go('I I prefer Kubernetis.',clean,withAI(q=>response(q,[edit(q,'I I','I','repetition'),edit(q,'Kubernetis','Kubernetes')])));
+ eq(r.suggestionText,'I prefer Kubernetes.');
+ r=await go('不要打开页面；金额 １２３ 元；Kubernetis。',ai,withAI(q=>response(q,[edit(q,'Kubernetis','Kubernetes')])));
+ eq(r.suggestionText,'不要打开页面；金额 １２３ 元；Kubernetes。');
+ r=await go('把马克当文档归档。',ai,withAI(q=>response(q,[edit(q,'马克当','Markdown')])));
+ eq(r.suggestionText,'把Markdown文档归档。');
+ r=await go('打开 Kubernetis，保留原稿。',local);
+ eq(r.localText,'打开 Kubernetes，保留原稿。');eq(r.modelCalls,0);
  return count;
 }
 runSuite(E,(v,m)=>assert.ok(v,m),()=>new AbortController(),renderAppend).then(n=>console.log('R2 refinement controlled assertions: '+n)).catch(e=>{console.error(e);process.exitCode=1});
