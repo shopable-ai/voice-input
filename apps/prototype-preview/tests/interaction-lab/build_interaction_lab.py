@@ -62,6 +62,10 @@ BRIDGE = r'''
 })();
 '''
 
+R3 = (Path(__file__).parent / 'lab-r3-bridge.js').read_text(encoding='utf-8')
+anchor_r3 = " setPolicy('current');report();setInterval(report,160);"
+if BRIDGE.count(anchor_r3)!=1: raise ValueError('Lab bridge changed')
+BRIDGE = BRIDGE.replace(anchor_r3, R3 + "\n" + anchor_r3, 1)
 PAGE = (Path(__file__).parent / 'lab-shell.template.html').read_text(encoding='utf-8')
 
 
@@ -71,9 +75,12 @@ def build(source: bytes) -> bytes:
     if html.count(anchor)!=1:
         raise ValueError('Product bridge anchor changed; inspect the latest candidate, do not inject blindly.')
     html=html.replace(anchor, anchor[:-5]+BRIDGE+'\n})();',1)
+    observer='changed:rows=>{save();for(const s of rows)'
+    if html.count(observer)!=1: raise ValueError('Queue observation anchor changed; inspect main.')
+    html=html.replace(observer,'changed:rows=>{save();globalThis.__VOICE_LAB_CHANGE__?.(rows);for(const s of rows)',1)
     csp="<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'\">"
     if html.count('<head>')!=1: raise ValueError('Product head changed')
-    html=html.replace('<head>','<head>'+csp+"<script>globalThis.__VOICE_LAB_STORAGE__=(()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)}})();</script>",1)
+    html=html.replace('<head>','<head>'+csp+"<script>globalThis.__VOICE_LAB_STORAGE__=(()=>{const m=new Map([['voice-gesture-demo-r2',JSON.stringify({md:''})]]);return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)}})();</script>",1)
     return PAGE.replace('__PRODUCT_BASE64__',base64.b64encode(html.encode()).decode()).encode()
 
 if __name__=='__main__':

@@ -1,3 +1,28 @@
+# Voice Input · Interaction Lab R3
+
+**状态：实现候选，浏览器/真人门禁尚待本轮实际证据。** 本轮基线 `53f5c66129edc8bc25044eed30349a0e334aa6aa`，正式 HTML blob `6f83da9df369c9f5ec472717a747871ba35e3f66`。独立实验；不改正式产品、原生 ASR、模型、电脑接收器或生产授权。
+
+## 如何直接体验
+
+下载完整 [voice-input-interaction-lab.html](voice-input-interaction-lab.html)，保存为 HTML 后用浏览器打开。它是自包含成品，而非 GitHub 源码页。默认本地原样输入。要观察完整修复链，选择「已配置的模拟电脑」「模拟 AI 自动纠错（实验授权）」「延迟与乱序」，在手机中实际按住手柄、松开，连续三次。第二段先就绪，第三段可以继续录音，但同一目标依次模拟应用。无需逐段审阅；异常才通过原有语音段界面处置。首次发现是在空实验中打开原模拟扫描/添加页面，不等于第一段录音，不代表真实授权。
+
+## 实现与边界
+
+遵循 [执行契约与时序图](../../research/multi-segment-refinement/USER-ACTION-PIPELINE.zh-CN.md)。下一段条件在真实 pointerdown 时绑定到 captureId，在原 commit 时使用原 setNext 夹具。原 r23 队列、目标冻结、原文、修复保护、Markdown、模拟回执和 BF 事件均复用；队列通知处仅增观察钩子，实时图取实际状态时间而非设计秒数。保护反例只注入错误候选，仍由原保护门禁裁决。旧夹具折叠在高级回归、三种设备策略保留为实验。隔离内存、CSP 零网络；允许原确认弹窗但禁止 same-origin。默认原样，不自动开启真实 AI 或投递。
+
+## 运行与验证
+
+```sh
+python apps/prototype-preview/tests/interaction-lab/build_interaction_lab.py apps/prototype-preview/voice-input.html /tmp/voice-input-interaction-lab.html
+cmp /tmp/voice-input-interaction-lab.html apps/prototype-preview/tests/interaction-lab/voice-input-interaction-lab.html
+node apps/prototype-preview/tests/interaction-lab/test_interaction_lab_core.js
+python apps/prototype-preview/tests/interaction-lab/test_interaction_lab_r3.py apps/prototype-preview/tests/interaction-lab/voice-input-interaction-lab.html /tmp/voice-input-lab-evidence
+```
+
+专用 Actions 工作流生成真实 Chromium 截图、结果 JSON 与完整 HTML artifact。已执行的静态解析/历史隔离逻辑证据见 `r3-implementation-results.json`；不能将测试脚本存在视作通过。MP-01/02 实际三段手柄及乱序；MP-03 冻结目标和首次模拟发现；MP-04 取消/迟到/错误；MP-05 原文、词库、模拟候选、保护；MP-06 重试和未知；MP-07 BF 模拟；MP-08 file://、截图；MP-09 三策略与隔离；MP-10 真模型和真机不属于本 Lab。真人评分与原生验收独立。唯一差量入口 [NEXT.md](NEXT.md)。
+
+## 历史 R2 / R2.5 说明（原记录保留，不作为 R3 通过证据）
+
 # Voice Input · Interaction Lab R2
 
 **状态：R2 实现候选；浏览器全量复验未完成，不能判定 95 分通过。** 本目录是独立测试工具，唯一正式产品入口仍为 `apps/prototype-preview/voice-input.html`。所有识别、模型调用、投递为模拟。本轮不修改正式产品、RN、ASR、桌面接收器。基线 10ddf81bfa5a1327edcc03fa6d4d99764cf374db。

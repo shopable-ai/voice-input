@@ -1,0 +1,72 @@
+{
+  "baseline": "53f5c66129edc8bc25044eed30349a0e334aa6aa",
+  "product_blob": "6f83da9df369c9f5ec472717a747871ba35e3f66",
+  "status": "IMPLEMENTATION_CANDIDATE",
+  "actual": {
+    "syntax": {
+      "scripts": 4,
+      "result": "PASS",
+      "environment": "V8 JS syntax compile"
+    },
+    "legacy_logic": {
+      "results": [
+        {
+          "name": "one",
+          "result": "PASS"
+        },
+        {
+          "name": "normal",
+          "result": "PASS"
+        },
+        {
+          "name": "async",
+          "result": "PASS"
+        },
+        {
+          "name": "live queue only; no gesture",
+          "result": "PASS"
+        },
+        {
+          "name": "six original combined fixture",
+          "result": "PASS"
+        },
+        {
+          "name": "review",
+          "result": "PASS"
+        },
+        {
+          "name": "auto",
+          "result": "PASS"
+        },
+        {
+          "name": "uncertain",
+          "result": "PASS"
+        },
+        {
+          "name": "repairFail",
+          "result": "PASS"
+        },
+        {
+          "name": "send",
+          "result": "PASS"
+        },
+        {
+          "name": "asrFail",
+          "result": "PASS"
+        },
+        {
+          "name": "deliveryFail",
+          "result": "PASS"
+        }
+      ],
+      "environment": "V8 original queue/functions with simulated clock and URL; not browser"
+    }
+  },
+  "pending": [
+    "Python cmp",
+    "actual Chromium MP-01–09 simulated tests and screenshots",
+    "human UX scores",
+    "MP-10 and physical BF outside lab"
+  ],
+  "production_flags_changed": false
+}

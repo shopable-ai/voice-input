@@ -15,6 +15,7 @@ with sync_playwright() as pw:
   p.locator('#reset').click();wait_text('#target','本地文稿');expect(phone.locator('#thumbDisc')).to_be_visible(timeout=6000)
  def case(name):
   p.locator('#scenesTab').click()
+  if not p.locator('#labLegacy').evaluate('e=>e.open'):p.locator('#labLegacy summary').click()
   group={'one':0,'normal':0,'live':0,'async':1,'six':1,'review':2,'auto':2,'uncertain':2,'repairFail':2,'send':3,'asrFail':3,'deliveryFail':3}[name]
   p.locator('#groups button').nth(group).click()
   p.locator(f'[data-case={name}]').click()
@@ -119,7 +120,9 @@ with sync_playwright() as pw:
   return 'original survives simulated AI failure'
  check('repair failure',repair_fail)
  def selection():
-  reset();p.locator('#scenesTab').click();p.locator('#groups button').nth(2).click()
+  reset();p.locator('#scenesTab').click()
+  if not p.locator('#labLegacy').evaluate('e=>e.open'):p.locator('#labLegacy summary').click()
+  p.locator('#groups button').nth(2).click()
   p.locator('[data-case=review]').click()
   assert p.locator('[data-case=review]').evaluate('e=>document.activeElement===e')
   wait_text('#caseTitle','术语');wait_text('#expected','Kubernetis')
