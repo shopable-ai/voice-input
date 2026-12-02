@@ -46,10 +46,16 @@ BRIDGE = r'''
    case 'send':{const i=targetRemote();s=r23.submit('plain','模拟发送给当前电脑。',i,raw());if(s)r23.open(s.id);break;}
    case 'asrFail':targetLocal();s=r23.submit('plain','模拟识别失败',-1,raw(),{asr:400,asrFail:true});if(s)r23.open(s.id);break;
    case 'deliveryFail':{const i=targetRemote();s=r23.submit('plain','这段保留在原电脑目标。',i,raw(),{deliveryFail:true});if(s)r23.open(s.id);break;}
+   case 'bfEmpty':targetLocal();s=r23.submit('plain','',-1,raw());break;
+   case 'bfTimeout':targetLocal();s=r23.submit('plain','模拟超时',-1,raw(),{asr:300,asrTimeout:true});break;
+   case 'bfSave':targetLocal();s=r23.submit('plain','保存失败后保留原文',-1,raw(),{localFail:true});if(s)r23.open(s.id);break;
+   case 'bfUnknown':{const i=targetRemote();s=r23.submit('plain','模拟已接收，实际写入未知',i,raw(),{deliveryUnknown:true});if(s)r23.open(s.id);break;}
+   case 'bfOffline':{const i=targetRemote();devices[i].online=false;renderTabs();s=r23.submit('plain','原电脑离线',i,raw());if(s)r23.open(s.id);break;}
+   case 'bfConcurrent':targetLocal();r23.submit('plain','旧段失败',-1,raw(),{asr:1800,asrFail:true});r23.submit('plain','下一段成功识别',-1,raw(),{asr:300});break;
    default:throw Error('未知测试场景');
   }
  }
- function snapshot(){const states={};for(const s of r23.queue.rows)states[s.state]=(states[s.state]||0)+1;return {policy,hidden:tabs.hasAttribute('data-lab-hidden'),collapsed:!!collapsed,active:!!active,target:target<0?'本地文稿':devices[target]?.name,segments:r23.queue.rows.length,states,receipts:deliveries.filter(d=>d.status==='sent').length,error:lastError,rows:r23.queue.rows.map(s=>({seq:s.seq,state:s.state,dest:s.dest.name,raw:s.rawText,suggestion:s.suggestionText,final:s.finalText,restored:!!s.restoration,reason:s.result?.reason,changes:[...(s.result?.changes||[]),...(s.result?.suggestedChanges||[])].map(c=>({from:c.from,to:c.to,reason:c.reason})),uncertain:s.result?.uncertainSpans||[]}))};}
+ function snapshot(){const states={};for(const s of r23.queue.rows)states[s.state]=(states[s.state]||0)+1;return {policy,hidden:tabs.hasAttribute('data-lab-hidden'),collapsed:!!collapsed,active:!!active,target:target<0?'本地文稿':devices[target]?.name,segments:r23.queue.rows.length,states,receipts:deliveries.filter(d=>d.status==='sent').length,error:lastError,feedback:feedbackEvents.slice(-20).map(({kind,segmentId,stage,evidenceLevel,soundStatus,hapticStatus})=>({kind,segmentId,stage,evidenceLevel,soundStatus,hapticStatus})),rows:r23.queue.rows.map(s=>({seq:s.seq,state:s.state,dest:s.dest.name,raw:s.rawText,suggestion:s.suggestionText,final:s.finalText,restored:!!s.restoration,reason:s.result?.reason,changes:[...(s.result?.changes||[]),...(s.result?.suggestedChanges||[])].map(c=>({from:c.from,to:c.to,reason:c.reason})),uncertain:s.result?.uncertainSpans||[]}))};}
  function report(){parent.postMessage({protocol,type:'state',data:snapshot()},'*');}
  addEventListener('message',e=>{if(e.source!==parent||!e.data||e.data.protocol!==protocol)return;try{lastError='';if(e.data.type==='policy')setPolicy(e.data.value);else if(e.data.type==='scenario')runScenario(e.data.value);else if(e.data.type==='review')r23.open();else if(e.data.type==='device'){if(active)throw Error('请先松开手柄');closePanels();targetRemote();}else return;}catch(err){lastError=String(err.message||err);}report();});
  setPolicy('current');report();setInterval(report,160);
@@ -67,7 +73,7 @@ def build(source: bytes) -> bytes:
     html=html.replace(anchor, anchor[:-5]+BRIDGE+'\n})();',1)
     csp="<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'\">"
     if html.count('<head>')!=1: raise ValueError('Product head changed')
-    html=html.replace('<head>','<head>'+csp,1)
+    html=html.replace('<head>','<head>'+csp+"<script>globalThis.__VOICE_LAB_STORAGE__=(()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)}})();</script>",1)
     return PAGE.replace('__PRODUCT_BASE64__',base64.b64encode(html.encode()).decode()).encode()
 
 if __name__=='__main__':
