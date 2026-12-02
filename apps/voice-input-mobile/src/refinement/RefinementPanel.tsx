@@ -40,6 +40,7 @@ export function RefinementPanel({locale,load,save,modelRuntime}:{locale:Locale;l
  const [diagnostics,setDiagnostics]=useState<Diagnostics|null>(null);
  const cancelTrial=useRef<AbortController|null>(null);
  useEffect(()=>{
+  generation.current++;cancelTrial.current?.abort();cancelTrial.current=null;setReview(null);setSelection(null);setDiagnostics(null);setRunning(false);
   const sub=AppState.addEventListener('change',state=>{if(state!=='active'){generation.current++;cancelTrial.current?.abort();modelRuntime?.revoke();setReview(null);setSelection(null);setDiagnostics(null);setRunning(false)}});
   return()=>{sub.remove();generation.current++;cancelTrial.current?.abort();modelRuntime?.revoke()};
  },[modelRuntime]);
@@ -63,7 +64,7 @@ export function RefinementPanel({locale,load,save,modelRuntime}:{locale:Locale;l
   try{if(editing){setMessage('请先确认或取消词条编辑');return}
    const p=normalizeProfile({...draft.profile,version:uuid()});
    // Do not persist URL credentials, queries or fragments even in an incomplete configuration draft.
-   if(draft.service.endpoint&&(!draft.service.endpoint.startsWith('https://')||/[?@#\\\s]/u.test(draft.service.endpoint)))throw Error('unsafe-draft-url');
+   if(draft.service.endpoint){const u=new URL(draft.service.endpoint);if(u.href!==draft.service.endpoint||u.protocol!=='https:'||u.username||u.password||u.search||u.hash||!['/chat/completions','/v1/chat/completions'].includes(u.pathname))throw Error('unsafe-draft-url')}
    const next={...draft,profile:p};
    save(JSON.stringify(next));update(next);setMessage('已保存修复配置草稿');
   }catch{setMessage('修复配置保存失败')}

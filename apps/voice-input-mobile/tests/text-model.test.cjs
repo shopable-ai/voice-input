@@ -6,10 +6,12 @@ const {mkdtempSync,readFileSync,rmSync}=require('node:fs');
 const {tmpdir}=require('node:os');
 const {join}=require('node:path');
 const {createHash}=require('node:crypto');
+const {DatabaseSync}=require('node:sqlite');
+const {LocalDraftJournal}=require('../../../packages/voice-input-core/localDraftJournal');
 const E=require('../src/refinement/engine');
 const {CONTRACT,createTextModelRuntime}=require('../src/refinement/textModel');
 const {createHttpsTransport}=require('../scripts/text-model-https.cjs');
-const {NATIVE_REFINEMENT_GATE,capturePlan,makeContext,prepareReview}=require('../src/refinement/segmentStore');
+const {NATIVE_REFINEMENT_GATE,capturePlan,makeContext,prepareReview,SegmentRefinementStore}=require('../src/refinement/segmentStore');
 const {renderAppend}=require('../../../packages/voice-input-core/gesture');
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const folder=mkdtempSync(join(tmpdir(),'vi-r22-'));
@@ -28,7 +30,7 @@ async function main(){
   if(req.url==='/redirect-target'){redirected++;res.end();return}
   received++;
   const chunks=[];req.on('data',b=>chunks.push(b));req.on('end',()=>{
-   if(req.headers.authorization!=='Bearer '+fixtureToken||mode==='auth'){res.writeHead(401);res.end('untrusted body');return}
+   if(mode==='local-none'?req.headers.authorization!==undefined:req.headers.authorization!=='Bearer '+fixtureToken||mode==='auth'){res.writeHead(401);res.end('untrusted body');return}
    if(mode==='redirect'){res.writeHead(307,{Location:'/redirect-target'});res.end();return}
    if(mode==='rate'){res.writeHead(429);res.end();return}
    const body=JSON.parse(Buffer.concat(chunks).toString('utf8')),q=JSON.parse(body.messages[1].content);
@@ -50,7 +52,7 @@ async function main(){
  const refine=(ticket,p=profile,id=identity,text=raw,signal)=>E.refine({identity:id,rawText:text},p,{...ticket?.options,signal});
  let count=0;const pass=s=>{count++;console.log('R2.2 PASS '+s)};
  let review=await E.refine({identity,rawText:raw},profile,{service});
- assert.equal(review.modelCalls,0);assert.throws(()=>runtime.authorize(input({approved:false})),/text-authorization-required/);assert.equal(received,0);assert.equal(reads,0);pass('no authorization / zero network and vault calls');
+ assert.equal(review.modelCalls,0);assert.throws(()=>runtime.authorize(input({approved:false})),/text-authorization-required/);assert.throws(()=>createTextModelRuntime({deployments:[],transport:createHttpsTransport({ca}),credentials:vault}).authorize(input()),/deployment-unverified/);assert.equal(received,0);assert.equal(reads,0);pass('no authorization / zero network and vault calls');
  assert.throws(()=>runtime.authorize(input({service:{...service,modelId:'other'}})),/deployment-unverified/);
  assert.throws(()=>runtime.authorize(input({service:{...service,endpoint:service.endpoint+'?secret=bad'}})));
  assert.throws(()=>createTextModelRuntime({deployments:[{...descriptor,service:{...service,auth:'native'}}]}),/unsupported-contract/);
@@ -69,10 +71,24 @@ async function main(){
   assert.ok(!JSON.stringify(ticket.diagnostics()).includes(fixtureToken));assert.ok(!JSON.stringify(review).includes('untrusted body'));assert.ok(!JSON.stringify(review).includes(fixtureToken));pass(m+' rejected, no retry/redirect');
  }
  mode='ok';
+ const wrongVault=createTextModelRuntime({deployments:[descriptor],transport:createHttpsTransport({ca}),credentials:{read:async()=> 'wrong-fixture-token'}});
+ ticket=wrongVault.authorize(input());const wrongBefore=received;await refine(ticket);assert.equal(ticket.diagnostics().code,'auth-rejected');assert.equal(received,wrongBefore+1);pass('actual wrong bearer refused without retry');
+ mode='local-none';
+ const localService={...service,location:'local',auth:'none'};
+ const localRuntime=createTextModelRuntime({deployments:[{...descriptor,service:localService}],transport:createHttpsTransport({ca}),credentials:{read:async()=>{throw Error('must not read')}}});
+ ticket=localRuntime.authorize(input({service:localService}));review=await refine(ticket);assert.equal(review.suggestionText,corrected);pass('explicitly registered local no-auth service, no credential read');
+ mode='ok';
  const untrusted=createTextModelRuntime({deployments:[descriptor],transport:createHttpsTransport(),credentials:vault});ticket=untrusted.authorize(input());const beforeTls=received;review=await refine(ticket);assert.equal(review.suggestionText,null);assert.equal(ticket.diagnostics().code,'network-tls');assert.equal(received,beforeTls);pass('untrusted TLS certificate refused before HTTP request');
  const badVault=createTextModelRuntime({deployments:[descriptor],transport:createHttpsTransport({ca}),credentials:{read:async()=>{throw Error(fixtureToken)}}});ticket=badVault.authorize(input());await refine(ticket);assert.equal(ticket.diagnostics().code,'credential-unavailable');assert.equal(received,beforeTls);pass('vault failure redacted, zero HTTP requests');
  for(const m of ['protected','negation','code']){mode=m;ticket=runtime.authorize(input());review=await refine(ticket);assert.equal(review.suggestionText,null);assert.equal(review.rawText,raw);assert.throws(()=>E.choose(review,'suggestion',renderAppend));pass('engine rejects '+m+' changes after real HTTPS')}
  const waitArrival=p=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('fixture-arrival-timeout')),3000);p.then(()=>{clearTimeout(timer);resolve()})});
+ mode='ok';
+ let releaseVault,enteredVault;
+ const slowVaultRuntime=createTextModelRuntime({deployments:[descriptor],transport:createHttpsTransport({ca}),credentials:{read:()=>new Promise(resolve=>{releaseVault=resolve;enteredVault()})}});
+ const vaultArrival=new Promise(resolve=>enteredVault=resolve);
+ ticket=slowVaultRuntime.authorize(input());const vaultPending=refine(ticket);await waitArrival(vaultArrival);
+ const noSend=received;slowVaultRuntime.revoke();review=await vaultPending;releaseVault(fixtureToken);
+ await new Promise(resolve=>setImmediate(resolve));assert.equal(received,noSend);assert.equal(ticket.diagnostics().code,'cancelled');assert.equal(review.suggestionText,null);pass('revocation during delayed secure vault read prevents dispatch');
  mode='late';
  let entered=new Promise(r=>arrival=r);ticket=runtime.authorize(input());const pending=refine(ticket);await waitArrival(entered);runtime.revoke();review=await pending;assert.equal(review.suggestionText,null);assert.equal(ticket.diagnostics().code,'cancelled');releaseLate?.();pass('revoke in-flight; late response cannot become suggestion');
  entered=new Promise(r=>arrival=r);ticket=runtime.authorize(input());const ac=new AbortController();const cancelled=refine(ticket,profile,identity,raw,ac.signal);await waitArrival(entered);ac.abort();review=await cancelled;assert.equal(review.status,'cancelled');assert.equal(review.suggestionText,null);releaseLate?.();pass('external cancel of active HTTPS');
@@ -87,6 +103,39 @@ async function main(){
  const closed=capturePlan(draft,{nativeGate:NATIVE_REFINEMENT_GATE,localOptIn:true,aiGate:true},sha);
  const closedContext=makeContext({...identity,identityHash:'fixture',configVersion:'http-wav-refinement-v1:'+closed.binding},0,'h2',closed);
  const beforeClosed=received;assert.equal(await prepareReview(closedContext,raw,closed,renderAppend,ticket.options),null);assert.equal(received,beforeClosed);assert.equal(NATIVE_REFINEMENT_GATE,false);pass('R2.1 prepareReview integration, production gate remains closed');
+ // Cross the exact R2.1 persistence boundary using the actual TLS adapter.
+ // Neither remote response nor attached review authorizes a write.
+ const db=new DatabaseSync(join(folder,'r22.sqlite'));
+ try{
+  const journal=new LocalDraftJournal(db,sha,{render:renderAppend});
+  const store=new SegmentRefinementStore(journal,sha,renderAppend);
+  db.exec("CREATE TABLE IF NOT EXISTS vi_confirmation (operation_id TEXT PRIMARY KEY,text TEXT NOT NULL,format_intent TEXT NOT NULL,final_revision INTEGER NOT NULL); CREATE TRIGGER IF NOT EXISTS vi_confirmation_resolved AFTER UPDATE OF status ON vi_operation WHEN NEW.status <> 'PENDING' BEGIN DELETE FROM vi_confirmation WHERE operation_id=NEW.id; END;");
+  async function saveAndReview(id){
+   journal.createDocument('doc-'+id);const d=journal.document('doc-'+id);
+   const i={sessionId:'session',segmentId:id,attemptId:'attempt-'+id,generation:d.generation,connectionGeneration:1,captureLeaseId:1,documentId:d.id,documentGeneration:d.generation,sequence:d.next_seq,configVersion:'http-wav-refinement-v1:'+plan.binding};
+   i.identityHash=sha(JSON.stringify(i));journal.reserve(d.id,id,i.identityHash);
+   const candidate={operationId:id,documentId:d.id,documentGeneration:d.generation,identityHash:i.identityHash,formatIntent:'h2',text:raw,finalRevision:1};
+   const ctx=makeContext(i,d.revision,'h2',plan);
+   const saved=journal.tx(()=>{const v=store.saveRaw(candidate,ctx);journal.run('INSERT INTO vi_confirmation VALUES (?,?,?,?)',id,raw,'h2',1);return v});
+   const auth=runtime.authorize(input({profile:plan.profile,identity:ctx.identity}));
+   const result=await prepareReview(ctx,raw,plan,renderAppend,auth.options);
+   assert.equal(journal.document(d.id).body,'');assert.equal(store.read(id).rawText,raw);assert.equal(store.read(id).review,null);
+   const attached=store.attachReview(id,saved.rawHash,result);
+   assert.equal(journal.document(d.id).body,'');assert.equal(store.frozen(id),null);
+   return {id,d,saved,attached};
+  }
+  mode='ok';let x=await saveAndReview('actual-http');
+  assert.ok(x.attached.review.allowed.includes('suggestion'));
+  assert.throws(()=>store.confirm(x.id,x.saved.rawHash,x.attached.reviewHash,'suggestion'),/asr-confirmation-required/);
+  store.acknowledge(x.id,x.saved.rawHash,x.attached.reviewHash);
+  assert.equal(journal.document(x.d.id).body,'');const beforeFreeze=received;
+  const finalized=store.confirm(x.id,x.saved.rawHash,x.attached.reviewHash,'suggestion');
+  assert.equal(finalized.body,renderAppend('','h2',corrected));assert.equal(store.frozen(x.id).snapshot.rawText,raw);assert.equal(store.frozen(x.id).snapshot.finalText,corrected);
+  assert.equal(store.confirm(x.id,x.saved.rawHash,x.attached.reviewHash,'suggestion').revision,finalized.revision);assert.equal(received,beforeFreeze);pass('actual HTTPS + actual SQLite: no write before separate ASR confirmation and selection, immutable original and replay');
+  mode='protected';x=await saveAndReview('unsafe-http');assert.ok(!x.attached.review.allowed.includes('suggestion'));
+  store.acknowledge(x.id,x.saved.rawHash,x.attached.reviewHash);assert.throws(()=>store.confirm(x.id,x.saved.rawHash,x.attached.reviewHash,'suggestion'));
+  assert.equal(journal.document(x.d.id).body,'');assert.equal(store.read(x.id).rawText,raw);assert.equal(store.frozen(x.id),null);pass('unsafe HTTPS suggestion cannot write SQLite draft or freeze');
+ }finally{db.close()}
  console.log('R2.2 controlled actual HTTPS integration: '+count+' groups PASS (not a deployed AI model)');
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{if(server){server.closeAllConnections();await new Promise(r=>server.close(r))}rmSync(folder,{recursive:true,force:true})});
