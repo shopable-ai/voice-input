@@ -197,3 +197,7 @@ iframe 320×480 全屏、390×640 分屏同样为0偏差。390×844全屏转写 
 候选 Git blob e1f54e5c785627314899caba7f4b07e8db2846d2，SHA256 33531dc53645b5b5471d5008faed1c687217d50580c481682041e2de1fb2aabf。真实 Chromium set_content 运行：调整后的主矩阵28/28、补充回归6/6、独立产品边界及设备浮层8/8，零 pageerror。移除的演示测试替换为原导航/产品边界测试；不把旧版演示路径的通过视作新版功能。320×480、320×568、390×844、430×932 的普通及全屏录音，设备 DOM 身份不变，录音前中后设备及操作按钮坐标尺寸最大变化0 CSS px。原始报告见 [product-boundary-results.json](r24/product-boundary-results.json)，新增 [test_r24_boundary.py](../../tests/test_r24_boundary.py)。完整历史设备专项并未重新执行，真实宿主、真机、用户确认及盲操作仍未验收。前一版93.2分不能转用为当前候选评分；不虚构提升。保留 UX_GATE_PENDING。
  
 构建仍用 r24/build_r24.py，生成独立候选文件，不替换唯一正式入口 voice-input.html。以实际用户确认作为下一步，不重复创建界面或测试演示功能。真实 ASR、模型及电脑代码不在本修订范围。
+
+
+## 独立交互测试台（产品外部）
+根据用户反馈恢复七种有价值的可视化场景，存放于 [tests/interaction-lab](../../tests/interaction-lab/README.md)。生成器使用实际 R2.4 精简候选而非另造原型；测试台隔离存储和网络、控制区在手机外，正式页面不增加任何测试入口。三种设备列表隐藏策略可切换比较，推荐录音逐项淡出、松手继续隐藏、原顶部按钮主动恢复；仅实验，未迁移产品。15/15 Chromium 检查通过，按钮矩形无变化；见 [原始结果](../../tests/interaction-lab/interaction-lab-results.json)。本轮仍不宣布 UX 95 分或真人验收完成。
