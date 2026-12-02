@@ -22,11 +22,15 @@ export class WavDriver implements VoiceCapture {
  private format:'pcm'|'wav'='wav';
  private pcmAvailable:(()=>void)|null=null;
  private interrupted:(()=>void)|null=null;
+ private signal:AbortSignal|null=null;
  finalizedBytes=0;
 
  constructor(private stream:NativeStream){}
 
- async prepare(){return (await getRecordingPermissionsAsync()).granted}
+ async prepare(signal:AbortSignal){
+  this.signal=signal;
+  return (await getRecordingPermissionsAsync()).granted;
+ }
 
  configure(pcmAvailable:(()=>void)|null,interrupted:()=>void){
   this.pcmAvailable=pcmAvailable;
@@ -81,14 +85,35 @@ export class WavDriver implements VoiceCapture {
   this.removeBufferListener?.();
   this.removeBufferListener=null;
   const uri=this.uri;
-  let result:Awaited<ReturnType<NativeStream['stopFileRecordingAsync']>>;
-  try{result=await this.stream.stopFileRecordingAsync()}
-  finally{this.stream.stop()}
-  if(this.stream.isStreaming||result.uri!==uri||result.sampleRate!==16000||result.channels!==1||result.encoding!=='int16')throw Error('native-stop-unconfirmed');
   const file=new File(uri);
-  if(!file.exists||file.size!==result.size)throw Error('native-file-incomplete');
-  this.finalizedBytes=result.size;
+  let drained=false;
+  try{
+   // Let the read in progress at release reach the file. Native stop then
+   // stops the recorder and finalizes the file with its writer still attached.
+   if(!this.signal?.aborted)drained=await this.waitForTail(file);
+  }
+  finally{this.stream.stop()}
+  if(this.stream.isStreaming)throw Error('native-stop-unconfirmed');
+  if(!drained){this.interrupted?.();return uri}
+  if(!file.exists||file.size===null)throw Error('native-file-incomplete');
+  this.finalizedBytes=file.size;
   return uri;
+ }
+
+ private waitForTail(file:File){
+  const previous=file.size??0;
+  const signal=this.signal;
+  return new Promise<boolean>(resolve=>{
+   const finish=(drained:boolean)=>{
+    clearTimeout(timer);subscription.remove();signal?.removeEventListener('abort',abort);resolve(drained);
+   };
+   const abort=()=>finish(false);
+   const subscription=this.stream.addListener('audioStreamBuffer',()=>{
+    if((file.size??0)>previous)finish(true);
+   });
+   const timer=setTimeout(abort,350);
+   signal?.addEventListener('abort',abort,{once:true});
+  });
  }
  listen(_fn:(v:{currentPosition:number;currentMetering?:number})=>void){}
  unlisten(){}
@@ -102,6 +127,7 @@ export class WavDriver implements VoiceCapture {
   this.removeBufferListener=null;
   try{this.pcm?.close()}catch{}
   this.pcm=null;
+  this.signal=null;
   if(this.stream.isStreaming)return;
   if(this.uri){try{const f=new File(this.uri);if(f.exists)f.delete()}catch{}}
   this.uri=null;

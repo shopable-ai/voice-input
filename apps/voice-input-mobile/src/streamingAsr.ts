@@ -15,6 +15,7 @@ export function streamAsr(
  readPcm: ReadPcm,
  preview: (snapshot: Snapshot) => void,
  failed: (error: Error) => void,
+ deferCloseWhileConnecting = false,
 ) {
  const socket = new WebSocket(endpoint);
  let live = true;
@@ -36,7 +37,12 @@ export function streamAsr(
   live = false;
   clearTimeout(connectTimer);
   socket.onopen = socket.onmessage = socket.onerror = socket.onclose = null;
-  try { socket.close(); } catch {}
+  const closeSocket = () => { try { socket.close(); } catch {} };
+  if (deferCloseWhileConnecting && socket.readyState === WebSocket.CONNECTING) {
+   // React Native Android registers the native socket only after upgrading.
+   // A pre-upgrade close cannot close it. Send nothing if it opens later.
+   socket.onopen = closeSocket;
+  } else closeSocket();
  }
 
  function fail(reason: string) {

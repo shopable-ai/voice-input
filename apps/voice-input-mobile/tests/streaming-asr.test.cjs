@@ -5,6 +5,7 @@ const {asrRoute} = require('../src/asrRoute.ts');
 const {streamAsr} = require('../src/streamingAsr.ts');
 
 class Socket {
+ static CONNECTING = 0;
  static OPEN = 1;
  static last;
 
@@ -93,6 +94,14 @@ async function main() {
   assert.deepEqual(attempt.previews, []);
   assert.deepEqual(attempt.errors, [expected]);
  }
+ const pending = streamAsr(endpoint,'attempt',()=>null,()=>assert.fail('late preview'),()=>{},true);
+ const pendingSocket = Socket.last;
+ pending.cancel();
+ await assert.rejects(pending.result,/stream-cancelled/);
+ assert.equal(pendingSocket.readyState,Socket.CONNECTING);
+ pendingSocket.open();
+ assert.equal(pendingSocket.readyState,3);
+ assert.deepEqual(pendingSocket.sent,[]);
  console.log('streaming ASR endpoint, snapshots, PCM tail, final barrier and cancel: PASS');
 }
 

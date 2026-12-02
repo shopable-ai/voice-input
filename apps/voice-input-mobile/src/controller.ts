@@ -1,4 +1,5 @@
 import { FORMATS, CaptureLease, SegmentLifecycle, hash, uuid, reservation, type Identity, type Format, type Lease, type Segment, type OpRow } from './core';
+import { Platform } from 'react-native';
 import { resolveAsrRoute } from './asr';
 import type { AsrRoute } from './asrRoute';
 import { streamAsr } from './streamingAsr';
@@ -65,11 +66,12 @@ export class LocalVoiceController {
  }
 
  private async startCapture(c:Context){
-  if(!await this.driver.prepare(c.abort.signal)){
+  const permitted=await this.driver.prepare(c.abort.signal);
+  if(c.cancelled||this.active!==c)return;
+  if(!permitted){
    c.failure='请先在设置中授权麦克风';
    throw Error('microphone-permission-required');
   }
-  if(c.cancelled||this.active!==c)return;
   this.driver.configure(c.route.kind==='stream'?()=>c.stream?.pump():null,()=>{
    if(this.active===c&&!c.cancelled)void this.cancel();
   });
@@ -86,7 +88,7 @@ export class LocalVoiceController {
     if(this.active!==c||c.cancelled||c.releasedAt!==null||c.finish)return;
     c.failure='流式识别连接已中断，请重说';
     void this.finishCapture('cancel');
-   });
+   },Platform.OS==='android');
   }
   c.recordTimer=setTimeout(()=>{
    if(this.active!==c)return;
@@ -113,7 +115,7 @@ export class LocalVoiceController {
    c.cancelled=true;c.interrupted=interrupted;c.abort.abort();c.stream?.cancel();this.event(c,'cancel');
    this.emit('finalizing','取消中…');
   }else if(c.releasedAt===null){
-   c.releasedAt=performance.now();this.event(c,'release',{intent:format});
+   c.releasedAt=performance.now();c.format=format;
    this.emit('finalizing','识别中（松手后）');
   }
   if(c.finish)return c.finish;
@@ -135,7 +137,9 @@ export class LocalVoiceController {
    const [,uri]=await Promise.all([c.start,this.lease.stop()]);
    if(this.active!==c)throw Error('capture-owner-changed');
    if(c.cancelled||c.releasedAt===null)throw Error('cancelled');
-   const deadline=c.releasedAt+FINAL_WAIT;
+   const stoppedAt=performance.now();
+   const deadline=stoppedAt+FINAL_WAIT;
+   this.event(c,'release',{intent:c.format,now:stoppedAt});
    const bytes=this.driver.finalizedBytes;
    const frames=c.stream?(bytes%2===0&&bytes<=16000*2*65?bytes/2:0):await this.driver.batchFrames(uri);
    if(c.cancelled)throw Error('cancelled');
