@@ -1,6 +1,12 @@
-# Voice Input Mobile — R1.2 基础产品本地验收
+# Voice Input Mobile — 本地验收
 
 ## 当前执行目标（2026-12-02）
+
+任务 VOICE-INPUT-MOBILE-R2.2-C-LOCAL-ACCEPTANCE，正式工程为本目录，集成分支为 `main`。参见[本轮真机验收记录](evidence/r2.2-c-local/ACCEPTANCE.zh-CN.md)和 [R2.2 技术记录](REFINEMENT-R2.2.md#r22-c-本地原生验收2026-12-02)。R2.2 验收未闭合。保留 R1.2 并行工作和以下历史记录。
+
+下一道门禁是补齐原生安全运行证据，尤其是 iOS 真机 Keychain、TLS 和生命周期，以及 Android 尚未覆盖的项目。只有平台硬门禁通过，才在本机设置中登记用户授权的真实文本服务并单独授权一段非敏感文字。R1.2 真麦克风、ASR、确认写入和强停恢复沿用并行的验收记录；保持正式语音修复、自动采用和电脑自动投递关闭。
+
+## 并行 R1.2 基础产品本地验收（2026-12-02）
 
 任务 VOICE-INPUT-MOBILE-R1.2-LOCAL-BASELINE-ACCEPTANCE。正式手机工程为本目录，正式桌面接收器为 `../desktop-receiver`，集成分支为 `main`。以下两条工作线属于同一次验收。本文件是唯一执行入口，下文 R1.1 与 R2.x 内容保留为历史记录。
 

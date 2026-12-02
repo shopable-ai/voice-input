@@ -1,0 +1,37 @@
+12-02 12:19:59.549 I ReactNativeJS: Running "main" with {"rootTag":1,"initialProps":{},"fabric":true}
+12-02 12:19:59.888 I ReactNativeJS: VOICE_R22 {"test":"stored-without-consent"}
+12-02 12:20:01.230 I ReactNativeJS: VOICE_R22 {"test":"structured-one-shot","status":"suggestion-ready","elapsedMs":119,"attempts":1}
+12-02 12:20:01.377 I ReactNativeJS: VOICE_R22 {"test":"wrong-bearer-and-rotation","code":"auth-rejected"}
+12-02 12:20:01.453 I ReactNativeJS: VOICE_R22 {"test":"local-no-auth-and-revoked-grant"}
+12-02 12:20:01.552 I ReactNativeJS: VOICE_R22 {"test":"fixture-301","code":"redirect-rejected","attempts":1,"status":"needs-review","hasSuggestion":false,"elapsedMs":67}
+12-02 12:20:01.623 I ReactNativeJS: VOICE_R22 {"test":"fixture-302","code":"redirect-rejected","attempts":1,"status":"needs-review","hasSuggestion":false,"elapsedMs":52}
+12-02 12:20:01.687 I ReactNativeJS: VOICE_R22 {"test":"fixture-307","code":"redirect-rejected","attempts":1,"status":"needs-review","hasSuggestion":false,"elapsedMs":46}
+12-02 12:20:01.748 I ReactNativeJS: VOICE_R22 {"test":"fixture-308","code":"redirect-rejected","attempts":1,"status":"needs-review","hasSuggestion":false,"elapsedMs":43}
+12-02 12:20:01.826 I ReactNativeJS: VOICE_R22 {"test":"fixture-401","code":"auth-rejected","attempts":1,"status":"needs-review","hasSuggestion":false,"elapsedMs":58}
+12-02 12:20:01.894 I ReactNativeJS: VOICE_R22 {"test":"fixture-403","code":"auth-rejected","attempts":1,"status":"needs-review","hasSuggestion":false,"elapsedMs":48}
+12-02 12:20:01.982 I ReactNativeJS: VOICE_R22 {"test":"fixture-408","code":"http-failed","attempts":1,"status":"needs-review","hasSuggestion":false,"elapsedMs":66}
+12-02 12:20:02.058 I ReactNativeJS: VOICE_R22 {"test":"fixture-503","code":"http-failed","attempts":1,"status":"needs-review","hasSuggestion":false,"elapsedMs":56}
+12-02 12:20:02.126 I ReactNativeJS: VOICE_R22 {"test":"fixture-invalid","code":"response-json","attempts":1,"status":"needs-review","hasSuggestion":false,"elapsedMs":50}
+12-02 12:20:02.199 I ReactNativeJS: VOICE_R22 {"test":"fixture-utf8","code":"response-json","attempts":1,"status":"needs-review","hasSuggestion":false,"elapsedMs":55}
+12-02 12:20:02.307 I ReactNativeJS: VOICE_R22 {"test":"fixture-large","code":"response-limit","attempts":1,"status":"needs-review","hasSuggestion":false,"elapsedMs":83}
+12-02 12:20:02.391 I ReactNativeJS: VOICE_R22 {"test":"fixture-protected","code":null,"attempts":1,"status":"needs-review","hasSuggestion":false,"elapsedMs":59}
+12-02 12:20:02.466 I ReactNativeJS: VOICE_R22 {"test":"untrusted-ca","code":"network-tls","attempts":1,"status":"needs-review","hasSuggestion":false,"elapsedMs":57}
+12-02 12:20:02.535 I ReactNativeJS: VOICE_R22 {"test":"wrong-host","code":"network-tls","attempts":1,"status":"needs-review","hasSuggestion":false,"elapsedMs":52}
+12-02 12:20:03.563 I ReactNativeJS: VOICE_R22 {"test":"fixture-late","code":"cancelled","attempts":1,"status":"needs-review","hasSuggestion":false,"elapsedMs":1012}
+12-02 12:20:03.563 I ReactNativeJS: VOICE_R22 {"test":"engine-deadline","error":"timeout","actualElapsedMs":1012}
+12-02 12:20:03.613 I ReactNativeJS: VOICE_R22 {"test":"native-request-limit","code":"request-limit"}
+12-02 12:20:03.616 I ReactNativeJS: VOICE_R22 {"test":"pre-dispatch-cancel"}
+12-02 12:20:03.996 I ReactNativeJS: VOICE_R22 {"test":"in-flight-cancel","code":"cancelled","attempts":1}
+12-02 12:20:16.512 I ReactNativeJS: VOICE_R22 {"test":"late-response-still-cancelled"}
+12-02 12:20:16.554 I ReactNativeJS: VOICE_R22 {"test":"deleted-and-no-replay"}
+12-02 12:20:16.592 I ReactNativeJS: VOICE_R22 {"test":"fixture-ready-for-restart"}
+12-02 12:20:16.592 I ReactNativeJS: VOICE_R22 {"test":"complete"}
+
+Sanitized ADB and fixture observations (UTC+08:00, December 2, 2026)
+Native matrix assembleDebug: BUILD SUCCESSFUL / install: Success / launch: ok, COLD, 1199 ms
+Official JS assembleDebug: BUILD SUCCESSFUL / install: Success / launch: ok, COLD, 1171 ms / Fabric: true
+Native matrix completion: main=17, redirect-target=0, untrusted-certificate=0
+Official settings load, save draft, sample entry, and cancel consent: main=17
+Official settings explicit consent and review: main=18, fixture-ok=3 overall, attempts=1, review=220 ms
+Manual local/suggestion selection: draft empty; background after review: preview cleared
+Official JS process log and app-private files: synthetic credential matches=0, respectively 1933 and 145408 bytes scanned

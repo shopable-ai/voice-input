@@ -1,6 +1,12 @@
 # R2.2 — verified text model adapter and independent consent (partial source)
 Task VOICE-INPUT-MOBILE-R2.2-REAL-MODEL-INTEGRATION. Single entry: NEXT.md. Baseline 04323b31fbbb24f36b1f015c416cb51ab538d330.
 
+## R2.2-C 本地原生验收（2026-12-02）
+
+- Android Pixel 5 已实际安装、启动并加载 VoiceTextNative。独立验收包使用正式应用 JS 和另一个用于原生矩阵的调试入口。测试 CA 仅用于验收包的 USB 回环域名。源码、APK 散列、截图、服务端计数、平台测试范围和九维评分见[本轮真机证据](evidence/r2.2-c-local/ACCEPTANCE.zh-CN.md)。
+- 实测 Android 503 加 Retry-After: 0 时，防重放拦截器阻止了第二次交换，错误却降级为网络失败。已避免 OkHttp 对该响应发起后续交换，并保留服务端 HTTP 失败分类。Android 非法 UTF-8 现在与 iOS 一样记为响应解析错误。试运行到期时，设置页优先显示纠错引擎的超时结果，底层取消仍负责阻断迟到结果。
+- [指定源码 CI](https://github.com/shopable-ai/voice-input/actions/runs/46801538049) 的 Logic、Android APK、iOS 模拟器编译均已完成并成功。Apple 侧尚无 R2.2-C 真机运行、Keychain 或 URLSession 数据。真实 AI 文本模型试运行仍缺平台门禁及已核验的授权部署。R1.2 手机语音闭环继续引用并行记录。正式自动修复、自动采用和电脑自动投递关闭，R2.2 仍待验收。
+
 ## Deployment inventory and boundary
 - services/funasr/server.py + README describe ASR /recognize and /recognize_stream, not text-model correction.
 - apps/desktop/text/punctuation.go implements a historical POST /chat/completions bearer client with gpt-3.5-turbo, free-text output and default HTTP redirect behavior. apps/desktop/config/config.go and config.json.example provide an example/default base URL, empty default key, and disabled punctuation flag. None is an attestation of a live authorized deployment, JSON support, data retention or current model. Do not copy legacy credential handling or free-text writes.
