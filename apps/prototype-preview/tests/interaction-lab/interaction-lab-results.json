@@ -92,11 +92,69 @@
     "status": "IMPLEMENTATION_CANDIDATE_FULL_BROWSER_PENDING",
     "evidence": {
       "source_roundtrip": "PASS: original base64 decodes and re-encodes identically; bridge exact substitution; new payload roundtrip",
-      "syntax": "JS compile passed",
+      "syntax": "PASS: outer shell and embedded full product script compiled in JavaScript isolate; not DOM runtime",
       "full_browser": "NOT_RUN",
       "screenshots": "NOT_AVAILABLE",
       "human_ux": "NOT_RUN",
-      "scores": "NOT_SCORED"
+      "scores": "NOT_SCORED",
+      "core": {
+        "result": "PASS",
+        "passed": 12,
+        "total": 12,
+        "checks": [
+          {
+            "name": "one",
+            "result": "PASS"
+          },
+          {
+            "name": "normal",
+            "result": "PASS"
+          },
+          {
+            "name": "async",
+            "result": "PASS"
+          },
+          {
+            "name": "live queue only; no gesture",
+            "result": "PASS"
+          },
+          {
+            "name": "six original combined fixture",
+            "result": "PASS"
+          },
+          {
+            "name": "review",
+            "result": "PASS"
+          },
+          {
+            "name": "auto",
+            "result": "PASS"
+          },
+          {
+            "name": "uncertain",
+            "result": "PASS"
+          },
+          {
+            "name": "repairFail",
+            "result": "PASS"
+          },
+          {
+            "name": "send",
+            "result": "PASS"
+          },
+          {
+            "name": "asrFail",
+            "result": "PASS"
+          },
+          {
+            "name": "deliveryFail",
+            "result": "PASS"
+          }
+        ],
+        "environment": "JavaScript isolate; original product makeSegmentQueue/processText/protectedEqual and original lab scenario dispatcher, deterministic simulated host clock/document/receipt; fixture-only URL adapter (not browser URL implementation). Not Chromium, no native pointer/real models/network.",
+        "reproduce": "node apps/prototype-preview/tests/interaction-lab/test_interaction_lab_core.js (uses standard Node URL; this command itself has not been run in local container)"
+      },
+      "browser_suite": "NOT_RUN: 26 planned checks including two gestures per strategy, three pointercancel cases, folded restoration, 4 viewports, all 12 scenarios, non-mutating selection and narrow host. No new screenshot."
     },
     "limits": [
       "GitHub connector data accessible but container GitHub raw/clone unavailable; CodexPro unavailable",
