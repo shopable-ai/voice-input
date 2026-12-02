@@ -2,11 +2,11 @@
 
 2026-12-02（中国标准时间）。任务 VOICE-INPUT-MOBILE-R2.2-C-LOCAL-ACCEPTANCE。继续入口为 [NEXT.md](../../NEXT.md)。
 
-**R2.2 未通过整体验收。** Pixel 5 已运行包含原生安全模块的 Android 验收包，并通过实际 HTTPS 调用受控服务器。iOS 当前仅有 CI 编译证据。真实 AI 文本模型调用次数为 **0**，手机基础语音输入闭环仍待 R1.2 真机记录。
+**R2.2 未通过整体验收。** Pixel 5 已运行包含原生安全模块的 Android 验收包，并通过实际 HTTPS 调用受控服务器。iOS 当前仅有 CI 编译证据。真实 AI 文本模型调用次数为 **0**，R1.2 续测已有一段 Pixel 5 录音、真实 ASR、确认写稿和重启恢复，连续可用性仍待验。
 
 ## T1 构建及设备
 
-- CI [46801538049](https://github.com/shopable-ai/voice-input/actions/runs/46801538049) 对应 `d2837c8ea775ab41de72001d4646c67a69922456`。GitHub Jobs API 回读 Logic、Android 实际 APK、iOS 模拟器编译均为 success。查询的更新移动 CI [46804082193](https://github.com/shopable-ai/voice-input/actions/runs/46804082193) 对应 `3857524e2769f3bdc1a70cb903885fd408be0982`，三项同样成功。修复源码已推送至 main 并回读，新的 [CI 46809622982](https://github.com/shopable-ai/voice-input/actions/runs/46809622982) 在记录时 Logic 已通过，Android 和 iOS 编译仍运行中。
+- CI [46801538049](https://github.com/shopable-ai/voice-input/actions/runs/46801538049) 对应 `d2837c8ea775ab41de72001d4646c67a69922456`。GitHub Jobs API 回读 Logic、Android 实际 APK、iOS 模拟器编译均为 success。查询的更新移动 CI [46804082193](https://github.com/shopable-ai/voice-input/actions/runs/46804082193) 对应 `3857524e2769f3bdc1a70cb903885fd408be0982`，三项同样成功。修复源码 `20079c9779b9d7c652fcb5001019bb590e02426e` 的 [CI 46809622982](https://github.com/shopable-ai/voice-input/actions/runs/46809622982) 已回读终态，Logic、Android APK 和 iOS 模拟器编译全部成功。
 - 本机 Node 24.14.0、npm 11.9.0、SQLite 3.51.2、ADB 36.0.2、Xcode 26.6、Homebrew JDK 17，Android SDK 37.0。初次本地环境仅余约 195 MiB。独立 RAM 卷构建。离线缺 Kotlin 依赖后联网补齐，同一 Gradle 工程编译通过。npm ci、npm test、npm run verify:legacy、npm run typecheck 已运行。npm ci 报告 3 项中危依赖告警。
 - USB Pixel 5，Android 13，API 33，arm64-v8a。验收包 ID 为 `com.shopable.voiceinput.mobile.acceptance`。旧 APK 与本机可用调试密钥签名不同，原应用包继续安装在设备上。原文稿及其应用数据未清除。独立 debug 包内嵌正式 JS，同一源码实际编译的 dex 含 VoiceTextNativeModule，生成的 Expo 模块列表也包含其类。首次仅依赖 Metro 的包遇到脚本加载错误，改为内嵌后冷启动及 Fabric 可见。
 - 基线应用源码 `1c142ffcfff45993be9795a58f1f845ad4876137`，APK SHA-256 `9f843737efb4b71da1a085c9e06ffe138f1504c0fd018da6711cbd831be4780a`，`am start -W` 为 Status ok、COLD、1148 ms，应用日志出现 `Running "main"`、`fabric:true`。下列截图仅裁去系统状态和导航区域。
@@ -56,7 +56,7 @@
 ## T4/T5 业务门禁
 
 - 未取得授权部署的 HTTPS 地址、真实模型 ID、认证、JSON 协议和数据处理与保留政策。iOS 平台安全门禁也未闭合。未登记任何正式模型，未使用真实凭据。受控服务回固定结构化建议。
-- 已读 [R1.2 真机验收](../r1.2-local/ACCEPTANCE.zh-CN.md) 及[流式识别记录](../r1.2-local/ASR-WEB.zh-CN.md)。Web 使用仓库样音跑过真实中文 FunASR、显式确认写稿和刷新恢复。Pixel 5 的基础记录覆盖安装、UI、原生 SQLite 文件创建。手机麦克风、真实 ASR、确认写入和强停恢复仍需同一真机链路证据。电脑投递未通过。自动修复、自动采用和自动投递门禁保持关闭。
+- 已读 [R1.2 真机验收](../r1.2-local/ACCEPTANCE.zh-CN.md) 及[流式识别记录](../r1.2-local/ASR-WEB.zh-CN.md)。Web 使用仓库样音跑过真实中文 FunASR、显式确认写稿和刷新恢复。Pixel 5 的基础记录覆盖安装、UI、原生 SQLite 文件创建。同日 Pixel 5 续测已具备上述四环的一段闭环证据。十段真人口述、连续输入、正式 ASR TLS 和超时复现仍待验。电脑投递未通过。自动修复、自动采用和自动投递门禁保持关闭。
 
 ## 九视角反方评分
 

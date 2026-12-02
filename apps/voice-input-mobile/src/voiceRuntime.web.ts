@@ -12,6 +12,8 @@ type ControlledVoice = {
 };
 
 export const isBrowser = true;
+export const isCandidateTrialAvailable = () => __DEV__ && process.env.EXPO_PUBLIC_VOICE_REFINEMENT_TRIAL === '1';
+export const isCandidateTrialFixture = () => isCandidateTrialAvailable() && new URLSearchParams(window.location.search).get('refinement-fixture') === '1';
 const controlledVoice = () => __DEV__ && typeof window !== 'undefined'
   ? (window as Window & { __voiceInputUiTest?: ControlledVoice }).__voiceInputUiTest
   : undefined;
@@ -19,9 +21,10 @@ export const isControlledVoice = () => Boolean(controlledVoice());
 export const useVoiceStream = () => null;
 export async function getPermission() {
   if (isControlledVoice()) return true;
-  if (!browserCaptureAvailable() || !navigator.permissions) return false;
+  if (!browserCaptureAvailable()) return false;
+  if (!navigator.permissions) return null;
   try { return (await navigator.permissions.query({name: 'microphone' as PermissionName})).state === 'granted'; }
-  catch { return false; }
+  catch { return null; }
 }
 export const requestPermission = async () => isControlledVoice() || requestBrowserMicrophone();
 
@@ -35,7 +38,10 @@ export async function openStore() {
 export function createVoiceController(
   store: Store, _stream: NativeStream | null, update: (view: VoiceView) => void, refresh: () => void,
 ): VoiceController {
-  const production = new LocalVoiceController(store, new BrowserPcmCapture(), update, refresh);
+  const measure=isCandidateTrialFixture()?(value:import('./controller').TrialMeasurement)=>{
+    window.dispatchEvent(new CustomEvent('voice-candidate-measurement',{detail:value}));
+  }:undefined;
+  const production = new LocalVoiceController(store, new BrowserPcmCapture(), update, refresh, measure);
   const interrupt = () => { void production.cancel(); };
   window.addEventListener('blur', interrupt);
   window.addEventListener('pagehide', interrupt);
@@ -49,6 +55,10 @@ export function createVoiceController(
   }
   return {
     get busy() { return Boolean(active) || production.busy; },
+    setTrial: trial => production.setTrial(trial),
+    isRefining: id => production.isRefining(id),
+    cancelRefinement: id => production.cancelRefinement(id),
+    submitTrialFixture: (text,format) => production.submitTrialFixture(text,format),
     begin(settings) {
       const input = controlledVoice();
       if (active || production.busy) return false;

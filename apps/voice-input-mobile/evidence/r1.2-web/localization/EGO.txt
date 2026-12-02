@@ -1,0 +1,2 @@
+{"space":7,"origin":"http://127.0.0.1:8142/","combinations":12,"recordings":3,"errors":3,"text200":3,"images":true}
+

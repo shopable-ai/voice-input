@@ -1,5 +1,13 @@
 # GOAL：Voice Input R2.1-A2-DEV-B — 手机真实投递与剩余产品闭环
 
+## 2026-12-02 执行更新
+
+本机 `apps/desktop-receiver` 继续使用独立 Go 进程。当前任务只覆盖该目录。mac96 的 OpenDesk 脚本应用、旧 `apps/desktop` 和正式手机工作包各自独立。当前配对交互改为局域网 6 位匹配码，无电脑逐次审批。数字匹配只建立可信身份与接收凭据，实际写入仍需明确绑定目标。当前仅私有 LAN，无公网配对入口。
+
+桌面默认在后台运行，`-open-management` 按需打开本机管理页。macOS 用两步确认绑定具体窗口和文本框，关闭管理页后仍能连续写入。外部原生文本框与桌面 v1 协议的验收见 [tests/README.md](tests/README.md)。原有 VS Code 条件撤销保持独立，通用 AX 目标当前只支持插入。下一步以正式手机的实际发送接入和真机联调为主。
+
+正式 React 和 USB Pixel 5 的 `电脑连接` 已有界面。下一工作包在手机应用内接通发现、手动地址、匹配协议、平台安全存储、持久 outbox 和最终文字投递，并用两台物理电脑验证发现、失联、换 IP 后原身份重定位。不要把旧回环夹具或 mac96 OpenDesk 的本机桥接视为正式手机通道。下方标为“未实现 / 未验”的旧行保留为历史背景，当前实测以 [tests/README.md](tests/README.md) 末节为准。
+
 > **手机开发职责更新：** 新正式 RN 手机应用唯一执行入口 [apps/voice-input-mobile/NEXT.md](../voice-input-mobile/NEXT.md)。本页仅继续桌面端缺口（实际 Mac、编辑器修订/恢复、接收端发现及接口配合）；原 A2-DEV-B 的手机原生工程/UI/ASR adapter/outbox 集成已转交新目录，不在旧 apps/mobile 或本工作包重复实施。历史状态与测试证据保留。
 
 正式仓库 shopable-ai/voice-input；唯一分支 main；正式桌面应用 apps/desktop-receiver/。

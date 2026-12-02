@@ -74,7 +74,7 @@ func (s *Server) externalLocal(w http.ResponseWriter, r *http.Request) {
         }
         if !read(w,r,&a,"epoch","documentId","hash","length","revision","allowUndo") { return }
         p, ok := s.st.Peers[a.Epoch]
-        if s.paused || !ok || p.Revoked || s.bound != "" || s.externalActive("") ||
+        if s.paused || !ok || p.Revoked || s.bound != "" || s.native != nil || s.externalActive("") ||
             !uuidRE.MatchString(a.Document) || !externalHashRE.MatchString(a.Hash) ||
             a.Revision == 0 || a.Revision >= 9007199254740991 || a.Length < 0 || a.Length > maxDocument {
             fail(w,409,"ANCHOR_CONFLICT"); return

@@ -1,0 +1,5 @@
+PASS 320×568 touch: layout, forms, dismissal, focus, no receiver traffic
+PASS 360×640 touch: layout, forms, dismissal, focus, no receiver traffic
+PASS 390×844 touch: layout, forms, dismissal, focus, no receiver traffic
+PASS 844×390 touch: layout, forms, dismissal, focus, no receiver traffic
+PASS 1280×800 mouse: layout, forms, dismissal, focus, no receiver traffic

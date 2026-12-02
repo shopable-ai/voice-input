@@ -1,0 +1,168 @@
+{
+  "capturedAt": "2026-12-02T07:55:35.884Z",
+  "sourceHead": "050b62796f4359c49e36941902b69f8d71b58cfe",
+  "playwright": "1.60.0",
+  "pointer": "touch",
+  "page": "http://127.0.0.1:19226/?refinement-fixture=1",
+  "asr": "ws://127.0.0.1:18767/",
+  "modelRouteObserved": "http://127.0.0.1:19226/__voice_refinement/choose",
+  "baselineOnly": false,
+  "runs": [
+    {
+      "mode": "disabled",
+      "status": "passed",
+      "captures": [
+        {
+          "sequence": 1,
+          "pendingAtNextPress": false,
+          "format": "plain",
+          "pressAt": 1796198138416,
+          "recordingAt": 1796198138575.235,
+          "subtitle": "你",
+          "subtitleAt": 1796198140227.87,
+          "releaseAt": 1796198142772,
+          "raw": "你好今天我们测试中文语音识别",
+          "pressToPcmMs": 214,
+          "pressToLiveSubtitleMs": 1812,
+          "releaseToAsrFinalMs": 1784,
+          "previousFinalToPressMs": null
+        },
+        {
+          "sequence": 2,
+          "pendingAtNextPress": false,
+          "format": "h2",
+          "pressAt": 1796198144617,
+          "recordingAt": 1796198144756.79,
+          "subtitle": "你",
+          "subtitleAt": 1796198146188.08,
+          "releaseAt": 1796198148974,
+          "raw": "你好今天我们测试中文语音识别",
+          "pressToPcmMs": 187,
+          "pressToLiveSubtitleMs": 1571,
+          "releaseToAsrFinalMs": 2331,
+          "previousFinalToPressMs": 61
+        },
+        {
+          "sequence": 3,
+          "pendingAtNextPress": false,
+          "format": "h3",
+          "pressAt": 1796198151370,
+          "recordingAt": 1796198151510.97,
+          "subtitle": "你",
+          "subtitleAt": 1796198153041.985,
+          "releaseAt": 1796198155714,
+          "raw": "你好今天我们测试中文语音识别",
+          "pressToPcmMs": 193,
+          "pressToLiveSubtitleMs": 1672,
+          "releaseToAsrFinalMs": 2310,
+          "previousFinalToPressMs": 65
+        }
+      ],
+      "asrSessions": [
+        {
+          "openedAt": 1796198138579,
+          "chunks": 71,
+          "bytes": 134826,
+          "pcmPeak": 32717,
+          "partials": 7,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识",
+            "你好今天我们测试中文语音识别"
+          ],
+          "id": "91f658c2-52c3-4607-ac5d-c26da04f8b1d",
+          "firstPcmAt": 1796198138630,
+          "firstPartialAt": 1796198140220,
+          "markerAt": 1796198142798,
+          "finalAt": 1796198144556
+        },
+        {
+          "openedAt": 1796198144758,
+          "chunks": 71,
+          "bytes": 136192,
+          "pcmPeak": 32620,
+          "partials": 6,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识"
+          ],
+          "id": "390bf9f7-698f-4500-952e-08c2a4e4922e",
+          "firstPcmAt": 1796198144804,
+          "firstPartialAt": 1796198146182,
+          "markerAt": 1796198149013,
+          "finalAt": 1796198151305
+        },
+        {
+          "openedAt": 1796198151513,
+          "chunks": 71,
+          "bytes": 135680,
+          "pcmPeak": 32620,
+          "partials": 6,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识"
+          ],
+          "id": "a533fc3b-dcae-4179-9e53-96cfd792d03c",
+          "firstPcmAt": 1796198151563,
+          "firstPartialAt": 1796198153036,
+          "markerAt": 1796198155751,
+          "finalAt": 1796198158024
+        }
+      ],
+      "modelRequests": [],
+      "appAsr": [
+        {
+          "firstPreviewMs": 1652,
+          "releaseToFinalMs": 1781,
+          "frames": 67413,
+          "revision": 8
+        },
+        {
+          "firstPreviewMs": 1430,
+          "releaseToFinalMs": 2313,
+          "frames": 68096,
+          "revision": 7
+        },
+        {
+          "firstPreviewMs": 1531,
+          "releaseToFinalMs": 2293,
+          "frames": 67840,
+          "revision": 7
+        }
+      ],
+      "pageErrors": [],
+      "refinementMetrics": {
+        "measurements": [],
+        "reviews": [],
+        "warm": []
+      },
+      "markdown": "你好今天我们测试中文语音识别\n\n## 你好今天我们测试中文语音识别\n\n### 你好今天我们测试中文语音识别\n"
+    }
+  ],
+  "fixture": {
+    "source": "df8d3d0:apps/gamejoypad-preview/sample.wav",
+    "sha256": "4fa75add61563c4b52b74a51f352cb066dc12c5e5a07c447cda3ae2f89ed1ad7",
+    "paddedSha256": "36761e5bc0c55cc8673405d14ba09dbdd595aeefab3638c6cedf54d85b7d5038",
+    "durationMs": 3385,
+    "expected": "你好今天我们测试中文语音识别"
+  },
+  "browser": "158.0.8127.91"
+}

@@ -1,0 +1,9 @@
+{
+  "service_type": "websocket",
+  "funasr_websocket_url": "ws://127.0.0.1:18767",
+  "language": "zh",
+  "auto_fix_punctuation": false,
+  "audio_sample_rate": 16000,
+  "audio_channels": 1,
+  "audio_buffer_size": 320
+}

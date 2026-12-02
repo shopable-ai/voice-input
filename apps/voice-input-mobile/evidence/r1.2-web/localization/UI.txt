@@ -1,0 +1,40 @@
+
+> voice-input-mobile@0.1.0 test:ui:i18n
+> node --test tests/web-i18n.acceptance.cjs
+
+✔ Settings sheet fits its collapsed content and docks to the bottom of a tall desktop viewport (2321.711792ms)
+✔ Voice tray setup and practice at 320x568 (1387.563417ms)
+✔ Voice tray setup and practice at 360x640 (1440.13025ms)
+✔ Voice tray setup and practice at 390x844 (1320.507417ms)
+✔ Voice tray setup and practice at 844x390 (1281.619584ms)
+✔ zh system UI at 320x568 (1985.874ms)
+✔ zh system UI at 360x640 (2044.1695ms)
+✔ zh system UI at 390x844 (2198.338208ms)
+✔ zh system UI at 844x390 (1948.202958ms)
+✔ en system UI at 320x568 (1917.453792ms)
+✔ en system UI at 360x640 (2014.160708ms)
+✔ en system UI at 390x844 (1958.4575ms)
+✔ en system UI at 844x390 (2117.676041ms)
+✔ ja system UI at 320x568 (1832.4515ms)
+✔ ja system UI at 360x640 (1900.091792ms)
+✔ ja system UI at 390x844 (1959.978417ms)
+✔ ja system UI at 844x390 (1932.931875ms)
+✔ zh text at 200% at 390x844 (1065.715792ms)
+✔ en text at 200% at 390x844 (1163.582125ms)
+✔ ja text at 200% at 390x844 (1311.5045ms)
+✔ French fallback, keyboard override and recovery preserve draft and speech settings (3095.881667ms)
+▶ L10N-03 HTTPS /recognize keeps the speech language across UI flips
+  ✔ speech zh with Chinese, English and Japanese UI (6328.547625ms)
+  ✔ speech en with Chinese, English and Japanese UI (3540.534208ms)
+✔ L10N-03 HTTPS /recognize keeps the speech language across UI flips (10606.8245ms)
+✔ L10N-05 zh microphone denial and no-device retry (731.452125ms)
+✔ L10N-05 en microphone denial and no-device retry (899.231ms)
+✔ L10N-05 ja microphone denial and no-device retry (810.127083ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 52130.380333

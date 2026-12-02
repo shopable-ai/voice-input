@@ -1,0 +1,12 @@
+{
+  "uiMessages": [
+    "已保存到本地文稿",
+    "已保存到本地文稿"
+  ],
+  "distinctAttempts": 2,
+  "quickCheck": "ok",
+  "committedOperations": 2,
+  "originalSnapshots": 2,
+  "pendingConfirmations": 0,
+  "draftReopened": true
+}

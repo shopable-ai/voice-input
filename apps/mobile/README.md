@@ -1,6 +1,6 @@
 # GameJoyPad Mobile
 
-This directory is a migration starter from the old React Native `app/`. Open the [GameJoyPad HTML preview](../gamejoypad-preview/index.html) in a browser to try the current gestures and layout.
+This directory is a migration starter from the old React Native `app/`. Open the [current interaction preview](../prototype-preview/voice-input.html) to try the gestures and layout. The earlier [GameJoyPad HTML preview](../prototype-preview/archive/gamejoypad-preview/index.html) is archived for reference.
 
 The starter contains the TypeScript source for the joystick, Markdown WebView, recording indicator, and early audio and FunASR WebSocket clients. It also includes the existing React Native 0.73 manifest and basic Babel, TypeScript, and lint configuration.
 

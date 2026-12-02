@@ -1,0 +1,11 @@
+✔ recordings append only after Stop or release and H2 is one-shot (4802.971792ms)
+✔ legacy OPFS confirmation appends the original exactly once (2338.550708ms)
+✔ authorized local FunASR appends the terminal H2 after release (7013.774042ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14350.097

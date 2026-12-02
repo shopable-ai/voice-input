@@ -1,0 +1,12 @@
+{"size":"1280x800","suite":"real","final":"你好今天我们测试中文语音识别你好","metrics":[["voice-mic",{"trackHz":48000,"contextHz":48000,"pcmHz":16000}],["voice-asr",{"firstPreviewMs":1533,"releaseToFinalMs":1382,"frames":66901,"revision":7}],["voice-mic",{"trackHz":48000,"contextHz":48000,"pcmHz":16000}]]}
+{"size":"320x568","suite":"real","final":"你好今天我们测试中文语音识别你好","metrics":[["voice-mic",{"trackHz":48000,"contextHz":48000,"pcmHz":16000}],["voice-asr",{"firstPreviewMs":1199,"releaseToFinalMs":1472,"frames":68608,"revision":8}],["voice-mic",{"trackHz":48000,"contextHz":48000,"pcmHz":16000}]]}
+{"size":"360x640","suite":"real","final":"你好今天我们测试中文语音识别你好","metrics":[["voice-mic",{"trackHz":48000,"contextHz":48000,"pcmHz":16000}],["voice-asr",{"firstPreviewMs":1185,"releaseToFinalMs":1421,"frames":68608,"revision":8}],["voice-mic",{"trackHz":48000,"contextHz":48000,"pcmHz":16000}]]}
+{"size":"390x844","suite":"real","final":"你好今天我们测试中文语音识别你好","metrics":[["voice-mic",{"trackHz":48000,"contextHz":48000,"pcmHz":16000}],["voice-asr",{"firstPreviewMs":1172,"releaseToFinalMs":1249,"frames":68778,"revision":8}],["voice-mic",{"trackHz":48000,"contextHz":48000,"pcmHz":16000}]]}
+{"size":"844x390","suite":"real","final":"你好今天我们测试中文语音识别你好","metrics":[["voice-mic",{"trackHz":48000,"contextHz":48000,"pcmHz":16000}],["voice-asr",{"firstPreviewMs":1206,"releaseToFinalMs":1104,"frames":68608,"revision":8}],["voice-mic",{"trackHz":48000,"contextHz":48000,"pcmHz":16000}]]}
+{"size":"1280x800","suite":"controlled","starts":3,"stops":2,"timeout":false}
+{"size":"320x568","suite":"controlled","starts":3,"stops":2,"timeout":false}
+{"size":"360x640","suite":"controlled","starts":3,"stops":2,"timeout":false}
+PASS: two equal segments, two rapid confirmation clicks each, two saved appends after reload
+{"size":"390x844","suite":"controlled","starts":6,"stops":5,"timeout":true}
+{"size":"844x390","suite":"controlled","starts":3,"stops":2,"timeout":false}
+PASS: desktop/mouse, three portrait/touch sizes, and landscape/touch

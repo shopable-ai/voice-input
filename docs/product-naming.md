@@ -4,7 +4,7 @@
 | --- | --- |
 | 中文产品工作名 | 语后输入法 |
 | Git 仓库根目录 | `voice-input` |
-| HTML 摇杆原型 | GameJoyPad，目录为 `apps/gamejoypad-preview/` |
+| 归档 HTML 摇杆原型 | GameJoyPad，目录为 `apps/prototype-preview/archive/gamejoypad-preview/` |
 
 语后指说完之后的文本处理阶段。先获得语音转写，再按用户选择做纠错、口语清理、翻译或提示词整理。首发副标题是「把口述整理成可以直接发给 AI 的文字」。
 

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>local.gamejoypad.desktop</string>
+    <key>CFBundleName</key>
+    <string>GameJoyPad</string>
+    <key>CFBundleDisplayName</key>
+    <string>GameJoyPad</string>
+    <key>CFBundleExecutable</key>
+    <string>GameJoyPad</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>按住摇杆时录音，并将录音提交到配置的语音识别服务。</string>
+</dict>
+</plist>

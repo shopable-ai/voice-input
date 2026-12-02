@@ -1,4 +1,4 @@
-import { FORMATS, CaptureLease, SegmentLifecycle, hash, uuid, reservation, type Identity, type Format, type Lease, type Segment, type OpRow } from './core';
+import { FORMATS, CaptureLease, SegmentLifecycle, hash, uuid, reservation, renderAppend, type FinalCandidate, type Identity, type Format, type Lease, type Segment, type OpRow } from './core';
 import { Platform } from 'react-native';
 import { resolveAsrRoute } from './asr';
 import type { AsrRoute } from './asrRoute';
@@ -6,26 +6,31 @@ import { streamAsr } from './streamingAsr';
 import type { Store, Settings } from './storage';
 import type { VoiceCapture } from './capture';
 import { makeContext,prepareReview,type Plan } from './refinement/segmentStore';
-import { renderAppend } from './core';
-export type VoicePhase='idle'|'starting'|'recording'|'finalizing'|'awaiting_confirmation'|'committed'|'cancelled'|'failed';
+import type {CandidateTiming,CandidateTrial} from './refinement/candidateTrial';
+export type VoicePhase='idle'|'starting'|'recording'|'finalizing'|'saved'|'committed'|'cancelled'|'failed';
 export type VoiceView={phase:VoicePhase;text:string;message:string};
+export const NO_MICROPHONE='未检测到麦克风。连接设备后在设置中重试。';
 type Context={
  row:OpRow;identity:Identity;seg:Segment;config:Settings;route:AsrRoute;cancelled:boolean;
  start:Promise<void>;finish:Promise<void>|null;abort:AbortController;
- plan:Plan;documentVersion:number;raw:string|null;finalRevision:number;releasedAt:number|null;recordTimer:ReturnType<typeof setTimeout>|null;
+ plan:Plan;documentVersion:number;releasedAt:number|null;recordTimer:ReturnType<typeof setTimeout>|null;trial:CandidateTrial|null;
  stream:ReturnType<typeof streamAsr>|null;startedAt:number|null;firstPreviewAt:number|null;
  failure:string|null;interrupted:boolean;
- format:Exclude<Format,'cancel'>;autoStopped:boolean;
+ format:Exclude<Format,'cancel'>;
 };
 const FINAL_WAIT=8000;
 const RECORD_MAX=60000;
+const TRIAL_WAIT=5000;
+export type TrialMeasurement={id:string;sequence:number;confirmedAt:number;readyAt:number;outcome:string;error:string|null;calls:number;timing:CandidateTiming|null};
 export class LocalVoiceController {
  private active:Context|null=null;
  private lease:Lease;
  private disposed=false;
  private session=uuid();
  private count=0;
- constructor(private store:Store,private driver:VoiceCapture,private update:(v:VoiceView)=>void,private changed:()=>void){
+ private trial:CandidateTrial|null=null;
+ private repairs=new Map<string,AbortController>();
+ constructor(private store:Store,private driver:VoiceCapture,private update:(v:VoiceView)=>void,private changed:()=>void,private measure?:(value:TrialMeasurement)=>void){
   this.lease=new CaptureLease(driver,{owner:null});
  }
  private emit(phase:VoicePhase,message:string,text=''){
@@ -35,6 +40,79 @@ export class LocalVoiceController {
   return c.seg.dispatch({type,identity:c.identity,now:performance.now(),...fields});
  }
  get busy(){return !!this.active}
+ setTrial(trial:CandidateTrial|null){
+  this.trial=trial;
+  if(!trial)for(const repair of this.repairs.values())repair.abort();
+ }
+ isRefining(id:string){return this.repairs.has(id)}
+ cancelRefinement(id:string){this.repairs.get(id)?.abort()}
+
+ private reserve(settings:Settings,streaming:boolean,trial:CandidateTrial|null){
+  const d=this.store.document(),id=uuid(),attempt=uuid(),generation=++this.count;
+  const plan=this.store.captureRefinement(settings,Boolean(trial));
+  const configVersion=(streaming?'stream-pcm-refinement-v1:':'http-wav-refinement-v1:')+plan.binding;
+  const frozen={sessionId:this.session,segmentId:id,attemptId:attempt,generation,connectionGeneration:generation,captureLeaseId:this.lease.sequence+1,documentId:d.id,documentGeneration:d.generation,sequence:d.next_seq,configVersion};
+  const identity:Identity={...frozen,identityHash:hash(JSON.stringify(frozen))};
+  const row=this.store.journal.reserve(d.id,id,identity.identityHash);
+  if(row.seq!==identity.sequence||row.generation!==identity.documentGeneration)throw Error('reservation-race');
+  return {row,identity,plan,documentVersion:d.revision,trial};
+ }
+
+ submitTrialFixture(text:string,format:Exclude<Format,'cancel'>){
+  if(!this.measure||!this.trial||this.active||this.disposed||!text.trim()||text.length>12000||this.store.blockingPending().length)return;
+  const confirmedAt=performance.now();
+  const item=this.reserve(this.store.settings(),false,this.trial);
+  this.saveTrial(item,{...reservation(item.row),text,formatIntent:format,finalRevision:1},confirmedAt);
+  this.changed();
+ }
+
+ private saveTrial(item:Pick<Context,'row'|'identity'|'plan'|'documentVersion'|'trial'>,candidate:FinalCandidate,confirmedAt:number){
+  const context=makeContext(item.identity,item.documentVersion,candidate.formatIntent,item.plan);
+  const snapshot=this.store.saveTrialFinal(candidate,context);
+  const id=item.row.id,api=this.trial===item.trial?item.trial:null,abort=new AbortController();
+  this.repairs.set(id,abort);
+  void (async()=>{
+   let timing:CandidateTiming|null=null;
+   let outcome='raw-only',error:string|null=null,calls=0;
+   try{
+    const remainingMs=()=>TRIAL_WAIT-(performance.now()-confirmedAt);
+    const decide=api?async (input:Parameters<CandidateTrial['choose']>[0],signal:AbortSignal)=>{
+     const {choice,...rest}=await api.choose(input,signal);
+     timing=rest;
+     return choice;
+    }:undefined;
+    let prepared=await prepareReview(context,candidate.text,item.plan,renderAppend,{decide,remainingMs,signal:abort.signal}).catch(cause=>{
+     if(!abort.signal.aborted)throw cause;
+     return null;
+    });
+    if(this.disposed)return;
+    if(abort.signal.aborted||remainingMs()<=0&&(prepared?.review.status==='suggestion-ready'||prepared?.review.status==='model-kept')){
+     error=abort.signal.aborted?'cancelled':'timeout';
+     calls=prepared?.review.modelCalls??0;
+     prepared=await prepareReview(context,candidate.text,item.plan,renderAppend);
+    }
+    if(this.disposed)return;
+    if(prepared){
+     this.store.refinement.attachReview(id,snapshot.rawHash,prepared);
+     outcome=prepared.review.status;
+     error??=prepared.review.error;
+     calls=Math.max(calls,prepared.review.modelCalls);
+    }
+   }catch{outcome='raw-only';error='review-unavailable'}
+   finally{
+    this.repairs.delete(id);
+    if(!this.disposed){
+     this.measure?.({id,sequence:item.row.seq,confirmedAt,readyAt:performance.now(),outcome,error,calls,timing});
+     this.changed();
+    }
+   }
+  })();
+ }
+
+ private discard(c:Context){
+  if(c.trial)this.store.discardCapture(c.row.id);
+  else this.store.discardHead(c.row.id);
+ }
  begin(settings:Settings):boolean{
   if(this.disposed||this.active)return false;
   if(this.lease.state.resourceState==='QUARANTINED'){this.emit('failed','录音资源未确认释放，请重启应用');return false}
@@ -43,20 +121,15 @@ export class LocalVoiceController {
   try{route=resolveAsrRoute(settings.endpoint)}catch{this.emit('failed','需要已授权的 WSS 或 HTTPS /recognize 服务');return false}
   if(route.kind==='stream'&&settings.lang!=='zh'){this.emit('failed','当前流式服务使用中文识别，请在设置中选择中文');return false}
   try{
-   if(this.store.pending().length){this.emit('failed','请先处理上次未确认的语音段');return false}
-   const d=this.store.document(),id=uuid(),attempt=uuid(),generation=++this.count;
-   const plan=this.store.captureRefinement(settings);
-   const configVersion=(route.kind==='stream'?'stream-pcm-refinement-v1:':'http-wav-refinement-v1:')+plan.binding;
-   const frozen={sessionId:this.session,segmentId:id,attemptId:attempt,generation,connectionGeneration:generation,captureLeaseId:this.lease.sequence+1,documentId:d.id,documentGeneration:d.generation,sequence:d.next_seq,configVersion};
-   const identity:Identity={...frozen,identityHash:hash(JSON.stringify(frozen))};
-   const row=this.store.journal.reserve(d.id,id,identity.identityHash);
-   if(row.seq!==identity.sequence||row.generation!==identity.documentGeneration)throw Error('reservation-race');
-   const c:Context={row,identity,seg:new SegmentLifecycle(identity,{hardWaitMs:FINAL_WAIT,structuredFormats:FORMATS,allowVerifiedSilenceUndo:false}),config:{...settings},route,plan,documentVersion:d.revision,cancelled:false,start:Promise.resolve(),finish:null,abort:new AbortController(),raw:null,finalRevision:0,releasedAt:null,recordTimer:null,stream:null,startedAt:null,firstPreviewAt:null,failure:null,interrupted:false,format:'plain',autoStopped:false};
+   if((this.trial?this.store.blockingPending():this.store.pending()).length){this.emit('failed','请先处理上次未确认的语音段');return false}
+   const item=this.reserve(settings,route.kind==='stream',this.trial);
+   const c:Context={...item,seg:new SegmentLifecycle(item.identity,{hardWaitMs:FINAL_WAIT,structuredFormats:FORMATS,allowVerifiedSilenceUndo:false}),config:{...settings},route,cancelled:false,start:Promise.resolve(),finish:null,abort:new AbortController(),releasedAt:null,recordTimer:null,stream:null,startedAt:null,firstPreviewAt:null,failure:null,interrupted:false,format:'plain'};
    this.active=c;
    this.emit('starting','启动麦克风…');
    c.start=this.startCapture(c);
-   void c.start.catch(()=>{
+   void c.start.catch(error=>{
     if(this.active===c&&!c.finish){
+     if(c.startedAt===null&&error instanceof Error&&error.name==='NotFoundError')c.failure=NO_MICROPHONE;
      c.failure??=c.startedAt===null?'无法启动麦克风，请检查权限后重说':'流式识别连接已中断，请重说';
      void this.finishCapture('cancel');
     }
@@ -92,8 +165,8 @@ export class LocalVoiceController {
   }
   c.recordTimer=setTimeout(()=>{
    if(this.active!==c)return;
-   c.autoStopped=true;
-   void this.finishCapture(c.format);
+   c.failure='录音超时，未保存本段';
+   void this.finishCapture('cancel');
   },RECORD_MAX);
   this.emit('recording','录音中');
  }
@@ -104,7 +177,6 @@ export class LocalVoiceController {
  }
 
  finish(format:Format){
-  if(this.active?.autoStopped)return this.active.finish??Promise.resolve();
   return this.finishCapture(format);
  }
 
@@ -116,7 +188,7 @@ export class LocalVoiceController {
    this.emit('finalizing','取消中…');
   }else if(c.releasedAt===null){
    c.releasedAt=performance.now();c.format=format;
-   this.emit('finalizing','识别中（松手后）');
+   this.emit('finalizing','正在识别本段…');
   }
   if(c.finish)return c.finish;
   if(c.recordTimer!==null)clearTimeout(c.recordTimer);
@@ -132,6 +204,7 @@ export class LocalVoiceController {
  private async complete(c:Context){
   let timer:ReturnType<typeof setTimeout>|null=null;
   let onAbort:(()=>void)|undefined;
+  let candidate:FinalCandidate|null=null;
   try{
    // stop() requests early-stop synchronously, even during native acquisition.
    const [,uri]=await Promise.all([c.start,this.lease.stop()]);
@@ -144,7 +217,7 @@ export class LocalVoiceController {
    const frames=c.stream?(bytes%2===0&&bytes<=16000*2*65?bytes/2:0):await this.driver.batchFrames(uri);
    if(c.cancelled)throw Error('cancelled');
    if(frames<320){
-    this.store.discardHead(c.row.id);this.emit('failed','没有有效文字，未修改文稿');return;
+    this.discard(c);this.emit('failed','没有有效文字，未修改文稿');return;
    }
    const remaining=deadline-performance.now();
    if(remaining<=0)throw Error('final-deadline');
@@ -166,8 +239,6 @@ export class LocalVoiceController {
    if(final.framesSent!==frames)throw Error('final-capture-mismatch');
    if(timer!==null){clearTimeout(timer);timer=null}
    const raw=final.text;
-   c.raw=raw;
-   c.finalRevision=final.revision;
    // The server processes the ordered stream before returning its terminal
    // marker. The preceding partials have no corresponding coverage proof.
    this.event(c,'snapshot',{now:receivedAt,revision:final.revision,throughFrame:frames,text:raw,kind:'utteranceFinal',fullSnapshot:true,speechEvidence:!!raw.trim()});
@@ -175,47 +246,37 @@ export class LocalVoiceController {
     console.info('[voice-asr]',JSON.stringify({firstPreviewMs:c.firstPreviewAt===null?null:Math.round(c.firstPreviewAt-c.startedAt),releaseToFinalMs:Math.round(receivedAt-c.releasedAt),frames,revision:final.revision}));
    }
    if(!raw.trim()){
-    this.store.discardHead(c.row.id);this.emit('failed','没有有效文字，未修改文稿');return;
+    this.discard(c);this.emit('failed','没有有效文字，未修改文稿');return;
    }
-   if(c.seg.state!=='READY'){c.seg.persistReviewTo(this.store.journal);throw Error('final-not-ready')}
-   // HTTP has no preview. The online protocol cannot prove the visible preview
-   // covered the finished recording. Both routes use explicit confirmation.
-   const candidate=c.seg.candidate();
+   if(c.seg.state!=='READY')throw Error('final-not-ready');
+   candidate=c.seg.candidate();
    if(!candidate)throw Error('missing-final-candidate');
-   const context=makeContext(c.identity,c.documentVersion,candidate.formatIntent,c.plan);
-   const saved=this.store.saveConfirmation(candidate,context);
-   // Raw and its explicit confirmation are already durable. Refinement
-   // failure cannot consume them. No provider is supplied by this controller.
-   try{
-    const prepared=await prepareReview(context,raw,c.plan,renderAppend,{signal:c.abort.signal});
-    if(c.cancelled||this.active!==c||c.abort.signal.aborted)throw Error('cancelled');
-    if(prepared)this.store.attachRefinement(c.row.id,saved.rawHash,prepared);
-   }catch(error){
-    if(c.cancelled||this.active!==c||c.abort.signal.aborted)throw error;
-    // Fail closed to the durable original, not a new segment or model retry.
+   if(c.trial){
+    this.saveTrial(c,candidate,receivedAt);
+    this.emit('saved','原始转写已保存',raw);
+   }else{
+    const context=makeContext(c.identity,c.documentVersion,candidate.formatIntent,c.plan);
+    this.store.commitOriginal(candidate,context);
+    this.emit('committed','已保存到本地文稿',raw);
    }
-   if(c.cancelled||this.active!==c||c.abort.signal.aborted)throw Error('cancelled');
-   this.emit('awaiting_confirmation','请确认最终文字',raw);
   }catch(error){
    if(__DEV__&&c.route.kind==='stream'&&!c.cancelled&&error instanceof Error){
     console.info('[voice-asr]',JSON.stringify({outcome:error.message==='final-deadline'?'timeout':'failed'}));
    }
-   // Preserve a real nonempty result for explicit review instead of retrying
-   // with another operation ID or silently rewriting already-committed text.
    let row:OpRow|null=null;
    try{row=this.store.journal.operation(c.row.id)}catch{}
    if(row?.status==='PENDING'){
-    if(c.cancelled||!c.raw?.trim()){
-     try{this.store.discardHead(c.row.id)}catch{}
-    }else if(c.raw?.trim()){
-     try{if(!this.store.pendingFinal())this.store.journal.saveReview({...reservation(row),text:c.raw,revision:c.finalRevision,reason:'mobile-final-review'})}catch{}
-    }
+    try{
+     if(candidate&&!c.cancelled)this.store.journal.saveReview({...reservation(row),text:candidate.text,revision:candidate.finalRevision,reason:'mobile-final-write-failed'});
+     else this.discard(c);
+    }catch{}
    }
-   if(this.lease.state.resourceState==='QUARANTINED')this.emit('failed','录音资源异常，请重启应用');
+   if(row?.status==='COMMITTED'&&candidate)this.emit('committed','已保存到本地文稿',candidate.text);
+   else if(this.lease.state.resourceState==='QUARANTINED')this.emit('failed','录音资源异常，请重启应用');
    else if(c.cancelled)this.reportCancellation(c);
    else if(error instanceof Error&&error.message==='final-deadline')this.emit('failed','识别超时，请重说');
-   else if(!c.raw?.trim())this.emit('failed','识别未完成，请重说');
-   else this.emit('failed','本段未确认；请处理待确认内容',c.raw);
+   else if(!candidate)this.emit('failed','识别未完成，请重说');
+   else this.emit('failed','本段未能写入文稿',candidate.text);
   }finally{
    if(timer!==null)clearTimeout(timer);
    if(onAbort)c.abort.signal.removeEventListener('abort',onAbort);
@@ -226,5 +287,5 @@ export class LocalVoiceController {
   }
  }
  cancel(){return this.finishCapture('cancel',true)}
- async dispose(){this.disposed=true;await this.cancel();try{await this.lease.dispose()}catch{}}
+ async dispose(){this.disposed=true;this.setTrial(null);await this.cancel();try{await this.lease.dispose()}catch{}}
 }

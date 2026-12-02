@@ -1,0 +1,128 @@
+# github.com/shopable-ai/voice-input/apps/desktop-receiver/cmd/desktop-receiver [github.com/shopable-ai/voice-input/apps/desktop-receiver/cmd/desktop-receiver.test]
+cmd/desktop-receiver/keychain_darwin.go:12:9: warning: 'SecKeychainFindGenericPassword' is deprecated: first deprecated in macOS 10.10 - SecKeychain is deprecated [-Wdeprecated-declarations]
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/Security.framework/Headers/SecKeychain.h:628:10: note: 'SecKeychainFindGenericPassword' has been explicitly marked deprecated here
+cmd/desktop-receiver/keychain_darwin.go:16:9: warning: 'SecKeychainAddGenericPassword' is deprecated: first deprecated in macOS 10.10 - SecKeychain is deprecated [-Wdeprecated-declarations]
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/Security.framework/Headers/SecKeychain.h:610:10: note: 'SecKeychainAddGenericPassword' has been explicitly marked deprecated here
+cgo-gcc-prolog:56:11: warning: 'SecKeychainItemFreeContent' is deprecated: first deprecated in macOS 10.10 - SecKeychain is deprecated [-Wdeprecated-declarations]
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/Security.framework/Headers/SecKeychainItem.h:220:10: note: 'SecKeychainItemFreeContent' has been explicitly marked deprecated here
+# github.com/shopable-ai/voice-input/apps/desktop-receiver/cmd/desktop-receiver.test
+ld: warning: '/private/var/folders/mc/_33qrtwj55g7lfxy66vltx6w0000gn/T/go-link-4156735815/000016.o' has malformed LC_DYSYMTAB, expected 98 undefined symbols to start at index 1626, found 95 undefined symbols starting at index 1626
+=== RUN   TestBonjourInstanceName
+--- PASS: TestBonjourInstanceName (0.00s)
+=== RUN   TestReceiverListenerLoopbackStaysOnChosenAddress
+--- PASS: TestReceiverListenerLoopbackStaysOnChosenAddress (0.00s)
+=== RUN   TestAddressPolicy
+--- PASS: TestAddressPolicy (0.00s)
+=== RUN   TestStableSPKIPin
+--- PASS: TestStableSPKIPin (0.00s)
+=== RUN   TestIndependentInstanceLock
+--- PASS: TestIndependentInstanceLock (0.00s)
+PASS
+ok  	github.com/shopable-ai/voice-input/apps/desktop-receiver/cmd/desktop-receiver	1.801s
+?   	github.com/shopable-ai/voice-input/apps/desktop-receiver/internal/pairingcode	[no test files]
+# github.com/shopable-ai/voice-input/apps/desktop-receiver/internal/receiver.test
+ld: warning: '/private/var/folders/mc/_33qrtwj55g7lfxy66vltx6w0000gn/T/go-link-3598314607/000013.o' has malformed LC_DYSYMTAB, expected 98 undefined symbols to start at index 1626, found 95 undefined symbols starting at index 1626
+=== RUN   TestActionPlanFakeOnly
+--- PASS: TestActionPlanFakeOnly (0.00s)
+=== RUN   TestExternalAppendIntentAndReceipt
+--- PASS: TestExternalAppendIntentAndReceipt (0.34s)
+=== RUN   TestExternalCrashNeverReplayAndCancelBeforePull
+--- PASS: TestExternalCrashNeverReplayAndCancelBeforePull (0.42s)
+=== RUN   TestExternalConditionalUndo
+--- PASS: TestExternalConditionalUndo (0.61s)
+=== RUN   TestNativeFocusRetryAndDurableUncertainty
+--- PASS: TestNativeFocusRetryAndDurableUncertainty (0.28s)
+=== RUN   TestCodePairingProductionEntryPoints
+--- PASS: TestCodePairingProductionEntryPoints (0.32s)
+=== RUN   TestCodePairingAuthorizationAndDelivery
+--- PASS: TestCodePairingAuthorizationAndDelivery (1.67s)
+=== RUN   TestCodePairingWrongProofAndIdentity
+--- PASS: TestCodePairingWrongProofAndIdentity (0.63s)
+=== RUN   TestCodePairingTLSChannelAndLifecycle
+--- PASS: TestCodePairingTLSChannelAndLifecycle (0.81s)
+=== RUN   TestCodePairingConcurrentFinishOnlyOnePeer
+--- PASS: TestCodePairingConcurrentFinishOnlyOnePeer (0.65s)
+=== RUN   TestCodePairingLimitsSurviveRotation
+--- PASS: TestCodePairingLimitsSurviveRotation (3.68s)
+=== RUN   TestCodePairingLostFinishRecoveredWithPin
+2026/12/02 14:49:24 http: TLS handshake error from 127.0.0.1:49604: remote error: tls: bad certificate
+--- PASS: TestCodePairingLostFinishRecoveredWithPin (1.09s)
+=== RUN   TestCodePairingRejectsInvalidCertificateEvenWithValidPin
+=== RUN   TestCodePairingRejectsInvalidCertificateEvenWithValidPin/expired
+2026/12/02 14:49:25 http: TLS handshake error from 127.0.0.1:49678: remote error: tls: bad certificate
+2026/12/02 14:49:25 http: TLS handshake error from 127.0.0.1:49703: read tcp 127.0.0.1:49677->127.0.0.1:49703: use of closed network connection
+=== RUN   TestCodePairingRejectsInvalidCertificateEvenWithValidPin/not_yet_valid
+2026/12/02 14:49:25 http: TLS handshake error from 127.0.0.1:49705: remote error: tls: bad certificate
+2026/12/02 14:49:25 http: TLS handshake error from 127.0.0.1:49707: read tcp 127.0.0.1:49704->127.0.0.1:49707: use of closed network connection
+=== RUN   TestCodePairingRejectsInvalidCertificateEvenWithValidPin/client_cert
+2026/12/02 14:49:25 http: TLS handshake error from 127.0.0.1:49709: remote error: tls: bad certificate
+2026/12/02 14:49:25 http: TLS handshake error from 127.0.0.1:49710: read tcp 127.0.0.1:49708->127.0.0.1:49710: use of closed network connection
+--- PASS: TestCodePairingRejectsInvalidCertificateEvenWithValidPin (0.81s)
+    --- PASS: TestCodePairingRejectsInvalidCertificateEvenWithValidPin/expired (0.39s)
+    --- PASS: TestCodePairingRejectsInvalidCertificateEvenWithValidPin/not_yet_valid (0.12s)
+    --- PASS: TestCodePairingRejectsInvalidCertificateEvenWithValidPin/client_cert (0.07s)
+=== RUN   TestTLSProtocolControlledEditor
+--- PASS: TestTLSProtocolControlledEditor (1.10s)
+=== RUN   TestStrictWireAndAuthorization
+--- PASS: TestStrictWireAndAuthorization (1.14s)
+=== RUN   TestConcurrentDuplicateAndSameText
+--- PASS: TestConcurrentDuplicateAndSameText (0.37s)
+=== RUN   TestHeldCancelRevocationAndEditConflict
+--- PASS: TestHeldCancelRevocationAndEditConflict (0.54s)
+=== RUN   TestStoreFailureDoesNotAck
+--- PASS: TestStoreFailureDoesNotAck (0.62s)
+=== RUN   TestInviteExpiryAndUntrustedTLS
+2026/12/02 14:49:29 http: TLS handshake error from 127.0.0.1:49798: remote error: tls: bad certificate
+2026/12/02 14:49:29 http: TLS handshake error from 127.0.0.1:49799: tls: client offered only unsupported versions: [303]
+--- PASS: TestInviteExpiryAndUntrustedTLS (0.22s)
+=== RUN   TestLocalInputTestAuthorization
+--- PASS: TestLocalInputTestAuthorization (0.43s)
+=== RUN   TestLiteralDraftAndMarkdown
+--- PASS: TestLiteralDraftAndMarkdown (0.28s)
+PASS
+ok  	github.com/shopable-ai/voice-input/apps/desktop-receiver/internal/receiver	19.099s
+?   	github.com/shopable-ai/voice-input/apps/desktop-receiver/tests/pair-sender	[no test files]
+=== RUN   TestTheExchangeReproducesTheDraftsISK
+--- PASS: TestTheExchangeReproducesTheDraftsISK (0.03s)
+=== RUN   TestTheSamePasswordAgrees
+--- PASS: TestTheSamePasswordAgrees (0.02s)
+=== RUN   TestEmptyAssociatedDataAndSessionWork
+--- PASS: TestEmptyAssociatedDataAndSessionWork (0.01s)
+=== RUN   TestAWrongPasswordFailsOnBothEnds
+--- PASS: TestAWrongPasswordFailsOnBothEnds (0.01s)
+=== RUN   TestADifferentChannelOrSessionFails
+--- PASS: TestADifferentChannelOrSessionFails (0.35s)
+=== RUN   TestAlteredAssociatedDataIsRefused
+--- PASS: TestAlteredAssociatedDataIsRefused (0.06s)
+=== RUN   TestAManInTheMiddleWithoutThePasswordFails
+--- PASS: TestAManInTheMiddleWithoutThePasswordFails (0.27s)
+=== RUN   TestAConfirmationFromAnotherRunIsRefused
+--- PASS: TestAConfirmationFromAnotherRunIsRefused (0.21s)
+=== RUN   TestTheIdentityElementIsRefused
+--- PASS: TestTheIdentityElementIsRefused (0.00s)
+=== RUN   TestMalformedMessagesAreRefused
+--- PASS: TestMalformedMessagesAreRefused (0.00s)
+=== RUN   TestAConfigNeedsAPassword
+--- PASS: TestAConfigNeedsAPassword (0.00s)
+=== RUN   TestPrependLenAndLvCat
+--- PASS: TestPrependLenAndLvCat (0.00s)
+=== RUN   TestCPaceRistretto255Vectors
+--- PASS: TestCPaceRistretto255Vectors (0.01s)
+=== RUN   TestScalarMultVfyVectors
+--- PASS: TestScalarMultVfyVectors (0.01s)
+=== RUN   TestSampleScalarClearsTheTopBits
+--- PASS: TestSampleScalarClearsTheTopBits (0.00s)
+=== RUN   FuzzNewResponder
+=== RUN   FuzzNewResponder/seed#0
+=== RUN   FuzzNewResponder/seed#1
+--- PASS: FuzzNewResponder (0.00s)
+    --- PASS: FuzzNewResponder/seed#0 (0.00s)
+    --- PASS: FuzzNewResponder/seed#1 (0.00s)
+=== RUN   FuzzInitiatorFinish
+=== RUN   FuzzInitiatorFinish/seed#0
+--- PASS: FuzzInitiatorFinish (0.02s)
+    --- PASS: FuzzInitiatorFinish/seed#0 (0.00s)
+=== RUN   Example
+--- PASS: Example (0.00s)
+PASS
+ok  	github.com/mendsec/cpace	4.440s

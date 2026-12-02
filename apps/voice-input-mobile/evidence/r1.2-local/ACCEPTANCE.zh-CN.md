@@ -2,7 +2,25 @@
 
 2026-12-02（中国标准时间） · VOICE-INPUT-MOBILE-R1.2-LOCAL-BASELINE-ACCEPTANCE
 
-**Android 真机安装与冷启动通过。基础产品闭环仍待验收。** 两条工作线并行推进，继续入口为 [NEXT.md](../../NEXT.md)。
+继续入口为 [NEXT.md](../../NEXT.md)。
+
+## Pixel 5 续测（2026-12-02）
+
+**单段手机语音闭环已跑通，连续可用性待验收。** 用 Pixel 5 真实麦克风接收 Mac 扬声器播放的非敏感中文样音，在手机上查看字幕和终稿，点「采用原文并写入」，重启后读回正文。全部操作在隔离验收应用内完成，原应用及文稿保持原状。
+
+| 环节 | 实测结果 |
+| --- | --- |
+| 录音与实时字幕 | Android 录音权限实际弹出并授予。手机通过 USB 回环连接真实 FunASR Paraformer 中文流式模型 v2.0.4。长样音录制时显示「今天我们测试手机语音输入请」，文稿保持空白。 |
+| 终稿与降级 | 「你好，语音测试」的声学样音得到终稿「你好语音测试」。设备日志显示首条字幕 1823 ms，松手到终稿 878 ms，发送 75200 个采样。另一次出现终稿超时，文稿保持为空。 |
+| 确认与强停恢复 | 含噪段的待确认结果在强停后恢复，放弃后未写稿。清晰段强停后仍可确认。确认一次后，冷启和重新安装同签名验收包均读回同一正文。原生 SQLite 核对原文和写入相同，`COMMITTED=1`，`SKIPPED=3`，待确认 0。 |
+
+[录音中的实时字幕](android-native-followup/live-captions.png) · [确认前的终稿与空文稿](android-native-followup/confirmation.png) · [强停冷启后的已保存文稿](android-native-followup/reopened-draft.png)
+
+- USB Pixel 5，Android 13。基线源码 `20079c9779b9d7c652fcb5001019bb590e02426e`，包 ID `com.shopable.voiceinput.mobile.acceptance`。内嵌正式入口并启用现有 USB ASR 开关的本地 APK SHA-256 为 `c7f65f6d23d776029fc8677744ec53b9d5e0f9a2fa54957f875c9ad22e86024c`。测试流量限 Mac 本机 USB 回环。
+- 嵌入调试包的 LogBox 浮层一度遮挡确认点击。关闭浮层后按正常按钮确认，确认包只在临时入口尝试过滤环境告警，SHA-256 `0e12fa461fb83e652f9f8e68e7d768f0c4b9be1a8dae51283fcda05da12d4edf`。恢复原验收 APK 后再次冷启并读回。调试入口改动未进入应用源码。
+- 待完成十段真人口述、不同格式及连续使用，复现并定位终稿超时，再验正式 WSS、真机触觉和手机到已授权电脑投递。
+
+## 先前验收记录
 
 ## 设备、构建与测试记录
 

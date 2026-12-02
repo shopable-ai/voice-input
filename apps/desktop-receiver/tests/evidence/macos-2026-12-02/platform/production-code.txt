@@ -1,0 +1,3 @@
+PASS production Mac, empty PATH, explicit LAN IP, PAKE phone connection without desktop approval, legacy invite disabled; durable authorized UTF-8 write and retry once
+PASS restarted Keychain identity and durable LAN pairing; same SPKI/UUID/epoch and write readback; explicit rebind required, revoked bearer refused (port changed: True)
+PASS test Keychain entry removed

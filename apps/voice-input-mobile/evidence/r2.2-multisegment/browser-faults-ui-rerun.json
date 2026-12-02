@@ -1,0 +1,30 @@
+{
+  "date": "2026-12-02T08:23:06.673Z",
+  "origin": "http://127.0.0.1:8118",
+  "matrix": [],
+  "hot": [],
+  "adopted": [],
+  "faults": {
+    "outOfOrder": true,
+    "timeoutAndLate": {
+      "id": "0199b5aa-69e0-43a4-bd54-2c445094102d",
+      "sequence": 3,
+      "confirmedAt": 3577.0300000309944,
+      "readyAt": 8596.2650000453,
+      "outcome": "needs-review",
+      "error": "timeout",
+      "calls": 1,
+      "timing": null,
+      "endToEndMs": 5044.53
+    },
+    "cancelled": true,
+    "invalidJson": true,
+    "duplicateReply": true,
+    "offlineReconnect": true,
+    "reloadAndRawRecovery": true,
+    "reconciledSegments": 10,
+    "dictionaryFallback": true
+  },
+  "pageErrors": [],
+  "browser": "158.0.8127.91"
+}

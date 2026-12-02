@@ -122,14 +122,30 @@ func run() error {
 	dir := flag.String("state-dir", "", "private state directory")
 	name := flag.String("name", "Voice Input Receiver", "device display name")
 	dev := flag.Bool("dev-loopback", false, "ephemeral test identity, loopback only; no real LAN use")
+	openUI := flag.Bool("open-management", false, "open management for a running receiver with this state directory")
+	noBonjour := flag.Bool("no-bonjour", false, "disable LAN discovery; keep manual pairing available")
 	vscodeCandidate := flag.Bool("enable-vscode-candidate", false, "enable explicitly authorized experimental VS Code adapter")
 	flag.Parse()
+	if *openUI {
+		if *dev {
+			return errors.New("use the management link printed by the development receiver")
+		}
+		state, err := stateDirectory(*dir)
+		if err != nil {
+			return err
+		}
+		return openManagement(state)
+	}
 	ip, e := listenAddress(*listen, *dev)
 	if e != nil {
 		return e
 	}
 	if len(*name) == 0 || len(*name) > 128 {
 		return errors.New("invalid device name")
+	}
+	lanInterface, e := receiverInterface(ip)
+	if e != nil {
+		return e
 	}
 	if *dev {
 		if *dir != "" {
@@ -140,14 +156,8 @@ func run() error {
 			return e
 		}
 		defer os.RemoveAll(*dir)
-	} else if *dir == "" {
-		d, e := os.UserConfigDir()
-		if e != nil {
-			return e
-		}
-		*dir = filepath.Join(d, "VoiceInputReceiver")
 	}
-	*dir, e = filepath.Abs(*dir)
+	*dir, e = stateDirectory(*dir)
 	if e != nil {
 		return e
 	}
@@ -164,27 +174,34 @@ func run() error {
 	if e != nil {
 		return e
 	}
-	lan, e := net.Listen("tcp", *listen)
+	lan, e := openReceiverListener(*listen, ip, lanInterface)
 	if e != nil {
 		return e
 	}
 	defer lan.Close()
+	lanAddr := lan.Addr().(*net.TCPAddr)
 	local, e := net.Listen("tcp4", "127.0.0.1:0")
 	if e != nil {
 		return e
 	}
 	defer local.Close()
 	token := receiver.Secret(32)
-	endpoint := "https://" + lan.Addr().String()
+	endpoint := "https://" + lanAddr.String()
 	adminHost := local.Addr().String()
 	s, e := receiver.Open(*dir, i.Device, *name, pin, endpoint, token, adminHost)
 	if e != nil {
 		return e
 	}
+	if *dev {
+		s.EnableLegacyPairingFixture()
+	}
+	s.EnableNativeInput()
 	adapterToken := ""
 	if *vscodeCandidate {
 		adapterToken = receiver.Secret(32)
-		if e = s.EnableExternalCandidate(adapterToken); e != nil { return e }
+		if e = s.EnableExternalCandidate(adapterToken); e != nil {
+			return e
+		}
 	}
 	newHTTP := func(h http.Handler) *http.Server {
 		return &http.Server{Handler: h, ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 20 * time.Second, MaxHeaderBytes: 16 << 10, ErrorLog: log.New(discard{}, "", 0)}
@@ -192,20 +209,46 @@ func run() error {
 	ls := newHTTP(s.LAN())
 	ls.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS13, MaxVersion: tls.VersionTLS13, Certificates: []tls.Certificate{cert}}
 	as := newHTTP(s.Local())
+	adminURL := "http://" + adminHost + "/#" + token
+	if !*dev {
+		if e := publishManagement(*dir, adminURL); e != nil {
+			return e
+		}
+		defer os.Remove(filepath.Join(*dir, managementFile))
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	errs := make(chan error, 2)
 	go func() { errs <- ls.ServeTLS(lan, "", "") }()
 	go func() { errs <- as.Serve(local) }()
 	fmt.Println("Receiver endpoint:", endpoint)
-	fmt.Println("Local management (private; do not share): http://" + adminHost + "/#" + token)
 	if *dev {
+		fmt.Println("Local management (private; do not share):", adminURL)
 		fmt.Println("DEVELOPMENT: loopback only, temporary state")
+	} else {
+		fmt.Println("Local management: run with -open-management (include -state-dir if set)")
 	}
-	if adapterToken != "" { fmt.Println("VS Code adapter (private; do not share): http://" + adminHost + "/#" + adapterToken) }
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	if adapterToken != "" {
+		fmt.Println("VS Code adapter (private; do not share): http://" + adminHost + "/#" + adapterToken)
+	}
+	discoveryDone := make(chan struct{})
+	if lanInterface.Index != 0 && !*noBonjour {
+		go func() {
+			defer close(discoveryDone)
+			serveBonjour(ctx, lanInterface, lanAddr, *name)
+		}()
+	} else {
+		close(discoveryDone)
+	}
 	select {
 	case <-ctx.Done():
 	case e = <-errs:
+	}
+	stop()
+	select {
+	case <-discoveryDone:
+	case <-time.After(time.Second):
+		log.Print("Bonjour: withdrawal did not finish before listener shutdown")
 	}
 	shutdown, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()

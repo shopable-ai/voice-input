@@ -1,0 +1,1 @@
+PASS actual 120-second receiver clock expired; two Chrome viewports hide the code and offer a new one

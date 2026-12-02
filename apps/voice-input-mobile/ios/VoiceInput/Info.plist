@@ -6,6 +6,8 @@
     <true/>
     <key>CFBundleDevelopmentRegion</key>
     <string>$(DEVELOPMENT_LANGUAGE)</string>
+    <key>ExpoLocalization_supportsRTL</key>
+    <false/>
     <key>CFBundleDisplayName</key>
     <string>Voice Input</string>
     <key>CFBundleExecutable</key>
@@ -45,9 +47,9 @@
       <true/>
     </dict>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>用于连接您明确授权的局域网语音识别服务与电脑。</string>
+    <string>Voice Input uses the local network to connect to speech recognition services and computers you authorize.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Voice Input 仅在您主动开始语音输入时使用麦克风。</string>
+    <string>Voice Input uses the microphone only when you start voice input.</string>
     <key>RCTMetroPort</key>
     <string>$(RCT_METRO_PORT)</string>
     <key>UIApplicationSceneManifest</key>

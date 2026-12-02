@@ -129,6 +129,11 @@
         .markdown-output .vditor-ir {
             background-color: rgba(0, 0, 0, 0.2) !important;
         }
+
+        /* 相邻正文段落只留少量间距，空段仍占一行。 */
+        .markdown-output :is(.vditor-ir, .vditor-wysiwyg) > .vditor-reset > p:has(+ p) {
+            margin-bottom: 2px;
+        }
         
         /* vditor 工具栏样式 */
         .markdown-output .vditor-toolbar {
@@ -901,6 +906,7 @@
                         <span class="recording-indicator"></span>
                         <span class="realtime-text-content" id="realtime-text-content">等待口述...</span>
                     </div>
+                    <p id="recording-feedback" role="status" hidden></p>
                     <div class="button-group" id="button-group">
                         <button class="btn" onclick="clearOutput()">清空</button>
                         <button class="btn" onclick="copyOutput()">复制</button>
@@ -960,10 +966,12 @@
     </div>
 
     <!-- NippleJS 库 -->
-    <script src="https://cdn.jsdelivr.net/npm/nipplejs@0.9.1/dist/nipplejs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/nipplejs@0.9.1/dist/nipplejs.js"></script>
     
     <!-- Vditor 编辑器 -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/vditor@3.10.4/dist/index.css" />
+    <!-- Vditor skips its synchronous icon XHR when this script is already loaded. -->
+    <script id="vditorIconScript" src="https://cdn.jsdelivr.net/npm/vditor@3.10.4/dist/js/icons/ant.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/vditor@3.10.4/dist/index.min.js"></script>
     
     <!-- WebView 快捷键修复 -->
@@ -996,8 +1004,6 @@
         const vditorNewlineConfig = {
             // 单个换行：在 vditor 中需要 2 个 \n
             single: '\n\n',
-            // 双换行：在 vditor 中需要 4 个 \n
-            double: '\n\n\n\n',
             // 用于标题、列表等元素后的收尾换行：需要 2 个 \n
             trailing: '\n\n'
         };
@@ -1285,7 +1291,7 @@
         // - 加粗、删除：否（不加换行）
         const directionMap = {
             up: { action: 'delete', label: '删除', markdown: '', needNewline: 'none' },
-            down: { action: 'newline', label: '换行', markdown: getNewline('single'), needNewline: 'self' },
+            down: { action: 'newline', label: '换行', markdown: '', needNewline: 'self' },
             left: { action: 'h2', label: '二级标题', markdown: '## ', needNewline: 'both' },
             right: { action: 'h3', label: '三级标题', markdown: '### ', needNewline: 'both' },
             upLeft: { action: 'list', label: '无序列表', markdown: '- ', needNewline: 'before' },
@@ -1344,8 +1350,6 @@
                     needNewline = 'both';  // 四级标题：前后换行
                 } else if (direction === 'down') {
                     action = 'doubleNewline';
-                    markdown = getNewline('double');
-                    needNewline = 'self';  // 双换行：本身就是换行
                 }
             }
 
@@ -1376,6 +1380,42 @@
             // 如果最后一个字符是换行符，说明已经在行首，不需要前换行
             // 否则需要前换行
             return lastChar !== '\n' && lastChar !== '\r';
+        }
+
+        function focusMarkdownEditor() {
+            vditor.focus();
+            const editor = document.activeElement;
+            return editor?.isContentEditable && editor.closest('#vditor') ? editor : null;
+        }
+
+        function insertGestureNewline(count) {
+            const selection = window.getSelection();
+            const caret = selection.rangeCount ? selection.getRangeAt(0).cloneRange() : document.createRange();
+            const editor = focusMarkdownEditor();
+            if (!editor) return;
+
+            if (editor.contains(caret.commonAncestorContainer)) {
+                caret.collapse(true);
+            } else {
+                caret.selectNodeContents(editor.lastElementChild ?? editor);
+                caret.collapse(false);
+            }
+            selection.removeAllRanges();
+            selection.addRange(caret);
+
+            // 通过编辑器的输入事件创建空段，保留新行内的光标和连续换行。
+            for (let line = 0; line < count; line += 1) {
+                document.execCommand('insertParagraph');
+            }
+        }
+
+        function fillTrailingParagraph(text) {
+            const paragraph = focusMarkdownEditor()?.lastElementChild;
+            if (!paragraph?.matches('p[data-block="0"]') || paragraph.querySelector(':not(br)') ||
+                paragraph.textContent.replace(/\u200b/g, '').trim()) return false;
+
+            window.getSelection().collapse(paragraph, 0);
+            return document.execCommand('insertText', false, text);
         }
 
         // 应用 Markdown 操作
@@ -1419,11 +1459,9 @@
                     setCursorPosition(deleteResult.newCursorPos);
                     return;
                 case 'newline':
-                    insertContent = getNewline('single');
-                    break;
                 case 'doubleNewline':
-                    insertContent = getNewline('double');
-                    break;
+                    insertGestureNewline(action === 'newline' ? 1 : 2);
+                    return;
                 case 'h1':
                 case 'h2':
                 case 'h3':
@@ -2082,6 +2120,7 @@ ${content}`;
         // 初始化 Vditor
         function initVditor() {
             vditor = new Vditor('vditor', {
+                cdn: 'https://cdn.jsdelivr.net/npm/vditor@3.10.4',
                 width: "100%",
                 height: "100%",
                 mode: 'ir',
@@ -2120,15 +2159,28 @@ ${content}`;
         // 初始化 NippleJS
         let joystick = null;
         let pendingRemoteGesture = null;
+        const streamGestures = new Map();
+        let nextStreamGesture = 0;
+        let activeStreamGesture = null;
+
+        function setRecordingFeedback(message) {
+            const feedback = document.getElementById('recording-feedback');
+            feedback.textContent = message;
+            feedback.hidden = !message;
+        }
 
         function finishRemoteRecognition(text, failure) {
             const gesture = pendingRemoteGesture;
             pendingRemoteGesture = null;
             updateStatus('已停止');
             if (failure) {
-                showError('语音识别', failure);
+                setRecordingFeedback(failure);
                 return;
             }
+            applyTranscriptGesture(gesture, text);
+        }
+
+        function applyTranscriptGesture(gesture, text) {
             if (!gesture || !vditor) return;
 
             const { direction, distance } = gesture;
@@ -2138,11 +2190,20 @@ ${content}`;
                 executeDirection(direction, distance);
                 return;
             }
-            if (!text) return;
             if (!direction) {
-                appendTextToVditor(text);
+                if (!text) {
+                    setRecordingFeedback('未识别到语音。请检查麦克风输入和权限后重试。');
+                    return;
+                }
+                const existing = vditor.getValue().replace(/(?:\r?\n)+$/, '');
+                // Vditor omits empty trailing paragraphs when serializing Markdown.
+                if (existing && fillTrailingParagraph(text)) return;
+                const separator = existing ? getNewline('single') : '';
+                vditor.setValue(existing + separator + text);
+                setCursorToEnd(existing.length);
                 return;
             }
+            if (!text) return;
 
             const { markdown, needNewline, action } = directionMap[direction];
             const longDrag = distance > 70;
@@ -2160,6 +2221,54 @@ ${content}`;
             }
             setCursorToEnd(beforeLength);
         }
+
+        function updateStreamingPartial(id, text) {
+            if (activeStreamGesture !== id) return;
+            state.realtimeText = text;
+            updateRealtimeTextDisplay();
+        }
+
+        function finishStreaming(id, text, failure) {
+            const gesture = streamGestures.get(id);
+            if (!gesture) return;
+            if (activeStreamGesture === id) {
+                endStreamingGesture(true);
+                setRecordingFeedback(failure);
+                return;
+            }
+            gesture.result = { text, failure };
+            drainStreamingResults();
+        }
+
+        function drainStreamingResults() {
+            for (const [id, gesture] of streamGestures) {
+                if (!gesture.result) break;
+                streamGestures.delete(id);
+                const { text, failure } = gesture.result;
+                if (failure) setRecordingFeedback(failure);
+                else applyTranscriptGesture(gesture, text);
+            }
+            if (activeStreamGesture !== null) return;
+            if (streamGestures.size) {
+                document.getElementById('realtime-text-content').textContent = '正在完成转写…';
+            } else {
+                updateStatus('已停止');
+            }
+        }
+
+        function endStreamingGesture(canceled, direction = null, distance = 0) {
+            const id = activeStreamGesture;
+            if (id === null) return;
+            activeStreamGesture = null;
+            state.isActive = false;
+            state.isRecording = false;
+            state.realtimeText = '';
+            document.getElementById('joystick-zone').classList.remove('active');
+            if (canceled) streamGestures.delete(id);
+            else streamGestures.set(id, { direction, distance });
+            goStopStreaming(id, canceled);
+            drainStreamingResults();
+        }
         
         function initJoystick() {
             const zone = document.getElementById('joystick-zone');
@@ -2176,8 +2285,15 @@ ${content}`;
                 restOpacity: 0.5
             });
 
+            if (window.gameJoyPadStreaming) {
+                setRecordingFeedback(window.gameJoyPadStreaming.startupError);
+                window.addEventListener('blur', () => endStreamingGesture(true));
+                zone.addEventListener('touchcancel', () => endStreamingGesture(true), true);
+            }
+
             joystick.on('start', function(evt, data) {
                 if (pendingRemoteGesture) return;
+                setRecordingFeedback('');
                 // 重置所有状态，确保每次点击都是干净的状态
                 state.isActive = true;
                 state.currentDirection = null;
@@ -2194,7 +2310,12 @@ ${content}`;
                 zone.classList.add('active');
                 
                 // 开始录音
-                if (isWebView && typeof goStartRecording !== 'undefined') {
+                if (window.gameJoyPadStreaming) {
+                    activeStreamGesture = ++nextStreamGesture;
+                    streamGestures.set(activeStreamGesture, {});
+                    state.isRecording = true;
+                    goStartStreaming(activeStreamGesture);
+                } else if (isWebView && typeof goStartRecording !== 'undefined') {
                     goStartRecording();
                     state.isRecording = true;
                 }
@@ -2254,6 +2375,12 @@ ${content}`;
                 const normalizedDistance = state.lastDistance !== null 
                     ? (state.lastDistance > 1 ? state.lastDistance / 100 : state.lastDistance)
                     : 0;
+                if (window.gameJoyPadStreaming) {
+                    const threshold = state.currentDirection === 'up' ? 0.05 : 0.1;
+                    const direction = state.hasMoved && normalizedDistance > threshold ? state.currentDirection : null;
+                    endStreamingGesture(direction === 'up', direction, state.lastDistance ?? 0);
+                    return;
+                }
                 if (window.gameJoyPadRecognizesOnRelease) {
                     state.isActive = false;
                     zone.classList.remove('active');

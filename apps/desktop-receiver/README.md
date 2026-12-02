@@ -1,5 +1,5 @@
 # Voice Input · Desktop Receiver — 独立桌面接收应用
-架构裁决 R2.1；日期 2026-12-01；决策基线 7c4aae2db89ad7006c7c9d1a55ee80882d33990d。R2.1-A1 已建立独立 Go 实现候选，Linux 构建、真实 HTTPS 回环进程及受控文稿事务通过；macOS 原生构建、真实手机及外部编辑器尚未验收，不可发布。唯一执行入口 [NEXT.md](NEXT.md)。
+独立 Go 接收器。当前用法见 [macOS 后台接收与首次设置](#macos-后台接收与首次设置)，执行入口见 [NEXT.md](NEXT.md)。以下 R2.1-A1/A2 是历史记录。
 
 ## 1. 原始目标与用户确认
 手机独立完成语音识别、手势 Markdown 与纠错，将最终文本可靠投递到已授权电脑；该电脑由独立接收应用完成设备发现、配对、可信接收与经本地授权的连续文字输入。保持旧产品的快速输入价值，不以收件箱/手工复制代替最终目标。用户明确现有桌面应用与新 Receiver 是独立应用，要求新目录；同仓库保留、目录命名 desktop-receiver、Go 为首选工程语言是本轮设计决定，不是新建仓库/指定 UI 框架的授权。
@@ -19,7 +19,7 @@ voice-input/
     desktop/                # GameJoyPad Desktop（现有，独立应用）
     desktop-receiver/       # Voice Input 独立接收应用（新）
     prototype-preview/      # 手机原型、历史/共用研究合同（现有）
-    gamejoypad-preview/     # 既有预览
+      archive/gamejoypad-preview/  # GameJoyPad 历史原型，仅供参考
   services/funasr/          # ASR 服务（现有）
 ```
 独立 Receiver 拥有入口、Go module、依赖锁、构建/测试、发布包、应用标识、单实例锁、配置、凭据、存储、日志和生命周期；退出/升级/暂停互不影响旧桌面应用。两个程序应可独立安装、启动、卸载和同时运行。旧程序关闭、ASR 不可达、无 Python/麦克风/PortAudio 均不影响 Receiver 的接收闭环。Receiver 不 import funasr-demo，不 require/replace ../desktop，不调用旧进程/API 来实现自身必要能力；不扫描或共享旧配置、token、SQLite、bundle ID、IPC、日志目录，不复用 19527 或 8765。LAN listener 独立于本机管理 UI 和旧服务，实际端口需配置/发现与冲突检测；历史 8088 不作为无认证入口。无需第二仓库，避免拆仓协调；不预设宿主框架插件化或共用安装程序，若未来需要另行评审。
@@ -43,7 +43,7 @@ apps/desktop-receiver/
 
 ## 5. 责任边界
 手机：ASR/Markdown/纠错、最终快照、选择已授权电脑、outbox、原目标重试。Receiver：发现/配对/授权撤销、独立 HTTPS、严格 JSON/hash/sequence、durable inbox、RECEIVED/实际 APPLIED/UNKNOWN、受控插入与条件撤销。旧桌面端：维持自行录音/识别与快捷键职责。快捷搜索/打开应用和目录保留历史需求，但独立动作意图/本地白名单/确认；默认禁用，普通正文不触发，不暴露任意命令。共享 API：[协议](../prototype-preview/DESKTOP-RECEIVER-API.zh-CN.md)、[上游状态机](../prototype-preview/ASR-STATE-MACHINE.zh-CN.md)。不复制一份矛盾协议。
-最小常驻界面：接收状态、启用/暂停、授权设备、添加手机、目标绑定、最近接收/复制、退出。真实自动输入首阶段必须通过（受控编辑器+至少一个明确授权日常目标）；一般编辑器能力不足时降级，不谎称全平台通用。第二阶段才扩展平台/目标/性能、优化操作体验。配对码/扫码只按经过审查的安全合同，不能直接复用旧 HTTP 健康和输入机制。
+生产管理页用于查看接收状态、启用或暂停、配对和撤销设备授权、授予系统权限、确认外部输入目标。受控编辑器和接收预览留在开发模式。配对与投递使用独立接收器的 v1 协议。
 
 ## 6. 方案比较与反方审查
 角色化架构设计评分（非独立专家认证，非生产验收）：独立性30、产品匹配25、复用/依赖15、安全可靠20、维护验证10。
@@ -103,3 +103,25 @@ code --extensionDevelopmentPath="$(pwd)/adapters/vscode"
 ~~~
 生产 Mac 须先验证 CGO_ENABLED=1、Keychain 和显式私有 LAN bind。外部候选默认关闭；启用后终端显示独立 adapter URL，与一般管理 URL 分离，禁止泄露。管理端先启用/批准手机或测试发送器。VS Code 打开本地 LF 文件，光标 EOF，命令 Voice Input: Bind Current Editor，输入 adapter URL、选已授权手机并确认；Voice Input: Unbind Editor 或状态栏解除绑定，Ctrl+C 退出。上述人工交互尚未验收。
 目前 CR/CRLF 外部拒绝并保留原文；不支持任意光标、ChatGPT、通用 AX、显式已应用修订或 UNKNOWN 完整恢复界面；手机仍缺原生工程和 TLS/secure store/SQLite/ASR 接入、发现及历史设备。以 NEXT.md 为唯一接续入口。
+
+## macOS 后台接收与首次设置
+
+在 `apps/desktop-receiver` 中构建并启动。把示例 IP 换成 Mac 当前的私有局域网地址，`:0` 让系统分配端口。省略 `-listen` 时只监听本机。启动时无需打开窗口，管理页按需打开。
+
+```sh
+CGO_ENABLED=1 go build -trimpath -o ./desktop-receiver ./cmd/desktop-receiver
+nohup ./desktop-receiver -listen 192.168.1.20:0 -name '我的 Mac' > "$HOME/Library/Logs/VoiceInputReceiver.log" 2>&1 &
+receiver_pid=$!
+# 启动日志出现 Receiver endpoint 后，按需打开管理页。
+./desktop-receiver -open-management
+```
+
+如果启动时传了 `-state-dir`，打开管理页时传同一个目录。`kill "$receiver_pid"` 停止该后台进程。管理页只在本机回环地址上提供，通过每次启动生成的本机凭据访问。生产日志只给出打开管理页的命令。
+
+1. **配对。** 让发送端和 Mac 连接同一个局域网。点击「显示匹配码」，用支持 v1 协议的发送端连接。匹配码为 6 位，有效期 2 分钟，只能成功使用一次。发送端可通过 Bonjour 查找 `_voice-input._tcp.local.`，或在桌面「手动连接地址」查看 HTTPS 端点。正式手机 App 的「电脑连接」还未接通发送，当前可用[测试发送端](tests/README.md)验证。关闭广播可加 `-no-bonjour`，Mac IP 变化时以原状态目录和新的 `-listen` 地址启动。
+2. **绑定。** 在 macOS「系统设置 → 隐私与安全性 → 辅助功能」中允许接收器。管理页启用接收后选择已配对设备，点击「绑定外部文本框」。在 5 秒内切到目标窗口，把光标放进要写入的文本框。回管理页核对应用和窗口并点击「确认绑定」，然后切回目标文本框。
+3. **发送。** 管理页可以关闭。发送时让已绑定的文本框保持焦点，选区保持折叠为光标。切到其他窗口、文本框或选中文字时，先把光标放回原目标，再用同一投递重试。关闭并重开目标窗口、暂停、解绑、撤销该设备或重启接收器后，需要重新绑定。重启后保留已配对设备授权。
+
+目标文本框须支持辅助功能（AX）的选区写入和文本读回，密码框无法绑定。读回确认才返回 `APPLIED`。目标已绑定但失焦或缺权限时，对该设备返回可重试的 `503 NOT_READY`。未绑定时仍按 v1 返回收件回执 `RECEIVED`，之后的绑定不会补写它。写入结果不确定时返回 `UNKNOWN` 并解除绑定，先核对原文本框再决定后续操作。macOS 通用文本框暂时只支持插入。可选 VS Code adapter 继续使用自己的文稿租约和条件撤销。
+
+`-dev-loopback` 的根页面保留隔离文稿和「输入测试」，同模式可通过 `/manage` 测正式管理页。Python 只用于验收驱动。复跑命令和实测范围见[验收](tests/README.md)。

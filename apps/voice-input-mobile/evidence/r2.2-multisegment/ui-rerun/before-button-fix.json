@@ -1,0 +1,339 @@
+{
+  "capturedAt": "2026-12-02T08:18:51.856Z",
+  "browser": "158.0.8127.91",
+  "origin": "http://127.0.0.1:8118",
+  "cases": [
+    {
+      "locale": "en-US",
+      "width": 320,
+      "height": 568,
+      "scale": 200,
+      "pageErrors": [],
+      "geometryBefore": {
+        "voice-pane": {
+          "x": 0,
+          "y": 284,
+          "width": 320,
+          "height": 284
+        },
+        "gesture-board": {
+          "x": 8,
+          "y": 432,
+          "width": 304,
+          "height": 106
+        },
+        "gesture-outer-ring": {
+          "x": 124.0625,
+          "y": 449.0625,
+          "width": 71.84375,
+          "height": 71.84375
+        },
+        "gesture-handle": {
+          "x": 137,
+          "y": 462,
+          "width": 46,
+          "height": 46
+        },
+        "draft-splitter": {
+          "x": 116,
+          "y": 240,
+          "width": 88,
+          "height": 44
+        },
+        "draft-splitter-line": {
+          "x": 0,
+          "y": 272,
+          "width": 320,
+          "height": 12
+        },
+        "gesture-inner-ring": {
+          "x": 141.734375,
+          "y": 466.734375,
+          "width": 36.5,
+          "height": 36.5
+        }
+      },
+      "geometryFull": {
+        "voice-pane": {
+          "x": 0,
+          "y": 57,
+          "width": 320,
+          "height": 511
+        },
+        "gesture-board": {
+          "x": 8,
+          "y": 211.5,
+          "width": 304,
+          "height": 320
+        },
+        "gesture-outer-ring": {
+          "x": 51.546875,
+          "y": 263.046875,
+          "width": 216.875,
+          "height": 216.875
+        },
+        "gesture-handle": {
+          "x": 122,
+          "y": 333.5,
+          "width": 76,
+          "height": 76
+        },
+        "draft-splitter": null,
+        "draft-splitter-line": null,
+        "gesture-inner-ring": {
+          "x": 104.875,
+          "y": 316.375,
+          "width": 110.21875,
+          "height": 110.21875
+        }
+      },
+      "screenshots": [
+        "en-US-320x568-200-authorized.png"
+      ],
+      "counter": {
+        "x": 9,
+        "y": 0,
+        "width": 86,
+        "height": 108
+      },
+      "geometryPending": {
+        "voice-pane": {
+          "x": 0,
+          "y": 300,
+          "width": 320,
+          "height": 268
+        },
+        "gesture-board": {
+          "x": 60,
+          "y": 448,
+          "width": 200,
+          "height": 90
+        },
+        "gesture-outer-ring": {
+          "x": 129.5,
+          "y": 462.5,
+          "width": 61,
+          "height": 61
+        },
+        "gesture-handle": {
+          "x": 140.5,
+          "y": 473.5,
+          "width": 39,
+          "height": 39
+        },
+        "draft-splitter": {
+          "x": 116,
+          "y": 256,
+          "width": 88,
+          "height": 44
+        },
+        "draft-splitter-line": {
+          "x": 0,
+          "y": 288,
+          "width": 320,
+          "height": 12
+        },
+        "gesture-inner-ring": {
+          "x": 144.5,
+          "y": 477.5,
+          "width": 31,
+          "height": 31
+        }
+      },
+      "focusVisible": true,
+      "outOfOrderCounter": "Refining 2 · Queued 1",
+      "scroll": {
+        "viewport": {
+          "x": 16,
+          "y": 109.8125,
+          "width": 288,
+          "height": 444.1875
+        },
+        "last": {
+          "x": 5,
+          "y": 468.8125,
+          "width": 288,
+          "height": 85
+        }
+      },
+      "detailTop": 0,
+      "detailWidths": {
+        "client": 288,
+        "scroll": 372,
+        "overflow": "Back to voice segmentsPlain · To reviewRaw transcript嗯，请检查 /tmp/LongUnbrokenFile"
+      },
+      "diff": [
+        "嗯，",
+        "Delete"
+      ],
+      "status": "fail",
+      "error": "{\"client\":288,\"scroll\":372,\"overflow\":\"Back to voice segmentsPlain · To reviewRaw transcript嗯，请检查 /tmp/LongUnbrokenFile\"}"
+    },
+    {
+      "locale": "ja-JP",
+      "width": 320,
+      "height": 568,
+      "scale": 200,
+      "pageErrors": [],
+      "geometryBefore": {
+        "voice-pane": {
+          "x": 0,
+          "y": 284,
+          "width": 320,
+          "height": 284
+        },
+        "gesture-board": {
+          "x": 8,
+          "y": 448,
+          "width": 304,
+          "height": 90
+        },
+        "gesture-outer-ring": {
+          "x": 129.5,
+          "y": 462.5,
+          "width": 61,
+          "height": 61
+        },
+        "gesture-handle": {
+          "x": 140.5,
+          "y": 473.5,
+          "width": 39,
+          "height": 39
+        },
+        "draft-splitter": {
+          "x": 116,
+          "y": 240,
+          "width": 88,
+          "height": 44
+        },
+        "draft-splitter-line": {
+          "x": 0,
+          "y": 272,
+          "width": 320,
+          "height": 12
+        },
+        "gesture-inner-ring": {
+          "x": 144.5,
+          "y": 477.5,
+          "width": 31,
+          "height": 31
+        }
+      },
+      "geometryFull": {
+        "voice-pane": {
+          "x": 0,
+          "y": 57,
+          "width": 320,
+          "height": 511
+        },
+        "gesture-board": {
+          "x": 8,
+          "y": 221,
+          "width": 304,
+          "height": 317
+        },
+        "gesture-outer-ring": {
+          "x": 52.5625,
+          "y": 272.0625,
+          "width": 214.84375,
+          "height": 214.84375
+        },
+        "gesture-handle": {
+          "x": 122,
+          "y": 341.5,
+          "width": 76,
+          "height": 76
+        },
+        "draft-splitter": null,
+        "draft-splitter-line": null,
+        "gesture-inner-ring": {
+          "x": 105.390625,
+          "y": 324.890625,
+          "width": 109.1875,
+          "height": 109.1875
+        }
+      },
+      "screenshots": [
+        "ja-JP-320x568-200-authorized.png"
+      ],
+      "counter": {
+        "x": 9,
+        "y": 0,
+        "width": 86,
+        "height": 108
+      },
+      "geometryPending": {
+        "voice-pane": {
+          "x": 0,
+          "y": 300,
+          "width": 320,
+          "height": 268
+        },
+        "gesture-board": {
+          "x": 60,
+          "y": 464,
+          "width": 200,
+          "height": 74
+        },
+        "gesture-outer-ring": {
+          "x": 134.921875,
+          "y": 475.921875,
+          "width": 50.140625,
+          "height": 50.140625
+        },
+        "gesture-handle": {
+          "x": 144,
+          "y": 485,
+          "width": 32,
+          "height": 32
+        },
+        "draft-splitter": {
+          "x": 116,
+          "y": 256,
+          "width": 88,
+          "height": 44
+        },
+        "draft-splitter-line": {
+          "x": 0,
+          "y": 288,
+          "width": 320,
+          "height": 12
+        },
+        "gesture-inner-ring": {
+          "x": 147.25,
+          "y": 488.25,
+          "width": 25.484375,
+          "height": 25.484375
+        }
+      },
+      "focusVisible": true,
+      "outOfOrderCounter": "修正中 2 · 書き込み待ち 1",
+      "scroll": {
+        "viewport": {
+          "x": 16,
+          "y": 109.8125,
+          "width": 288,
+          "height": 444.1875
+        },
+        "last": {
+          "x": 5,
+          "y": 460.8125,
+          "width": 288,
+          "height": 93
+        }
+      },
+      "detailTop": 0,
+      "detailWidths": {
+        "client": 288,
+        "scroll": 299,
+        "overflow": "音声区間に戻る通常 · 確認待ち元の文字起こし嗯，请检查 /tmp/LongUnbrokenFileNameLongUnbrokenFileNameLongUn"
+      },
+      "diff": [
+        "嗯，",
+        "削除"
+      ],
+      "status": "fail",
+      "error": "{\"client\":288,\"scroll\":299,\"overflow\":\"音声区間に戻る通常 · 確認待ち元の文字起こし嗯，请检查 /tmp/LongUnbrokenFileNameLongUnbrokenFileNameLongUn\"}"
+    }
+  ]
+}

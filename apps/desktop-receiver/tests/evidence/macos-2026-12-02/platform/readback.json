@@ -1,0 +1,26 @@
+[
+  {
+    "deliveryNumber": 1,
+    "wireSequence": 2,
+    "payloadBytes": 41,
+    "totalBytes": 60,
+    "onDiskSHA256": "a389568b3f12dee219a635baaa63b8ca7e4db47b4ceba369550a5c592c84e184",
+    "retryIdenticalReceipt": true
+  },
+  {
+    "deliveryNumber": 2,
+    "wireSequence": 3,
+    "payloadBytes": 58,
+    "totalBytes": 118,
+    "onDiskSHA256": "167e5fd71f576939c352b3369163f7ece6b89d50f7f796a02eff8261ab9917a0",
+    "retryIdenticalReceipt": true
+  },
+  {
+    "deliveryNumber": 3,
+    "wireSequence": 4,
+    "payloadBytes": 51,
+    "totalBytes": 169,
+    "onDiskSHA256": "e274582d538785fd8ba2b8e611abe8e47e4dc67b2ce0500b86ecbfb7f270d1b2",
+    "retryIdenticalReceipt": true
+  }
+]

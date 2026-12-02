@@ -1,4 +1,9 @@
 # Voice Input Mobile — R1 source candidate
+
+Current execution status and USB Pixel 5 voice-to-draft results are available in [NEXT.md](NEXT.md) and the [direct-save acceptance record](evidence/direct-voice/ACCEPTANCE.zh-CN.md).
+
+## R1.1 build checkpoint
+
 **NOT RELEASE READY.** React Native + TypeScript source, not an HTML/WebView app. Actual Android and iOS prebuilds and npm lockfile are committed; SDK compatibility, TypeScript, Metro bundle and iOS CocoaPods installation passed CI. Android first APK build failed at plugin resolution; Android retry was in progress at the last verified observation; actual iOS Xcode simulator compilation passed (`** BUILD SUCCEEDED **`). No verified APK/app installation or live ASR. Read [NEXT.md](NEXT.md), the only continuation contract.
 
 ## Product
@@ -6,10 +11,10 @@ Use the phone as a wireless voice input device; hold anywhere in the voice area,
 
 ## Source
 - src/App.tsx: native local draft preview/edit/copy/clear, draggable splitter, full voice area, fixed dual rings, moving mic, status and haptic calls, settings and system-reported IP. No dummy online PCs or simulated recognition.
-- src/controller.ts: capture lease, unique segment, immutable gesture, batch final, persisted explicit confirmation, cancellation and review; serialized segments in this candidate.
+- src/controller.ts: capture lease, unique segment, format captured at the end of recording, terminal ASR validation, cancellation and direct local save for both ASR routes.
 - src/capture.ts: native expo-audio PCM WAV adapter; checks 16 kHz mono int16, finalized file and native stop. Native interruption/release proof must be verified before product use.
-- src/asr.ts: opt-in HTTPS multipart /recognize from repository services/funasr/server.py. Existing deployed endpoint unknown; this is not proof it works. No default address, no TLS bypass, no token in source, no real-time claims.
-- src/storage.ts: native SQLite adapter, journal transactions, durable pending confirmation, persisted settings and split. Confirmation trigger removes pending snapshot on commit/skip/clear; source candidate requires SQLite regression. No in-memory fallback.
+- src/asr.ts and src/streamingAsr.ts: opt-in HTTPS multipart /recognize and WSS live Chinese captions. Users configure and authorize the deployed service.
+- src/storage.ts: native SQLite adapter for draft and original ASR transactions, legacy pending-segment recovery, and persisted settings and split.
 - src/pipeline.ts: identity-only extension interface. No AI or alternative ASR model.
 - ../../packages/voice-input-core/: canonical shared core; old imports are forwarding shims. No old UI or receiver code replaced. Shared resource/outbox code retained byte-identical; structured gesture opt-in for new journal/reducer, legacy default stays plain.
 - tests/: runnable controlled cases and new Node SQLite test. See logs; historical regression rerun successfully in actual Node/SQLite CI.
@@ -34,9 +39,9 @@ npm run ios
 Use the committed package-lock.json with npm ci. Both generated native projects are already committed, excluding artifacts, machine-specific config and signing secrets. Expo SDK compatibility check and TypeScript passed on corrected pins. Native compile/install must still be proven separately.
 
 ## Actual use after successful build
-1. Open settings, grant microphone permission explicitly, configure an actual authorized TLS service for the verified HTTP /recognize contract; confirm authorization. Never expose the old unauthenticated Flask service publicly or disable TLS. If deployment is WS/2pass, leave this adapter disabled and consume the verified ASR contract instead.
-2. Hold and speak, choose a format by moving from actual initial point; release. Since HTTP does not provide realtime text, wait for the full final and explicitly confirm before draft append. Up cancels, unknown silence never deletes old text.
-3. Edit Markdown source, save, copy, clear (confirmation), restart and verify retained document and any pending final. Network/recognition failure does not produce a fabricated final; unrecognized audio is not guaranteed recoverable; review known text explicitly.
+1. Open settings, grant microphone permission, and authorize a verified WSS online Chinese or HTTPS /recognize service.
+2. Hold and speak, then release with the chosen format. With Hands-free, tap Stop to finish with the selected format. The valid final transcript is saved directly to the local Markdown draft. Swipe up to cancel a hold or tap Cancel segment while waiting for the final.
+3. Edit, copy or clear the Markdown draft and reopen the app to see the saved text. Use Resume pending segment if an older version left a saved transcript with a pending decision.
 4. Device screen shows system IP only, not actual subnet/discovery. Pairing, native pinned TLS, remote queue and editor application are deliberately blocked until local gate and secure transport are verified. No auto-send path enabled.
 
 ## Evidence and limitations

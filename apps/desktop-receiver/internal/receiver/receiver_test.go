@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/shopable-ai/voice-input/apps/desktop-receiver/internal/pairingcode"
 )
 
 type rig struct {
@@ -20,11 +22,17 @@ type rig struct {
 	s                                               *Server
 	dir, device, admin, adapter, token, sender, epoch, claim string
 	lan, local                                      *httptest.Server
+	legacy                                          bool
 }
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
-	x := &rig{t: t, dir: t.TempDir(), device: UUID(), admin: Secret(32), adapter: Secret(32), token: Secret(32), sender: UUID()}
+	return newRigMode(t, true)
+}
+
+func newRigMode(t *testing.T, legacy bool) *rig {
+	t.Helper()
+	x := &rig{t: t, dir: t.TempDir(), device: UUID(), admin: Secret(32), adapter: Secret(32), token: Secret(32), sender: UUID(), legacy: legacy}
 	if e := os.Chmod(x.dir, 0700); e != nil {
 		t.Fatal(e)
 	}
@@ -39,10 +47,14 @@ func (x *rig) start() {
 	if e != nil {
 		x.t.Fatal(e)
 	}
+	if x.legacy {
+		x.s.EnableLegacyPairingFixture()
+	}
 	if e=x.s.EnableExternalCandidate(x.adapter); e!=nil { x.t.Fatal(e) }
 	x.lan = httptest.NewUnstartedServer(x.s.LAN())
 	x.lan.TLS = &tls.Config{MinVersion: tls.VersionTLS13, MaxVersion: tls.VersionTLS13}
 	x.lan.StartTLS()
+	x.s.pin = pairingcode.SPKI(x.lan.Certificate())
 	x.local = httptest.NewServer(x.s.Local())
 	x.s.adminHost = strings.TrimPrefix(x.local.URL, "http://")
 }
@@ -363,12 +375,42 @@ func TestInviteExpiryAndUntrustedTLS(t *testing.T) {
 	x.s.mu.Unlock()
 	c := Claim{1, i["inviteId"].(string), i["inviteSecret"].(string), x.sender, "phone", x.device, x.token}
 	x.remote("POST", "/v1/pairing/claim", c, 410)
+	state := object(t, x.adminCall("GET", "/state", nil, 200))
+	if state["pairingState"] != "EXPIRED" || state["invitation"] != nil || state["pending"] != nil {
+		t.Fatal("expired invitation still exposed by local management")
+	}
+	x.adminCall("POST", "/approve", map[string]any{"claimId": UUID()}, 410)
 	if _, e := http.Get(x.lan.URL + "/v1/device/info"); e == nil {
 		t.Fatal("unknown certificate trusted")
 	}
 	client := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{MaxVersion: tls.VersionTLS12}}}
 	if _, e := client.Get(x.lan.URL + "/v1/device/info"); e == nil {
 		t.Fatal("TLS 1.2 accepted")
+	}
+}
+
+func TestLocalInputTestAuthorization(t *testing.T) {
+	x := newRig(t)
+	x.pair()
+	revision := x.document().Revision
+	a := map[string]any{"id": UUID(), "epoch": x.epoch, "revision": revision}
+	x.adminCall("POST", "/input-test", a, 409)
+	x.bind()
+	x.remote("POST", "/input-test", a, 404)
+	code, _, err := call(x.local.Client(), "POST", x.local.URL+"/input-test", x.adapter, "", a)
+	if err != nil || code != 401 || x.document().Text != "" {
+		t.Fatal("test route accepted a non-admin capability or changed the target")
+	}
+	first := x.adminCall("POST", "/input-test", a, 200)
+	if retry := x.adminCall("POST", "/input-test", a, 200); !bytes.Equal(first, retry) {
+		t.Fatal("same test request did not return the original receipt")
+	}
+	x.adminCall("POST", "/input-test", map[string]any{"id": UUID(), "epoch": x.epoch, "revision": revision}, 409)
+	x.adminCall("POST", "/revoke", map[string]any{"epoch": x.epoch}, 200)
+	x.adminCall("POST", "/input-test", a, 409)
+	x.restart()
+	if doc := x.document(); doc.Text != inputTestText || doc.Revision != revision+1 {
+		t.Fatal("test text was not persisted exactly once")
 	}
 }
 

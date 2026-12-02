@@ -1,0 +1,5 @@
+PASS production macOS start pid=58533; exact login Keychain entry created; TLSv1.3, correct pin accepted, wrong pin refused
+PASS no ASR dependency observed: receiver ready with empty PATH, no child processes and only the two loopback listeners
+PASS graceful restart pid=58802; listener changed https://127.0.0.1:54768 -> https://127.0.0.1:54804; new certificate DER; old SPKI accepted, wrong pin refused before credentials
+PASS same device UUID=e27739ca-74fd-4f5c-a40a-1db40fbe7486; same pairing and authenticated health; unchanged public SPKI SHA-256=f63fd7385307e3ce9ad41720a050b684867f81c5e217d168cfcc39ecf548b16d
+PASS removed only the isolated test Keychain entry

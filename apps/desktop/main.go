@@ -5,7 +5,6 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
-	"fmt"
 	"log"
 	"math"
 	"os"
@@ -55,12 +54,7 @@ type App struct {
 	silenceStopTimer   *time.Timer // 长时间静音自动停止定时器
 	silenceStopTimerMu sync.Mutex
 	
-	// WebSocket 专用
-	wsReceiverOnce     sync.Once
-	wsReceiverStop     chan bool
-	wsCloseCancel      chan bool // 用于取消延迟关闭 WebSocket 的通道
-	lastFinalResultTime time.Time // 最后一次收到最终结果的时间
-	lastFinalResultTimeMu sync.Mutex // 保护 lastFinalResultTime 的互斥锁
+	streaming *desktopStreaming
 }
 
 func main() {
@@ -89,8 +83,6 @@ func main() {
 		audioBuffer:    &bytes.Buffer{},
 		textProcessor:  text.NewProcessor(),
 		punctFixer:     text.NewPunctuationFixer(cfg.APIKey, cfg.APIBaseURL),
-		wsReceiverStop: make(chan bool, 1), // 初始化 WebSocket 接收停止通道
-		wsCloseCancel:  make(chan bool, 1), // 初始化 WebSocket 延迟关闭取消通道
 	}
 
 	// 根据服务类型创建识别器
@@ -130,27 +122,18 @@ func main() {
 		}
 		
 	case config.ServiceTypeWebSocket:
-		// WebSocket 模式
-		log.Println("=== WebSocket 模式 ===")
-		log.Printf("连接到 WebSocket 服务: %s", cfg.FunASRWebSocketURL)
-		recognizer = service.NewWebSocketRecognizer(cfg.FunASRWebSocketURL)
-		
-		// WebSocket 需要启动流式识别
-		lang := cfg.Language
-		if lang == "" {
-			lang = "zh"
-		}
-		if err := recognizer.StartStream(lang); err != nil {
-			log.Fatalf("启动 WebSocket 流式识别失败: %v", err)
-		}
-		log.Println("✓ WebSocket 流式识别已启动")
-		
+		log.Printf("使用 WebSocket 流式识别服务: %s", cfg.FunASRWebSocketURL)
+		ws := service.NewWebSocketRecognizer(cfg.FunASRWebSocketURL)
+		recognizer = ws
+		app.streaming = newDesktopStreaming(cfg, ws)
+
 	default:
 		log.Fatalf("未知的服务类型: %s", cfg.ServiceType)
 	}
 	
 	app.recognizer = recognizer
 	
+	var streamingStartupError string
 	// 检查服务健康状态
 	log.Println("正在检查服务健康状态...")
 	if err := app.recognizer.HealthCheck(); err != nil {
@@ -160,9 +143,7 @@ func main() {
 			log.Printf("  1. 服务地址是否正确: %s", cfg.FunASRServiceURL)
 			log.Printf("  2. 服务是否正常启动")
 		} else {
-			log.Printf("请检查:")
-			log.Printf("  1. WebSocket 地址是否正确: %s", cfg.FunASRWebSocketURL)
-			log.Printf("  2. FunASR Runtime SDK 是否正常运行")
+			streamingStartupError = streamConnectionMessage
 		}
 	} else {
 		log.Println("✓ 服务健康检查通过")
@@ -170,6 +151,9 @@ func main() {
 
 	// 创建 WebView UI
 	app.window = ui.NewWebViewWindow()
+	if app.streaming != nil {
+		app.streaming.bind(app.window, streamingStartupError)
+	}
 
 	// 绑定 JavaScript 函数
 	app.window.Bind()
@@ -183,7 +167,16 @@ func main() {
 	})
 
 	// 加载 HTML 文件
-	htmlPath := filepath.Join(os.Getenv("GAMEJOYPAD_ASSETS"), "index.html")
+	assetsDir := os.Getenv("GAMEJOYPAD_ASSETS")
+	if assetsDir == "" {
+		if executable, err := os.Executable(); err == nil {
+			macOSDir := filepath.Dir(executable)
+			if filepath.Base(macOSDir) == "MacOS" && filepath.Base(filepath.Dir(macOSDir)) == "Contents" {
+				assetsDir = filepath.Join(macOSDir, "..", "Resources")
+			}
+		}
+	}
+	htmlPath := filepath.Join(assetsDir, "index.html")
 	app.window.RecognizeOnRelease = app.recognizesOnRelease()
 	if err := app.window.LoadHTML(htmlPath); err != nil {
 		log.Printf("❌ 加载 HTML 文件失败: %v", err)
@@ -208,7 +201,8 @@ func (a *App) setupCallbacks() {
 	a.window.OnStart(func() {
 		if err := a.startRecording(); err != nil {
 			if a.recognizesOnRelease() {
-				a.window.FinishRemoteRecognition("", err.Error())
+				log.Printf("无法开始录音: %v", err)
+				a.window.FinishRemoteRecognition("", "无法开始录音。请检查麦克风输入和权限后重试。")
 				return
 			}
 			a.window.ShowError("错误", err.Error())
@@ -284,44 +278,6 @@ func (a *App) startRecording() error {
 	a.lastVoiceTime = time.Now()
 	a.lastVoiceTimeMu.Unlock()
 	
-	// WebSocket 模式：复用或建立连接，启动接收协程
-	if a.cfg.ServiceType == config.ServiceTypeWebSocket {
-		// 取消之前的延迟关闭操作（如果存在）
-		select {
-		case a.wsCloseCancel <- true:
-			log.Println("已取消之前的 WebSocket 延迟关闭操作")
-		default:
-			// 没有正在进行的延迟关闭操作，忽略
-		}
-		
-		// 先停止旧的接收协程（如果存在），避免多个协程同时读取同一个连接
-		select {
-		case a.wsReceiverStop <- true:
-			log.Println("已停止旧的 WebSocket 接收协程")
-			// 等待一下，确保旧协程完全退出
-			time.Sleep(100 * time.Millisecond)
-		default:
-			// 没有正在运行的接收协程，忽略
-		}
-		
-		// 启动流式识别（会复用现有连接或建立新连接）
-		lang := a.cfg.Language
-		if lang == "" {
-			lang = "zh"
-		}
-		if err := a.recognizer.StartStream(lang); err != nil {
-			log.Printf("警告: 启动 WebSocket 流式识别失败: %v", err)
-		} else {
-			log.Println("✓ WebSocket 流式识别已启动")
-		}
-		
-		// 重置 wsReceiverOnce，允许重新启动接收协程
-		a.wsReceiverOnce = sync.Once{}
-		// 重新创建停止通道和取消通道
-		a.wsReceiverStop = make(chan bool, 1)
-		a.wsCloseCancel = make(chan bool, 1)
-	}
-	
 	// 远程 HTTP 接口识别完整的一段录音。
 	recognizeOnRelease := a.recognizesOnRelease()
 	if !recognizeOnRelease {
@@ -364,9 +320,6 @@ func (a *App) startRecording() error {
 				a.resetSilenceStopTimer()
 			}
 			
-			// 🔧 修复：无论是否有语音活动，都发送音频数据
-			// 这样可以保持 WebSocket 连接活跃，避免服务器超时断开
-			// 服务器端会自己处理静音检测
 			chunkSize := minBufferSize
 			if len(bufferData) > chunkSize {
 				audioToSend := make([]byte, chunkSize)
@@ -395,7 +348,11 @@ func (a *App) startRecording() error {
 	})
 
 	if err != nil {
+		if cleanupErr := a.capturer.Cleanup(); cleanupErr != nil {
+			log.Printf("清理音频采集器时出错: %v", cleanupErr)
+		}
 		a.mu.Lock()
+		a.capturer = nil
 		a.recording = false
 		a.mu.Unlock()
 		return err
@@ -503,79 +460,15 @@ func (a *App) stopRecording() {
 	a.stopping = false // 重置停止标志
 	a.mu.Unlock()
 	
-	// WebSocket 模式：发送结束信号，等待最终结果，然后关闭连接
-	if a.cfg.ServiceType == config.ServiceTypeWebSocket {
-		go func() {
-			// 等待一小段时间，确保最后的音频数据已发送
-			time.Sleep(200 * time.Millisecond)
-			
-			// 检查是否重新开始录音
-			a.mu.Lock()
-			isRecording := a.recording
-			a.mu.Unlock()
-			if isRecording {
-				log.Println("用户已重新开始录音，跳过发送结束信号")
-				return
-			}
-			
-			// 🔧 关键修复：发送结束信号，告诉服务器音频已结束，请返回最终结果
-			if err := a.recognizer.SendEndSignal(); err != nil {
-				log.Printf("发送结束信号失败: %v", err)
-			}
-			
-			// 等待服务器返回最终结果（最多等待 3 秒）
-			// 接收协程会继续运行，接收最终结果
-			select {
-			case <-time.After(3 * time.Second):
-				log.Println("等待最终结果超时（3秒）")
-			case <-a.wsCloseCancel:
-				log.Println("WebSocket 延迟关闭已被取消（用户重新开始录音）")
-				return
-			}
-			
-			// 检查是否重新开始录音
-			a.mu.Lock()
-			isRecording = a.recording
-			a.mu.Unlock()
-			if isRecording {
-				log.Println("用户已重新开始录音，跳过关闭 WebSocket")
-				return
-			}
-			
-			// 提交累积的部分文本（如果有）
+	go func() {
+		time.Sleep(800 * time.Millisecond)
+		a.mu.Lock()
+		isRecording := a.recording
+		a.mu.Unlock()
+		if !isRecording {
 			a.checkAndCommitPartialText()
-			
-			// 停止 WebSocket 接收协程
-			select {
-			case a.wsReceiverStop <- true:
-				log.Println("已发送停止信号到 WebSocket 接收协程")
-			default:
-			}
-			
-			// 等待接收协程退出
-			time.Sleep(500 * time.Millisecond)
-			
-			// 关闭 WebSocket 连接
-			if err := a.recognizer.StopStream(); err != nil {
-				log.Printf("关闭 WebSocket 连接时出错: %v", err)
-			} else {
-				log.Println("WebSocket 连接已延迟关闭")
-			}
-		}()
-	} else {
-		// HTTP 模式：异步处理剩余的累积部分文本
-		go func() {
-			time.Sleep(800 * time.Millisecond)
-			
-			a.mu.Lock()
-			isRecording := a.recording
-			a.mu.Unlock()
-			
-			if !isRecording {
-				a.checkAndCommitPartialText()
-			}
-		}()
-	}
+		}
+	}()
 
 	// 更新 UI（立即更新，不等待）
 	a.window.EnableStartBtn()
@@ -816,77 +709,12 @@ func (a *App) resetSilenceStopTimer() {
 	})
 }
 
-// checkAndCommitPartialText 检查并提交累积的部分文本
-// 注意：WebSocket 模式下，服务器会返回最终结果，但用户在最终结果后继续说话的部分结果需要客户端提交
+// checkAndCommitPartialText 检查并提交 HTTP 模式的累积部分文本。
 func (a *App) checkAndCommitPartialText() {
-	// WebSocket 模式下的特殊处理
-	if a.cfg.ServiceType == config.ServiceTypeWebSocket {
-		// 检查是否停止录音
-		a.mu.Lock()
-		isRecording := a.recording
-		a.mu.Unlock()
-		
-		// 只在停止录音后处理
-		if !isRecording {
-			// 🔧 修复：检查是否最近收到过最终结果
-			// 如果在最近 2 秒内收到过最终结果，说明服务器已经返回了完整识别结果
-			// 此时不应该再提交部分文本，避免重复
-			a.lastFinalResultTimeMu.Lock()
-			lastFinalTime := a.lastFinalResultTime
-			a.lastFinalResultTimeMu.Unlock()
-			
-			if !lastFinalTime.IsZero() {
-				timeSinceFinal := time.Since(lastFinalTime)
-				if timeSinceFinal < 2*time.Second {
-					// 最近 2 秒内收到过最终结果，跳过部分文本提交
-					log.Printf("WebSocket 模式：跳过部分文本提交（最终结果后 %.0fms）", timeSinceFinal.Seconds()*1000)
-					// 清空累积的部分文本
-					a.partialTextMu.Lock()
-					a.accumulatedPartial = ""
-					a.partialTextMu.Unlock()
-					return
-				}
-			}
-			
-			a.partialTextMu.Lock()
-			accumulated := a.accumulatedPartial
-			a.partialTextMu.Unlock()
-			
-			if accumulated != "" {
-				processedText := text.RemoveExtraSpaces(accumulated)
-				processedText = text.TrimText(processedText)
-				
-				if processedText != "" && text.IsValidResult(processedText) {
-					// 检查是否重复
-					if !a.textProcessor.IsDuplicate(processedText) {
-						a.textProcessor.AddRecentText(processedText)
-						
-						// 提交累积的部分文本（最终结果后用户继续说话的内容）
-						a.window.QueueUpdate(func() {
-							a.window.AppendConfirmedText(processedText)
-							a.window.UpdatePartialText("") // 清空部分文本
-						})
-						
-						// 清空累积的部分文本
-						a.partialTextMu.Lock()
-						a.accumulatedPartial = ""
-						a.partialTextMu.Unlock()
-						
-						log.Printf("WebSocket 模式：提交最终结果后的累积部分文本: %s", processedText)
-					}
-				}
-			}
-		}
-		// WebSocket 模式下，录音期间的部分文本由 receiveWebSocketResults 协程处理
-		return
-	}
-	
-	// HTTP 模式：原有逻辑
-	// 检查是否还在录音状态
 	a.mu.Lock()
 	isRecording := a.recording
 	a.mu.Unlock()
-	
+
 	// 如果已经停止录音，直接提交所有累积文本（不检查时间）
 	if !isRecording {
 		a.partialTextMu.Lock()
@@ -1004,13 +832,7 @@ func (a *App) processAudioWithPartial(audioData []byte) {
 		return
 	}
 	
-	// 根据服务类型选择处理方式
-	switch a.cfg.ServiceType {
-	case config.ServiceTypeWebSocket:
-		a.processAudioWebSocket(audioData)
-	default:
-		a.processAudioHTTP(audioData)
-	}
+	a.processAudioHTTP(audioData)
 }
 
 // processAudioHTTP HTTP 模式处理音频
@@ -1085,280 +907,6 @@ func (a *App) processAudioHTTP(audioData []byte) {
 	
 	// 重置长时间静音自动停止定时器
 	a.resetSilenceStopTimer()
-}
-
-// processAudioWebSocket WebSocket 模式处理音频
-func (a *App) processAudioWebSocket(audioData []byte) {
-	// WebSocket 模式直接发送 PCM 数据（不需要 WAV 头）
-	if len(audioData) < 100 {
-		return
-	}
-
-	// 🔍 调试：记录发送音频的时间
-	sendTime := time.Now()
-	audioDuration := float64(len(audioData)) / (float64(a.cfg.AudioSampleRate) * 2) // 秒
-	log.Printf("[调试-发送] 时间=%s 音频大小=%d字节 时长=%.2f秒", sendTime.Format("15:04:05.000"), len(audioData), audioDuration)
-
-	// 发送音频数据到 WebSocket
-	if err := a.recognizer.SendAudio(audioData); err != nil {
-		log.Printf("WebSocket 发送音频失败: %v，尝试重新连接...", err)
-		
-		// 🔧 修复：发送失败时尝试重新连接
-		// 检查是否还在录音状态
-		a.mu.Lock()
-		isRecording := a.recording
-		a.mu.Unlock()
-		
-		if isRecording {
-			// 尝试重新启动流式识别（会自动重新连接）
-			lang := a.cfg.Language
-			if lang == "" {
-				lang = "zh"
-			}
-			if err := a.recognizer.StartStream(lang); err != nil {
-				log.Printf("WebSocket 重新连接失败: %v", err)
-				return
-			}
-			log.Println("✓ WebSocket 已重新连接")
-			
-			// 重新发送音频数据
-			if err := a.recognizer.SendAudio(audioData); err != nil {
-				log.Printf("重新发送音频失败: %v", err)
-				return
-			}
-			
-			// 重置接收协程
-			a.wsReceiverOnce = sync.Once{}
-			a.wsReceiverStop = make(chan bool, 1)
-		}
-		return
-	}
-
-	// 启动结果接收协程（只启动一次）
-	a.startWebSocketReceiver()
-}
-
-// startWebSocketReceiver 启动 WebSocket 结果接收协程
-func (a *App) startWebSocketReceiver() {
-	a.wsReceiverOnce.Do(func() {
-		go a.receiveWebSocketResults()
-	})
-}
-
-// receiveWebSocketResults 持续接收 WebSocket 识别结果
-func (a *App) receiveWebSocketResults() {
-	log.Println("WebSocket 结果接收协程已启动")
-	
-	// 累积的部分结果文本（用于显示整段话）
-	var accumulatedOnlineText string
-	
-	for {
-		// 检查是否需要停止
-		select {
-		case <-a.wsReceiverStop:
-			log.Println("WebSocket 结果接收协程已停止")
-			return
-		default:
-		}
-		
-		// 检查是否还在录音
-		a.mu.Lock()
-		isRecording := a.recording
-		a.mu.Unlock()
-		
-		// 接收识别结果（在停止录音后也会继续接收，等待最终结果）
-		// 使用 defer recover 捕获可能的 panic
-		var result *service.StreamResult
-		var err error
-		func() {
-			defer func() {
-				if r := recover(); r != nil {
-					log.Printf("接收 WebSocket 结果时发生 panic: %v", r)
-					err = fmt.Errorf("websocket read panic: %v", r)
-				}
-			}()
-			result, err = a.recognizer.ReceiveResult()
-		}()
-		
-		if err != nil {
-			// 检查是否是连接关闭错误
-			errStr := err.Error()
-			if strings.Contains(errStr, "closed") || 
-			   strings.Contains(errStr, "EOF") ||
-			   strings.Contains(errStr, "failed websocket connection") ||
-			   strings.Contains(errStr, "connection not established") ||
-			   strings.Contains(errStr, "websocket read panic") {
-				log.Printf("WebSocket 连接已关闭或失败，接收协程退出: %v", err)
-				return
-			}
-			// 超时或其他错误，继续尝试
-			continue
-		}
-		
-		if result == nil || result.Text == "" {
-			continue
-		}
-		
-		// 🔍 调试：记录收到结果的时间
-		recvTime := time.Now()
-		
-		// 处理文本
-		processedText := text.RemoveExtraSpaces(result.Text)
-		processedText = text.TrimText(processedText)
-		
-		if processedText == "" {
-			continue
-		}
-		
-		// 结果质量检查
-		if !text.IsValidResult(processedText) {
-			continue
-		}
-		
-		if result.IsFinal {
-			// 最终结果（2pass-offline）：包含完整的、经过优化的识别结果
-			// 记录最终结果时间，用于延迟处理部分结果
-			a.lastFinalResultTimeMu.Lock()
-			a.lastFinalResultTime = time.Now()
-			a.lastFinalResultTimeMu.Unlock()
-			
-			// 先清空部分结果显示
-			a.window.QueueUpdate(func() {
-				a.window.UpdatePartialText("") // 清空部分文本
-			})
-			
-			// 检查是否重复（与之前的确认文本比较）
-			if !a.textProcessor.IsDuplicate(processedText) {
-				a.textProcessor.AddRecentText(processedText)
-				// 🔍 调试：记录发送到 UI 的时间
-				uiTime := time.Now()
-				a.window.QueueUpdate(func() {
-					a.window.AppendConfirmedText(processedText)
-				})
-				log.Printf("[调试-最终] 时间=%s 文本=%s", recvTime.Format("15:04:05.000"), processedText)
-				log.Printf("[调试-UI更新] 时间=%s 延迟=%.0fms", uiTime.Format("15:04:05.000"), uiTime.Sub(recvTime).Seconds()*1000)
-			} else {
-				log.Printf("WebSocket 最终结果（跳过重复）: %s", processedText)
-			}
-			
-			// 清空累积的部分文本
-			a.partialTextMu.Lock()
-			a.accumulatedPartial = ""
-			a.partialTextMu.Unlock()
-			accumulatedOnlineText = ""
-			
-			// 如果已经停止录音，收到最终结果后可以退出
-			if !isRecording {
-				log.Println("已收到最终结果，接收协程退出")
-				return
-			}
-			
-		} else {
-			// 部分结果（2pass-online）：实时识别结果
-			// 检查是否在最终结果后的延迟期内
-			a.lastFinalResultTimeMu.Lock()
-			lastFinalTime := a.lastFinalResultTime
-			a.lastFinalResultTimeMu.Unlock()
-			
-			isAfterFinal := false
-			if !lastFinalTime.IsZero() {
-				timeSinceFinal := time.Since(lastFinalTime)
-				if timeSinceFinal < 500*time.Millisecond {
-					// 在最终结果后的 500ms 内，这是新的内容
-					// 不再忽略，而是开始新的累积（作为最终结果的后续内容）
-					log.Printf("WebSocket 部分结果（最终结果后 %.0fms，开始新累积）: %s", timeSinceFinal.Seconds()*1000, processedText)
-					isAfterFinal = true
-					// 重置累积文本，开始新的累积
-					accumulatedOnlineText = processedText
-				}
-			}
-			
-			if !isAfterFinal {
-				// 部分结果（2pass-online）：实时识别结果
-				// FunASR 的 2pass-online 返回的是增量文本，需要累积
-				// 判断是否是新的一段（如果新文本不是累积文本的延续，则替换）
-				if strings.HasPrefix(processedText, accumulatedOnlineText) {
-					// 新文本是累积文本的延续，直接使用新文本
-					accumulatedOnlineText = processedText
-				} else if len(processedText) > len(accumulatedOnlineText) && 
-				          strings.Contains(processedText, accumulatedOnlineText) {
-					// 新文本包含累积文本，使用新文本
-					accumulatedOnlineText = processedText
-				} else if accumulatedOnlineText == "" {
-					// 累积文本为空，使用新文本
-					accumulatedOnlineText = processedText
-				} else {
-					// 新文本可能是增量，追加到累积文本
-					// 检查是否有重叠部分
-					overlap := findOverlap(accumulatedOnlineText, processedText)
-					if overlap > 0 {
-						// 有重叠，只追加非重叠部分
-						accumulatedOnlineText = accumulatedOnlineText + processedText[overlap:]
-					} else {
-						// 无重叠，直接追加
-						accumulatedOnlineText = accumulatedOnlineText + processedText
-					}
-				}
-			}
-			
-			a.partialTextMu.Lock()
-			a.accumulatedPartial = accumulatedOnlineText
-			a.partialTextMu.Unlock()
-			
-			// 🔍 调试：记录发送到 UI 的时间
-			uiTime := time.Now()
-			a.window.QueueUpdate(func() {
-				a.window.UpdatePartialText(accumulatedOnlineText)
-			})
-			log.Printf("[调试-部分] 时间=%s 文本=%s", recvTime.Format("15:04:05.000"), processedText)
-			log.Printf("[调试-UI更新] 时间=%s 延迟=%.0fms 累积=%s", uiTime.Format("15:04:05.000"), uiTime.Sub(recvTime).Seconds()*1000, accumulatedOnlineText)
-		}
-		
-		// 更新语音活动时间
-		a.lastVoiceTimeMu.Lock()
-		a.lastVoiceTime = time.Now()
-		a.lastVoiceTimeMu.Unlock()
-		
-		// 重置静音定时器
-		a.resetSilenceTimer()
-		a.resetSilenceStopTimer()
-		
-		// 如果已经停止录音，检查是否应该退出
-		// 在停止录音后，最多等待 3 秒接收最终结果
-		if !isRecording {
-			// 检查是否重新开始录音
-			a.mu.Lock()
-			isRecordingNow := a.recording
-			a.mu.Unlock()
-			
-			if isRecordingNow {
-				// 用户重新开始录音，继续正常处理
-				continue
-			}
-			
-			// 检查等待时间（从第一次检测到停止录音开始）
-			// 这里我们使用一个简单的超时机制：如果连续多次超时（比如5次），就退出
-			// 实际上，ReceiveResult 已经有超时机制，如果长时间没有结果，会继续循环
-			// 我们可以在停止录音后设置一个最大等待时间
-			// 但为了简单，我们让它在收到最终结果或连接关闭时退出
-			// 延迟关闭逻辑会在 4 秒后关闭连接，那时会触发连接关闭错误并退出
-		}
-	}
-}
-
-// findOverlap 查找两个字符串的重叠长度（s1的后缀与s2的前缀）
-func findOverlap(s1, s2 string) int {
-	maxOverlap := len(s1)
-	if len(s2) < maxOverlap {
-		maxOverlap = len(s2)
-	}
-	
-	for i := maxOverlap; i > 0; i-- {
-		if strings.HasSuffix(s1, s2[:i]) {
-			return i
-		}
-	}
-	return 0
 }
 
 // convertToWAV 转换为 WAV 格式
@@ -1522,6 +1070,10 @@ func (a *App) cleanup() {
 	// 停止录音
 	if a.recording {
 		a.stopRecording()
+	}
+
+	if a.streaming != nil {
+		a.streaming.close()
 	}
 
 	// 关闭识别器连接

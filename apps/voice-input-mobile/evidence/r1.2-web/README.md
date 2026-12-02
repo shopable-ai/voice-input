@@ -1,5 +1,7 @@
 # R1.2 正式 App 与 HTML 原型的 Ego 浏览器验收
 
+正式应用的三语截图与本轮浏览器回归见[三语 Web 验收](localization/README.zh-CN.md)。
+
 2026-12-02，macOS，ego-browser CLI 2.2.1。正式侧为 `apps/voice-input-mobile`，经 Expo Metro 挂载同一 React Native App。原型侧为 `apps/prototype-preview/voice-input.html`。两页在同一个 Ego 工作区分别测量，三列图片按照原始 CSS 像素拼接。左列是原型，中列是正式 App 修复前，右列是修复后。
 
 | 视口 | 原型 / 正式 App 修复后文稿高 | 分隔线顶边 | 原型 / 正式 App 修复后语音区高 | 正式 App 修复前语音区起点 | 图片 |

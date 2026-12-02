@@ -1,0 +1,641 @@
+{
+  "date": "2026-12-02T07:57:25.202Z",
+  "origin": "http://127.0.0.1:8102",
+  "matrix": [
+    {
+      "id": "3df2bbbe-9c9f-487e-9aff-a2fee2e243bf",
+      "sequence": 1,
+      "confirmedAt": 2361.189999997616,
+      "readyAt": 6566.069999992847,
+      "outcome": "suggestion-ready",
+      "error": null,
+      "calls": 1,
+      "timing": {
+        "modelMs": 4121.0255,
+        "loadMs": 3996.166416,
+        "upstreamMs": 4145.751707999996
+      },
+      "endToEndMs": 4227.64,
+      "length": 10,
+      "choice": "suggestion"
+    },
+    {
+      "id": "323417e2-9237-41ca-9e4d-5e1c79ec2dc8",
+      "sequence": 2,
+      "confirmedAt": 6942.514999985695,
+      "readyAt": 10841.980000019073,
+      "outcome": "suggestion-ready",
+      "error": null,
+      "calls": 1,
+      "timing": {
+        "modelMs": 3776.043167,
+        "loadMs": 3617.335584,
+        "upstreamMs": 3797.832416999998
+      },
+      "endToEndMs": 3914.06,
+      "length": 12,
+      "choice": "suggestion"
+    },
+    {
+      "id": "2f3a5c73-0a79-4924-8e33-d795a776cedf",
+      "sequence": 3,
+      "confirmedAt": 11262.655000030994,
+      "readyAt": 15968.990000009537,
+      "outcome": "needs-review",
+      "error": "timeout",
+      "calls": 1,
+      "timing": null,
+      "endToEndMs": 4810.31,
+      "length": 9,
+      "choice": "raw"
+    },
+    {
+      "id": "0374d34d-cdd8-4bc5-8f9a-5268f53ab512",
+      "sequence": 4,
+      "confirmedAt": 16467.514999985695,
+      "readyAt": 20584.360000014305,
+      "outcome": "model-kept",
+      "error": null,
+      "calls": 1,
+      "timing": {
+        "modelMs": 3485.703917,
+        "loadMs": 3361.140209,
+        "upstreamMs": 3602.3727500000095
+      },
+      "endToEndMs": 4253.01,
+      "length": 32,
+      "choice": "raw"
+    },
+    {
+      "id": "a937c657-cd33-49eb-9bd4-76fae7392958",
+      "sequence": 5,
+      "confirmedAt": 21450.509999990463,
+      "readyAt": 25189.24500000477,
+      "outcome": "model-kept",
+      "error": null,
+      "calls": 1,
+      "timing": {
+        "modelMs": 3456.009833,
+        "loadMs": 3316.378666,
+        "upstreamMs": 3548.5315420000115
+      },
+      "endToEndMs": 3763.59,
+      "length": 13,
+      "choice": "raw"
+    },
+    {
+      "id": "6405d943-7d87-40dc-b290-7edb062744ed",
+      "sequence": 6,
+      "confirmedAt": 25640.05000001192,
+      "readyAt": 30205.25499999523,
+      "outcome": "needs-review",
+      "error": "timeout",
+      "calls": 1,
+      "timing": null,
+      "endToEndMs": 4584.1,
+      "length": 31,
+      "choice": "raw"
+    },
+    {
+      "id": "de784018-dadf-4adb-93b2-a89ada698f23",
+      "sequence": 7,
+      "confirmedAt": 30456.54500001669,
+      "readyAt": 35004.88499999046,
+      "outcome": "needs-review",
+      "error": "timeout",
+      "calls": 1,
+      "timing": null,
+      "endToEndMs": 4580.13,
+      "length": 26,
+      "choice": "raw"
+    },
+    {
+      "id": "e84efc86-950b-4cff-8b61-8d068dfe3e45",
+      "sequence": 8,
+      "confirmedAt": 35270.88499999046,
+      "readyAt": 36598.189999997616,
+      "outcome": "model-kept",
+      "error": null,
+      "calls": 1,
+      "timing": {
+        "modelMs": 1241.297709,
+        "loadMs": 1114.934292,
+        "upstreamMs": 1288.9276669999817
+      },
+      "endToEndMs": 1348.75,
+      "length": 59,
+      "choice": "raw"
+    },
+    {
+      "id": "cdeeb8bf-ad0f-48c8-bd48-36574f1b66a2",
+      "sequence": 9,
+      "confirmedAt": 36853.71000003815,
+      "readyAt": 40864.91500002146,
+      "outcome": "suggestion-ready",
+      "error": null,
+      "calls": 1,
+      "timing": {
+        "modelMs": 3930.366542,
+        "loadMs": 3784.573334,
+        "upstreamMs": 3969.290249999991
+      },
+      "endToEndMs": 4040.11,
+      "length": 26,
+      "choice": "suggestion"
+    },
+    {
+      "id": "a814f715-4522-40c1-ad50-4a33fc3ed383",
+      "sequence": 10,
+      "confirmedAt": 41139.92500001192,
+      "readyAt": 45446.74000000954,
+      "outcome": "suggestion-ready",
+      "error": null,
+      "calls": 1,
+      "timing": {
+        "modelMs": 4244.258792,
+        "loadMs": 4050.207,
+        "upstreamMs": 4262.962207999983
+      },
+      "endToEndMs": 4345.73,
+      "length": 626,
+      "choice": "suggestion"
+    }
+  ],
+  "hot": [
+    {
+      "id": "e2f4003c-8b46-4b93-9cdb-7e00010b8ce6",
+      "sequence": 11,
+      "confirmedAt": 45804.22000002861,
+      "readyAt": 50248.24500000477,
+      "outcome": "suggestion-ready",
+      "error": null,
+      "calls": 1,
+      "timing": {
+        "modelMs": 4266.894083,
+        "loadMs": 4126.770208,
+        "upstreamMs": 4284.925458000012
+      },
+      "endToEndMs": 4505.2,
+      "length": 14
+    },
+    {
+      "id": "2c335f14-0d30-4a87-b0ef-12e136ebcfb9",
+      "sequence": 12,
+      "confirmedAt": 51006.00999999046,
+      "readyAt": 55483.49000000954,
+      "outcome": "suggestion-ready",
+      "error": null,
+      "calls": 1,
+      "timing": {
+        "modelMs": 4148.702625,
+        "loadMs": 4013.50475,
+        "upstreamMs": 4169.342375000007
+      },
+      "endToEndMs": 4515.56,
+      "length": 28
+    },
+    {
+      "id": "bccd97bd-c8db-40e6-a563-a15a130e4e4d",
+      "sequence": 13,
+      "confirmedAt": 55788.02500003576,
+      "readyAt": 60349.67000001669,
+      "outcome": "needs-review",
+      "error": "timeout",
+      "calls": 1,
+      "timing": null,
+      "endToEndMs": 4589.38,
+      "length": 26
+    },
+    {
+      "id": "7d237ca2-9994-426a-9d93-bec46789aff2",
+      "sequence": 14,
+      "confirmedAt": 60654.98000001907,
+      "readyAt": 64751.43000000715,
+      "outcome": "suggestion-ready",
+      "error": null,
+      "calls": 1,
+      "timing": {
+        "modelMs": 3993.490541,
+        "loadMs": 3846.977416,
+        "upstreamMs": 4016.641957999993
+      },
+      "endToEndMs": 4130.68,
+      "length": 21
+    },
+    {
+      "id": "a7b860d6-9456-4aff-9cdc-7e45f5fd2dd0",
+      "sequence": 15,
+      "confirmedAt": 65056.785000026226,
+      "readyAt": 69668.81999999285,
+      "outcome": "needs-review",
+      "error": "timeout",
+      "calls": 1,
+      "timing": null,
+      "endToEndMs": 4652.55,
+      "length": 14
+    },
+    {
+      "id": "9372a591-50a9-412e-b671-a00389d71891",
+      "sequence": 16,
+      "confirmedAt": 70021.05000001192,
+      "readyAt": 71508.24000000954,
+      "outcome": "suggestion-ready",
+      "error": null,
+      "calls": 1,
+      "timing": {
+        "modelMs": 1403.517083,
+        "loadMs": 1256.8815,
+        "upstreamMs": 1443.8707080000022
+      },
+      "endToEndMs": 1524.59,
+      "length": 14
+    },
+    {
+      "id": "315c6ac2-9ab1-43b5-bed7-b4ccb474308d",
+      "sequence": 17,
+      "confirmedAt": 71837.74000000954,
+      "readyAt": 76459.92000001669,
+      "outcome": "needs-review",
+      "error": "timeout",
+      "calls": 1,
+      "timing": null,
+      "endToEndMs": 4700.6,
+      "length": 28
+    },
+    {
+      "id": "a0156756-87cc-48a2-9269-70f5448c46ad",
+      "sequence": 18,
+      "confirmedAt": 76856.48000001907,
+      "readyAt": 81442.05500000715,
+      "outcome": "needs-review",
+      "error": "timeout",
+      "calls": 1,
+      "timing": null,
+      "endToEndMs": 4620.06,
+      "length": 26
+    },
+    {
+      "id": "eac4eaff-4c83-44b8-8493-f9a4a6d3d8cc",
+      "sequence": 19,
+      "confirmedAt": 81939.82499998808,
+      "readyAt": 86525.16000002623,
+      "outcome": "needs-review",
+      "error": "timeout",
+      "calls": 1,
+      "timing": null,
+      "endToEndMs": 4642.01,
+      "length": 21
+    },
+    {
+      "id": "3aad3221-467b-467d-9790-4d8045ab6364",
+      "sequence": 20,
+      "confirmedAt": 86871.25499999523,
+      "readyAt": 91554.29000002146,
+      "outcome": "needs-review",
+      "error": "timeout",
+      "calls": 1,
+      "timing": null,
+      "endToEndMs": 4967.65,
+      "length": 15
+    },
+    {
+      "id": "5e717cc9-c574-4923-b151-3ee5cc006396",
+      "sequence": 21,
+      "confirmedAt": 93123.68999999762,
+      "readyAt": 97109.33500003815,
+      "outcome": "suggestion-ready",
+      "error": null,
+      "calls": 1,
+      "timing": {
+        "modelMs": 3316.565959,
+        "loadMs": 3175.322125,
+        "upstreamMs": 3336.810334000009
+      },
+      "endToEndMs": 4090.98,
+      "length": 15
+    },
+    {
+      "id": "59bbb009-6982-4876-8d10-0c1a9479efac",
+      "sequence": 22,
+      "confirmedAt": 98661.43000000715,
+      "readyAt": 102197.50999999046,
+      "outcome": "suggestion-ready",
+      "error": null,
+      "calls": 1,
+      "timing": {
+        "modelMs": 3313.760875,
+        "loadMs": 3151.120541,
+        "upstreamMs": 3332.158374999999
+      },
+      "endToEndMs": 3664.86,
+      "length": 29
+    },
+    {
+      "id": "2846cede-a231-4e69-a79a-56b1b4078f22",
+      "sequence": 23,
+      "confirmedAt": 102802.85000002384,
+      "readyAt": 107172.39500004053,
+      "outcome": "suggestion-ready",
+      "error": null,
+      "calls": 1,
+      "timing": {
+        "modelMs": 4164.398375,
+        "loadMs": 4030.96975,
+        "upstreamMs": 4254.79458300001
+      },
+      "endToEndMs": 4449.21,
+      "length": 27
+    },
+    {
+      "id": "286b4da2-c253-4510-b4a7-d81a2c8f97eb",
+      "sequence": 24,
+      "confirmedAt": 107550.67000001669,
+      "readyAt": 112115.02000004053,
+      "outcome": "needs-review",
+      "error": "timeout",
+      "calls": 1,
+      "timing": null,
+      "endToEndMs": 4612,
+      "length": 22
+    },
+    {
+      "id": "fe7d4ffb-f5be-46fd-98de-cf7f7f4e80a1",
+      "sequence": 25,
+      "confirmedAt": 112435.39500004053,
+      "readyAt": 116985.59500002861,
+      "outcome": "needs-review",
+      "error": "timeout",
+      "calls": 1,
+      "timing": null,
+      "endToEndMs": 4598.65,
+      "length": 15
+    },
+    {
+      "id": "09580f04-39c1-4dcb-8676-0b1904938957",
+      "sequence": 26,
+      "confirmedAt": 117320.00999999046,
+      "readyAt": 119646.02000004053,
+      "outcome": "suggestion-ready",
+      "error": null,
+      "calls": 1,
+      "timing": {
+        "modelMs": 2232.587375,
+        "loadMs": 2091.866042,
+        "upstreamMs": 2251.7247079999943
+      },
+      "endToEndMs": 2368.81,
+      "length": 15
+    },
+    {
+      "id": "3bbc1be9-68dd-4654-88a9-4bd09482e900",
+      "sequence": 27,
+      "confirmedAt": 120022.52000004053,
+      "readyAt": 124593.93999999762,
+      "outcome": "needs-review",
+      "error": "timeout",
+      "calls": 1,
+      "timing": null,
+      "endToEndMs": 4625.73,
+      "length": 29
+    },
+    {
+      "id": "9e88f8c8-d3c9-4188-b1ea-460fdb179dad",
+      "sequence": 28,
+      "confirmedAt": 124949.27000004053,
+      "readyAt": 127385.62000000477,
+      "outcome": "suggestion-ready",
+      "error": null,
+      "calls": 1,
+      "timing": {
+        "modelMs": 2352.927916,
+        "loadMs": 2214.381041,
+        "upstreamMs": 2378.1574170000385
+      },
+      "endToEndMs": 2489.3,
+      "length": 27
+    },
+    {
+      "id": "5fdc902f-1bdf-4a3a-907c-2dbba01c6881",
+      "sequence": 29,
+      "confirmedAt": 127717.43500000238,
+      "readyAt": 132393.95500004292,
+      "outcome": "needs-review",
+      "error": "timeout",
+      "calls": 1,
+      "timing": null,
+      "endToEndMs": 4725.54,
+      "length": 22
+    },
+    {
+      "id": "1cecb441-0601-4ab3-bf23-a7befbdcaa44",
+      "sequence": 30,
+      "confirmedAt": 132769.58500003815,
+      "readyAt": 134699.5,
+      "outcome": "suggestion-ready",
+      "error": null,
+      "calls": 1,
+      "timing": {
+        "modelMs": 1832.749709,
+        "loadMs": 1656.924292,
+        "upstreamMs": 1860.6833750000224
+      },
+      "endToEndMs": 1988.14,
+      "length": 15
+    },
+    {
+      "id": "4da608c9-cea6-4eae-858f-cf2550bca3ac",
+      "sequence": 31,
+      "confirmedAt": 135101.29000002146,
+      "readyAt": 139670.46500003338,
+      "outcome": "suggestion-ready",
+      "error": null,
+      "calls": 1,
+      "timing": {
+        "modelMs": 4334.19825,
+        "loadMs": 4204.442083,
+        "upstreamMs": 4419.076915999991
+      },
+      "endToEndMs": 4625.43,
+      "length": 15
+    },
+    {
+      "id": "8cfd1c6f-c6bc-4f6c-830d-c806cab59691",
+      "sequence": 32,
+      "confirmedAt": 140138.5450000167,
+      "readyAt": 144260.82499998808,
+      "outcome": "suggestion-ready",
+      "error": null,
+      "calls": 1,
+      "timing": {
+        "modelMs": 3964.118667,
+        "loadMs": 3841.224167,
+        "upstreamMs": 3985.3564579999656
+      },
+      "endToEndMs": 4164.43,
+      "length": 29
+    },
+    {
+      "id": "b7b32834-c460-4e66-9d77-af35a352c1b3",
+      "sequence": 33,
+      "confirmedAt": 144601.55000001192,
+      "readyAt": 149163.12999999523,
+      "outcome": "needs-review",
+      "error": "timeout",
+      "calls": 1,
+      "timing": null,
+      "endToEndMs": 4609.56,
+      "length": 27
+    },
+    {
+      "id": "1256ce85-2739-4524-9781-6517602508c3",
+      "sequence": 34,
+      "confirmedAt": 149518.16000002623,
+      "readyAt": 154085.875,
+      "outcome": "needs-review",
+      "error": "timeout",
+      "calls": 1,
+      "timing": null,
+      "endToEndMs": 4649.8,
+      "length": 22
+    },
+    {
+      "id": "936215a5-97f9-4479-8b0f-48568542a029",
+      "sequence": 35,
+      "confirmedAt": 154532.92500001192,
+      "readyAt": 159093.81999999285,
+      "outcome": "model-kept",
+      "error": null,
+      "calls": 1,
+      "timing": {
+        "modelMs": 4463.285125,
+        "loadMs": 4341.669958,
+        "upstreamMs": 4488.818833000027
+      },
+      "endToEndMs": 4684.36,
+      "length": 13
+    },
+    {
+      "id": "abf3baf0-4f23-4fa8-8d68-ea79645efaa9",
+      "sequence": 36,
+      "confirmedAt": 159549.77000004053,
+      "readyAt": 163598.04000002146,
+      "outcome": "model-kept",
+      "error": null,
+      "calls": 1,
+      "timing": {
+        "modelMs": 3961.243583,
+        "loadMs": 3832.527625,
+        "upstreamMs": 3983.8039160000044
+      },
+      "endToEndMs": 4113.33,
+      "length": 13
+    },
+    {
+      "id": "9689df51-31aa-4bd1-95bd-550a25eb17b1",
+      "sequence": 37,
+      "confirmedAt": 163983.42500001192,
+      "readyAt": 168555.31499999762,
+      "outcome": "needs-review",
+      "error": "timeout",
+      "calls": 1,
+      "timing": null,
+      "endToEndMs": 4650.08,
+      "length": 27
+    },
+    {
+      "id": "9c1da013-254f-43ac-9c03-4cedd31a2947",
+      "sequence": 38,
+      "confirmedAt": 169050.60000002384,
+      "readyAt": 173557.36500000954,
+      "outcome": "model-kept",
+      "error": null,
+      "calls": 1,
+      "timing": {
+        "modelMs": 4411.310542,
+        "loadMs": 4279.633042,
+        "upstreamMs": 4431.06808300002
+      },
+      "endToEndMs": 4558.91,
+      "length": 25
+    },
+    {
+      "id": "215f0561-137b-4c50-9946-3edf4600f1e6",
+      "sequence": 39,
+      "confirmedAt": 173932.90000003576,
+      "readyAt": 178496.74500000477,
+      "outcome": "needs-review",
+      "error": "timeout",
+      "calls": 1,
+      "timing": null,
+      "endToEndMs": 4660.32,
+      "length": 20
+    },
+    {
+      "id": "94bdbaa7-e473-4c9f-81a2-edd9a299bd6d",
+      "sequence": 40,
+      "confirmedAt": 178900.00999999046,
+      "readyAt": 183330.88499999046,
+      "outcome": "model-kept",
+      "error": null,
+      "calls": 1,
+      "timing": {
+        "modelMs": 4326.37575,
+        "loadMs": 4193.466083,
+        "upstreamMs": 4355.68741699995
+      },
+      "endToEndMs": 4492.9,
+      "length": 13
+    }
+  ],
+  "adopted": [
+    {
+      "seq": 1,
+      "before": "嗯，请打开设置页面。",
+      "after": "请打开设置页面。"
+    },
+    {
+      "seq": 2,
+      "before": "呃，今天我们检查麦克风。",
+      "after": "今天我们检查麦克风。"
+    },
+    {
+      "seq": 9,
+      "before": "呃，禁止覆盖 /tmp/a.md，保留 ٣ 个副本。",
+      "after": "禁止覆盖 /tmp/a.md，保留 ٣ 个副本。"
+    },
+    {
+      "seq": 10,
+      "before": "嗯，请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。",
+      "after": "请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。请保留 API、SQLite、Markdown 和 /tmp/example.md，不要删除第 3 项。"
+    }
+  ],
+  "faults": {},
+  "pageErrors": [],
+  "browser": "158.0.8127.91",
+  "warm": {
+    "modelMs": 1297.637709,
+    "loadMs": 1144.053584,
+    "upstreamMs": 1386.6927079999878,
+    "elapsedMs": 1389.5999999642372
+  },
+  "kept": 3,
+  "statistics": {
+    "within5s": 16,
+    "pageEndToEndMs": {
+      "n": 16,
+      "p50": 4130.68,
+      "p95": 4684.36
+    },
+    "ollamaReportedMs": {
+      "n": 16,
+      "p50": 3964.12,
+      "p95": 4463.29
+    },
+    "mac96UpstreamRoundTripMs": {
+      "n": 16,
+      "p50": 3985.36,
+      "p95": 4488.82
+    }
+  },
+  "error": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert.ok(evidence.statistics.within5s>=29)\n\n    at real (/Users/a0000/Documents/workspace/voice-input/apps/voice-input-mobile/evidence/r2.2-multisegment/check-browser.cjs:145:9)\n    at async /Users/a0000/Documents/workspace/voice-input/apps/voice-input-mobile/evidence/r2.2-multisegment/check-browser.cjs:239:42"
+}

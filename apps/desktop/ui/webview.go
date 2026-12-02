@@ -17,7 +17,11 @@ import (
 type WebViewWindow struct {
 	view webview.WebView
 	mu   sync.Mutex
+	closed bool
 	RecognizeOnRelease bool
+	streamingStartupError string
+	onStreamStart func(int)
+	onStreamStop func(int, bool)
 	// 回调函数
 	onStart      func()
 	onStop       func()
@@ -60,9 +64,12 @@ func (w *WebViewWindow) LoadHTML(htmlPath string) error {
 	if w.RecognizeOnRelease {
 		view.Init("window.gameJoyPadRecognizesOnRelease = true;")
 	}
-
-	// 导航到 HTML 文件
-	view.Navigate(url)
+	if w.onStreamStart != nil {
+		startupError, _ := json.Marshal(w.streamingStartupError)
+		view.Init(fmt.Sprintf("window.gameJoyPadStreaming = {startupError: %s};", startupError))
+		view.Bind("goStartStreaming", w.onStreamStart)
+		view.Bind("goStopStreaming", w.onStreamStop)
+	}
 
 	w.view = view
 
@@ -107,6 +114,7 @@ func (w *WebViewWindow) LoadHTML(htmlPath string) error {
 		log.Printf("收到配置保存请求: %s, %s, %v", apiKey, apiBaseURL, autoFix)
 	})
 
+	view.Navigate(url)
 	return nil
 }
 
@@ -155,14 +163,40 @@ func (w *WebViewWindow) UpdateStatus(status string) {
 }
 
 func (w *WebViewWindow) FinishRemoteRecognition(text, failure string) {
-	if w.view == nil {
+	w.dispatchRecordingUpdate("finishRemoteRecognition", text, failure)
+}
+
+func (w *WebViewWindow) BindStreaming(start func(int), stop func(int, bool), startupError string) {
+	w.onStreamStart = start
+	w.onStreamStop = stop
+	w.streamingStartupError = startupError
+}
+
+func (w *WebViewWindow) UpdateStreamingPartial(id int, text string) {
+	w.dispatchRecordingUpdate("updateStreamingPartial", id, text)
+}
+
+func (w *WebViewWindow) FinishStreaming(id int, text, failure string) {
+	w.dispatchRecordingUpdate("finishStreaming", id, text, failure)
+}
+
+func (w *WebViewWindow) dispatchRecordingUpdate(callback string, values ...any) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.view == nil || w.closed {
 		return
 	}
-	args, err := json.Marshal([]string{text, failure})
+	args, err := json.Marshal(values)
 	if err != nil {
 		return
 	}
-	w.view.Eval(fmt.Sprintf("finishRemoteRecognition(...%s);", args))
+	w.view.Dispatch(func() {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		if !w.closed {
+			w.view.Eval(fmt.Sprintf("%s(...%s);", callback, args))
+		}
+	})
 }
 
 // UpdatePartialText 更新实时文本
@@ -293,6 +327,9 @@ func (w *WebViewWindow) Run() {
 	
 	// 运行 webview（阻塞直到窗口关闭）
 	w.view.Run()
+	w.mu.Lock()
+	w.closed = true
+	w.mu.Unlock()
 	
 	if w.onClosed != nil {
 		w.onClosed()

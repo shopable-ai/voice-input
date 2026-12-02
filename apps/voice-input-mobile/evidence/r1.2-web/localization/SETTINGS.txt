@@ -1,0 +1,4 @@
+{"size":"320x568","motion":"reduce","close":[44,44],"scrolled":288,"microphoneRequests":3,"persisted":true,"failedWrites":2,"authorizedNewService":false}
+{"size":"360x640","motion":"no-preference","close":[44,44],"scrolled":173,"microphoneRequests":3,"persisted":true,"failedWrites":2,"authorizedNewService":false}
+{"size":"390x844","motion":"no-preference","close":[44,44],"scrolled":1971,"microphoneRequests":3,"persisted":true,"failedWrites":2,"authorizedNewService":false}
+{"size":"844x390","motion":"reduce","close":[44,44],"scrolled":398,"microphoneRequests":3,"persisted":true,"failedWrites":2,"authorizedNewService":false}

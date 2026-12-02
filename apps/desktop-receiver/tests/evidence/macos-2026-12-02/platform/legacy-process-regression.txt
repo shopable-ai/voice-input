@@ -1,0 +1,7 @@
+PASS actual process / TLS1.3 / trusted SPKI / wrong pin refused before credentials
+PASS trusted claim / explicit local approval / bound controlled document
+PASS 3 automatic durable document appends / CRLF / Markdown / duplicate retry
+PASS conditional undo / idempotent undo
+PASS manual edit preserved against stale undo
+PASS revocation / no further authenticated access
+PASS graceful independent process exit

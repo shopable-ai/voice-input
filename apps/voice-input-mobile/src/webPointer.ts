@@ -23,6 +23,7 @@ export function useWebPointer(actions: PointerActions, cursor: string) {
     function clear() {
       const id = pointer;
       pointer = null;
+      node.style.cursor = cursor;
       if (id !== null && node.hasPointerCapture(id)) node.releasePointerCapture(id);
     }
     function cancel() {
@@ -35,6 +36,10 @@ export function useWebPointer(actions: PointerActions, cursor: string) {
       if (!latest.current.start(e.clientX, e.clientY)) return;
       pointer = e.pointerId;
       try { node.setPointerCapture(e.pointerId); } catch { cancel(); }
+      if (pointer !== null) {
+        if (cursor === 'grab') node.style.cursor = 'grabbing';
+        if (node.tabIndex >= 0) node.focus({ preventScroll: true });
+      }
       e.preventDefault();
     }
     function move(e: PointerEvent) {

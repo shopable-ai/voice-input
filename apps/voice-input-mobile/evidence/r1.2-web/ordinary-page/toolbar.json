@@ -1,0 +1,210 @@
+[
+  {
+    "size": "320x568",
+    "headerHeight": 52,
+    "scrollHeight": 568,
+    "split": [
+      12,
+      44
+    ],
+    "buttons": [
+      {
+        "name": "编辑文稿",
+        "width": 44,
+        "height": 44,
+        "cursor": "pointer",
+        "hit": true,
+        "image": true
+      },
+      {
+        "name": "复制全文",
+        "width": 44,
+        "height": 44,
+        "cursor": "pointer",
+        "hit": true,
+        "image": true
+      },
+      {
+        "name": "全屏语音",
+        "width": 44,
+        "height": 44,
+        "cursor": "pointer",
+        "hit": true,
+        "image": true
+      },
+      {
+        "name": "更多操作",
+        "width": 44,
+        "height": 44,
+        "cursor": "pointer",
+        "hit": true,
+        "image": true
+      },
+      {
+        "name": "电脑连接",
+        "width": 44,
+        "height": 44,
+        "cursor": "pointer",
+        "hit": true,
+        "image": true
+      }
+    ],
+    "menu": "Enter, Tab, Escape, outside click and restored focus"
+  },
+  {
+    "size": "360x640",
+    "headerHeight": 52,
+    "scrollHeight": 640,
+    "split": [
+      12,
+      44
+    ],
+    "buttons": [
+      {
+        "name": "编辑文稿",
+        "width": 44,
+        "height": 44,
+        "cursor": "pointer",
+        "hit": true,
+        "image": true
+      },
+      {
+        "name": "复制全文",
+        "width": 44,
+        "height": 44,
+        "cursor": "pointer",
+        "hit": true,
+        "image": true
+      },
+      {
+        "name": "全屏语音",
+        "width": 44,
+        "height": 44,
+        "cursor": "pointer",
+        "hit": true,
+        "image": true
+      },
+      {
+        "name": "更多操作",
+        "width": 44,
+        "height": 44,
+        "cursor": "pointer",
+        "hit": true,
+        "image": true
+      },
+      {
+        "name": "电脑连接",
+        "width": 44,
+        "height": 44,
+        "cursor": "pointer",
+        "hit": true,
+        "image": true
+      }
+    ],
+    "menu": "Enter, Tab, Escape, outside click and restored focus"
+  },
+  {
+    "size": "390x844",
+    "headerHeight": 52,
+    "scrollHeight": 844,
+    "split": [
+      12,
+      44
+    ],
+    "buttons": [
+      {
+        "name": "编辑文稿",
+        "width": 44,
+        "height": 44,
+        "cursor": "pointer",
+        "hit": true,
+        "image": true
+      },
+      {
+        "name": "复制全文",
+        "width": 44,
+        "height": 44,
+        "cursor": "pointer",
+        "hit": true,
+        "image": true
+      },
+      {
+        "name": "全屏语音",
+        "width": 44,
+        "height": 44,
+        "cursor": "pointer",
+        "hit": true,
+        "image": true
+      },
+      {
+        "name": "更多操作",
+        "width": 44,
+        "height": 44,
+        "cursor": "pointer",
+        "hit": true,
+        "image": true
+      },
+      {
+        "name": "电脑连接",
+        "width": 44,
+        "height": 44,
+        "cursor": "pointer",
+        "hit": true,
+        "image": true
+      }
+    ],
+    "menu": "Enter, Tab, Escape, outside click and restored focus"
+  },
+  {
+    "size": "844x390",
+    "headerHeight": 52,
+    "scrollHeight": 390,
+    "split": [
+      12,
+      44
+    ],
+    "buttons": [
+      {
+        "name": "编辑文稿",
+        "width": 44,
+        "height": 44,
+        "cursor": "pointer",
+        "hit": true,
+        "image": true
+      },
+      {
+        "name": "复制全文",
+        "width": 44,
+        "height": 44,
+        "cursor": "pointer",
+        "hit": true,
+        "image": true
+      },
+      {
+        "name": "全屏语音",
+        "width": 44,
+        "height": 44,
+        "cursor": "pointer",
+        "hit": true,
+        "image": true
+      },
+      {
+        "name": "更多操作",
+        "width": 44,
+        "height": 44,
+        "cursor": "pointer",
+        "hit": true,
+        "image": true
+      },
+      {
+        "name": "电脑连接",
+        "width": 44,
+        "height": 44,
+        "cursor": "pointer",
+        "hit": true,
+        "image": true
+      }
+    ],
+    "menu": "Enter, Tab, Escape, outside click and restored focus"
+  }
+]

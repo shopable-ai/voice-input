@@ -1,0 +1,1428 @@
+{
+  "capturedAt": "2026-12-02T08:01:04.062Z",
+  "sourceHead": "050b62796f4359c49e36941902b69f8d71b58cfe",
+  "playwright": "1.60.0",
+  "pointer": "touch",
+  "page": "http://127.0.0.1:8104/?refinement-fixture=1",
+  "asr": "ws://127.0.0.1:18767/",
+  "modelRouteObserved": "http://127.0.0.1:8104/__voice_refinement/choose",
+  "baselineOnly": false,
+  "runs": [
+    {
+      "mode": "disabled",
+      "status": "passed",
+      "captures": [
+        {
+          "sequence": 1,
+          "pendingAtNextPress": false,
+          "format": "plain",
+          "pressAt": 1796198466371,
+          "recordingAt": 1796198466524.11,
+          "subtitle": "你",
+          "subtitleAt": 1796198467808.7449,
+          "releaseAt": 1796198470720,
+          "liveSubtitlePassed": true,
+          "raw": "你好今天我们测试中文语音识别",
+          "pressToPcmMs": 209,
+          "pressToLiveSubtitleMs": 1438,
+          "releaseToAsrFinalMs": 2397,
+          "previousFinalToPressMs": null
+        },
+        {
+          "sequence": 2,
+          "pendingAtNextPress": false,
+          "format": "h2",
+          "pressAt": 1796198473188,
+          "recordingAt": 1796198473331.135,
+          "subtitle": "你",
+          "subtitleAt": 1796198474762.17,
+          "releaseAt": 1796198477543,
+          "liveSubtitlePassed": true,
+          "raw": "你好今天我们测试中文语音识别",
+          "pressToPcmMs": 190,
+          "pressToLiveSubtitleMs": 1574,
+          "releaseToAsrFinalMs": 2096,
+          "previousFinalToPressMs": 71
+        },
+        {
+          "sequence": 3,
+          "pendingAtNextPress": false,
+          "format": "h3",
+          "pressAt": 1796198479722,
+          "recordingAt": 1796198479878.17,
+          "subtitle": "你",
+          "subtitleAt": 1796198481163.505,
+          "releaseAt": 1796198484085,
+          "liveSubtitlePassed": true,
+          "raw": "你好今天我们测试中文语音识别",
+          "pressToPcmMs": 207,
+          "pressToLiveSubtitleMs": 1442,
+          "releaseToAsrFinalMs": 1015,
+          "previousFinalToPressMs": 83
+        },
+        {
+          "sequence": 4,
+          "pendingAtNextPress": false,
+          "format": "bold",
+          "pressAt": 1796198485176,
+          "recordingAt": 1796198485313.635,
+          "subtitle": "你",
+          "subtitleAt": 1796198486489.695,
+          "releaseAt": 1796198489522,
+          "liveSubtitlePassed": true,
+          "raw": "你好今天我们测试中文语音识别",
+          "pressToPcmMs": 190,
+          "pressToLiveSubtitleMs": 1314,
+          "releaseToAsrFinalMs": 1037,
+          "previousFinalToPressMs": 76
+        },
+        {
+          "sequence": 5,
+          "pendingAtNextPress": false,
+          "format": "list",
+          "pressAt": 1796198490659,
+          "recordingAt": 1796198490794.01,
+          "subtitle": "你",
+          "subtitleAt": 1796198492059.055,
+          "releaseAt": 1796198495001,
+          "liveSubtitlePassed": true,
+          "raw": "你好今天我们测试中文语音识别",
+          "pressToPcmMs": 188,
+          "pressToLiveSubtitleMs": 1400,
+          "releaseToAsrFinalMs": 2258,
+          "previousFinalToPressMs": 100
+        },
+        {
+          "sequence": 6,
+          "pendingAtNextPress": false,
+          "format": "todo",
+          "pressAt": 1796198497312,
+          "recordingAt": 1796198497447.1199,
+          "subtitle": "你",
+          "subtitleAt": 1796198498746.625,
+          "releaseAt": 1796198501675,
+          "liveSubtitlePassed": true,
+          "raw": "你好今天我们测试中文语音识别",
+          "pressToPcmMs": 187,
+          "pressToLiveSubtitleMs": 1435,
+          "releaseToAsrFinalMs": 1175,
+          "previousFinalToPressMs": 53
+        },
+        {
+          "sequence": 7,
+          "pendingAtNextPress": false,
+          "format": "plain",
+          "pressAt": 1796198502921,
+          "recordingAt": 1796198503059.94,
+          "subtitle": "你",
+          "subtitleAt": 1796198504308.54,
+          "releaseAt": 1796198507241,
+          "liveSubtitlePassed": true,
+          "raw": "你好今天我们测试中文语音识别",
+          "pressToPcmMs": 181,
+          "pressToLiveSubtitleMs": 1388,
+          "releaseToAsrFinalMs": 1956,
+          "previousFinalToPressMs": 71
+        },
+        {
+          "sequence": 8,
+          "pendingAtNextPress": false,
+          "format": "h2",
+          "pressAt": 1796198509229,
+          "recordingAt": 1796198509375.785,
+          "subtitle": "你",
+          "subtitleAt": 1796198510546.14,
+          "releaseAt": 1796198513496,
+          "liveSubtitlePassed": true,
+          "raw": "你好今天我们测试中文语音识别",
+          "pressToPcmMs": 195,
+          "pressToLiveSubtitleMs": 1317,
+          "releaseToAsrFinalMs": 1046,
+          "previousFinalToPressMs": 32
+        },
+        {
+          "sequence": 9,
+          "pendingAtNextPress": false,
+          "format": "h3",
+          "pressAt": 1796198514718,
+          "recordingAt": 1796198515001.42,
+          "subtitle": "你",
+          "subtitleAt": 1796198516401.775,
+          "releaseAt": 1796198519095,
+          "liveSubtitlePassed": true,
+          "raw": "你好今天我们测试中文语音识别",
+          "pressToPcmMs": 225,
+          "pressToLiveSubtitleMs": 1684,
+          "releaseToAsrFinalMs": 1798,
+          "previousFinalToPressMs": 176
+        },
+        {
+          "sequence": 10,
+          "pendingAtNextPress": false,
+          "format": "bold",
+          "pressAt": 1796198520965,
+          "recordingAt": 1796198521215.395,
+          "subtitle": "你",
+          "subtitleAt": 1796198522516.82,
+          "releaseAt": 1796198525314,
+          "liveSubtitlePassed": true,
+          "raw": "你好今天我们测试中文语音识别",
+          "pressToPcmMs": 190,
+          "pressToLiveSubtitleMs": 1552,
+          "releaseToAsrFinalMs": 1193,
+          "previousFinalToPressMs": 72
+        }
+      ],
+      "asrSessions": [
+        {
+          "openedAt": 1796198466518,
+          "chunks": 71,
+          "bytes": 134996,
+          "pcmPeak": 32724,
+          "partials": 7,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识",
+            "你好今天我们测试中文语音识别"
+          ],
+          "id": "3289d3d6-c718-4081-843c-b7c1d7ba03f8",
+          "firstPcmAt": 1796198466580,
+          "firstPartialAt": 1796198467797,
+          "markerAt": 1796198470739,
+          "finalAt": 1796198473117
+        },
+        {
+          "openedAt": 1796198473332,
+          "chunks": 71,
+          "bytes": 135850,
+          "pcmPeak": 32620,
+          "partials": 6,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识"
+          ],
+          "id": "d45d9d48-54e6-4cd1-9d3f-1590031d0337",
+          "firstPcmAt": 1796198473378,
+          "firstPartialAt": 1796198474755,
+          "markerAt": 1796198477582,
+          "finalAt": 1796198479639
+        },
+        {
+          "openedAt": 1796198479881,
+          "chunks": 71,
+          "bytes": 135850,
+          "pcmPeak": 32735,
+          "partials": 7,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识",
+            "你好今天我们测试中文语音识别"
+          ],
+          "id": "4d8ef92a-8c5a-4d80-9f8a-9c1ccc54c02d",
+          "firstPcmAt": 1796198479929,
+          "firstPartialAt": 1796198481157,
+          "markerAt": 1796198484113,
+          "finalAt": 1796198485100
+        },
+        {
+          "openedAt": 1796198485315,
+          "chunks": 71,
+          "bytes": 135680,
+          "pcmPeak": 32724,
+          "partials": 6,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识"
+          ],
+          "id": "79420a42-d7c7-4c87-8445-2fcd24ab58d3",
+          "firstPcmAt": 1796198485366,
+          "firstPartialAt": 1796198486479,
+          "markerAt": 1796198489547,
+          "finalAt": 1796198490559
+        },
+        {
+          "openedAt": 1796198490796,
+          "chunks": 71,
+          "bytes": 135680,
+          "pcmPeak": 32724,
+          "partials": 6,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识"
+          ],
+          "id": "367c2039-b791-4f3d-9e35-927649b05c67",
+          "firstPcmAt": 1796198490847,
+          "firstPartialAt": 1796198492046,
+          "markerAt": 1796198495033,
+          "finalAt": 1796198497259
+        },
+        {
+          "openedAt": 1796198497448,
+          "chunks": 71,
+          "bytes": 135850,
+          "pcmPeak": 32620,
+          "partials": 6,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识"
+          ],
+          "id": "89dd4b76-223c-466c-8a8c-5b247cd09a8e",
+          "firstPcmAt": 1796198497499,
+          "firstPartialAt": 1796198498739,
+          "markerAt": 1796198501696,
+          "finalAt": 1796198502850
+        },
+        {
+          "openedAt": 1796198503061,
+          "chunks": 71,
+          "bytes": 134656,
+          "pcmPeak": 32620,
+          "partials": 6,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识"
+          ],
+          "id": "641f768e-436f-4366-a30d-2f4b6af9c510",
+          "firstPcmAt": 1796198503102,
+          "firstPartialAt": 1796198504300,
+          "markerAt": 1796198507261,
+          "finalAt": 1796198509197
+        },
+        {
+          "openedAt": 1796198509377,
+          "chunks": 71,
+          "bytes": 136192,
+          "pcmPeak": 32620,
+          "partials": 6,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识"
+          ],
+          "id": "e0dc7236-eee8-44ac-8f8a-6f0934ae7c18",
+          "firstPcmAt": 1796198509424,
+          "firstPartialAt": 1796198510540,
+          "markerAt": 1796198513523,
+          "finalAt": 1796198514542
+        },
+        {
+          "openedAt": 1796198514905,
+          "chunks": 71,
+          "bytes": 135338,
+          "pcmPeak": 32620,
+          "partials": 6,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识"
+          ],
+          "id": "45a76c97-1f8f-4ddc-88f3-6bab0ad6dffe",
+          "firstPcmAt": 1796198514943,
+          "firstPartialAt": 1796198516291,
+          "markerAt": 1796198519125,
+          "finalAt": 1796198520893
+        },
+        {
+          "openedAt": 1796198521110,
+          "chunks": 71,
+          "bytes": 135680,
+          "pcmPeak": 32620,
+          "partials": 6,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识"
+          ],
+          "id": "f53c6996-9a0b-40e8-944d-b765e7c5b1cb",
+          "firstPcmAt": 1796198521155,
+          "firstPartialAt": 1796198522403,
+          "markerAt": 1796198525337,
+          "finalAt": 1796198526507
+        }
+      ],
+      "modelRequests": [],
+      "appAsr": [
+        {
+          "firstPreviewMs": 1277,
+          "releaseToFinalMs": 2393,
+          "frames": 67498,
+          "revision": 8
+        },
+        {
+          "firstPreviewMs": 1431,
+          "releaseToFinalMs": 2077,
+          "frames": 67925,
+          "revision": 7
+        },
+        {
+          "firstPreviewMs": 1286,
+          "releaseToFinalMs": 997,
+          "frames": 67925,
+          "revision": 8
+        },
+        {
+          "firstPreviewMs": 1172,
+          "releaseToFinalMs": 1028,
+          "frames": 67840,
+          "revision": 7
+        },
+        {
+          "firstPreviewMs": 1257,
+          "releaseToFinalMs": 2247,
+          "frames": 67840,
+          "revision": 7
+        },
+        {
+          "firstPreviewMs": 1300,
+          "releaseToFinalMs": 1171,
+          "frames": 67925,
+          "revision": 7
+        },
+        {
+          "firstPreviewMs": 1248,
+          "releaseToFinalMs": 1955,
+          "frames": 67328,
+          "revision": 7
+        },
+        {
+          "firstPreviewMs": 1165,
+          "releaseToFinalMs": 1036,
+          "frames": 68096,
+          "revision": 7
+        },
+        {
+          "firstPreviewMs": 1401,
+          "releaseToFinalMs": 1790,
+          "frames": 67669,
+          "revision": 7
+        },
+        {
+          "firstPreviewMs": 1302,
+          "releaseToFinalMs": 1187,
+          "frames": 67840,
+          "revision": 7
+        }
+      ],
+      "pageErrors": [],
+      "markdown": "你好今天我们测试中文语音识别\n\n## 你好今天我们测试中文语音识别\n\n### 你好今天我们测试中文语音识别\n**你好今天我们测试中文语音识别**\n- 你好今天我们测试中文语音识别\n- [ ] 你好今天我们测试中文语音识别\n你好今天我们测试中文语音识别\n\n## 你好今天我们测试中文语音识别\n\n### 你好今天我们测试中文语音识别\n**你好今天我们测试中文语音识别**"
+    },
+    {
+      "mode": "enabled",
+      "status": "passed",
+      "captures": [
+        {
+          "sequence": 1,
+          "pendingAtNextPress": false,
+          "format": "plain",
+          "pressAt": 1796198528666,
+          "recordingAt": 1796198528813.025,
+          "subtitle": "你",
+          "subtitleAt": 1796198530126.0198,
+          "releaseAt": 1796198532995,
+          "liveSubtitlePassed": true,
+          "raw": "你好今天我们测试中文语音识别",
+          "finalToReviewableMs": 596.59,
+          "refinementOutcome": "model-kept",
+          "refinementError": null,
+          "overlappedNextRecording": true,
+          "pressToPcmMs": 190,
+          "pressToLiveSubtitleMs": 1460,
+          "releaseToAsrFinalMs": 3067,
+          "previousFinalToPressMs": null
+        },
+        {
+          "sequence": 2,
+          "pendingAtNextPress": true,
+          "format": "h2",
+          "pressAt": 1796198536137,
+          "recordingAt": 1796198536275.5999,
+          "subtitle": "你",
+          "subtitleAt": 1796198537947.1948,
+          "releaseAt": 1796198540497,
+          "liveSubtitlePassed": true,
+          "raw": "你好今天我们测试中文语音识别",
+          "finalToReviewableMs": 408.535,
+          "refinementOutcome": "model-kept",
+          "refinementError": null,
+          "overlappedNextRecording": true,
+          "pressToPcmMs": 189,
+          "pressToLiveSubtitleMs": 1810,
+          "releaseToAsrFinalMs": 4012,
+          "previousFinalToPressMs": 75
+        },
+        {
+          "sequence": 3,
+          "pendingAtNextPress": true,
+          "format": "h3",
+          "pressAt": 1796198544579,
+          "recordingAt": 1796198544712.2998,
+          "subtitle": "你",
+          "subtitleAt": 1796198546053.555,
+          "releaseAt": 1796198548931,
+          "liveSubtitlePassed": true,
+          "raw": "你好今天我们测试中文语音识别",
+          "finalToReviewableMs": 378.175,
+          "refinementOutcome": "model-kept",
+          "refinementError": null,
+          "overlappedNextRecording": true,
+          "pressToPcmMs": 190,
+          "pressToLiveSubtitleMs": 1475,
+          "releaseToAsrFinalMs": 2692,
+          "previousFinalToPressMs": 70
+        },
+        {
+          "sequence": 4,
+          "pendingAtNextPress": true,
+          "format": "bold",
+          "pressAt": 1796198551698,
+          "recordingAt": 1796198551840.7148,
+          "subtitle": "你",
+          "subtitleAt": 1796198553043.335,
+          "releaseAt": 1796198556047,
+          "liveSubtitlePassed": true,
+          "raw": "你好今天我们测试中文语音识别",
+          "finalToReviewableMs": 285.18,
+          "refinementOutcome": "model-kept",
+          "refinementError": null,
+          "overlappedNextRecording": true,
+          "pressToPcmMs": 201,
+          "pressToLiveSubtitleMs": 1345,
+          "releaseToAsrFinalMs": 1127,
+          "previousFinalToPressMs": 75
+        },
+        {
+          "sequence": 5,
+          "pendingAtNextPress": true,
+          "format": "list",
+          "pressAt": 1796198557251,
+          "recordingAt": 1796198557398.5798,
+          "subtitle": "你",
+          "subtitleAt": 1796198558671.3699,
+          "releaseAt": 1796198561620,
+          "liveSubtitlePassed": true,
+          "raw": "你好今天我们测试中文语音识别",
+          "finalToReviewableMs": 288.765,
+          "refinementOutcome": "model-kept",
+          "refinementError": null,
+          "overlappedNextRecording": true,
+          "pressToPcmMs": 203,
+          "pressToLiveSubtitleMs": 1420,
+          "releaseToAsrFinalMs": 1395,
+          "previousFinalToPressMs": 77
+        },
+        {
+          "sequence": 6,
+          "pendingAtNextPress": true,
+          "format": "todo",
+          "pressAt": 1796198563078,
+          "recordingAt": 1796198563212.125,
+          "subtitle": "你",
+          "subtitleAt": 1796198564652.6848,
+          "releaseAt": 1796198567419,
+          "liveSubtitlePassed": true,
+          "raw": "你好今天我们测试中文语音识别",
+          "finalToReviewableMs": 282.455,
+          "refinementOutcome": "model-kept",
+          "refinementError": null,
+          "overlappedNextRecording": true,
+          "pressToPcmMs": 182,
+          "pressToLiveSubtitleMs": 1575,
+          "releaseToAsrFinalMs": 966,
+          "previousFinalToPressMs": 63
+        },
+        {
+          "sequence": 7,
+          "pendingAtNextPress": true,
+          "format": "plain",
+          "pressAt": 1796198568458,
+          "recordingAt": 1796198568594.21,
+          "subtitle": "你",
+          "subtitleAt": 1796198569845.3098,
+          "releaseAt": 1796198572800,
+          "liveSubtitlePassed": true,
+          "raw": "你好今天我们测试中文语音识别",
+          "finalToReviewableMs": 317.83,
+          "refinementOutcome": "model-kept",
+          "refinementError": null,
+          "overlappedNextRecording": true,
+          "pressToPcmMs": 199,
+          "pressToLiveSubtitleMs": 1387,
+          "releaseToAsrFinalMs": 1173,
+          "previousFinalToPressMs": 73
+        },
+        {
+          "sequence": 8,
+          "pendingAtNextPress": true,
+          "format": "h2",
+          "pressAt": 1796198574050,
+          "recordingAt": 1796198574189.2998,
+          "subtitle": "你",
+          "subtitleAt": 1796198575340.0498,
+          "releaseAt": 1796198578399,
+          "liveSubtitlePassed": true,
+          "raw": "你好今天我们测试中文语音识别",
+          "finalToReviewableMs": 339.635,
+          "refinementOutcome": "model-kept",
+          "refinementError": null,
+          "overlappedNextRecording": true,
+          "pressToPcmMs": 187,
+          "pressToLiveSubtitleMs": 1290,
+          "releaseToAsrFinalMs": 1063,
+          "previousFinalToPressMs": 77
+        },
+        {
+          "sequence": 9,
+          "pendingAtNextPress": true,
+          "format": "h3",
+          "pressAt": 1796198579535,
+          "recordingAt": 1796198579670.4548,
+          "subtitle": "你",
+          "subtitleAt": 1796198580793.105,
+          "releaseAt": 1796198583883,
+          "liveSubtitlePassed": true,
+          "raw": "你好今天我们测试中文语音识别",
+          "finalToReviewableMs": 304.99,
+          "refinementOutcome": "model-kept",
+          "refinementError": null,
+          "overlappedNextRecording": true,
+          "pressToPcmMs": 192,
+          "pressToLiveSubtitleMs": 1258,
+          "releaseToAsrFinalMs": 1153,
+          "previousFinalToPressMs": 73
+        },
+        {
+          "sequence": 10,
+          "pendingAtNextPress": true,
+          "format": "bold",
+          "pressAt": 1796198585115,
+          "recordingAt": 1796198585257.1448,
+          "subtitle": "你",
+          "subtitleAt": 1796198586366.5,
+          "releaseAt": 1796198589496,
+          "liveSubtitlePassed": true,
+          "raw": "你好今天我们测试中文语音识别",
+          "finalToReviewableMs": 460.155,
+          "refinementOutcome": "model-kept",
+          "refinementError": null,
+          "overlappedNextRecording": false,
+          "pressToPcmMs": 218,
+          "pressToLiveSubtitleMs": 1252,
+          "releaseToAsrFinalMs": 1045,
+          "previousFinalToPressMs": 79
+        }
+      ],
+      "asrSessions": [
+        {
+          "openedAt": 1796198528813,
+          "chunks": 71,
+          "bytes": 134656,
+          "pcmPeak": 32620,
+          "partials": 6,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识"
+          ],
+          "id": "6084f0a7-fee8-4a4d-9259-02f98a6bbdc7",
+          "firstPcmAt": 1796198528856,
+          "firstPartialAt": 1796198530118,
+          "markerAt": 1796198533009,
+          "finalAt": 1796198536062
+        },
+        {
+          "openedAt": 1796198536277,
+          "chunks": 71,
+          "bytes": 135850,
+          "pcmPeak": 32620,
+          "partials": 6,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识"
+          ],
+          "id": "bab6e44f-febf-4a3d-b200-8bb2e978fea4",
+          "firstPcmAt": 1796198536326,
+          "firstPartialAt": 1796198537941,
+          "markerAt": 1796198540530,
+          "finalAt": 1796198544509
+        },
+        {
+          "openedAt": 1796198544713,
+          "chunks": 71,
+          "bytes": 135850,
+          "pcmPeak": 32724,
+          "partials": 7,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识",
+            "你好今天我们测试中文语音识别"
+          ],
+          "id": "5d3f1559-e511-434c-83ce-e3872556ae47",
+          "firstPcmAt": 1796198544769,
+          "firstPartialAt": 1796198546047,
+          "markerAt": 1796198548960,
+          "finalAt": 1796198551623
+        },
+        {
+          "openedAt": 1796198551841,
+          "chunks": 71,
+          "bytes": 135680,
+          "pcmPeak": 32620,
+          "partials": 7,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识",
+            "你好今天我们测试中文语音识别"
+          ],
+          "id": "db5d54ee-827b-4c85-aee6-60679cfb23df",
+          "firstPcmAt": 1796198551899,
+          "firstPartialAt": 1796198553037,
+          "markerAt": 1796198556076,
+          "finalAt": 1796198557174
+        },
+        {
+          "openedAt": 1796198557399,
+          "chunks": 71,
+          "bytes": 135850,
+          "pcmPeak": 32620,
+          "partials": 7,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识",
+            "你好今天我们测试中文语音识别"
+          ],
+          "id": "39f94ed6-27ed-4e3c-a3f7-8f6c69826258",
+          "firstPcmAt": 1796198557454,
+          "firstPartialAt": 1796198558665,
+          "markerAt": 1796198561644,
+          "finalAt": 1796198563015
+        },
+        {
+          "openedAt": 1796198563213,
+          "chunks": 71,
+          "bytes": 135680,
+          "pcmPeak": 32724,
+          "partials": 7,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识",
+            "你好今天我们测试中文语音识别"
+          ],
+          "id": "371bf26c-542a-4af3-a270-d58467c6fb80",
+          "firstPcmAt": 1796198563260,
+          "firstPartialAt": 1796198564646,
+          "markerAt": 1796198567443,
+          "finalAt": 1796198568385
+        },
+        {
+          "openedAt": 1796198568595,
+          "chunks": 71,
+          "bytes": 135338,
+          "pcmPeak": 32717,
+          "partials": 7,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识",
+            "你好今天我们测试中文语音识别"
+          ],
+          "id": "e4f67081-eab9-4546-acf0-84850723ba15",
+          "firstPcmAt": 1796198568657,
+          "firstPartialAt": 1796198569839,
+          "markerAt": 1796198572816,
+          "finalAt": 1796198573973
+        },
+        {
+          "openedAt": 1796198574190,
+          "chunks": 71,
+          "bytes": 135850,
+          "pcmPeak": 32724,
+          "partials": 7,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识",
+            "你好今天我们测试中文语音识别"
+          ],
+          "id": "5a0da13e-3e92-4e4c-a6f1-ae8fd6443470",
+          "firstPcmAt": 1796198574237,
+          "firstPartialAt": 1796198575327,
+          "markerAt": 1796198578425,
+          "finalAt": 1796198579462
+        },
+        {
+          "openedAt": 1796198579671,
+          "chunks": 71,
+          "bytes": 135680,
+          "pcmPeak": 32724,
+          "partials": 7,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识",
+            "你好今天我们测试中文语音识别"
+          ],
+          "id": "78266b84-1909-4aee-ae3a-756c394df5a9",
+          "firstPcmAt": 1796198579727,
+          "firstPartialAt": 1796198580780,
+          "markerAt": 1796198583908,
+          "finalAt": 1796198585036
+        },
+        {
+          "openedAt": 1796198585257,
+          "chunks": 72,
+          "bytes": 136532,
+          "pcmPeak": 32620,
+          "partials": 7,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识",
+            "你好今天我们测试中文语音识别"
+          ],
+          "id": "8b4042b6-9bd6-4d7e-b12e-b4249f2d78b2",
+          "firstPcmAt": 1796198585333,
+          "firstPartialAt": 1796198586355,
+          "markerAt": 1796198589525,
+          "finalAt": 1796198590541
+        }
+      ],
+      "modelRequests": [
+        {
+          "kind": "warm",
+          "startedAt": 1796198527823,
+          "respondedAt": 1796198528131,
+          "status": 200
+        },
+        {
+          "kind": "choose",
+          "startedAt": 1796198536099,
+          "respondedAt": 1796198536620,
+          "status": 200
+        },
+        {
+          "kind": "choose",
+          "startedAt": 1796198544544,
+          "respondedAt": 1796198544888,
+          "status": 200
+        },
+        {
+          "kind": "choose",
+          "startedAt": 1796198551664,
+          "respondedAt": 1796198551977,
+          "status": 200
+        },
+        {
+          "kind": "choose",
+          "startedAt": 1796198557209,
+          "respondedAt": 1796198557440,
+          "status": 200
+        },
+        {
+          "kind": "choose",
+          "startedAt": 1796198563044,
+          "respondedAt": 1796198563279,
+          "status": 200
+        },
+        {
+          "kind": "choose",
+          "startedAt": 1796198568422,
+          "respondedAt": 1796198568636,
+          "status": 200
+        },
+        {
+          "kind": "choose",
+          "startedAt": 1796198574014,
+          "respondedAt": 1796198574259,
+          "status": 200
+        },
+        {
+          "kind": "choose",
+          "startedAt": 1796198579500,
+          "respondedAt": 1796198579768,
+          "status": 200
+        },
+        {
+          "kind": "choose",
+          "startedAt": 1796198585080,
+          "respondedAt": 1796198585310,
+          "status": 200
+        },
+        {
+          "kind": "choose",
+          "startedAt": 1796198590578,
+          "respondedAt": 1796198590976,
+          "status": 200
+        }
+      ],
+      "appAsr": [
+        {
+          "firstPreviewMs": 1312,
+          "releaseToFinalMs": 3065,
+          "frames": 67328,
+          "revision": 7
+        },
+        {
+          "firstPreviewMs": 1672,
+          "releaseToFinalMs": 3998,
+          "frames": 67925,
+          "revision": 7
+        },
+        {
+          "firstPreviewMs": 1341,
+          "releaseToFinalMs": 2674,
+          "frames": 67925,
+          "revision": 8
+        },
+        {
+          "firstPreviewMs": 1202,
+          "releaseToFinalMs": 1116,
+          "frames": 67840,
+          "revision": 8
+        },
+        {
+          "firstPreviewMs": 1273,
+          "releaseToFinalMs": 1388,
+          "frames": 67925,
+          "revision": 8
+        },
+        {
+          "firstPreviewMs": 1440,
+          "releaseToFinalMs": 956,
+          "frames": 67840,
+          "revision": 8
+        },
+        {
+          "firstPreviewMs": 1252,
+          "releaseToFinalMs": 1169,
+          "frames": 67669,
+          "revision": 8
+        },
+        {
+          "firstPreviewMs": 1145,
+          "releaseToFinalMs": 1053,
+          "frames": 67925,
+          "revision": 8
+        },
+        {
+          "firstPreviewMs": 1115,
+          "releaseToFinalMs": 1144,
+          "frames": 67840,
+          "revision": 8
+        },
+        {
+          "firstPreviewMs": 1105,
+          "releaseToFinalMs": 1035,
+          "frames": 68266,
+          "revision": 8
+        }
+      ],
+      "pageErrors": [],
+      "beforeChoice": {
+        "markdown": "",
+        "rows": [
+          {
+            "id": "eef7b95e-55e5-4b80-a221-456833e50672",
+            "sequence": 1,
+            "status": "PENDING",
+            "choice": null,
+            "raw": "你好今天我们测试中文语音识别",
+            "finalText": null,
+            "rendered": null
+          },
+          {
+            "id": "98275552-28f8-4a0c-a0df-858ddaa05f52",
+            "sequence": 2,
+            "status": "PENDING",
+            "choice": null,
+            "raw": "你好今天我们测试中文语音识别",
+            "finalText": null,
+            "rendered": null
+          },
+          {
+            "id": "f07b3e94-be06-4b97-89f3-97469e39f7f8",
+            "sequence": 3,
+            "status": "PENDING",
+            "choice": null,
+            "raw": "你好今天我们测试中文语音识别",
+            "finalText": null,
+            "rendered": null
+          },
+          {
+            "id": "1f7419d4-93be-44f5-b759-1673e91a8adf",
+            "sequence": 4,
+            "status": "PENDING",
+            "choice": null,
+            "raw": "你好今天我们测试中文语音识别",
+            "finalText": null,
+            "rendered": null
+          },
+          {
+            "id": "1699691f-1009-444d-84f9-0ca1f186388c",
+            "sequence": 5,
+            "status": "PENDING",
+            "choice": null,
+            "raw": "你好今天我们测试中文语音识别",
+            "finalText": null,
+            "rendered": null
+          },
+          {
+            "id": "b09cff31-c017-4cc6-b490-dcf563c915b6",
+            "sequence": 6,
+            "status": "PENDING",
+            "choice": null,
+            "raw": "你好今天我们测试中文语音识别",
+            "finalText": null,
+            "rendered": null
+          },
+          {
+            "id": "e4ebf299-424e-482f-a551-22fbc07b714a",
+            "sequence": 7,
+            "status": "PENDING",
+            "choice": null,
+            "raw": "你好今天我们测试中文语音识别",
+            "finalText": null,
+            "rendered": null
+          },
+          {
+            "id": "79497baa-fd84-4a6f-b084-79a3a876be58",
+            "sequence": 8,
+            "status": "PENDING",
+            "choice": null,
+            "raw": "你好今天我们测试中文语音识别",
+            "finalText": null,
+            "rendered": null
+          },
+          {
+            "id": "55ad41d5-4ad1-49a7-9593-af9e9d46ad11",
+            "sequence": 9,
+            "status": "PENDING",
+            "choice": null,
+            "raw": "你好今天我们测试中文语音识别",
+            "finalText": null,
+            "rendered": null
+          },
+          {
+            "id": "00d702ea-ca0b-41b5-af88-31febfa78872",
+            "sequence": 10,
+            "status": "PENDING",
+            "choice": null,
+            "raw": "你好今天我们测试中文语音识别",
+            "finalText": null,
+            "rendered": null
+          }
+        ]
+      },
+      "refinementMetrics": {
+        "measurements": [
+          {
+            "id": "eef7b95e-55e5-4b80-a221-456833e50672",
+            "sequence": 1,
+            "confirmedAt": 9019.120000004768,
+            "readyAt": 9596.865000009537,
+            "outcome": "model-kept",
+            "error": null,
+            "calls": 1,
+            "timing": {
+              "modelMs": 483.357542,
+              "loadMs": 152.648,
+              "upstreamMs": 517.0057080000115
+            }
+          },
+          {
+            "id": "98275552-28f8-4a0c-a0df-858ddaa05f52",
+            "sequence": 2,
+            "confirmedAt": 17464.865000009537,
+            "readyAt": 17857.555000007153,
+            "outcome": "model-kept",
+            "error": null,
+            "calls": 1,
+            "timing": {
+              "modelMs": 238.908,
+              "loadMs": 178.101083,
+              "upstreamMs": 342.4847920000029
+            }
+          },
+          {
+            "id": "f07b3e94-be06-4b97-89f3-97469e39f7f8",
+            "sequence": 3,
+            "confirmedAt": 24577.360000014305,
+            "readyAt": 24942.139999985695,
+            "outcome": "model-kept",
+            "error": null,
+            "calls": 1,
+            "timing": {
+              "modelMs": 241.564958,
+              "loadMs": 187.135541,
+              "upstreamMs": 312.3362500000221
+            }
+          },
+          {
+            "id": "1f7419d4-93be-44f5-b759-1673e91a8adf",
+            "sequence": 4,
+            "confirmedAt": 30132.57499998808,
+            "readyAt": 30404.644999980927,
+            "outcome": "model-kept",
+            "error": null,
+            "calls": 1,
+            "timing": {
+              "modelMs": 197.293042,
+              "loadMs": 150.937209,
+              "upstreamMs": 230.2927910000144
+            }
+          },
+          {
+            "id": "1699691f-1009-444d-84f9-0ca1f186388c",
+            "sequence": 5,
+            "confirmedAt": 35973.14499998093,
+            "readyAt": 36244.92500001192,
+            "outcome": "model-kept",
+            "error": null,
+            "calls": 1,
+            "timing": {
+              "modelMs": 212.075958,
+              "loadMs": 171.589833,
+              "upstreamMs": 234.0859589999891
+            }
+          },
+          {
+            "id": "b09cff31-c017-4cc6-b490-dcf563c915b6",
+            "sequence": 6,
+            "confirmedAt": 41338.72999995947,
+            "readyAt": 41602.185000002384,
+            "outcome": "model-kept",
+            "error": null,
+            "calls": 1,
+            "timing": {
+              "modelMs": 189.95925,
+              "loadMs": 150.929209,
+              "upstreamMs": 212.032583000022
+            }
+          },
+          {
+            "id": "e4ebf299-424e-482f-a551-22fbc07b714a",
+            "sequence": 7,
+            "confirmedAt": 46929.70499998331,
+            "readyAt": 47225.61500000954,
+            "outcome": "model-kept",
+            "error": null,
+            "calls": 1,
+            "timing": {
+              "modelMs": 218.404584,
+              "loadMs": 174.297292,
+              "upstreamMs": 243.3051250000135
+            }
+          },
+          {
+            "id": "79497baa-fd84-4a6f-b084-79a3a876be58",
+            "sequence": 8,
+            "confirmedAt": 52418.70999997854,
+            "readyAt": 52736.25,
+            "outcome": "model-kept",
+            "error": null,
+            "calls": 1,
+            "timing": {
+              "modelMs": 206.645458,
+              "loadMs": 158.261791,
+              "upstreamMs": 266.9480420000036
+            }
+          },
+          {
+            "id": "55ad41d5-4ad1-49a7-9593-af9e9d46ad11",
+            "sequence": 9,
+            "confirmedAt": 57992.55000001192,
+            "readyAt": 58276.794999957085,
+            "outcome": "model-kept",
+            "error": null,
+            "calls": 1,
+            "timing": {
+              "modelMs": 211.224958,
+              "loadMs": 162.321708,
+              "upstreamMs": 228.64020899997558
+            }
+          },
+          {
+            "id": "00d702ea-ca0b-41b5-af88-31febfa78872",
+            "sequence": 10,
+            "confirmedAt": 63499.360000014305,
+            "readyAt": 63940.01999998093,
+            "outcome": "model-kept",
+            "error": null,
+            "calls": 1,
+            "timing": {
+              "modelMs": 361.858458,
+              "loadMs": 150.398583,
+              "upstreamMs": 397.6396670000395
+            }
+          }
+        ],
+        "reviews": [
+          {
+            "id": "eef7b95e-55e5-4b80-a221-456833e50672",
+            "renderedAt": 9615.709999978542
+          },
+          {
+            "id": "98275552-28f8-4a0c-a0df-858ddaa05f52",
+            "renderedAt": 17873.399999976158
+          },
+          {
+            "id": "f07b3e94-be06-4b97-89f3-97469e39f7f8",
+            "renderedAt": 24955.53499996662
+          },
+          {
+            "id": "1f7419d4-93be-44f5-b759-1673e91a8adf",
+            "renderedAt": 30417.75499999523
+          },
+          {
+            "id": "1699691f-1009-444d-84f9-0ca1f186388c",
+            "renderedAt": 36261.90999996662
+          },
+          {
+            "id": "b09cff31-c017-4cc6-b490-dcf563c915b6",
+            "renderedAt": 41621.185000002384
+          },
+          {
+            "id": "e4ebf299-424e-482f-a551-22fbc07b714a",
+            "renderedAt": 47247.53499996662
+          },
+          {
+            "id": "79497baa-fd84-4a6f-b084-79a3a876be58",
+            "renderedAt": 52758.344999969006
+          },
+          {
+            "id": "55ad41d5-4ad1-49a7-9593-af9e9d46ad11",
+            "renderedAt": 58297.53999996185
+          },
+          {
+            "id": "00d702ea-ca0b-41b5-af88-31febfa78872",
+            "renderedAt": 63959.514999985695
+          }
+        ],
+        "warm": [
+          {
+            "modelMs": 252.826458,
+            "loadMs": 164.686166,
+            "upstreamMs": 313.96429199998965,
+            "elapsedMs": 320.75999999046326
+          }
+        ],
+        "timeOrigin": 1796198527042.13
+      },
+      "afterReload": {
+        "markdown": "你好今天我们测试中文语音识别\n\n## 你好今天我们测试中文语音识别\n\n### 你好今天我们测试中文语音识别\n**你好今天我们测试中文语音识别**\n- 你好今天我们测试中文语音识别\n- [ ] 你好今天我们测试中文语音识别\n你好今天我们测试中文语音识别\n\n## 你好今天我们测试中文语音识别\n\n### 你好今天我们测试中文语音识别\n**你好今天我们测试中文语音识别**",
+        "rows": [
+          {
+            "id": "eef7b95e-55e5-4b80-a221-456833e50672",
+            "sequence": 1,
+            "status": "COMMITTED",
+            "choice": "raw",
+            "raw": "你好今天我们测试中文语音识别",
+            "finalText": "你好今天我们测试中文语音识别",
+            "rendered": "你好今天我们测试中文语音识别"
+          },
+          {
+            "id": "98275552-28f8-4a0c-a0df-858ddaa05f52",
+            "sequence": 2,
+            "status": "COMMITTED",
+            "choice": "raw",
+            "raw": "你好今天我们测试中文语音识别",
+            "finalText": "你好今天我们测试中文语音识别",
+            "rendered": "\n\n## 你好今天我们测试中文语音识别\n"
+          },
+          {
+            "id": "f07b3e94-be06-4b97-89f3-97469e39f7f8",
+            "sequence": 3,
+            "status": "COMMITTED",
+            "choice": "raw",
+            "raw": "你好今天我们测试中文语音识别",
+            "finalText": "你好今天我们测试中文语音识别",
+            "rendered": "\n### 你好今天我们测试中文语音识别\n"
+          },
+          {
+            "id": "1f7419d4-93be-44f5-b759-1673e91a8adf",
+            "sequence": 4,
+            "status": "COMMITTED",
+            "choice": "raw",
+            "raw": "你好今天我们测试中文语音识别",
+            "finalText": "你好今天我们测试中文语音识别",
+            "rendered": "**你好今天我们测试中文语音识别**"
+          },
+          {
+            "id": "1699691f-1009-444d-84f9-0ca1f186388c",
+            "sequence": 5,
+            "status": "COMMITTED",
+            "choice": "raw",
+            "raw": "你好今天我们测试中文语音识别",
+            "finalText": "你好今天我们测试中文语音识别",
+            "rendered": "\n- 你好今天我们测试中文语音识别\n"
+          },
+          {
+            "id": "b09cff31-c017-4cc6-b490-dcf563c915b6",
+            "sequence": 6,
+            "status": "COMMITTED",
+            "choice": "raw",
+            "raw": "你好今天我们测试中文语音识别",
+            "finalText": "你好今天我们测试中文语音识别",
+            "rendered": "- [ ] 你好今天我们测试中文语音识别\n"
+          },
+          {
+            "id": "e4ebf299-424e-482f-a551-22fbc07b714a",
+            "sequence": 7,
+            "status": "COMMITTED",
+            "choice": "raw",
+            "raw": "你好今天我们测试中文语音识别",
+            "finalText": "你好今天我们测试中文语音识别",
+            "rendered": "你好今天我们测试中文语音识别"
+          },
+          {
+            "id": "79497baa-fd84-4a6f-b084-79a3a876be58",
+            "sequence": 8,
+            "status": "COMMITTED",
+            "choice": "raw",
+            "raw": "你好今天我们测试中文语音识别",
+            "finalText": "你好今天我们测试中文语音识别",
+            "rendered": "\n\n## 你好今天我们测试中文语音识别\n"
+          },
+          {
+            "id": "55ad41d5-4ad1-49a7-9593-af9e9d46ad11",
+            "sequence": 9,
+            "status": "COMMITTED",
+            "choice": "raw",
+            "raw": "你好今天我们测试中文语音识别",
+            "finalText": "你好今天我们测试中文语音识别",
+            "rendered": "\n### 你好今天我们测试中文语音识别\n"
+          },
+          {
+            "id": "00d702ea-ca0b-41b5-af88-31febfa78872",
+            "sequence": 10,
+            "status": "COMMITTED",
+            "choice": "raw",
+            "raw": "你好今天我们测试中文语音识别",
+            "finalText": "你好今天我们测试中文语音识别",
+            "rendered": "**你好今天我们测试中文语音识别**"
+          }
+        ]
+      },
+      "markdown": "你好今天我们测试中文语音识别\n\n## 你好今天我们测试中文语音识别\n\n### 你好今天我们测试中文语音识别\n**你好今天我们测试中文语音识别**\n- 你好今天我们测试中文语音识别\n- [ ] 你好今天我们测试中文语音识别\n你好今天我们测试中文语音识别\n\n## 你好今天我们测试中文语音识别\n\n### 你好今天我们测试中文语音识别\n**你好今天我们测试中文语音识别**"
+    }
+  ],
+  "fixture": {
+    "source": "df8d3d0:apps/gamejoypad-preview/sample.wav",
+    "sha256": "4fa75add61563c4b52b74a51f352cb066dc12c5e5a07c447cda3ae2f89ed1ad7",
+    "paddedSha256": "36761e5bc0c55cc8673405d14ba09dbdd595aeefab3638c6cedf54d85b7d5038",
+    "durationMs": 3385,
+    "expected": "你好今天我们测试中文语音识别"
+  },
+  "browser": "158.0.8127.91"
+}

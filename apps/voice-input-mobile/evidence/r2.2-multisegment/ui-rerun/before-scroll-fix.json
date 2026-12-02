@@ -1,0 +1,289 @@
+{
+  "capturedAt": "2026-12-02T08:16:18.762Z",
+  "browser": "158.0.8127.91",
+  "origin": "http://127.0.0.1:8118",
+  "cases": [
+    {
+      "locale": "zh-CN",
+      "width": 320,
+      "height": 568,
+      "scale": 100,
+      "pageErrors": [],
+      "geometryBefore": {
+        "voice-pane": {
+          "x": 0,
+          "y": 266,
+          "width": 320,
+          "height": 302
+        },
+        "gesture-board": {
+          "x": 52,
+          "y": 322,
+          "width": 216,
+          "height": 216
+        },
+        "gesture-outer-ring": {
+          "x": 86.796875,
+          "y": 356.796875,
+          "width": 146.390625,
+          "height": 146.390625
+        },
+        "gesture-handle": {
+          "x": 134,
+          "y": 404,
+          "width": 52,
+          "height": 52
+        },
+        "draft-splitter": {
+          "x": 116,
+          "y": 222,
+          "width": 88,
+          "height": 44
+        },
+        "draft-splitter-line": {
+          "x": 0,
+          "y": 254,
+          "width": 320,
+          "height": 12
+        }
+      },
+      "geometryFull": {
+        "voice-pane": {
+          "x": 0,
+          "y": 52,
+          "width": 320,
+          "height": 516
+        },
+        "gesture-board": {
+          "x": 8,
+          "y": 163,
+          "width": 304,
+          "height": 320
+        },
+        "gesture-outer-ring": {
+          "x": 51.546875,
+          "y": 214.546875,
+          "width": 216.875,
+          "height": 216.875
+        },
+        "gesture-handle": {
+          "x": 122,
+          "y": 285,
+          "width": 76,
+          "height": 76
+        },
+        "draft-splitter": null,
+        "draft-splitter-line": null
+      },
+      "counter": {
+        "x": 9,
+        "y": 4,
+        "width": 86,
+        "height": 44
+      },
+      "geometryPending": {
+        "voice-pane": {
+          "x": 0,
+          "y": 266,
+          "width": 320,
+          "height": 302
+        },
+        "gesture-board": {
+          "x": 52,
+          "y": 322,
+          "width": 216,
+          "height": 216
+        },
+        "gesture-outer-ring": {
+          "x": 86.796875,
+          "y": 356.796875,
+          "width": 146.390625,
+          "height": 146.390625
+        },
+        "gesture-handle": {
+          "x": 134,
+          "y": 404,
+          "width": 52,
+          "height": 52
+        },
+        "draft-splitter": {
+          "x": 116,
+          "y": 222,
+          "width": 88,
+          "height": 44
+        },
+        "draft-splitter-line": {
+          "x": 0,
+          "y": 254,
+          "width": 320,
+          "height": 12
+        }
+      },
+      "focusVisible": true,
+      "outOfOrderCounter": "待修复 2 · 待写入 1",
+      "scroll": {
+        "viewport": {
+          "x": 16,
+          "y": 109.8125,
+          "width": 288,
+          "height": 444.1875
+        },
+        "last": {
+          "x": 16,
+          "y": 499.8125,
+          "width": 288,
+          "height": 54
+        }
+      },
+      "detailTop": 922,
+      "detailWidths": {
+        "client": 288,
+        "scroll": 288,
+        "overflow": null
+      },
+      "status": "fail",
+      "error": "Opening a detail retains the queue scroll offset of 922 px"
+    },
+    {
+      "locale": "zh-CN",
+      "width": 320,
+      "height": 568,
+      "scale": 200,
+      "pageErrors": [],
+      "geometryBefore": {
+        "voice-pane": {
+          "x": 0,
+          "y": 269,
+          "width": 320,
+          "height": 299
+        },
+        "gesture-board": {
+          "x": 8,
+          "y": 391,
+          "width": 304,
+          "height": 147
+        },
+        "gesture-outer-ring": {
+          "x": 110.171875,
+          "y": 414.671875,
+          "width": 99.625,
+          "height": 99.625
+        },
+        "gesture-handle": {
+          "x": 137,
+          "y": 441.5,
+          "width": 46,
+          "height": 46
+        },
+        "draft-splitter": {
+          "x": 116,
+          "y": 225,
+          "width": 88,
+          "height": 44
+        },
+        "draft-splitter-line": {
+          "x": 0,
+          "y": 257,
+          "width": 320,
+          "height": 12
+        }
+      },
+      "geometryFull": {
+        "voice-pane": {
+          "x": 0,
+          "y": 57,
+          "width": 320,
+          "height": 511
+        },
+        "gesture-board": {
+          "x": 8,
+          "y": 198.5,
+          "width": 304,
+          "height": 320
+        },
+        "gesture-outer-ring": {
+          "x": 51.546875,
+          "y": 250.046875,
+          "width": 216.875,
+          "height": 216.875
+        },
+        "gesture-handle": {
+          "x": 122,
+          "y": 320.5,
+          "width": 76,
+          "height": 76
+        },
+        "draft-splitter": null,
+        "draft-splitter-line": null
+      },
+      "counter": {
+        "x": 9,
+        "y": 0,
+        "width": 86,
+        "height": 82
+      },
+      "geometryPending": {
+        "voice-pane": {
+          "x": 0,
+          "y": 284,
+          "width": 320,
+          "height": 284
+        },
+        "gesture-board": {
+          "x": 60,
+          "y": 406,
+          "width": 200,
+          "height": 132
+        },
+        "gesture-outer-ring": {
+          "x": 115.265625,
+          "y": 427.265625,
+          "width": 89.453125,
+          "height": 89.453125
+        },
+        "gesture-handle": {
+          "x": 137,
+          "y": 449,
+          "width": 46,
+          "height": 46
+        },
+        "draft-splitter": {
+          "x": 116,
+          "y": 240,
+          "width": 88,
+          "height": 44
+        },
+        "draft-splitter-line": {
+          "x": 0,
+          "y": 272,
+          "width": 320,
+          "height": 12
+        }
+      },
+      "focusVisible": true,
+      "outOfOrderCounter": "待修复 2 · 待写入 1",
+      "scroll": {
+        "viewport": {
+          "x": 16,
+          "y": 109.8125,
+          "width": 288,
+          "height": 444.1875
+        },
+        "last": {
+          "x": 16,
+          "y": 463.8125,
+          "width": 288,
+          "height": 90
+        }
+      },
+      "detailTop": 1727,
+      "detailWidths": {
+        "client": 288,
+        "scroll": 288,
+        "overflow": null
+      },
+      "status": "fail",
+      "error": "Opening a detail retains the queue scroll offset of 1727 px"
+    }
+  ]
+}

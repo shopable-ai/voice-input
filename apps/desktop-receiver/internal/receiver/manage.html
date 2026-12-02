@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voice Input · 桌面接收器</title>
+<style>
+  :root{color-scheme:light;--ink:#192823;--muted:#4c625a;--line:#d6e0da;--paper:#fff;--canvas:#eff3f0;--accent:#175946;--accent-dark:#113f33;--wash:#e9f3ed;--bad:#843622;--bad-wash:#fdf0e9;--focus:#144baf}
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  :focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+  h1,h2,p{margin:0}
+  h1{font-size:clamp(23px,4vw,32px);font-weight:730;line-height:1.22}
+  h2{font-size:19px;line-height:1.35}
+  button,select{min-height:40px;padding:7px 13px;font:inherit;border-radius:8px}
+  button{color:var(--accent-dark);font-weight:650;background:var(--paper);border:1px solid #94b0a3;cursor:pointer}
+  button:hover:not(:disabled){background:var(--wash)}
+  button:disabled{color:#52665d;background:#f1f4f2;border-color:#d5e0da;cursor:default}
+  .primary:not(:disabled){color:#fff;background:var(--accent);border-color:var(--accent)}
+  .primary:hover:not(:disabled){background:var(--accent-dark)}
+  .danger:not(:disabled){color:var(--bad);border-color:#c9a494}
+  .danger:hover:not(:disabled){background:var(--bad-wash)}
+  .wrap{width:min(970px,calc(100% - 48px));margin:auto}
+  .mast{background:#16372e;color:#fff;padding:24px 0}
+  .mast :focus-visible{outline-color:#b3dcff}
+  .mast-inner,.head-actions,.section-head,.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .mast-inner{justify-content:space-between;gap:16px}
+  .device{color:#c6e2d5;margin-top:4px;overflow-wrap:anywhere}
+  #status{display:inline-flex;align-items:center;gap:8px;padding:6px 11px;border-radius:20px;background:#295044;color:#f2f8f4;font-weight:650}
+  #status::before{content:"";width:8px;height:8px;border-radius:50%;background:#b6d6c7}
+  #status[data-mode="enabled"]::before{background:#79e5ac}
+  #status[data-mode="offline"]::before{background:#ffb28d}
+  main{padding:24px 0 32px}
+  .columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+  .controls{display:grid;gap:16px;min-width:0}
+  .card{min-width:0;border:1px solid var(--line);border-radius:13px;padding:17px 19px;background:var(--paper);box-shadow:0 2px 9px #193f3010}
+  .section-head{justify-content:space-between;margin-bottom:8px}
+  .muted{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+  .line{margin-top:9px}
+  .actions{margin-top:12px}
+  .notice{padding:9px 12px;border-radius:8px;color:var(--accent-dark);background:var(--wash);overflow-wrap:anywhere}
+  .notice[data-tone="error"]{background:var(--bad-wash);color:var(--bad)}
+  .notice:empty{height:0;margin:0;padding:0;overflow:hidden}
+  .banner{margin-bottom:16px}
+  .code-panel{background:#f3f8f4;border:1px solid #a5c2b2;border-radius:9px;margin-top:13px;padding:12px 15px}
+  #pair-code{display:block;color:var(--accent-dark);font:700 clamp(30px,6vw,44px)/1.15 ui-monospace,Menlo,monospace;letter-spacing:.13em}
+  #bind-countdown{font-weight:700;font-variant-numeric:tabular-nums}
+  code{font:13px/1.55 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+  details{color:var(--muted);font-size:14px}
+  summary{color:var(--accent-dark);font-weight:650;cursor:pointer;width:fit-content;max-width:100%}
+  label{display:block;font-weight:650}
+  select{margin-top:5px;width:100%;border:1px solid #97ada2;background:var(--paper);color:var(--ink);text-overflow:ellipsis}
+  .badge{max-width:100%;padding:3px 9px;border-radius:17px;color:var(--accent-dark);background:var(--wash);font-size:13px;overflow-wrap:anywhere}
+  .badge[data-tone="error"]{background:var(--bad-wash);color:var(--bad)}
+  #target-name{font-weight:650;overflow-wrap:anywhere;unicode-bidi:plaintext}
+  dialog{width:min(430px,calc(100% - 32px));padding:20px;border:1px solid var(--line);border-radius:13px;color:var(--ink);box-shadow:0 12px 40px #162d2460}
+  dialog::backdrop{background:#14322980}
+  @media(max-width:680px){.wrap{width:calc(100% - 32px)}.columns{grid-template-columns:1fr}.mast{padding:18px 0}.card{padding:15px}main{padding-top:16px}}
+</style>
+</head>
+<body>
+<header class="mast">
+  <div class="wrap mast-inner">
+    <div><h1>Voice Input 桌面接收器</h1><p class="device" id="device">正在连接本机接收器…</p></div>
+    <div class="head-actions">
+      <span id="status" role="status">连接中</span>
+      <button id="power" type="button" disabled>启用接收</button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <p id="connection" class="notice banner" data-tone="error" role="status"></p>
+  <p id="feedback" class="notice banner" role="status"></p>
+  <div class="columns">
+    <section class="card" aria-labelledby="pair-title">
+      <header class="section-head"><h2 id="pair-title">连接手机</h2></header>
+      <p class="muted">让手机和电脑连接同一局域网，在手机的「电脑连接」中输入 6 位匹配码。</p>
+      <div id="code-panel" class="code-panel" hidden>
+        <output id="pair-code" aria-label="匹配码"></output>
+        <p id="code-countdown" class="muted line"></p>
+      </div>
+      <p id="pair-state" class="notice line" role="status"></p>
+      <div class="actions">
+        <button id="new-code" class="primary" type="button" disabled>显示匹配码</button>
+        <button id="cancel-code" type="button" hidden>取消匹配码</button>
+      </div>
+      <details class="line" id="manual" hidden>
+        <summary>手动连接地址</summary>
+        <p class="line"><code id="endpoint"></code></p>
+        <p>设备 ID <code id="device-id"></code></p>
+        <p id="loopback-help" hidden>此地址仅限本机。要连接手机，请用电脑的局域网 IP 启动接收器。</p>
+      </details>
+    </section>
+    <div class="controls">
+      <section class="card" aria-labelledby="target-title">
+        <header class="section-head"><h2 id="target-title">输入目标</h2><span id="binding" class="badge" role="status">等待状态</span></header>
+        <p id="target-name" hidden></p>
+        <p id="target-help" class="muted"></p>
+        <p id="bind-countdown" class="line" aria-hidden="true" hidden></p>
+        <div class="actions">
+          <button id="permission" class="primary" type="button" hidden>打开辅助功能设置</button>
+          <button id="bind" class="primary" type="button" hidden>绑定外部文本框</button>
+          <button id="confirm-bind" class="primary" type="button" aria-describedby="target-name target-help" hidden>确认绑定</button>
+          <button id="unbind" type="button" hidden>解除绑定</button>
+        </div>
+        <details id="vscode" class="line" hidden>
+          <summary>在 VS Code 中绑定</summary>
+          <p class="line">启用接收后，在 VS Code 中打开本地文稿，运行 <b lang="en">Voice Input: Bind Current Editor</b>，然后选择已授权的手机。</p>
+        </details>
+      </section>
+      <section class="card" aria-labelledby="peers-title">
+        <header class="section-head"><h2 id="peers-title">已授权手机</h2><span id="peer-count" class="badge" hidden></span></header>
+        <p id="no-peers" class="muted" hidden>暂无已授权手机。</p>
+        <div id="peer-controls" hidden>
+          <label for="peers">选择手机</label>
+          <select id="peers" disabled></select>
+          <p id="peer-contact" class="muted line"></p>
+          <div class="actions"><button id="revoke" class="danger" type="button" disabled>撤销授权</button></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+<dialog id="revoke-dialog" aria-labelledby="revoke-title" aria-describedby="revoke-help">
+  <h2 id="revoke-title">撤销手机授权</h2>
+  <p id="revoke-help" class="line"></p>
+  <div class="actions">
+    <button id="cancel-revoke" type="button" autofocus>取消</button>
+    <button id="confirm-revoke" class="danger" type="button">确认撤销</button>
+  </div>
+</dialog>
+<script>
+const $ = id => document.getElementById(id);
+const token = location.hash.slice(1);
+if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+
+const connectionErrors = {
+  OFFLINE: '与本机接收器的连接已中断，正在重试。',
+  AUTH_REQUIRED: '管理权限已失效。请从接收器重新打开本地管理链接。',
+  NOT_READY: '接收器暂不可用，请检查接收器运行状态。'
+};
+const actionErrors = {
+  CODE_EXPIRED: '匹配码已过期，请显示新码。',
+  ANCHOR_CONFLICT: '输入目标状态已变化，请确认当前目标后重试。',
+  ID_CONFLICT: '手机授权或绑定状态已变化，请确认后重试。',
+  TARGET_NOT_BOUND: '未能绑定输入目标。请确认接收已启用，且所选手机仍有授权。'
+};
+const pairing = {
+  EXPIRED: '匹配码已过期，请显示新码。',
+  CANCELLED: '匹配码已取消。',
+  LOCKED: '尝试过多，请显示新码后再试。'
+};
+const inputLabels = {
+  unsupported: '系统输入不可用',
+  'permission-required': '需要辅助功能权限',
+  unbound: '未绑定',
+  binding: '正在选择文本框',
+  'confirm-target': '待确认目标',
+  ready: '可输入',
+  'focus-required': '等待目标获得焦点',
+  unavailable: '目标不可用'
+};
+let state, busy = false, refreshing = false, connected = false, generation = 0;
+
+function label(id, value) {
+  const node = $(id);
+  if (node.textContent !== value) node.textContent = value;
+}
+function show(id, value) { $(id).hidden = !value; }
+function feedback(message, isError = false) {
+  $('feedback').dataset.tone = isError ? 'error' : 'success';
+  label('feedback', message);
+}
+async function request(path, data) {
+  if (!token) throw Error('AUTH_REQUIRED');
+  let response;
+  try {
+    response = await fetch(path, {
+      method: data === undefined ? 'GET' : 'POST',
+      headers: {Authorization:'Bearer ' + token, 'Content-Type':'application/json'},
+      body: data === undefined ? undefined : JSON.stringify(data),
+      cache:'no-store', signal: AbortSignal.timeout(3500)
+    });
+  } catch { throw Error('OFFLINE'); }
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw Error(body?.error?.code ?? (response.status === 401 ? 'AUTH_REQUIRED' : 'REQUEST_FAILED'));
+  return body;
+}
+function selectedPeer() {
+  return state?.peers.find(peer => peer.epoch === $('peers').value);
+}
+function updatePeers(peers, preferred) {
+  const select = $('peers');
+  const selected = select.value;
+  const items = peers.map(peer => [peer.epoch, peer.name + ' · ' + peer.senderId.slice(0, 8)]);
+  if (items.length === select.options.length && items.every(([value, name], i) => select.options[i].value === value && select.options[i].textContent === name)) return;
+  select.replaceChildren(...items.map(([value, name]) => new Option(name, value)));
+  if (items.some(([value]) => value === selected)) select.value = selected;
+  else if (items.some(([value]) => value === preferred)) select.value = preferred;
+}
+function renderTimers() {
+  if (!connected) return;
+  if (state.codeState === 'OPEN') {
+    const expires = Date.parse(state.codeExpiresAt);
+    const seconds = Math.max(0, Math.ceil((expires - Date.now()) / 1000));
+    label('code-countdown', Number.isFinite(seconds) ? (seconds ? '剩余 ' + seconds + ' 秒' : '有效期已结束') : '匹配码短时有效');
+    show('pair-code', !Number.isFinite(seconds) || seconds > 0);
+  }
+  const deadline = Date.parse(state.input?.deadline);
+  const counting = state.input?.status === 'binding' && Number.isFinite(deadline);
+  show('bind-countdown', counting);
+  if (counting) {
+    const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    label('bind-countdown', seconds ? '剩余 ' + seconds + ' 秒' : '正在读取目标…');
+  }
+}
+function renderPairing(v) {
+  const open = connected && v.codeState === 'OPEN';
+  const limited = open && v.codeRateLimited;
+  let message = pairing[v.codeState] || '';
+  if (limited) message = '匹配尝试较多。若手机无法连接，请刷新匹配码后再试。';
+  if (v.codeState === 'ACTIVE') message = v.paused ? '手机已连接。请点击「启用接收」，再绑定输入目标。' : '手机已连接。可在「已授权手机」中查看。';
+  label('pair-state', connected ? message : '');
+  $('pair-state').dataset.tone = limited || ['LOCKED', 'EXPIRED'].includes(v.codeState) ? 'error' : 'success';
+  show('code-panel', open);
+  show('cancel-code', open);
+  label('new-code', open ? '刷新匹配码' : '显示匹配码');
+  $('cancel-code').disabled = busy || !connected;
+  label('pair-code', open ? v.pairingCode : '');
+}
+function renderDevices(v, peer) {
+  show('peer-count', true);
+  label('peer-count', v.peers.length + ' 部');
+  show('no-peers', !v.peers.length);
+  show('peer-controls', v.peers.length);
+  $('peers').disabled = !connected || busy;
+  $('revoke').disabled = !connected || busy || !peer;
+  const seen = Date.parse(peer?.lastContact);
+  label('peer-contact', Number.isFinite(seen) ? '最近联系于 ' + new Date(seen).toLocaleString() : '本次启动后尚未收到此手机的认证请求。');
+}
+function renderTarget(v, peer) {
+  const status = v.input?.status ?? 'unsupported';
+  const binding = status === 'binding';
+  const confirming = status === 'confirm-target';
+  const boundPeer = v.peers.find(p => p.epoch === (v.externalEpoch || v.bound));
+  const target = v.externalTarget || v.input?.target;
+  const canBind = !v.paused && !!peer && (status === 'unbound' || status === 'unavailable');
+  const active = !!(v.externalTarget || v.bound || target) || binding || confirming || status === 'ready' || status === 'focus-required';
+  const sender = boundPeer ? '「' + boundPeer.name + '」' : '已绑定的手机';
+  const selected = peer ? '「' + peer.name + '」' : '所选手机';
+  const descriptions = {
+    unsupported: '当前接收器无法绑定系统文本框。',
+    'permission-required': '在 macOS「隐私与安全性 → 辅助功能」中允许 Voice Input 接收器控制电脑。',
+    unbound: '为' + selected + '绑定后，请在 5 秒内切到目标应用，并将光标放在要输入的文本框内。',
+    binding: '正在为' + sender + '选择目标。请切到目标应用，将光标放在文本框内，等倒计时结束后再回到这里。',
+    'confirm-target': '请核对为' + sender + '选定的应用和窗口。选错时可取消绑定。确认后，请切回该文本框再发送。',
+    ready: '可以从' + sender + '发送。管理页可关闭，发送时请让已绑定的文本框保持焦点。',
+    'focus-required': '返回已绑定的文本框并将光标放回其中，再从' + sender + '发送。',
+    unavailable: active ? '无法使用当前目标。请检查目标应用，或解除绑定后重新绑定。' : '未能绑定文本框。请重新绑定，并在倒计时结束前将光标放入可编辑的文本框。'
+  };
+  let name = inputLabels[status] || '目标不可用';
+  let help = descriptions[status] || '';
+  if (v.externalTarget) {
+    name = '已绑定 VS Code';
+    help = '可以从' + sender + '向绑定的 VS Code 文稿发送。';
+  } else if (v.paused) {
+    help = v.peers.length ? '请点击「启用接收」，再绑定输入目标。' : '连接手机后，启用接收并绑定输入目标。';
+  } else if (!v.peers.length) {
+    help = '请先连接手机。';
+  }
+  label('binding', connected ? name : '状态暂不可用');
+  $('binding').dataset.tone = !connected || (!v.externalTarget && ['focus-required', 'permission-required', 'unavailable'].includes(status)) ? 'error' : 'normal';
+  label('target-help', connected ? help : '重新连接后可查看当前输入目标。');
+  show('target-name', !!target && connected);
+  label('target-name', target || '');
+  show('permission', connected && !v.externalTarget && status === 'permission-required');
+  show('bind', connected && !active && canBind);
+  show('confirm-bind', connected && !v.paused && !v.externalTarget && confirming && !!target && !!v.input.bindingId);
+  show('unbind', connected && active);
+  show('vscode', !!v.vscodeEnabled);
+  label('unbind', binding || confirming ? '取消绑定' : '解除绑定');
+  for (const id of ['permission', 'bind', 'confirm-bind', 'unbind']) $(id).disabled = !connected || busy;
+  if (!connected) show('bind-countdown', false);
+}
+function render() {
+  $('power').disabled = !connected || busy;
+  $('new-code').disabled = !connected || busy;
+  if (!state) return;
+  const v = state;
+  label('status', !connected ? '连接中断' : (v.paused ? '接收已暂停' : '接收已启用'));
+  $('status').dataset.mode = !connected ? 'offline' : (v.paused ? 'paused' : 'enabled');
+  label('power', v.paused ? '启用接收' : '暂停接收');
+  label('device', v.name + ' · ' + v.deviceId.slice(0, 8));
+  show('manual', !!v.endpoint);
+  label('endpoint', v.endpoint || '');
+  label('device-id', v.deviceId);
+  show('loopback-help', !!v.endpoint && ['127.0.0.1', '[::1]'].includes(new URL(v.endpoint).hostname));
+  const peer = selectedPeer();
+  renderPairing(v);
+  renderDevices(v, peer);
+  renderTarget(v, peer);
+  renderTimers();
+}
+function acceptState(next) {
+  if (!next || !Array.isArray(next.peers)) throw Error('NOT_READY');
+  connected = true;
+  label('connection', '');
+  state = next;
+  updatePeers(next.peers, next.externalEpoch || next.bound);
+  render();
+}
+function loseConnection(code) {
+  connected = false;
+  label('status', '连接中断');
+  $('status').dataset.mode = 'offline';
+  label('connection', connectionErrors[code] || connectionErrors.NOT_READY);
+  render();
+}
+async function refresh() {
+  if (busy || refreshing) return;
+  refreshing = true;
+  const current = generation;
+  try {
+    const next = await request('/manage/state');
+    if (current === generation) acceptState(next);
+  } catch (error) {
+    if (current === generation) loseConnection(error.message);
+  } finally {
+    refreshing = false;
+  }
+}
+async function act(path, data = {}, confirmation = '') {
+  if (busy || !connected) return false;
+  busy = true;
+  generation++;
+  feedback('');
+  render();
+  try {
+    await request(path, data);
+    acceptState(await request('/manage/state'));
+    if (confirmation) feedback(confirmation);
+    return true;
+  } catch (error) {
+    if (Object.hasOwn(connectionErrors, error.message)) loseConnection(error.message);
+    else feedback(actionErrors[error.message] || '操作未完成，请检查接收器状态后重试。', true);
+    return false;
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+$('power').onclick = () => act(state.paused ? '/resume' : '/pause');
+$('new-code').onclick = () => act('/pairing-code');
+$('cancel-code').onclick = () => act('/cancel-code');
+$('permission').onclick = () => act('/input-permission');
+$('peers').onchange = render;
+$('bind').onclick = () => {
+  const peer = selectedPeer();
+  if (peer) act('/bind-native', {epoch:peer.epoch});
+};
+$('confirm-bind').onclick = () => {
+  const {status, target, bindingId} = state.input;
+  if (status === 'confirm-target' && target && bindingId) {
+    act('/confirm-native', {bindingId}, '已确认绑定。请切回刚才选定的文本框再发送。');
+  }
+};
+$('unbind').onclick = () => act('/unbind');
+$('revoke').onclick = () => {
+  const peer = selectedPeer();
+  if (!peer) return;
+  $('confirm-revoke').value = peer.epoch;
+  label('revoke-help', '撤销「' + peer.name + '」后，此手机需要重新配对才能投递。');
+  $('revoke-dialog').showModal();
+};
+$('cancel-revoke').onclick = () => $('revoke-dialog').close();
+$('confirm-revoke').onclick = () => {
+  $('revoke-dialog').close();
+  act('/revoke', {epoch:$('confirm-revoke').value}, '手机授权已撤销。');
+};
+refresh();
+if (token) {
+  setInterval(refresh, 750);
+  setInterval(renderTimers, 250);
+}
+</script>
+</body>
+</html>

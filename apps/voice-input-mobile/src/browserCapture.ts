@@ -57,7 +57,7 @@ export class BrowserPcmCapture implements VoiceCapture {
    return ready;
   }catch(error){
    this.cleanup();
-   if(error instanceof DOMException&&['NotAllowedError','NotFoundError','SecurityError'].includes(error.name))return false;
+   if(error instanceof DOMException&&['NotAllowedError','SecurityError'].includes(error.name))return false;
    throw error;
   }finally{signal.removeEventListener('abort',aborted)}
  }

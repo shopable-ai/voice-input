@@ -195,6 +195,31 @@ module.exports = (function createRefinementEngine() {
   if(!nonempty(output,MAX_TEXT)||(!sameProtected(text,output)&&!(edits.length===1&&edits[0].kind==='self-correction'&&selfCorrection(text,output))))fail('protected-result');
   return {text:output,changes:edits,uncertain};
  }
+ function candidateEdits(raw,local,request){
+  const edits=[];
+  const offer=(e)=>{
+   const response={schema:request.schema,identity:request.identity,edits:[e],uncertain:[]};
+   try{validateResponse(response,request);edits.push(e)}catch{/* Leave protected and ambiguous locations untouched. */}
+  };
+  if(request.data.allowed.includes('recognition')){
+   for(const change of local.changes.slice(0,4))offer({...change,kind:'recognition'});
+  }
+  if(request.data.allowed.includes('filler')&&edits.length<4){
+   for(const m of raw.matchAll(/(^|[\s，。！？；：、,.!?;:])((?:嗯+|呃+|uh+|um+)[\s，,、]+)/giu)){
+    const start=m.index+m[1].length;
+    offer({start,end:start+m[2].length,from:m[2],to:'',kind:'filler',reason:'separated-filler'});
+    if(edits.length>=4)break;
+   }
+  }
+  if(request.data.allowed.includes('repetition')&&edits.length<4){
+   for(const m of raw.matchAll(/(^|[\s，。！？；：、,.!?;:])(([先我就])\3|I {1,2}I(?=[\s，。！？；：、,.!?;:]))/gu)){
+    const start=m.index+m[1].length;
+    offer({start,end:start+m[2].length,from:m[2],to:m[3]??'I',kind:'repetition',reason:'clause-start-stutter'});
+    if(edits.length>=4)break;
+   }
+  }
+  return edits;
+ }
  async function refine(input,profileInput,options={}){
   const profile=normalizeProfile(profileInput),id=identity(input.identity);
   if(id.profileVersion!==profile.version||!nonempty(input.rawText,MAX_TEXT))fail('input-snapshot');
@@ -204,23 +229,38 @@ module.exports = (function createRefinementEngine() {
   const finish=()=>{const snapshot=freeze({schema:'voice-input.refinement.review.v1',identity:id,profileId:profile.id,profileVersion:profile.version,rawText:raw,localText:local.text,suggestionText:suggestion,finalText:null,renderedText:null,localChanges:local.changes,aiChanges,uncertain:[...local.uncertain,...uncertainty],status,error,modelCalls:calls,elapsedMs:Math.max(0,Date.now()-started),failurePolicy:profile.failure,productionEnabled:false});issuedReviews.add(snapshot);return snapshot};
   if(options.signal?.aborted){status='cancelled';return finish()}
   if(!profile.s3&&!profile.s4){if(local.uncertain.length)status='needs-review';return finish()}
+  const decide=options.decide;
   let service;
-  try{service=validateService(options.service)}catch{status='blocked';error='service-unverified';return finish()}
-  if(!grantMatches(options.grant,service,profile)||typeof options.provider!=='function'){status='blocked';error='text-authorization-or-provider-missing';return finish()}
+  if(!decide){
+   try{service=validateService(options.service)}catch{status='blocked';error='service-unverified';return finish()}
+   if(!grantMatches(options.grant,service,profile)||typeof options.provider!=='function'){status='blocked';error='text-authorization-or-provider-missing';return finish()}
+  }
   // S2 ambiguous ranges are raw-relative. Do not allow AI to silently resolve them.
   if(local.uncertain.length){status='needs-review';error='local-uncertainty';return finish()}
   let timer, remove=()=>{}, abort=options.makeAbortController?options.makeAbortController():new AbortController();
   try{
-   const request=compileRequest(id,profile,local.text,raw,service);
+   const request=compileRequest(id,profile,decide?raw:local.text,raw,service??{modelId:'candidate-selector'});
+   const edits=decide?candidateEdits(raw,local,request):null;
+   const timeoutMs=Math.min(profile.timeoutMs,options.remainingMs?.()??profile.timeoutMs);
+   if(timeoutMs<=0)fail('timeout');
    const interrupted=new Promise((_,reject)=>{
     const stop=()=>{abort.abort();reject(Error('cancelled'))};
     if(options.signal?.aborted)stop();
     else if(options.signal){options.signal.addEventListener('abort',stop,{once:true});remove=()=>options.signal.removeEventListener('abort',stop)}
-    timer=setTimeout(()=>{abort.abort();reject(Error('timeout'))},profile.timeoutMs);
+    timer=setTimeout(()=>{reject(Error('timeout'));abort.abort()},timeoutMs);
    });
    if(options.signal?.aborted){status='cancelled';return finish()}
-   const response=await Promise.race([interrupted,Promise.resolve().then(()=>{if(abort.signal.aborted)fail('cancelled');calls=1;return options.provider(request,abort.signal)})]);
+   const reply=await Promise.race([interrupted,Promise.resolve().then(()=>{
+    if(abort.signal.aborted)fail('cancelled');
+    calls=1;
+    if(!decide)return options.provider(request,abort.signal);
+    return decide({text:raw,candidates:edits.map(({from,to,start,end},index)=>({id:index+1,from,to,start,end}))},abort.signal);
+   })]);
+   if(options.remainingMs?.()<=0)fail('timeout');
    if(options.signal?.aborted||abort.signal.aborted)fail('cancelled');
+   if(decide&&!int(reply,0,edits.length))fail('response-schema');
+   if(decide&&reply===0){status='model-kept';return finish()}
+   const response=decide?{schema:request.schema,identity:request.identity,edits:[edits[reply-1]],uncertain:[]}:reply;
    const result=validateResponse(response,request);
    suggestion=result.text;aiChanges=result.changes;uncertainty=result.uncertain;
    status=uncertainty.length?'needs-review':'suggestion-ready';

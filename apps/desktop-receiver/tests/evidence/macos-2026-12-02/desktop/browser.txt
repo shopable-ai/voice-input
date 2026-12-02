@@ -1,0 +1,4 @@
+Chromium 158.0.8127.91
+PASS 1440x900: keyboard/focus, 6-digit PAKE pairing without approval, wrong/cancelled/used code refused, exact input-test retry, three deliveries, offline draft, revocation, permission
+PASS 1024x768: keyboard/focus, 6-digit PAKE pairing without approval, wrong/cancelled/used code refused, exact input-test retry, three deliveries, offline draft, revocation, permission
+PASS real 120-second expiry, code removed in both viewports, expired request rejected

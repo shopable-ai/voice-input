@@ -1,0 +1,6 @@
+320x568 PASS 12/44 px + two-sided mouse drag, touch drag, reload, keyboard, edit lock, split/full 24 practice outcomes, edges, hysteresis, recenter, settings, no ASR connection
+360x640 PASS 12/44 px + two-sided mouse drag, touch drag, reload, keyboard, edit lock, split/full 24 practice outcomes, edges, hysteresis, recenter, settings, no ASR connection
+390x844 PASS 12/44 px + two-sided mouse drag, touch drag, reload, keyboard, edit lock, split/full 24 practice outcomes, edges, hysteresis, recenter, settings, no ASR connection
+844x390 PASS 12/44 px + two-sided mouse drag, touch drag, reload, keyboard, edit lock, split/full 24 practice outcomes, edges, hysteresis, recenter, settings, no ASR connection
+PASS Chromium permission denial, touch cancellation, no final or ASR socket
+PASS real OPFS conflict, close owner, in-page retry and original draft recovered; edit, clipboard, clear cancel and confirm

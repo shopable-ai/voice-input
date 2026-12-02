@@ -47,12 +47,12 @@ const (
 	EnvConfigFile     = "config.env"
 )
 
-// Load 加载配置，优先级：JSON 文件 > 环境变量 > 默认值
+// Load 加载配置，环境变量覆盖 JSON 配置，未指定的字段使用默认值。
 func Load() *Config {
 	cfg := loadDefaults()
 
 	// 1. 先尝试从 JSON 文件加载
-	configFile := getConfigFilePath()
+	configFile := GetConfigFilePath()
 	if configFile != "" {
 		if jsonCfg := loadFromJSON(configFile); jsonCfg != nil {
 			// 合并 JSON 配置（JSON 配置优先级更高）
@@ -93,27 +93,17 @@ func loadDefaults() *Config {
 	}
 }
 
-// getConfigFilePath 获取配置文件路径
-func getConfigFilePath() string {
+// userConfigFilePath 查找用户配置，不包含应用包内的默认配置。
+func userConfigFilePath(executable string) string {
 	// 优先使用环境变量指定的配置文件
 	if cfgFile := os.Getenv("CONFIG_FILE"); cfgFile != "" {
 		return cfgFile
 	}
 
 	// 尝试多个可能的配置文件位置
-	possiblePaths := []string{
-		DefaultConfigFile,                        // 当前目录
-		"config.json",                            // 当前目录
-		"./config.json",                          // 当前目录（明确路径）
-	}
-
-	// 如果可执行文件存在，尝试在可执行文件目录查找
-	if exePath, err := os.Executable(); err == nil {
-		exeDir := filepath.Dir(exePath)
-		possiblePaths = append(possiblePaths,
-			filepath.Join(exeDir, DefaultConfigFile),
-			filepath.Join(exeDir, "config.json"),
-		)
+	possiblePaths := []string{DefaultConfigFile}
+	if executable != "" {
+		possiblePaths = append(possiblePaths, filepath.Join(filepath.Dir(executable), DefaultConfigFile))
 	}
 
 	// 查找第一个存在的配置文件
@@ -123,6 +113,23 @@ func getConfigFilePath() string {
 		}
 	}
 
+	return ""
+}
+
+func configFilePath(executable string) string {
+	if path := userConfigFilePath(executable); path != "" {
+		return path
+	}
+
+	executableDir := filepath.Dir(executable)
+	contentsDir := filepath.Dir(executableDir)
+	if filepath.Base(executableDir) != "MacOS" || filepath.Base(contentsDir) != "Contents" {
+		return ""
+	}
+	path := filepath.Join(contentsDir, "Resources", "default-config.json")
+	if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+		return path
+	}
 	return ""
 }
 
@@ -264,7 +271,8 @@ func getEnvBool(key string, defaultValue bool) bool {
 // Save 保存配置到 JSON 文件
 func (c *Config) Save(filePath string) error {
 	if filePath == "" {
-		filePath = getConfigFilePath()
+		executable, _ := os.Executable()
+		filePath = userConfigFilePath(executable)
 		if filePath == "" {
 			filePath = DefaultConfigFile
 		}
@@ -310,7 +318,8 @@ func (c *Config) Reload() *Config {
 
 // GetConfigFilePath 获取当前使用的配置文件路径
 func GetConfigFilePath() string {
-	return getConfigFilePath()
+	executable, _ := os.Executable()
+	return configFilePath(executable)
 }
 
 

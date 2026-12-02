@@ -6,6 +6,13 @@
 - NEXT.md：后续开发任务，包含真实缓存与优先发现的实施和验收。
 - [tests/](tests/) 存放 Chromium 回归脚本。打开预览只需 `voice-input.html`。
 
+## 历史原型归档
+
+[GameJoyPad](archive/gamejoypad-preview/) 是未采用的手机网页交互原型，仅供参考。保留两版 HTML、示例音频和旧版转写联调服务。
+
+- [初版转写预览](archive/gamejoypad-preview/index.html) 可直接用浏览器打开并试用示例模式。真实转写的启动步骤见 [Mac96 联调记录](../../docs/mac96-demo.md#3-启动归档网页联调版并转写示例音频)。
+- [v2 文稿预览](archive/gamejoypad-preview/v2/index.html) 使用示例文字展示近远档手势、格式点选和 Markdown 编辑。设备尺寸、浏览器实测和截图见 [v2 验收记录](archive/gamejoypad-preview/v2/VERIFICATION.md)。
+
 ## 浏览器回归
 
 这些脚本覆盖 R1.15.1 的交互基线。在已安装 Python Playwright 的环境中，从仓库根目录运行。

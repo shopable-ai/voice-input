@@ -1,0 +1,2 @@
+PASS production Mac on its LAN listener, empty PATH, private management capability file, actual Chrome pairing without approval, pinned health authenticated and no target selected
+PASS isolated Keychain identity and management capability cleaned

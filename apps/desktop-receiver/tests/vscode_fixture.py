@@ -5,6 +5,7 @@ All credentials stay in private subprocess pipes; no real phone claim.
 import base64
 import hashlib
 import json
+import os
 import secrets
 import subprocess
 import sys
@@ -24,18 +25,30 @@ def main(binary):
         def admin(path, body=None):
             return call(admin_url + path, "GET" if body is None else "POST", body, admin_token)
         admin("/resume", {})
-        admin("/invite", {})
-        invite = admin("/state")["invitation"]
-        ctx = pinned_context(invite)
-        token = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip("=")
         sender = str(uuid.uuid4())
-        device = invite["targetDeviceId"]
-        pending = call(endpoint + "/v1/pairing/claim", "POST", {
-            "version": 1, "inviteId": invite["inviteId"], "inviteSecret": invite["inviteSecret"],
-            "senderId": sender, "senderName": "Isolated VS Code test sender", "targetDeviceId": device,
-            "clientToken": token}, ctx=ctx, expected=202)
-        admin("/approve", {"claimId": pending["claimId"]})
-        epoch = call(endpoint + "/v1/pairing/claims/" + pending["claimId"], token=token, ctx=ctx)["pairingEpoch"]
+        sender_name = "Isolated VS Code test sender"
+        if pair_sender := os.environ.get("VOICE_INPUT_PAIR_SENDER"):
+            admin("/pairing-code", {})
+            state = admin("/state")
+            active = json.loads(subprocess.check_output(
+                [pair_sender, endpoint, "-", "-", sender, sender_name],
+                input=state["pairingCode"] + "\n", text=True, timeout=18,
+            ))
+            device, epoch, token = active["targetDeviceId"], active["pairingEpoch"], active["clientToken"]
+            assert device == state["deviceId"]
+            ctx = pinned_context({"endpoint": endpoint, "pin": active["pin"]})
+        else:
+            admin("/invite", {})
+            invite = admin("/state")["invitation"]
+            ctx = pinned_context(invite)
+            token = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip("=")
+            device = invite["targetDeviceId"]
+            pending = call(endpoint + "/v1/pairing/claim", "POST", {
+                "version": 1, "inviteId": invite["inviteId"], "inviteSecret": invite["inviteSecret"],
+                "senderId": sender, "senderName": sender_name, "targetDeviceId": device,
+                "clientToken": token}, ctx=ctx, expected=202)
+            admin("/approve", {"claimId": pending["claimId"]})
+            epoch = call(endpoint + "/v1/pairing/claims/" + pending["claimId"], token=token, ctx=ctx)["pairingEpoch"]
         print(json.dumps({"adapter": adapter, "sender": sender, "device": device, "epoch": epoch}), flush=True)
         records, undos = {}, {}
         route = endpoint + "/v1/voice-input/segments"

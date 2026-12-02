@@ -1,0 +1,218 @@
+[
+  {
+    "size": "320x568",
+    "header": 52,
+    "viewport": [
+      320,
+      568
+    ],
+    "divider": [
+      12,
+      44
+    ],
+    "captionBelowHit": true,
+    "voiceHeight": 302,
+    "draftHeight": 202,
+    "buttons": [
+      [
+        "编辑文稿",
+        44,
+        44,
+        true,
+        true
+      ],
+      [
+        "复制全文",
+        44,
+        44,
+        true,
+        true
+      ],
+      [
+        "全屏语音",
+        44,
+        44,
+        true,
+        true
+      ],
+      [
+        "更多操作",
+        44,
+        44,
+        true,
+        true
+      ],
+      [
+        "电脑连接",
+        44,
+        44,
+        true,
+        true
+      ]
+    ],
+    "settings": "both entry points, focus, Tab, Escape",
+    "appScreenshot": true
+  },
+  {
+    "size": "360x640",
+    "header": 52,
+    "viewport": [
+      360,
+      640
+    ],
+    "divider": [
+      12,
+      44
+    ],
+    "captionBelowHit": true,
+    "voiceHeight": 346,
+    "draftHeight": 230,
+    "buttons": [
+      [
+        "编辑文稿",
+        44,
+        44,
+        true,
+        true
+      ],
+      [
+        "复制全文",
+        44,
+        44,
+        true,
+        true
+      ],
+      [
+        "全屏语音",
+        44,
+        44,
+        true,
+        true
+      ],
+      [
+        "更多操作",
+        44,
+        44,
+        true,
+        true
+      ],
+      [
+        "电脑连接",
+        44,
+        44,
+        true,
+        true
+      ]
+    ],
+    "settings": "both entry points, focus, Tab, Escape",
+    "appScreenshot": true
+  },
+  {
+    "size": "390x844",
+    "header": 52,
+    "viewport": [
+      390,
+      844
+    ],
+    "divider": [
+      12,
+      44
+    ],
+    "captionBelowHit": true,
+    "voiceHeight": 468,
+    "draftHeight": 312,
+    "buttons": [
+      [
+        "编辑文稿",
+        44,
+        44,
+        true,
+        true
+      ],
+      [
+        "复制全文",
+        44,
+        44,
+        true,
+        true
+      ],
+      [
+        "全屏语音",
+        44,
+        44,
+        true,
+        true
+      ],
+      [
+        "更多操作",
+        44,
+        44,
+        true,
+        true
+      ],
+      [
+        "电脑连接",
+        44,
+        44,
+        true,
+        true
+      ]
+    ],
+    "settings": "both entry points, focus, Tab, Escape",
+    "appScreenshot": true
+  },
+  {
+    "size": "844x390",
+    "header": 52,
+    "viewport": [
+      844,
+      390
+    ],
+    "divider": [
+      12,
+      44
+    ],
+    "captionBelowHit": true,
+    "voiceHeight": 196,
+    "draftHeight": 130,
+    "buttons": [
+      [
+        "编辑文稿",
+        44,
+        44,
+        true,
+        true
+      ],
+      [
+        "复制全文",
+        44,
+        44,
+        true,
+        true
+      ],
+      [
+        "全屏语音",
+        44,
+        44,
+        true,
+        true
+      ],
+      [
+        "更多操作",
+        44,
+        44,
+        true,
+        true
+      ],
+      [
+        "电脑连接",
+        44,
+        44,
+        true,
+        true
+      ]
+    ],
+    "settings": "both entry points, focus, Tab, Escape",
+    "appScreenshot": true
+  }
+]

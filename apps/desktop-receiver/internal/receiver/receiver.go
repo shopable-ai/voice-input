@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
+	_ "embed"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -21,6 +22,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/shopable-ai/voice-input/apps/desktop-receiver/internal/pairingcode"
 )
 
 const maxBody = 256 << 10
@@ -31,7 +34,6 @@ const maxStoredPayload = 64 << 20
 
 var uuidRE = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 var scopes = []string{"receive", "query", "cancel", "self_revoke"}
-var caps = []string{"receive", "copy", "controlled_editor"}
 
 func UUID() string {
 	var b [16]byte
@@ -119,11 +121,11 @@ type Peer struct {
 	Max       uint64 `json:"maxSequence"`
 }
 type Entry struct {
-	Ordinal  uint64   `json:"ordinal"`
-	Delivery Delivery `json:"delivery"`
-	Receipt  Receipt  `json:"receipt"`
-	ExternalSession string `json:"externalSession,omitempty"`
-	ExternalIntent *externalIntent `json:"externalIntent,omitempty"`
+	Ordinal         uint64          `json:"ordinal"`
+	Delivery        Delivery        `json:"delivery"`
+	Receipt         Receipt         `json:"receipt"`
+	ExternalSession string          `json:"externalSession,omitempty"`
+	ExternalIntent  *externalIntent `json:"externalIntent,omitempty"`
 }
 type Document struct {
 	ID         string `json:"id"`
@@ -132,12 +134,13 @@ type Document struct {
 	Text       string `json:"text"`
 }
 type State struct {
-	Ordinal uint64               `json:"ordinal"`
-	Device  string               `json:"device"`
-	Peers   map[string]Peer      `json:"peers"`
-	Entries map[string]Entry     `json:"entries"`
-	Ops     map[string]Operation `json:"operations"`
-	Doc     Document             `json:"document"`
+	Ordinal       uint64               `json:"ordinal"`
+	Device        string               `json:"device"`
+	Peers         map[string]Peer      `json:"peers"`
+	Entries       map[string]Entry     `json:"entries"`
+	Ops           map[string]Operation `json:"operations"`
+	Doc           Document             `json:"document"`
+	LastInputTest *inputTestReceipt    `json:"lastInputTest,omitempty"`
 }
 type Claim struct {
 	Version int    `json:"version"`
@@ -162,31 +165,40 @@ type peerRate struct {
 	count int
 }
 type Server struct {
-	external *externalLease
-	externalToken string // initialized before listeners start; never persisted
-	peerRates  map[string]peerRate
-	boundUntil time.Time
-	mu         sync.Mutex
-	path       string
-	st         State
-	failed     bool
-	paused     bool
-	bound      string
-	invite     *Invitation
-	name       string
-	pin        string
-	endpoint   string
-	adminToken string
-	adminHost  string
-	window     time.Time
-	attempts   int
-	sources    map[string]int
-	slots      chan struct{}
+	desktop        nativeDesktop
+	native         *nativeBinding
+	nativeTimer    *time.Timer
+	captureFailed  bool
+	external       *externalLease
+	externalToken  string // initialized before listeners start; never persisted
+	peerRates      map[string]peerRate
+	boundUntil     time.Time
+	mu             sync.Mutex
+	path           string
+	st             State
+	failed         bool
+	paused         bool
+	bound          string
+	invite         *Invitation
+	legacyPairing  bool
+	pairingCode    *pairingIssue
+	codeStarts     []time.Time
+	pairingOutcome string
+	lastContact    map[string]time.Time
+	name           string
+	pin            string
+	endpoint       string
+	adminToken     string
+	adminHost      string
+	window         time.Time
+	attempts       int
+	sources        map[string]int
+	slots          chan struct{}
 }
 
 // Open loads a private, exclusively locked state directory. The caller holds the process lock.
 func Open(dir, device, name, pin, endpoint, adminToken, adminHost string) (*Server, error) {
-	s := &Server{path: filepath.Join(dir, "state.json"), name: name, pin: pin, endpoint: endpoint, adminToken: adminToken, adminHost: adminHost, paused: true, slots: make(chan struct{}, 32), peerRates: map[string]peerRate{}}
+	s := &Server{path: filepath.Join(dir, "state.json"), name: name, pin: pin, endpoint: endpoint, adminToken: adminToken, adminHost: adminHost, paused: true, slots: make(chan struct{}, 32), peerRates: map[string]peerRate{}, lastContact: map[string]time.Time{}}
 	info, e := os.Lstat(s.path)
 	if e == nil {
 		if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > 128<<20 {
@@ -473,6 +485,7 @@ func (s *Server) peer(w http.ResponseWriter, r *http.Request, recoverEpoch bool)
 			}
 			rate.count++
 			s.peerRates[p.Epoch] = rate
+			s.lastContact[p.Epoch] = now
 			return p, true
 		}
 	}
@@ -495,6 +508,18 @@ func (s *Server) rate(r *http.Request) bool {
 	return true
 }
 func (s *Server) inviteValid() bool { return s.invite != nil && time.Now().Before(s.invite.Until) }
+
+func (s *Server) capabilities() []string {
+	caps := []string{"receive"}
+	if s.legacyPairing {
+		caps = append(caps, "copy", "controlled_editor")
+	}
+	if s.desktop != nil {
+		caps = append(caps, "macos_ax")
+	}
+	return caps
+}
+
 func (s *Server) LAN() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		select {
@@ -532,15 +557,20 @@ func (s *Server) LAN() http.Handler {
 		path := r.URL.Path
 		switch {
 		case r.Method == "GET" && path == "/v1/device/info":
-			send(w, 200, map[string]any{"version": 1, "deviceId": s.st.Device, "name": s.name, "capabilities": caps, "pairingOpen": s.inviteValid()})
-		case r.Method == "POST" && path == "/v1/pairing/claim":
+			p := s.currentCode()
+			send(w, 200, map[string]any{"version": 1, "deviceId": s.st.Device, "name": s.name, "capabilities": s.capabilities(), "pairingOpen": p != nil && p.state == "OPEN" || s.legacyPairing && s.inviteValid()})
+		case r.Method == "POST" && path == pairingcode.StartPath:
+			s.startCodePairing(w, r)
+		case r.Method == "POST" && path == pairingcode.FinishPath:
+			s.finishCodePairing(w, r)
+		case s.legacyPairing && r.Method == "POST" && path == "/v1/pairing/claim":
 			s.claim(w, r)
-		case r.Method == "GET" && strings.HasPrefix(path, "/v1/pairing/claims/"):
+		case s.legacyPairing && r.Method == "GET" && strings.HasPrefix(path, "/v1/pairing/claims/"):
 			s.claimStatus(w, r, strings.TrimPrefix(path, "/v1/pairing/claims/"))
 		case r.Method == "GET" && path == "/v1/health":
 			p, ok := s.peer(w, r, true)
 			if ok {
-				send(w, 200, map[string]any{"version": 1, "deviceId": s.st.Device, "senderId": p.Sender, "pairingEpoch": p.Epoch, "receiveReady": !s.paused, "applyReady": !s.paused && (s.bound == p.Epoch || s.externalReady(p.Epoch)), "capabilities": caps})
+				send(w, 200, map[string]any{"version": 1, "deviceId": s.st.Device, "senderId": p.Sender, "pairingEpoch": p.Epoch, "receiveReady": !s.paused, "applyReady": !s.paused && (s.bound == p.Epoch || s.externalReady(p.Epoch) || s.nativeReady(p.Epoch)), "capabilities": s.capabilities()})
 			}
 		case r.Method == "POST" && path == "/v1/voice-input/segments":
 			p, ok := s.peer(w, r, false)
@@ -655,6 +685,7 @@ func (s *Server) claimStatus(w http.ResponseWriter, r *http.Request, id string) 
 				fail(w, 403, "EPOCH_REVOKED")
 				return
 			}
+			s.lastContact[p.Epoch] = time.Now()
 			send(w, 200, map[string]any{"state": "ACTIVE", "pairingEpoch": p.Epoch, "senderId": p.Sender, "targetDeviceId": s.st.Device, "scopes": scopes})
 			return
 		}
@@ -676,10 +707,21 @@ func (s *Server) revoke(epoch string) bool {
 	if !s.commit(n) {
 		return false
 	}
+	s.clearPeerTarget(epoch)
+	return true
+}
+
+func (s *Server) clearPeerTarget(epoch string) {
+	if s.native != nil && s.native.epoch == epoch {
+		s.clearNative()
+	}
 	if s.bound == epoch {
 		s.bound = ""
 	}
-	return true
+	if s.external != nil && s.external.Epoch == epoch {
+		s.external = nil
+	}
+	delete(s.lastContact, epoch)
 }
 func (s *Server) receive(w http.ResponseWriter, r *http.Request, p Peer) {
 	var d Delivery
@@ -737,27 +779,42 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request, p Peer) {
 		fail(w, 507, "STORE_FULL")
 		return
 	}
+	native := s.native != nil && s.native.epoch == p.Epoch
+	if native && !s.nativeReady(p.Epoch) {
+		// Focus or permission can be restored. Keep the ID and sequence reusable.
+		fail(w, 503, "NOT_READY")
+		return
+	}
 	rc := Receipt{Version: 1, ID: d.ID, Segment: d.Segment, Sender: d.Sender, Target: d.Target, Epoch: d.Epoch, Sequence: d.Sequence, Hash: d.Hash, ReceiptID: UUID(), State: "RECEIVED", Revision: 1, Apply: "NOT_REQUESTED"}
+	if native {
+		rc.State, rc.Apply = "UNKNOWN", "UNCERTAIN"
+	}
 	n := clone(s.st)
 	p.Max = d.Sequence
 	n.Peers[p.Epoch] = p
 	n.Ordinal++
 	entry := Entry{Ordinal: n.Ordinal, Delivery: d, Receipt: rc}
-	if s.externalActive(p.Epoch) { entry.ExternalSession = s.external.ID }
+	if s.externalActive(p.Epoch) {
+		entry.ExternalSession = s.external.ID
+	}
 	n.Entries[k] = entry
 	if !s.commit(n) {
 		fail(w, 503, "NOT_READY")
 		return
 	}
-	if entry.ExternalSession == "" && s.bound == p.Epoch && len(s.st.Doc.Text)+len(d.Payload) <= maxDocument {
+	if native {
+		var ok bool
+		rc, ok = s.applyNative(k, entry)
+		if !ok {
+			fail(w, 503, "NOT_READY")
+			return
+		}
+	} else if entry.ExternalSession == "" && s.bound == p.Epoch && len(s.st.Doc.Text)+len(d.Payload) <= maxDocument {
 		n = clone(s.st)
-		start := len(n.Doc.Text)
-		n.Doc.Text += d.Payload
-		n.Doc.Revision++
 		rc.State = "APPLIED"
 		rc.Apply = "PROVED"
 		rc.Revision++
-		rc.Anchor = &Anchor{Document: n.Doc.ID, Generation: n.Doc.Generation, Revision: n.Doc.Revision, Start: start, End: len(n.Doc.Text), Unit: "utf8_bytes", Hash: d.Hash, Target: "controlled-editor"}
+		rc.Anchor = appendControlled(&n.Doc, d.Payload)
 		n.Entries[k] = Entry{Ordinal: n.Entries[k].Ordinal, Delivery: d, Receipt: rc}
 		if !s.commit(n) {
 			fail(w, 503, "NOT_READY")
@@ -850,13 +907,19 @@ func (s *Server) Local() http.Handler {
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		if r.Method == "GET" && r.URL.Path == "/" {
+		if r.Method == "GET" && (r.URL.Path == "/" || r.URL.Path == "/manage") {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			_, _ = io.WriteString(w, editorHTML)
+			page := manageHTML
+			if s.legacyPairing && r.URL.Path == "/" {
+				page = editorHTML
+			}
+			_, _ = io.WriteString(w, page)
 			return
 		}
 		token := s.adminToken
-		if strings.HasPrefix(r.URL.Path, "/external/") { token = s.externalToken }
+		if strings.HasPrefix(r.URL.Path, "/external/") {
+			token = s.externalToken
+		}
 		if !equal(bearer(r), token) || token == "" {
 			fail(w, 401, "AUTH_REQUIRED")
 			return
@@ -883,35 +946,61 @@ func (s *Server) Local() http.Handler {
 			return
 		}
 		if strings.HasPrefix(r.URL.Path, "/external/") {
-			s.externalLocal(w,r)
+			s.externalLocal(w, r)
 			return
 		}
-		if r.Method == "GET" && r.URL.Path == "/state" {
-			if s.bound != "" {
+		if r.Method == "GET" && (r.URL.Path == "/state" || r.URL.Path == "/manage/state") {
+			devView := s.legacyPairing && r.URL.Path == "/state"
+			if devView && s.bound != "" {
 				s.boundUntil = time.Now().Add(5 * time.Second)
 			}
 			peers := []map[string]any{}
 			for _, p := range s.st.Peers {
 				if !p.Revoked {
-					peers = append(peers, map[string]any{"senderId": p.Sender, "name": p.Name, "epoch": p.Epoch})
+					peer := map[string]any{"senderId": p.Sender, "name": p.Name, "epoch": p.Epoch}
+					if seen, ok := s.lastContact[p.Epoch]; ok {
+						peer["lastContact"] = seen
+					}
+					peers = append(peers, peer)
 				}
 			}
-			v := map[string]any{"paused": s.paused, "bound": s.bound, "document": s.st.Doc, "peers": peers, "deviceId": s.st.Device, "endpoint": s.endpoint}
-			if s.externalActive("") { v["externalTarget"] = "VS Code (explicit document binding)"; v["externalEpoch"] = s.external.Epoch }
-			recent := make([]Entry, 0, len(s.st.Entries))
-			for _, entry := range s.st.Entries {
-				recent = append(recent, entry)
+			sort.Slice(peers, func(i, j int) bool { return peers[i]["epoch"].(string) < peers[j]["epoch"].(string) })
+			bound := s.bound
+			if s.native != nil {
+				bound = s.native.epoch
 			}
-			sort.Slice(recent, func(i, j int) bool { return recent[i].Ordinal > recent[j].Ordinal })
-			if len(recent) > 0 {
-				v["latest"] = map[string]any{"payload": recent[0].Delivery.Payload, "state": recent[0].Receipt.State, "applyStatus": recent[0].Receipt.Apply, "deliveryId": recent[0].Delivery.ID}
+			v := map[string]any{"paused": s.paused, "bound": bound, "input": s.nativeView(), "peers": peers, "deviceId": s.st.Device, "endpoint": s.endpoint, "name": s.name, "vscodeEnabled": s.externalToken != ""}
+			s.codeView(v)
+			if s.externalActive("") {
+				v["externalTarget"] = "VS Code (explicit document binding)"
+				v["externalEpoch"] = s.external.Epoch
 			}
-			if s.inviteValid() {
+			if devView {
+				v["document"] = s.st.Doc
+				var latest Entry
+				for _, entry := range s.st.Entries {
+					if entry.Ordinal > latest.Ordinal {
+						latest = entry
+					}
+				}
+				if latest.Ordinal != 0 {
+					v["latest"] = map[string]any{"payload": latest.Delivery.Payload, "state": latest.Receipt.State, "applyStatus": latest.Receipt.Apply, "deliveryId": latest.Delivery.ID}
+				}
+				v["pairingState"] = s.pairingOutcome
+			}
+			if devView && s.inviteValid() {
 				i := s.invite
+				v["pairingState"] = "INVITED"
+				v["invitationExpiresAt"] = i.Until
 				v["invitation"] = map[string]any{"version": 1, "endpoint": s.endpoint, "targetDeviceId": s.st.Device, "pin": s.pin, "inviteId": i.ID, "inviteSecret": i.Secret}
 				if i.ClaimID != "" {
+					v["pairingState"] = "PENDING_LOCAL_APPROVAL"
 					v["pending"] = map[string]any{"claimId": i.ClaimID, "senderId": i.Sender, "name": i.Name}
 				}
+			} else if devView && s.invite != nil {
+				s.invite = nil
+				s.pairingOutcome = "EXPIRED"
+				v["pairingState"] = s.pairingOutcome
 			}
 			send(w, 200, v)
 			return
@@ -920,52 +1009,84 @@ func (s *Server) Local() http.Handler {
 			fail(w, 404, "NOT_FOUND")
 			return
 		}
+		switch r.URL.Path {
+		case "/pairing-code", "/cancel-code":
+			s.manageCode(w, r)
+			return
+		case "/bind-native":
+			s.bindNative(w, r)
+			return
+		case "/confirm-native":
+			s.confirmNative(w, r)
+			return
+		case "/input-permission":
+			if !read(w, r, &struct{}{}) {
+				return
+			}
+			if s.desktop == nil || s.desktop.openSettings() != nil {
+				fail(w, 503, "NOT_READY")
+				return
+			}
+			send(w, 200, map[string]bool{"ok": true})
+			return
+		case "/invite", "/deny", "/approve", "/bind", "/save", "/input-test":
+			if !s.legacyPairing {
+				fail(w, 404, "NOT_FOUND")
+				return
+			}
+		}
+		if r.URL.Path == "/input-test" {
+			s.runInputTest(w, r)
+			return
+		}
 		var a struct {
 			Epoch    string `json:"epoch"`
 			Claim    string `json:"claimId"`
 			Text     string `json:"text"`
 			Revision uint64 `json:"revision"`
+			Invite   string `json:"inviteId"`
 		}
-		if !read(w, r, &a, "epoch", "claimId", "text", "revision") {
+		if !read(w, r, &a, "epoch", "claimId", "text", "revision", "inviteId") {
 			return
 		}
 		switch r.URL.Path {
 		case "/invite":
 			s.invite = &Invitation{ID: UUID(), Secret: Secret(16), Until: time.Now().Add(120 * time.Second)}
+			s.pairingOutcome = ""
 		case "/deny":
+			if a.Invite != "" && (!s.inviteValid() || a.Invite != s.invite.ID) {
+				fail(w, 410, "INVITE_EXPIRED")
+				return
+			}
 			s.invite = nil
+			s.pairingOutcome = "DENIED"
 		case "/approve":
-			if !s.inviteValid() || s.invite.ClaimID == "" || s.invite.ClaimID != a.Claim || len(s.st.Peers) >= 128 {
+			if !s.inviteValid() {
+				fail(w, 410, "INVITE_EXPIRED")
+				return
+			}
+			if s.invite.ClaimID == "" || s.invite.ClaimID != a.Claim || len(s.st.Peers) >= 128 {
 				fail(w, 409, "ID_CONFLICT")
 				return
 			}
 			i := s.invite
-			n := clone(s.st)
 			ep := UUID()
-			for k, p := range n.Peers {
-				if p.Sender == i.Sender && !p.Revoked {
-					p.Revoked = true
-					n.Peers[k] = p
-					if s.bound == k {
-						s.bound = ""
-					}
-				}
-			}
-			n.Peers[ep] = Peer{Sender: i.Sender, Name: i.Name, Epoch: ep, TokenHash: i.TokenHash, Claim: i.ClaimID}
-			if !s.commit(n) {
+			if !s.installPeer(Peer{Sender: i.Sender, Name: i.Name, Epoch: ep, TokenHash: i.TokenHash, Claim: i.ClaimID}) {
 				fail(w, 503, "NOT_READY")
 				return
 			}
 			s.invite = nil
+			s.pairingOutcome = "ACTIVE"
 		case "/resume":
 			s.paused = false
 		case "/pause":
 			s.paused = true
 			s.bound = ""
 			s.external = nil
+			s.clearNative()
 		case "/bind":
 			p, ok := s.st.Peers[a.Epoch]
-			if s.paused || !ok || p.Revoked || a.Revision != s.st.Doc.Revision || s.externalActive("") {
+			if s.paused || !ok || p.Revoked || a.Revision != s.st.Doc.Revision || s.externalActive("") || s.native != nil {
 				fail(w, 409, "ANCHOR_CONFLICT")
 				return
 			}
@@ -974,6 +1095,7 @@ func (s *Server) Local() http.Handler {
 		case "/unbind":
 			s.bound = ""
 			s.external = nil
+			s.clearNative()
 		case "/revoke":
 			if !s.revoke(a.Epoch) {
 				fail(w, 409, "ID_CONFLICT")
@@ -999,4 +1121,8 @@ func (s *Server) Local() http.Handler {
 	})
 }
 
-const editorHTML = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Voice Input Receiver</title><style>body{font:15px system-ui;max-width:840px;margin:32px auto;padding:0 16px;color:#202124}button,select{padding:8px;margin:4px}textarea{width:100%;height:45vh;box-sizing:border-box;font:16px monospace;padding:12px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f4f4;padding:12px}small{color:#555}</style><h2>Voice Input Receiver</h2><p id="status">等待本地授权</p><button onclick="act('/resume')">启用接收</button><button onclick="act('/pause')">暂停</button><button onclick="act('/invite')">配对邀请</button><pre id="invite" hidden></pre><p id="pending"></p><button id="approve" hidden>批准此手机</button><button onclick="act('/deny')">废弃邀请</button><p><select id="peers"></select><button onclick="bindPeer()">绑定至本文稿末尾</button><button onclick="act('/unbind')">解除绑定</button><button onclick="revokePeer()">撤销授权</button></p><small>本文稿绑定只追加到本应用。外部 VS Code 需在编辑器中明确绑定；未知效果不会自动重放。解除本文稿绑定后可编辑并保存。</small><textarea id="doc" readonly></textarea><button id="save" onclick="saveDoc()">保存本地编辑</button><button onclick="copyDoc()">复制文稿</button><details><summary>最近接收内容</summary><p id="latestState"></p><pre id="latest"></pre><button onclick="copyLatest()">复制最近接收</button></details><p id="error" role="status"></p><script>const token=location.hash.slice(1);history.replaceState(null,'',location.pathname);let state=null,dirty=false,busy=false,refreshing=false,requestGeneration=0;const $=id=>document.getElementById(id);async function req(path,data){const r=await fetch(path,{method:data===undefined?'GET':'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),cache:'no-store'});const j=await r.json();if(!r.ok)throw Error(j.error.code);return j}async function refresh(){if(busy||refreshing)return;refreshing=true;const g=requestGeneration;try{const v=await req('/state');if(g!==requestGeneration)return;const previous=$('peers').value;const p=$('peers');p.replaceChildren(...v.peers.map(x=>{const o=document.createElement('option');o.value=x.epoch;o.textContent=x.name+' · '+x.senderId.slice(0,8);return o}));if(v.peers.some(x=>x.epoch===previous))p.value=previous;$('status').textContent=(v.paused?'接收暂停':'接收启用')+' · '+(v.externalTarget?v.externalTarget:(v.bound?'已绑定文稿':'未绑定'))+' · '+v.endpoint;$('invite').hidden=!v.invitation;$('invite').textContent=v.invitation?JSON.stringify(v.invitation):'';$('pending').textContent=v.pending?'待批准：'+v.pending.name+' '+v.pending.senderId:'';$('approve').hidden=!v.pending;$('approve').onclick=()=>act('/approve',{claimId:v.pending.claimId});$('latest').textContent=v.latest?v.latest.payload:'';$('latestState').textContent=v.latest?v.latest.state+' / '+v.latest.applyStatus:'';if(!dirty){if(!state||state.document.revision!==v.document.revision)$('doc').value=v.document.text;state=v}else if(state&&v.document.revision!==state.document.revision){$('error').textContent='文稿版本变化；保留本地未保存内容，请先复制后重新加载。'}$('doc').readOnly=!!v.bound;$('save').disabled=!!v.bound}catch(e){$('error').textContent=e.message}finally{refreshing=false}}async function act(path,data={}){if(busy)return;if(path==='/bind'&&dirty){$('error').textContent='请先保存本地编辑';return}busy=true;requestGeneration++;$('doc').disabled=true;try{await req(path,data);$('error').textContent='';if(path==='/save')dirty=false}catch(e){$('error').textContent=e.message}finally{busy=false;$('doc').disabled=false;await refresh()}}function bindPeer(){if(state&&$('peers').value)act('/bind',{epoch:$('peers').value,revision:state.document.revision})}function revokePeer(){if($('peers').value&&confirm('撤销此手机授权？'))act('/revoke',{epoch:$('peers').value})}function saveDoc(){if(state)act('/save',{text:$('doc').value,revision:state.document.revision})}async function copyLatest(){try{await navigator.clipboard.writeText($('latest').textContent);$('error').textContent='已复制最近接收'}catch(e){$('error').textContent='复制未成功'}}async function copyDoc(){try{await navigator.clipboard.writeText($('doc').value);$('error').textContent='已复制'}catch(e){$('error').textContent='复制未成功，请手动选择文字'}}$('doc').addEventListener('input',()=>dirty=true);refresh();setInterval(refresh,750);</script></html>`
+//go:embed editor.html
+var editorHTML string
+
+//go:embed manage.html
+var manageHTML string

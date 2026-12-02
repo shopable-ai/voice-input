@@ -1,0 +1,5 @@
+funasr==1.4.29
+torch==2.15.0
+torchaudio==2.11.1
+numpy==2.4.6
+websockets==17.4

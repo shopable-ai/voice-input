@@ -1,11 +1,10 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
-	"net"
-	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -49,14 +48,7 @@ func (r *WebSocketRecognizer) StartStream(lang string) error {
 		
 	// 发送初始化消息（FunASR Runtime SDK 协议）
 	// 使用 online 模式（纯实时识别，更稳定，2pass 模式存在 segfault 问题）
-	initMsg := map[string]interface{}{
-		"mode":           "online",     // online 模式：纯实时识别，更稳定
-		"chunk_size":     []int{5, 10, 5}, // 分块大小
-		"wav_name":       "stream",     // 音频流名称
-		"is_speaking":    true,         // 开始说话
-		"chunk_interval": 10,           // 分块间隔（毫秒）
-		"audio_fs":       16000,        // 采样率
-	}
+	initMsg := funASROnlineInit()
 	
 	// 尝试发送初始化消息，如果失败则说明连接已断开，需要重新连接
 	if err := r.conn.WriteJSON(initMsg); err != nil {
@@ -73,7 +65,7 @@ func (r *WebSocketRecognizer) StartStream(lang string) error {
 
 	// 连接 WebSocket（新建或重新连接）
 	log.Printf("正在连接 WebSocket: %s", r.url)
-	conn, _, err := websocket.DefaultDialer.Dial(r.url, nil)
+	conn, err := r.dial(context.Background())
 	if err != nil {
 		return fmt.Errorf("failed to connect to WebSocket: %w", err)
 	}
@@ -82,14 +74,7 @@ func (r *WebSocketRecognizer) StartStream(lang string) error {
 
 	// 发送初始化消息（FunASR Runtime SDK 协议）
 	// 使用 online 模式（纯实时识别，更稳定，2pass 模式存在 segfault 问题）
-	initMsg2 := map[string]interface{}{
-		"mode":           "online",     // online 模式：纯实时识别，更稳定
-		"chunk_size":     []int{5, 10, 5}, // 分块大小
-		"wav_name":       "stream",     // 音频流名称
-		"is_speaking":    true,         // 开始说话
-		"chunk_interval": 10,           // 分块间隔（毫秒）
-		"audio_fs":       16000,        // 采样率
-	}
+	initMsg2 := funASROnlineInit()
 
 	if err := r.conn.WriteJSON(initMsg2); err != nil {
 		r.conn.Close()
@@ -247,55 +232,20 @@ func (r *WebSocketRecognizer) Close() error {
 	return r.StopStream()
 }
 
-// HealthCheck 健康检查
-// 使用轻量级的 TCP 端口检查，而不是建立完整的 WebSocket 连接
-// 添加缓存机制，避免频繁检查导致服务器压力过大
+// HealthCheck verifies the WebSocket handshake on the configured URL.
 func (r *WebSocketRecognizer) HealthCheck() error {
 	r.healthCheckMu.Lock()
 	defer r.healthCheckMu.Unlock()
-	
-	// 检查缓存：如果最近检查过且结果正常，直接返回
-	now := time.Now()
-	if r.lastHealthResult && now.Sub(r.lastHealthCheck) < r.healthCheckCache {
-		// 缓存有效，直接返回成功
+	if r.lastHealthResult && time.Since(r.lastHealthCheck) < r.healthCheckCache {
 		return nil
 	}
-	
-	// 需要执行健康检查
-	parsedURL, err := url.Parse(r.url)
+	conn, err := r.dial(context.Background())
+	r.lastHealthCheck = time.Now()
+	r.lastHealthResult = err == nil
 	if err != nil {
-		return fmt.Errorf("解析 URL 失败: %w", err)
+		return err
 	}
-
-	// 获取主机和端口（parsedURL.Host 已经包含 host:port）
-	address := parsedURL.Host
-	if address == "" {
-		return fmt.Errorf("URL 中没有有效的主机地址")
-	}
-	
-	// 如果没有端口，根据协议设置默认端口
-	if !strings.Contains(address, ":") {
-		if parsedURL.Scheme == "wss" || parsedURL.Scheme == "https" {
-			address = net.JoinHostPort(address, "443")
-		} else {
-			address = net.JoinHostPort(address, "80")
-		}
-	}
-
-	// 使用 TCP 连接测试（轻量级，只检查端口是否在监听）
-	conn, err := net.DialTimeout("tcp", address, 2*time.Second)
-	if err != nil {
-		// 检查失败，更新缓存
-		r.lastHealthCheck = now
-		r.lastHealthResult = false
-		return fmt.Errorf("无法连接到服务器 %s: %w", address, err)
-	}
-	conn.Close()
-
-	// 检查成功，更新缓存
-	r.lastHealthCheck = now
-	r.lastHealthResult = true
-	return nil
+	return conn.Close()
 }
 
 // Recognize HTTP 模式的方法，WebSocket 模式不支持

@@ -1,0 +1,111 @@
+{
+  "capturedAt": "2026-12-02T08:19:07.810Z",
+  "sourceHead": "050b62796f4359c49e36941902b69f8d71b58cfe",
+  "scriptSha256": "8990fbd864ef3452318fdc61412b86ee1b5051a9b95b9d01b6c62383c7a09f5e",
+  "playwright": "1.60.0",
+  "pointer": "touch",
+  "page": "http://127.0.0.1:8118/?refinement-fixture=1",
+  "asr": "ws://127.0.0.1:18767/",
+  "requestedSegmentsPerMode": 10,
+  "modelRouteObserved": "http://127.0.0.1:8118/__voice_refinement/choose",
+  "baselineOnly": false,
+  "runs": [
+    {
+      "mode": "disabled",
+      "status": "incomplete",
+      "captures": [
+        {
+          "sequence": 1,
+          "pendingAtNextPress": false,
+          "format": "plain",
+          "pressAt": 1796199552104,
+          "recordingAt": 1796199552386.675,
+          "releaseAt": 1796199557643,
+          "pressToPcmMs": 353,
+          "pressToLiveSubtitleMs": null,
+          "releaseToAsrFinalMs": null,
+          "previousFinalToPressMs": null
+        }
+      ],
+      "asrSessions": [
+        {
+          "openedAt": 1796199552399,
+          "chunks": 88,
+          "bytes": 168618,
+          "pcmPeak": 32443,
+          "partials": 0,
+          "finals": 0,
+          "raw": "",
+          "previews": [],
+          "id": "0beb96cd-a5b7-4cbe-aba2-8630a3b1ec89",
+          "firstPcmAt": 1796199552457,
+          "markerAt": 1796199557674
+        }
+      ],
+      "modelRequests": [],
+      "appAsr": [
+        {
+          "outcome": "timeout"
+        }
+      ],
+      "pageErrors": [],
+      "error": "No real ASR final for segment 1"
+    },
+    {
+      "mode": "enabled",
+      "status": "incomplete",
+      "captures": [
+        {
+          "sequence": 1,
+          "pendingAtNextPress": false,
+          "format": "plain",
+          "pressAt": 1796199572923,
+          "recordingAt": 1796199573219.01,
+          "releaseAt": 1796199578559,
+          "pressToPcmMs": 495,
+          "pressToLiveSubtitleMs": null,
+          "releaseToAsrFinalMs": null,
+          "previousFinalToPressMs": null
+        }
+      ],
+      "asrSessions": [
+        {
+          "openedAt": 1796199573220,
+          "chunks": 90,
+          "bytes": 172032,
+          "pcmPeak": 32489,
+          "partials": 0,
+          "finals": 0,
+          "raw": "",
+          "previews": [],
+          "id": "7a0ca53e-06f7-44e5-8721-ba3d91042898",
+          "firstPcmAt": 1796199573418,
+          "markerAt": 1796199578590
+        }
+      ],
+      "modelRequests": [
+        {
+          "kind": "warm",
+          "startedAt": 1796199572220,
+          "respondedAt": 1796199572615,
+          "status": 200
+        }
+      ],
+      "appAsr": [
+        {
+          "outcome": "timeout"
+        }
+      ],
+      "pageErrors": [],
+      "error": "No real ASR final for segment 1"
+    }
+  ],
+  "fixture": {
+    "source": "df8d3d0:apps/gamejoypad-preview/sample.wav",
+    "sha256": "4fa75add61563c4b52b74a51f352cb066dc12c5e5a07c447cda3ae2f89ed1ad7",
+    "paddedSha256": "36761e5bc0c55cc8673405d14ba09dbdd595aeefab3638c6cedf54d85b7d5038",
+    "durationMs": 3385,
+    "expected": "你好今天我们测试中文语音识别"
+  },
+  "browser": "158.0.8127.91"
+}

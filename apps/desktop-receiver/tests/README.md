@@ -157,3 +157,82 @@ Exit code:   0
 | ISO01–08/DR43–48 | PARTIAL/BLOCKED | Mac CGO/Keychain、双应用、真实手机/LAN/资源仍未测 |
 
 安全边界：显式用户授权、local file/LF/EOF、单租约，独立本机 adapter bearer 默认禁用，无 LAN apply 路由。pull 前持久 UNKNOWN 与唯一 attempt，只有真实文档版本/内容读回才 APPLIED；条件 inverse 仅精确末段与 prefix hash。崩溃不盲重放，pause/revoke 后不得声称已跨越副作用边界的输入未发生。UNKNOWN 暂保守阻断新外部租约，显式解决/放弃与条件修订尚缺，不能伪造完成。容器 git DNS 不通，本轮使用真实 GitHub CI；Mac/手机设备验收 BLOCKED。阶段一 NOT PASSED，唯一剩余任务见 NEXT.md。
+
+## 7. 本机 macOS 独立接收器 · 2026-12-02
+
+环境为 Apple Silicon、macOS 26.5.1 (25F80)、Go 1.24.0、Chrome 158.0.8127.91 和 VS Code 1.145.2。发现和 Keychain 测试使用隔离状态目录。Chrome 截图为页面视口，尺寸 1440×900 与 1024×768。初读本机数据卷剩约 118 MiB，已利用 `/Volumes/VoiceR22Build` 的独立临时目录及可用构建缓存完成 CGO 构建，保留了用户数据。Keychain API 仍有弃用警告。测试驱动所需 Python、Playwright 和 cryptography 与接收器运行无关。
+
+### 已有平台与目标证据
+
+| 检查 | 实际观察与范围 |
+|---|---|
+| macOS Bonjour | 系统 `dns-sd -B/-L/-G` 在真实 `en0` 接口分辨两个同名 Keychain 接收器进程。TXT 只有 `major=1`，解析端口不同。停止一个收到移除事件，另一进程仍可达。以原状态重启时公告身份短名和端口变化，实际设备 UUID 和 SPKI 保持。关闭广播后手动端点仍可用。[平台日志](evidence/macos-2026-12-02/platform/bonjour-legacy-fixture.txt) · [监听拒绝](evidence/macos-2026-12-02/platform/lan-policy.txt) |
+| 生产 Keychain 和独立启动 | 空 `PATH` 正常启动，无子进程，只有接收和管理两个监听。重启后证书和端口变化，旧 pin、设备 UUID、配对凭据仍能通过 TLS 1.3 请求认证，错误 pin 在发送凭据前拒绝。[Keychain 日志](evidence/macos-2026-12-02/platform/keychain-legacy-fixture.txt) |
+| 真实 VS Code | 命令面板选择手机并显示精确文稿路径。取消绑定和解除绑定均只收件、文稿未变化。三个连续中文、英文、Emoji、多行 Markdown 投递分别从磁盘读回原样，最终 169 个 UTF-8 字节。同 ID 三次重试的回执各自不变。[绑定截图](evidence/macos-2026-12-02/platform/binding-consent.png) · [结果截图](evidence/macos-2026-12-02/platform/three-deliveries.png) · [精确读回](evidence/macos-2026-12-02/platform/readback.json) · [实测日志](evidence/macos-2026-12-02/platform/vscode-legacy-fixture.txt) |
+
+Bonjour 双实例与最初 Keychain 记录使用早期测试配对。改成六位码后，生产模式再次在实际 Mac 私有地址、空 `PATH` 下运行，旧邀请入口关闭。Go 发送器完成无审批匹配、授权写入、磁盘读回、重复回执、重启同 pin/UUID/epoch 和撤权拒绝。真实 VS Code 窗口也用数字匹配重新跑过实际命令绑定、三段精确读回与解绑。[生产匹配和重启](evidence/macos-2026-12-02/platform/production-code.txt) · [VS Code 六位码复测](evidence/macos-2026-12-02/platform/vscode-code.txt)
+
+共享工作树启用按需打开管理页后，又以生产参数和隔离 Keychain 在 Mac 私有接口启动，用真实 Chrome 显示 6 位码，Go 发送器免审批完成匹配，pinned `/v1/health` 确认已认证且尚无写入目标。当前共享树通过 Go race、vet 和 macOS CGO build。CPace 上游向量通过。此用例未授予系统 Accessibility 权限或对后台目标评分。[生产管理复测](evidence/macos-2026-12-02/platform/production-management.txt) · [Race](evidence/macos-2026-12-02/platform/race.txt) · [Vet](evidence/macos-2026-12-02/platform/vet.txt) · [Go 依赖说明](../internal/pairingcode/cpace/README.md)
+
+### 正式手机和两套桌面实现
+
+- 正式 React 当前构建的「电脑连接」经过 320×568、360×640、390×844、844×390、1280×800 实测。手动入口检查地址格式，查找和配对按钮不可用，用例监测到零接收器请求。控制器最后调用本地 `commitOriginal`。[实测日志](evidence/macos-2026-12-02/platform/mobile-web.txt) · [电脑入口](../../voice-input-mobile/src/ComputerSettings.tsx) · [写入入口](../../voice-input-mobile/src/controller.ts)
+- USB Pixel 5 当前安装并运行正式工程的验收应用。并行工作包已实际检查电脑设置和弹窗，未发出正式配对或写入请求。iPhone 设备管理工具显示不可用。现有 native 文字模型 transport 仅服务纠错，通用 outbox 测试核心未接到此入口。[手机界面验收](../../voice-input-mobile/evidence/r1.2-web/COMPUTER-SETTINGS.zh-CN.md)
+- 本机独立接收器的 Go 实现首次引入于 `16d1ec5`，投递继续使用 TLS 1.3、设备 ID、bearer、epoch、UUID、序列和 payload hash。mac96 的 `apps/voice-input-receiver` 属于另一个 OpenDesk 仓库，该工作包的主入口是脚本应用及本机监听/手测桥；暂无与本接收器等同的数字匹配、身份、回执和重试契约。两套实现未联调。
+- 未验收：正式手机从发现到写入、两台物理电脑区分、手机真实断网/离线原稿与重连、DHCP 换 IP 后仍信任原电脑、IPv6 真机发现。单 Mac 双实例停启及浏览器离线测试各覆盖对应局部链路。
+
+### 六位匹配的手机接口
+
+1. Bonjour SRV 和手填 HTTPS 地址都可作为候选。首次连接使用 TLS 1.3，并检查证书有效期和服务器用途。可在同一连接以无凭据的 GET `/v1/device/info` 获取候选 `deviceId`。
+2. 保持同一 TLS 连接，发 POST `/v1/pairing/start` 和 POST `/v1/pairing/finish`。两次请求各用版本 `1`。使用 CPace Ristretto255/SHA-512，6 位 ASCII 码是双方的 PRS，永远留在各自进程。CI 按 `Voice Input Pairing v1`、NUL、两个 36 字节 UUID（手机、电脑）、电脑实际叶证书的 32 字节 SPKI SHA-256、UTF-8 手机名拼接。SID 是以随机 32 字节 nonce 为 context、label `EXPORTER-Voice-Input-Pairing-v1` 导出的 32 字节 TLS exporter。CPace 角色 AD 是 `sender` 与 `receiver`。nonce、CPace message 和 token 都用无填充 base64url。精确 wire 结构和参考客户端在 [protocol.go](../internal/pairingcode/protocol.go) 与 [client.go](../internal/pairingcode/client.go)。
+3. 手机认证 responder 后先将候选 pin、两端 UUID、随机 32 字节 pending token 存入平台安全存储，再同连接提交 proof 与 token。服务端验证成功、写入授权账本后返回 `ACTIVE` 和 epoch。错码、失效码和错误身份不建立授权。成功、取消、重新发码或失效会废弃本次会话。匹配码本身不用于投递。
+4. 后续连接或恢复不确定的 finish 时先验证原 SPKI，再带保存的 token 请求 `/v1/health`，核对两端 UUID 与 epoch。健康检查可在省略 epoch 时恢复已写入的 epoch。原地址不可达时只重定位已授权身份，禁止以 Bonjour 候选替换 pin 或自动改投。手机最终文本继续通过 `/v1/voice-input/segments` 现有 v1 格式投递。
+
+完整凭据邀请及审批路由只在 `-dev-loopback` 兼容历史测试夹具。正常接收器以 6 位码匹配，无逐次审批。配对后需确认外部文本框绑定，或通过可选 VS Code adapter 建立文稿租约。无目标时的 `RECEIVED` 回执只证明已收件，以 `APPLIED` 和目标读回判断实际写入。
+
+复跑命令在 `apps/desktop-receiver` 执行。Python 依赖为 `playwright` 与 `cryptography`。`RECEIVER_UI_REAL_EXPIRY=1` 等待实际两分钟超时。
+
+~~~sh
+GOTOOLCHAIN=local CGO_ENABLED=1 go build -trimpath -o /tmp/voice-input-receiver ./cmd/desktop-receiver
+go build -trimpath -o /tmp/voice-input-pair-sender ./tests/pair-sender
+go test -race -count=1 -v ./... github.com/mendsec/cpace
+go vet ./... github.com/mendsec/cpace
+CHROMIUM_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  RECEIVER_UI_EVIDENCE=/tmp/voice-input-ui RECEIVER_UI_REAL_EXPIRY=1 \
+  python3 tests/browser_smoke.py /tmp/voice-input-receiver /tmp/voice-input-pair-sender
+~~~
+
+### 受控文稿管理页独立复审
+
+实测对照 [旧界面 1440×900](evidence/macos-2026-12-02/baseline/1440x900-baseline.png) 与 [六位码界面 1440×900](evidence/macos-2026-12-02/desktop/1440x900-03-matching-code.png)，以及 [旧界面 1024×768](evidence/macos-2026-12-02/baseline/1024x768-baseline.png) 与 [六位码界面 1024×768](evidence/macos-2026-12-02/desktop/1024x768-03-matching-code.png)。第一次独立复审 93/100。按反馈调整了状态、引导、文本区高度和首屏内容后，第二次实测复审 96/100。评分只覆盖「受控文稿」页面。共享工作树的后续后台输入管理页由另一任务独立验收。
+
+| 项目 | 第二次实际得分 | 实测证据及扣分 |
+|---|---:|---|
+| 层次、对齐与可读性 | 25/25 | 两种尺寸的初始、六位码与长设备名，中英混排无横向溢出。[初始](evidence/macos-2026-12-02/desktop/1024x768-01-initial.png) · [匹配成功](evidence/macos-2026-12-02/desktop/1024x768-05-paired.png) |
+| 配对引导及核心任务 | 24/25 | 匹配后自动显示绑定入口，测试失败提示实际下一步。评分构建里连接时旧提示尚存，后续已修复并增加断言。[暂不能写入](evidence/macos-2026-12-02/desktop/1024x768-02-input-failed.png) · [绑定后读回](evidence/macos-2026-12-02/desktop/1024x768-06-input-success.png) |
+| 离线、权限、过期与恢复 | 19/20 | 错码、取消、撤权、浏览器断连与重连保稿、管理权限失效实测。评分时仍缺当次构建的 120 秒过期，未计该分。[取消](evidence/macos-2026-12-02/desktop/1024x768-04-cancelled.png) · [过期](evidence/macos-2026-12-02/desktop/1024x768-12-expired.png) · [断连](evidence/macos-2026-12-02/desktop/1024x768-08-offline-draft.png) · [重连](evidence/macos-2026-12-02/desktop/1024x768-09-reconnected-draft.png) · [撤权](evidence/macos-2026-12-02/desktop/1024x768-10-revoked.png) · [权限失效](evidence/macos-2026-12-02/desktop/1024x768-11-management-permission.png) |
+| 键盘、焦点、对比、辅助标签 | 14/15 | Tab、Shift+Tab、回车、Chromium 可访问性树、代表性文字及焦点颜色对比通过。VoiceOver 实际播报未验。[焦点](evidence/macos-2026-12-02/desktop/1024x768-01b-keyboard-focus.png) · [双视口日志](evidence/macos-2026-12-02/desktop/browser.txt) |
+| 窗口尺寸与布局 | 14/15 | 两种尺寸下核心操作可见。1024×768 展开高级设备管理后，底部可滚动，评分时未全部进入首屏。[正常尺寸输入](evidence/macos-2026-12-02/desktop/1440x900-06-input-success.png) · [短窗输入](evidence/macos-2026-12-02/desktop/1024x768-06-input-success.png) |
+
+独立分数保留为实际评分构建的 96/100。最终运行覆盖真实 120 秒过期与双视口，复测了连接成功后清除旧提示。投递硬门槛有受控文稿与真实 VS Code 的目标授权、逐段读回、撤权和幂等证据。正式手机客户端及双物理机仍未完成，整体验收继续开放。
+
+## 8. 按需管理与后台 macOS 输入 · 2026-12-02
+
+在 macOS 26.5.1、Apple Silicon 上运行真实接收器。发送端由 Go `tests/pair-sender` 完成六位码配对，由 Python 测试驱动在带 SPKI 校验的 TLS 1.3 连接上提交 v1 正文。目标是独立 AppKit 进程中的两个真实 `NSTextView` 窗口。接收器具有辅助功能权限，管理操作由 Chromium 执行。
+
+- 正式管理界面仅包含接收、配对、设备和输入设置，管理状态不返回正文。倒计时和待确认期间返回 `503 NOT_READY`，错误的确认 ID 被拒绝。
+- 二次确认后关闭管理页，跨过开发编辑器的 5 秒租约周期。三段中文、英文、Emoji 和多行 Markdown 在光标处原样写入，由目标进程直接读回。既有前缀和后缀完整，同 ID POST 回执相同且没有重复插入。前台应用、窗口及文本焦点保持原状。
+- 切到另一个窗口时，两个窗口均保持原文，接收器返回可重试的 `503 NOT_READY`。切回原窗口后相同投递 ID 只写入一次。Go 测试另覆盖未确认、确定未写入和读回不确定的持久回执。进程重启后查询或重发原 ID 仍返回 `UNKNOWN`。
+- 另用隔离状态目录启动生产进程，验证真实 Keychain、生产根页面、仅本用户可读的管理定位文件、`-open-management` 调用系统浏览器，以及退出后失效。
+- Go race、vet、有/无 CGO 测试、独立进程 TLS 烟测、Chromium 开发页烟测和 VS Code 核心测试均通过。
+
+在 `apps/desktop-receiver` 下复跑。需要 Swift 编译器、Python 的 `playwright`/`cryptography`、Chromium 和接收器的辅助功能权限。测试会在倒计时期间激活临时文本窗口，运行时请保持桌面空闲。
+
+~~~sh
+CGO_ENABLED=1 go build -trimpath -o /tmp/voice-input-receiver ./cmd/desktop-receiver
+go build -trimpath -o /tmp/voice-input-pair-sender ./tests/pair-sender
+CHROMIUM_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  python3 tests/native_input_smoke.py /tmp/voice-input-receiver /tmp/voice-input-pair-sender
+~~~
+
+原生输入烟测使用 `-dev-loopback` 的临时身份和生产管理页 `/manage`，覆盖正式 AX 输入路径。当前正式手机 App 缺少配对和投递接入，仍需真机局域网发现、配对、ASR 生成正文、发送及断线重试验收。TextEdit、浏览器输入框等日常应用兼容性，以及锁屏和输入法组合态尚待实测。

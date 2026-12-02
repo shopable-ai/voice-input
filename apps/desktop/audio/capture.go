@@ -82,95 +82,49 @@ func (a *AudioCapturer) Start(callback func([]byte) error) error {
 		return err
 	}
 
-	a.stream = stream
-
 	// 启动音频流
 	if err := stream.Start(); err != nil {
+		if closeErr := stream.Close(); closeErr != nil {
+			log.Printf("关闭音频流时出错: %v", closeErr)
+		}
 		a.mu.Lock()
 		a.isRecording = false
 		a.mu.Unlock()
 		return err
 	}
+	a.stream = stream
 
 	// 在后台处理音频
 	a.wg.Add(1)
-	go a.processAudio(buffer)
+	go a.processAudio(stream, a.stopChan, buffer)
 
 	return nil
 }
 
 // processAudio 处理音频数据
-func (a *AudioCapturer) processAudio(buffer []int16) {
+func (a *AudioCapturer) processAudio(stream *portaudio.Stream, stop <-chan struct{}, buffer []int16) {
 	defer a.wg.Done()
-	
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			log.Printf("processAudio: 捕获到 panic: %v", recovered)
+		}
+	}()
 	for {
-		// 检查停止信号（在 CGO 调用之前）
 		select {
-		case <-a.stopChan:
+		case <-stop:
 			return
 		default:
 		}
-		
-		// 检查是否正在停止
-		a.mu.Lock()
-		if a.isStopping || !a.isRecording || a.stream == nil {
-			a.mu.Unlock()
-			return
-		}
-		stream := a.stream // 保存引用
-		a.mu.Unlock()
-		
-		// 读取音频数据（这是一个 CGO 调用，需要小心处理）
-		// 使用 recover 来捕获可能的 panic（虽然不应该发生，但作为最后的安全网）
-		func() {
-			defer func() {
-				if r := recover(); r != nil {
-					log.Printf("processAudio: 捕获到 panic: %v", r)
-				}
-			}()
-			
-			if err := stream.Read(); err != nil {
-				// 如果流已停止或关闭，退出循环
-				select {
-				case <-a.stopChan:
-					return
-				default:
-				}
-				
-				a.mu.Lock()
-				if a.isStopping || !a.isRecording || a.stream == nil {
-					a.mu.Unlock()
-					return
-				}
-				a.mu.Unlock()
-				return // 不再 continue，直接返回
-			}
-		}()
-		
-		// 再次检查停止信号（在 CGO 调用之后）
-		select {
-		case <-a.stopChan:
-			return
-		default:
-		}
-		
-		// 再次检查状态
-		a.mu.Lock()
-		if a.isStopping || !a.isRecording {
-			a.mu.Unlock()
-			return
-		}
-		a.mu.Unlock()
-
-		// 转换为字节数组
-		audioData := int16ToBytes(buffer)
-
-		// 回调处理
-		if a.callback != nil {
-			if err := a.callback(audioData); err != nil {
-				// 错误处理
+		if err := stream.Read(); err != nil {
+			if errors.Is(err, portaudio.InputOverflowed) {
 				continue
 			}
+			return
+		}
+		// Deliver the successful read already in flight when Stop is called.
+		// Stop waits for this callback before the caller can send its end frame.
+		if a.callback != nil {
+			_ = a.callback(int16ToBytes(buffer))
 		}
 	}
 }

@@ -1,0 +1,6 @@
+PASS command palette selected paired sender and displayed exact target path; after cancellation a delivery stayed RECEIVED
+PASS explicit confirmation through actual Voice Input: Bind Current Editor, with visible bound status
+PASS delivery 1: APPLIED, UTF-8 file bytes exact (60 cumulative), identical retry receipt
+PASS delivery 2: APPLIED, UTF-8 file bytes exact (118 cumulative), identical retry receipt
+PASS delivery 3: APPLIED, UTF-8 file bytes exact (169 cumulative), identical retry receipt
+PASS real unbind command; the next delivery remained RECEIVED and neither document changed

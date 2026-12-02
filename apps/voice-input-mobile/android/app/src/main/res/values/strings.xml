@@ -1,3 +1,4 @@
 <resources>
   <string name="app_name">Voice Input</string>
+  <string name="ExpoLocalization_supportsRTL" translatable="false">false</string>
 </resources>

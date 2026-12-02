@@ -1,0 +1,674 @@
+[
+  {
+    "tag": "zh-Hans",
+    "viewport": [
+      320,
+      568
+    ],
+    "main": {
+      "width": 320,
+      "height": 568,
+      "voiceBottom": 568,
+      "buttonSizes": [
+        [
+          95,
+          139,
+          44,
+          44
+        ],
+        [
+          139,
+          183,
+          44,
+          44
+        ],
+        [
+          183,
+          227,
+          44,
+          44
+        ],
+        [
+          227,
+          271,
+          44,
+          44
+        ],
+        [
+          271,
+          315,
+          44,
+          44
+        ]
+      ],
+      "microphoneWidth": 52,
+      "captionRightInset": 15.375
+    },
+    "settings": {
+      "close": [
+        260,
+        125,
+        44,
+        44
+      ],
+      "scroll": 0,
+      "spill": 0
+    }
+  },
+  {
+    "tag": "zh-Hans",
+    "viewport": [
+      360,
+      640
+    ],
+    "main": {
+      "width": 360,
+      "height": 640,
+      "voiceBottom": 640,
+      "buttonSizes": [
+        [
+          135,
+          179,
+          44,
+          44
+        ],
+        [
+          179,
+          223,
+          44,
+          44
+        ],
+        [
+          223,
+          267,
+          44,
+          44
+        ],
+        [
+          267,
+          311,
+          44,
+          44
+        ],
+        [
+          311,
+          355,
+          44,
+          44
+        ]
+      ],
+      "microphoneWidth": 62,
+      "captionRightInset": 15.375
+    },
+    "settings": {
+      "close": [
+        300,
+        197,
+        44,
+        44
+      ],
+      "scroll": 0,
+      "spill": 0
+    }
+  },
+  {
+    "tag": "zh-Hans",
+    "viewport": [
+      390,
+      844
+    ],
+    "main": {
+      "width": 390,
+      "height": 844,
+      "voiceBottom": 844,
+      "buttonSizes": [
+        [
+          165,
+          209,
+          44,
+          44
+        ],
+        [
+          209,
+          253,
+          44,
+          44
+        ],
+        [
+          253,
+          297,
+          44,
+          44
+        ],
+        [
+          297,
+          341,
+          44,
+          44
+        ],
+        [
+          341,
+          385,
+          44,
+          44
+        ]
+      ],
+      "microphoneWidth": 91,
+      "captionRightInset": 15.375
+    },
+    "settings": {
+      "close": [
+        330,
+        401,
+        44,
+        44
+      ],
+      "scroll": 0,
+      "spill": 0
+    }
+  },
+  {
+    "tag": "zh-Hans",
+    "viewport": [
+      844,
+      390
+    ],
+    "main": {
+      "width": 844,
+      "height": 390,
+      "voiceBottom": 390,
+      "buttonSizes": [
+        [
+          619,
+          663,
+          44,
+          44
+        ],
+        [
+          663,
+          707,
+          44,
+          44
+        ],
+        [
+          707,
+          751,
+          44,
+          44
+        ],
+        [
+          751,
+          795,
+          44,
+          44
+        ],
+        [
+          795,
+          839,
+          44,
+          44
+        ]
+      ],
+      "microphoneWidth": 46,
+      "captionRightInset": 15.375
+    },
+    "settings": {
+      "close": [
+        642,
+        39,
+        44,
+        44
+      ],
+      "scroll": 92,
+      "spill": 0
+    }
+  },
+  {
+    "tag": "en",
+    "viewport": [
+      320,
+      568
+    ],
+    "main": {
+      "width": 320,
+      "height": 568,
+      "voiceBottom": 568,
+      "buttonSizes": [
+        [
+          95,
+          139,
+          44,
+          44
+        ],
+        [
+          139,
+          183,
+          44,
+          44
+        ],
+        [
+          183,
+          227,
+          44,
+          44
+        ],
+        [
+          227,
+          271,
+          44,
+          44
+        ],
+        [
+          271,
+          315,
+          44,
+          44
+        ]
+      ],
+      "microphoneWidth": 48,
+      "captionRightInset": 15.375
+    },
+    "settings": {
+      "close": [
+        260,
+        72.5,
+        44,
+        44
+      ],
+      "scroll": 0,
+      "spill": 0
+    }
+  },
+  {
+    "tag": "en",
+    "viewport": [
+      360,
+      640
+    ],
+    "main": {
+      "width": 360,
+      "height": 640,
+      "voiceBottom": 640,
+      "buttonSizes": [
+        [
+          135,
+          179,
+          44,
+          44
+        ],
+        [
+          179,
+          223,
+          44,
+          44
+        ],
+        [
+          223,
+          267,
+          44,
+          44
+        ],
+        [
+          267,
+          311,
+          44,
+          44
+        ],
+        [
+          311,
+          355,
+          44,
+          44
+        ]
+      ],
+      "microphoneWidth": 62,
+      "captionRightInset": 15.375
+    },
+    "settings": {
+      "close": [
+        300,
+        204,
+        44,
+        44
+      ],
+      "scroll": 0,
+      "spill": 0
+    }
+  },
+  {
+    "tag": "en",
+    "viewport": [
+      390,
+      844
+    ],
+    "main": {
+      "width": 390,
+      "height": 844,
+      "voiceBottom": 844,
+      "buttonSizes": [
+        [
+          165,
+          209,
+          44,
+          44
+        ],
+        [
+          209,
+          253,
+          44,
+          44
+        ],
+        [
+          253,
+          297,
+          44,
+          44
+        ],
+        [
+          297,
+          341,
+          44,
+          44
+        ],
+        [
+          341,
+          385,
+          44,
+          44
+        ]
+      ],
+      "microphoneWidth": 91,
+      "captionRightInset": 15.375
+    },
+    "settings": {
+      "close": [
+        330,
+        408,
+        44,
+        44
+      ],
+      "scroll": 0,
+      "spill": 0
+    }
+  },
+  {
+    "tag": "en",
+    "viewport": [
+      844,
+      390
+    ],
+    "main": {
+      "width": 844,
+      "height": 390,
+      "voiceBottom": 390,
+      "buttonSizes": [
+        [
+          619,
+          663,
+          44,
+          44
+        ],
+        [
+          663,
+          707,
+          44,
+          44
+        ],
+        [
+          707,
+          751,
+          44,
+          44
+        ],
+        [
+          751,
+          795,
+          44,
+          44
+        ],
+        [
+          795,
+          839,
+          44,
+          44
+        ]
+      ],
+      "microphoneWidth": 46,
+      "captionRightInset": 15.375
+    },
+    "settings": {
+      "close": [
+        642,
+        39,
+        44,
+        44
+      ],
+      "scroll": 85,
+      "spill": 0
+    }
+  },
+  {
+    "tag": "ja",
+    "viewport": [
+      320,
+      568
+    ],
+    "main": {
+      "width": 320,
+      "height": 568,
+      "voiceBottom": 568,
+      "buttonSizes": [
+        [
+          95,
+          139,
+          44,
+          44
+        ],
+        [
+          139,
+          183,
+          44,
+          44
+        ],
+        [
+          183,
+          227,
+          44,
+          44
+        ],
+        [
+          227,
+          271,
+          44,
+          44
+        ],
+        [
+          271,
+          315,
+          44,
+          44
+        ]
+      ],
+      "microphoneWidth": 52,
+      "captionRightInset": 15.375
+    },
+    "settings": {
+      "close": [
+        260,
+        72.5,
+        44,
+        44
+      ],
+      "scroll": 0,
+      "spill": 0
+    }
+  },
+  {
+    "tag": "ja",
+    "viewport": [
+      360,
+      640
+    ],
+    "main": {
+      "width": 360,
+      "height": 640,
+      "voiceBottom": 640,
+      "buttonSizes": [
+        [
+          135,
+          179,
+          44,
+          44
+        ],
+        [
+          179,
+          223,
+          44,
+          44
+        ],
+        [
+          223,
+          267,
+          44,
+          44
+        ],
+        [
+          267,
+          311,
+          44,
+          44
+        ],
+        [
+          311,
+          355,
+          44,
+          44
+        ]
+      ],
+      "microphoneWidth": 62,
+      "captionRightInset": 15.375
+    },
+    "settings": {
+      "close": [
+        300,
+        144.5,
+        44,
+        44
+      ],
+      "scroll": 0,
+      "spill": 0
+    }
+  },
+  {
+    "tag": "ja",
+    "viewport": [
+      390,
+      844
+    ],
+    "main": {
+      "width": 390,
+      "height": 844,
+      "voiceBottom": 844,
+      "buttonSizes": [
+        [
+          165,
+          209,
+          44,
+          44
+        ],
+        [
+          209,
+          253,
+          44,
+          44
+        ],
+        [
+          253,
+          297,
+          44,
+          44
+        ],
+        [
+          297,
+          341,
+          44,
+          44
+        ],
+        [
+          341,
+          385,
+          44,
+          44
+        ]
+      ],
+      "microphoneWidth": 91,
+      "captionRightInset": 15.375
+    },
+    "settings": {
+      "close": [
+        330,
+        348.5,
+        44,
+        44
+      ],
+      "scroll": 0,
+      "spill": 0
+    }
+  },
+  {
+    "tag": "ja",
+    "viewport": [
+      844,
+      390
+    ],
+    "main": {
+      "width": 844,
+      "height": 390,
+      "voiceBottom": 390,
+      "buttonSizes": [
+        [
+          619,
+          663,
+          44,
+          44
+        ],
+        [
+          663,
+          707,
+          44,
+          44
+        ],
+        [
+          707,
+          751,
+          44,
+          44
+        ],
+        [
+          751,
+          795,
+          44,
+          44
+        ],
+        [
+          795,
+          839,
+          44,
+          44
+        ]
+      ],
+      "microphoneWidth": 46,
+      "captionRightInset": 15.375
+    },
+    "settings": {
+      "close": [
+        642,
+        39,
+        44,
+        44
+      ],
+      "scroll": 94.5,
+      "spill": 0
+    }
+  }
+]

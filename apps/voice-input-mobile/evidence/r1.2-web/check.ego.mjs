@@ -11,6 +11,7 @@ console.log({ spaceId: task.spaceId });
 const byId = id => '[data-testid="' + id + '"]';
 const button = label => 'button[aria-label="' + label + '"]';
 const host = 'http://127.0.0.1:';
+const reference = host + (typeof referencePort === 'number' ? referencePort : 8094) + '/voice-input.html';
 const result = [];
 const formats = [
   ['plain','普通文字',0,0], ['h1','H1',-90,0], ['h2','H2',-60,0], ['h3','H3',60,0], ['h4','H4',90,0],
@@ -40,7 +41,7 @@ async function metrics(page, prototype = false) {
     const id = name => '[data-testid="'+name+'"]';
     return { width:innerWidth, height:innerHeight, scrollHeight:document.documentElement.scrollHeight,
       header:box(prototype?'header':id('app-toolbar')), draft:box(prototype?'.doc':id('draft-pane')),
-      splitter:box(prototype?'#splitter':id('draft-splitter')), extension:box(id('draft-splitter-extension')),
+      splitter:box(prototype?'#splitter':id('draft-splitter-line')), splitterHit:box(id('draft-splitter')),
       voice:box(prototype?'#toucharea':id('voice-pane')), transcript:box(prototype?'#voicePreview':id('voice-transcript')),
       board:box(prototype?'#svg':id('gesture-board')), alert:document.querySelector('[role=alert]')?.textContent ?? null };
   },prototype);
@@ -73,7 +74,7 @@ function anchorMetrics() {
   return {anchor,outer:center('gesture-outer-ring'),handle:center('gesture-handle')};
 }
 
-if (await preview.url()!==host+'8094/voice-input.html') await preview.goto(host+'8094/voice-input.html');
+if (await preview.url()!==reference) await preview.goto(reference);
 if (await app.url()!==host+'8096/') await app.goto(host+'8096/');
 else await app.reload();
 await app.waitForSelector(button('编辑文稿')+':not([disabled])',{timeout:12000});
@@ -97,7 +98,8 @@ for (const [width,height] of [[320,568],[360,640],[390,844],[844,390]]) {
   assert.equal(production.alert,null,name);
   assert.equal(production.scrollHeight,height,name);
   assert.equal(production.splitter[3],12,name);
-  assert.equal(production.extension[3]+production.splitter[3],44,name);
+  assert.equal(production.splitterHit[3],44,name);
+  assert.equal(production.splitterHit[1]+22,production.splitter[1]+6,name);
   assert.equal(production.transcript[3],42,name);
   assert.equal(production.voice[1],reference.voice[1],name);
   await capture(app,'app-after-'+name);
@@ -198,6 +200,7 @@ await checkFinish('cancel',true);
 assert.ok(await app.evaluate(()=>window.__vibration.includes(70) && window.__vibration.includes(35) && window.__vibration.includes(95) && window.__vibration.includes(18)));
 assert.deepEqual(await app.evaluate(()=>window.__browserFaults),[]);
 
+await app.click(button('更多操作'));
 await app.click(button('设置'));
 await app.waitForSelector(button('关闭并保存'));
 await capture(app,'app-settings-390x844');
@@ -216,7 +219,7 @@ const sample = '# UI 验收文稿\n- 两处可编辑的 Markdown 字符';
 assert.match(await app.evaluate(()=>document.querySelector('[data-testid=draft-pane]').innerText),/文稿为空/);
 await app.click(button('编辑文稿'));
 await app.fill('textarea[aria-label="Markdown 源文"]',sample);
-assert.equal(await app.evaluate(()=>Boolean(document.querySelector('[data-testid=draft-splitter-extension]'))),false);
+assert.equal(await app.evaluate(()=>document.querySelector('[data-testid=draft-splitter]').getAttribute('aria-disabled')),'true');
 await app.click(button('保存文稿'));
 await app.waitForFunction(() => document.querySelector('[data-testid=draft-pane]').innerText.includes('UI 验收文稿'));
 await app.evaluate(()=>Object.defineProperty(navigator.clipboard,'writeText',{configurable:true,value:async text=>{window.__copied=text}}));
@@ -227,10 +230,12 @@ await size(app,390,844);
 await app.waitForFunction(() => document.querySelector('[data-testid=draft-pane]')?.innerText.includes('UI 验收文稿'));
 await frame(app);
 assert.equal((await metrics(app)).splitter[1],dragged.splitter[1]);
+await app.click(button('更多操作'));
 await app.click(button('清空文稿'));
 await app.click('loc=role:button[name="取消"]');
 await app.waitForSelector('[role=dialog]',{state:'hidden'});
 assert.match(await app.evaluate(()=>document.querySelector('[data-testid=draft-pane]').innerText),/UI 验收文稿/);
+await app.click(button('更多操作'));
 await app.click(button('清空文稿'));
 await app.click('loc=role:button[name="清空"]');
 await app.waitForSelector('[role=dialog]',{state:'hidden'});
@@ -239,6 +244,7 @@ await app.focus(byId('draft-splitter'));
 await app.keyboard.press('Home');
 await frame(app);
 assert.equal((await metrics(app)).splitter[1],original.splitter[1]);
+await app.click(button('更多操作'));
 await app.click(button('设置'));
 await app.waitForSelector(button('关闭并保存'));
 await app.waitForFunction(() => Boolean(document.activeElement.closest('[role=dialog]')));

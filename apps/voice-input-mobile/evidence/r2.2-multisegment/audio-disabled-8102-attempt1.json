@@ -1,0 +1,73 @@
+{
+  "capturedAt": "2026-12-02T07:57:40.774Z",
+  "sourceHead": "050b62796f4359c49e36941902b69f8d71b58cfe",
+  "playwright": "1.60.0",
+  "pointer": "touch",
+  "page": "http://127.0.0.1:8102/?refinement-fixture=1",
+  "asr": "ws://127.0.0.1:18767/",
+  "modelRouteObserved": "http://127.0.0.1:8102/__voice_refinement/choose",
+  "baselineOnly": false,
+  "runs": [
+    {
+      "mode": "disabled",
+      "status": "incomplete",
+      "captures": [
+        {
+          "sequence": 1,
+          "pendingAtNextPress": false,
+          "format": "plain",
+          "pressAt": 1796198264828,
+          "recordingAt": 1796198265087.83,
+          "releaseAt": 1796198270338,
+          "pressToPcmMs": 369,
+          "pressToLiveSubtitleMs": null,
+          "releaseToAsrFinalMs": 7025,
+          "previousFinalToPressMs": null
+        }
+      ],
+      "asrSessions": [
+        {
+          "openedAt": 1796198265147,
+          "chunks": 88,
+          "bytes": 168960,
+          "pcmPeak": 32245,
+          "partials": 6,
+          "finals": 1,
+          "raw": "你好今天我们测试中文语音识别",
+          "previews": [
+            "你",
+            "你好",
+            "你好今天我",
+            "你好今天我们测试",
+            "你好今天我们测试中文语",
+            "你好今天我们测试中文语音识"
+          ],
+          "id": "20cd3f55-40d3-462e-9fc7-929373ed6a74",
+          "firstPcmAt": 1796198265197,
+          "markerAt": 1796198270364,
+          "firstPartialAt": 1796198270389,
+          "finalAt": 1796198277363
+        }
+      ],
+      "modelRequests": [],
+      "appAsr": [
+        {
+          "firstPreviewMs": null,
+          "releaseToFinalMs": 7015,
+          "frames": 84480,
+          "revision": 7
+        }
+      ],
+      "pageErrors": [],
+      "error": "No rendered live subtitle before release for segment 1"
+    }
+  ],
+  "fixture": {
+    "source": "df8d3d0:apps/gamejoypad-preview/sample.wav",
+    "sha256": "4fa75add61563c4b52b74a51f352cb066dc12c5e5a07c447cda3ae2f89ed1ad7",
+    "paddedSha256": "36761e5bc0c55cc8673405d14ba09dbdd595aeefab3638c6cedf54d85b7d5038",
+    "durationMs": 3385,
+    "expected": "你好今天我们测试中文语音识别"
+  },
+  "browser": "158.0.8127.91"
+}

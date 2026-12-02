@@ -1,0 +1,18 @@
+(node:28347) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 320×568 voice menu, full-width subtitles and one-shot H2 (6809.352125ms)
+✔ 360×640 voice menu, full-width subtitles and one-shot H2 (5639.672958ms)
+✔ 390×844 voice menu, full-width subtitles and one-shot H2 (5442.75575ms)
+✔ zh-Hans WSS disconnect is localized and only the retry appends (3488.331834ms)
+✔ en WSS disconnect is localized and only the retry appends (4386.742541ms)
+✔ ja WSS disconnect is localized and only the retry appends (3783.007125ms)
+✔ legacy OPFS confirmation appends the original exactly once (3352.371875ms)
+✔ legacy OPFS discard retains the existing draft after reload (3907.945917ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 37177.202

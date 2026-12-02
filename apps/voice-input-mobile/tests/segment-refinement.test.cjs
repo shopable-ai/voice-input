@@ -28,15 +28,20 @@ function open(){
  db.exec("CREATE TABLE IF NOT EXISTS vi_confirmation (operation_id TEXT PRIMARY KEY,text TEXT NOT NULL,format_intent TEXT NOT NULL,final_revision INTEGER NOT NULL); CREATE TRIGGER IF NOT EXISTS vi_confirmation_resolved AFTER UPDATE OF status ON vi_operation WHEN NEW.status <> 'PENDING' BEGIN DELETE FROM vi_confirmation WHERE operation_id=NEW.id; END;");
 }
 function reopen(){db.close();open()}
-function reserve(id,plan,format='h2',text=raw){
+function reserveOriginal(id,plan,format='h2',text=raw){
  const d=j.document('doc');
  const i={sessionId:'session',segmentId:id,attemptId:'attempt-'+id,generation:d.generation,connectionGeneration:1,captureLeaseId:1,documentId:d.id,documentGeneration:d.generation,sequence:d.next_seq,configVersion:'http-wav-refinement-v1:'+plan.binding};
  i.identityHash=sha(JSON.stringify(i));
  const row=j.reserve(d.id,id,i.identityHash);
  const input={operationId:id,documentId:d.id,documentGeneration:d.generation,identityHash:i.identityHash,formatIntent:format,text,finalRevision:1};
  const context=makeContext(i,d.revision,format,plan);
+ return {input,context,row,plan};
+}
+function reserve(id,plan,format='h2',text=raw){
+ const x=reserveOriginal(id,plan,format,text);
+ const {input,context}=x;
  const snap=j.tx(()=>{const saved=s.saveRaw(input,context);j.run('INSERT INTO vi_confirmation VALUES (?,?,?,?)',id,text,format,1);return saved});
- return {input,context,snap,row,plan};
+ return {...x,snap};
 }
 const plan=(v='v1',opt={})=>capturePlan(draft(v),{nativeGate:true,localOptIn:true,...opt},sha);
 const prepare=x=>prepareReview(x.context,x.input.text,x.plan,renderAppend);
@@ -58,6 +63,33 @@ async function main(){
  ack(x,null);const d0=confirm(x,null);assert.equal(d0.body,renderAppend('','h2',raw));assert.equal(s.frozen('gated').snapshot.finalText,raw);
  assert.equal(confirm(x,null).revision,d0.revision);assert.throws(()=>confirm(x,null,'local'),/frozen-selection-conflict/);
  pass('closed production gate, zero model calls, explicit ASR confirmation, replay');
+ clear();
+ let direct=reserveOriginal('direct-original',gated,'h2');
+ db.exec("CREATE TRIGGER injected_direct_failure BEFORE INSERT ON vi_voice_snapshot BEGIN SELECT RAISE(ABORT,'injected'); END");
+ assert.throws(()=>s.commitOriginal(direct.input,direct.context),/injected/);
+ assert.equal(s.read('direct-original'),null);assert.equal(j.document('doc').body,'');
+ assert.equal(j.operation('direct-original').status,'PENDING');
+ db.exec('DROP TRIGGER injected_direct_failure');
+ const first=s.commitOriginal(direct.input,direct.context);
+ assert.equal(first.body,renderAppend('','h2',raw));
+ assert.equal(s.frozen('direct-original').snapshot.choice,'raw');
+ assert.equal(db.prepare('SELECT count(*) n FROM vi_confirmation').get().n,0);
+ reopen();
+ assert.deepEqual(s.commitOriginal(direct.input,direct.context),first);
+ assert.throws(()=>s.commitOriginal({...direct.input,text:'different'},direct.context),/raw-replay-conflict/);
+ const repeated=reserveOriginal('direct-repeated',gated,'todo');
+ const second=s.commitOriginal(repeated.input,repeated.context);
+ assert.equal(second.body,first.body+renderAppend(first.body,'todo',raw));
+ assert.deepEqual(s.commitOriginal(direct.input,direct.context),second);
+ assert.equal(db.prepare('SELECT count(*) n FROM vi_voice_snapshot WHERE raw_text=?').get(raw).n,2);
+ pass('direct original transaction rolls back together, survives reopen, and replays by segment ID');
+ clear();
+ direct=reserve('legacy-pending',gated,'list');
+ reopen();
+ assert.throws(()=>s.commitOriginal(direct.input,direct.context),/raw-replay-conflict/);
+ assert.equal(j.document('doc').body,'');assert.equal(s.read('legacy-pending').rawText,raw);
+ ack(direct,null);assert.equal(confirm(direct,null).body,renderAppend('','list',raw));
+ pass('legacy persisted segment stays explicitly recoverable');
  clear();
  x=reserve('local',plan());const rawSaved=s.read('local');assert.equal(rawSaved.state,'RAW_SAVED');assert.equal(rawSaved.review,null);
  let v=await attach(x);assert.equal(v.review.review.localText,corrected);assert.equal(v.review.review.rawText,raw);assert.equal(v.review.review.modelCalls,0);

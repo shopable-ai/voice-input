@@ -1,0 +1,6 @@
+(node:53007) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"size":"320x568","suite":"settings-focus-scroll-device-retry-and-two-lines","sessions":2,"geometry":{"lines":2,"visible":true,"clear":true,"width":320,"height":568}}
+{"size":"360x640","suite":"settings-focus-scroll-device-retry-and-two-lines","sessions":2,"geometry":{"lines":2,"visible":true,"clear":true,"width":360,"height":640}}
+{"size":"390x844","suite":"settings-focus-scroll-device-retry-and-two-lines","sessions":2,"geometry":{"lines":2,"visible":true,"clear":true,"width":390,"height":844}}
+{"size":"844x390","suite":"settings-focus-scroll-device-retry-and-two-lines","sessions":2,"geometry":{"lines":2,"visible":true,"clear":true,"width":844,"height":390}}

@@ -1,0 +1,97 @@
+
+> voice-input-mobile@0.1.0 test
+> node tests/gesture.test.cjs && node tests/segment.test.cjs && node tests/structured-sqlite.test.cjs && node tests/i18n.test.cjs && node tests/refinement.test.cjs && node tests/segment-refinement.test.cjs && node tests/text-model.test.cjs && node tests/native-text-adapter.test.cjs && node tests/pcm-worklet.test.cjs && node --experimental-strip-types tests/streaming-asr.test.cjs && node tests/direct-voice.test.cjs
+
+12 gesture outcomes PASS
+entry, exit and distance hysteresis PASS
+direction hysteresis and knob bounds PASS
+all 11 write formats, syntax escaping and separators PASS
+structured final waits for native stop and freeze PASS
+cancel and late callbacks never become writable PASS
+unknown stop and foreign callbacks fail closed PASS
+legacy reducer still rejects new format by default PASS
+structured SQLite replay, same text, reopen, rollback, clear PASS
+(node:30331) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+i18n: 151 refinement labels PASS
+i18n: locale resolution, migration fallback, 114 messages, 12 gesture labels, raw text boundary and controller coverage PASS
+R2 refinement controlled assertions: 164
+(node:30334) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+R2.1 PASS closed production gate, zero model calls, explicit ASR confirmation, replay
+R2.1 PASS direct original transaction rolls back together, survives reopen, and replays by segment ID
+R2.1 PASS legacy persisted segment stays explicitly recoverable
+R2.1 PASS local repair, original retained, reopen raw/review/ack/final, exact Markdown and duplicate
+R2.1 PASS explicit original restoration before commit
+R2.1 PASS crash before review falls back to raw; equal-text separate IDs/sequences
+R2.1 PASS captured config version and cross-segment/late/cancel rejection
+R2.1 PASS clear generation purges raw/review/final and blocks late callback
+R2.1 PASS document version conflict preserves raw and manual edit
+R2.1 PASS atomic final snapshot, journal, raw snapshot and confirmation rollback
+R2.1 PASS controlled injected suggestion, verified choice and frozen retry
+R2.1 PASS unauthorized AI blocked and original selectable
+R2.1 PASS cancelled processing cannot commit
+R2.1 PASS long ASR original not truncated by engine bound
+R2.1 PASS stored raw integrity failure blocks acknowledgement and mutation
+R2.1 PASS real child SIGKILL recovery after ASR confirmation and after frozen commit; no duplicate append
+R2.1 segment refinement: 16 real Node SQLite groups PASS (controlled transcript/provider inputs; no native/real ASR/model/delivery claim)
+(node:30337) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+R2.2 PASS no authorization / zero network and vault calls
+R2.2 PASS exact verified endpoint/model/protocol/auth binding
+R2.2 PASS actual HTTPS bearer/JSON roundtrip, original immutable, one-shot grant
+R2.2 PASS profile change, revoke and raw snapshot mismatch
+R2.2 PASS auth rejected, no retry/redirect
+R2.2 PASS redirect rejected, no retry/redirect
+R2.2 PASS rate rejected, no retry/redirect
+R2.2 PASS wrong-model rejected, no retry/redirect
+R2.2 PASS truncated rejected, no retry/redirect
+R2.2 PASS bad-json rejected, no retry/redirect
+R2.2 PASS oversize rejected, no retry/redirect
+R2.2 PASS echo rejected, no retry/redirect
+R2.2 PASS actual wrong bearer refused without retry
+R2.2 PASS explicitly registered local no-auth service, no credential read
+R2.2 PASS untrusted TLS certificate refused before HTTP request
+R2.2 PASS vault failure redacted, zero HTTP requests
+R2.2 PASS engine rejects protected changes after real HTTPS
+R2.2 PASS engine rejects negation changes after real HTTPS
+R2.2 PASS engine rejects code changes after real HTTPS
+R2.2 PASS revocation during delayed secure vault read prevents dispatch
+R2.2 PASS revoke in-flight; late response cannot become suggestion
+R2.2 PASS external cancel of active HTTPS
+R2.2 PASS bounded timeout
+R2.2 PASS R2.1 prepareReview integration, production gate remains closed
+R2.2 PASS actual HTTPS + actual SQLite: no write before separate ASR confirmation and selection, immutable original and replay
+R2.2 PASS unsafe HTTPS suggestion cannot write SQLite draft or freeze
+R2.2 controlled actual HTTPS integration: 26 groups PASS (not a deployed AI model)
+R2.2-B controlled native-bridge contract: save/attest/rotate/load/one-shot/cancel/redaction/delete PASS (not platform vault or network)
+browser PCM conversion at 16/44.1/48 kHz, short tail and stop: PASS
+streaming ASR endpoint, snapshots, PCM tail, final barrier and cancel: PASS
+✔ stream commits only the final, locks format, and keeps equal recordings distinct (15.25325ms)
+✔ stream can cancel while waiting and ignores the old final during the next recording (1.268083ms)
+✔ stream rejects an ASR failure without committing (0.775542ms)
+✔ stream times out waiting for the final and ignores a late reply (0.723958ms)
+✔ stream ignores a zero-length final (0.526ms)
+✔ stream ignores a whitespace-only final (0.484667ms)
+✔ stream ignores silence without usable captured frames (0.617125ms)
+✔ stream cancels at the 60-second recording watchdog without requesting a final (0.539708ms)
+✔ wav commits only the final, locks format, and keeps equal recordings distinct (0.823959ms)
+✔ wav can cancel while waiting and ignores the old final during the next recording (0.586541ms)
+✔ wav rejects an ASR failure without committing (0.338833ms)
+✔ wav times out waiting for the final and ignores a late reply (0.409917ms)
+✔ wav ignores a zero-length final (0.285125ms)
+✔ wav ignores a whitespace-only final (0.319166ms)
+✔ wav ignores silence without usable captured frames (0.245625ms)
+✔ wav cancels at the 60-second recording watchdog without requesting a final (0.313416ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 26.645042
+
+> voice-input-mobile@0.1.0 typecheck
+> tsc --noEmit
+

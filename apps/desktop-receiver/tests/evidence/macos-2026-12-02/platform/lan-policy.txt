@@ -1,0 +1,6 @@
+PASS refused listener 0.0.0.0:0 - no wildcard/public bind
+PASS refused listener 8.8.8.8:0 - no wildcard/public bind
+PASS refused listener 127.0.0.1:19527 - invalid or reserved port
+PASS refused listener 127.0.0.1:8765 - invalid or reserved port
+PASS refused listener 127.0.0.1:8088 - invalid or reserved port
+PASS refused listener 10.255.255.254:0 - not assigned to an active LAN interface

@@ -1,0 +1,23 @@
+macOS 26.5.1, interface en0 (11), local IPv4 192.168.28.164
+dns-sd -B: 14:22:16.736  Add        2  11 local.               _voice-input._tcp.   R22-9b0602 本机 Receiver 🧪 [948ab4ac6aa6ddec]
+dns-sd -L: 14:22:16.744  R22-9b0602\032本机\032Receiver\032🧪\032[948ab4ac6aa6ddec]._voice-input._tcp.local. can be reached at voice-input-948ab4ac6aa6ddec.local.:55834 (interface 11)
+dns-sd -L TXT: major=1
+dns-sd -G: 14:22:16.753  Add  40000002      11  voice-input-948ab4ac6aa6ddec.local.    192.168.28.164                               120
+dns-sd -B: 14:22:18.441  Add        2  11 local.               _voice-input._tcp.   R22-9b0602 本机 Receiver 🧪 [4b9fe91fcb5c0956]
+dns-sd -L: 14:22:18.447  R22-9b0602\032本机\032Receiver\032🧪\032[4b9fe91fcb5c0956]._voice-input._tcp.local. can be reached at voice-input-4b9fe91fcb5c0956.local.:55850 (interface 11)
+dns-sd -L TXT: major=1
+dns-sd -G: 14:22:18.455  Add  40000002      11  voice-input-4b9fe91fcb5c0956.local.    192.168.28.164                               120
+PASS two same-name native Keychain instances: distinct Bonjour labels, hosts, ports, SPKIs and device IDs
+PASS resolved TLS1.3 endpoint matches trusted local invitation, unauthenticated health rejected, LAN management port closed
+dns-sd -B: 14:22:20.180  Rmv        0  11 local.               _voice-input._tcp.   R22-9b0602 本机 Receiver 🧪 [948ab4ac6aa6ddec]
+PASS SIGTERM withdrew only the stopped instance, second remains reachable
+dns-sd -B: 14:22:21.868  Add        2  11 local.               _voice-input._tcp.   R22-9b0602 本机 Receiver 🧪 [dc0edc85da6503af]
+dns-sd -L: 14:22:21.878  R22-9b0602\032本机\032Receiver\032🧪\032[dc0edc85da6503af]._voice-input._tcp.local. can be reached at voice-input-dc0edc85da6503af.local.:55894 (interface 11)
+dns-sd -L TXT: major=1
+dns-sd -G: 14:22:21.890  Add  40000002      11  voice-input-dc0edc85da6503af.local.    192.168.28.164                               120
+PASS restart advertises a new label/host; same state retains Keychain SPKI and device ID
+dns-sd -B: 14:22:23.315  Rmv        0  11 local.               _voice-input._tcp.   R22-9b0602 本机 Receiver 🧪 [4b9fe91fcb5c0956]
+dns-sd -B: 14:22:24.823  Rmv        0  11 local.               _voice-input._tcp.   R22-9b0602 本机 Receiver 🧪 [dc0edc85da6503af]
+PASS manual LAN pairing endpoint and dev loopback work during 5-second browse with no matching announcement
+isolated Keychain item cleanup status: 0
+isolated Keychain item cleanup status: 0
