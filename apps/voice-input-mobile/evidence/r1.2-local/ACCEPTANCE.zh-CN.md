@@ -8,7 +8,7 @@
 
 - 本地从参考提交 04323b31fbbb24f36b1f015c416cb51ab538d330 快进到 a8534f784a4018fc395c8936ed70f7570b7510f4。保留原有桌面、服务及原型并行修改。用于安装的 APK 来自同应用源码的 169563d6477672dac5592f1ed4057e2079a28382，后续提交只改验收文档。核对 CI 与本地手机、Android 和共享核心源码无差异。
 - Node 24.14.0、npm 11.9.0、Node SQLite 3.51.2。四条命令均退出 0。npm ci 安装 456 个包，报告 3 项中危依赖告警。npm test 含 12 种手势、11 种格式、164 条 R2 断言、14 组 R2.1 实际 Node SQLite、26 组 R2.2 受控 HTTPS。npm run verify:legacy 共 48 个场景，npm run typecheck 通过。
-- Android 平台有 ADB、JDK 17、SDK 37.0 / Build Tools 37.0.0 和 NDK 27.1。使用 GitHub Actions 46798849123 的 APK，压缩包按 GitHub artifact 元数据核对 SHA-256 为 6bcc14136de2b13acc0908d75ec72c95e2038dd171addc27aa2c3f7b869785c0。解包 app-debug.apk SHA-256 为 f28c86ca9909cf7fd7a52706fcfd064d0bdfc13269f0f274821ac15f0cd5dbc8。使用本机 Metro 8092，USB 反向映射设备 8081。另启动本机 Gradle 构建，记录截点已进入原生任务。
+- Android 平台有 ADB、JDK 17、SDK 37.0 / Build Tools 37.0.0 和 NDK 27.1。使用 GitHub Actions 46798849123 的 APK，压缩包按 GitHub artifact 元数据核对 SHA-256 为 6bcc14136de2b13acc0908d75ec72c95e2038dd171addc27aa2c3f7b869785c0。解包 app-debug.apk SHA-256 为 f28c86ca9909cf7fd7a52706fcfd064d0bdfc13269f0f274821ac15f0cd5dbc8。使用本机 Metro 8092，USB 反向映射设备 8081。另执行本机 Gradle :app:assembleDebug。C++ 阶段报 No space left on device，AAR 元数据检查另报 expo-log-box 的生成文件缺失。本机构建未出包，启动证据来自已校验的 CI APK。
 - Xcode 26.6 已安装，本机没有已安装的 iOS Simulator runtime。上述 CI 的 iOS 编译成功，本轮实机运行只覆盖 Android。
 
 | 阶段 | 实际观察 | 剩余验收 |
