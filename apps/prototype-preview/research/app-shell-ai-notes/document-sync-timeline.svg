@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 610" role="img" aria-labelledby="title desc">
+<title id="title">Voice Input R3 文档与投递独立时序</title><desc id="desc">手机冻结文档，处理语音并本地提交，选择同步后网页取得版本；并发冲突保留两版；电脑投递独立。</desc>
+<rect width="1100" height="610" fill="#f7faf8"/><style>text{font-family:system-ui,sans-serif;fill:#20352d;font-size:16px}.h{font-size:25px;font-weight:700}.lane{fill:#e0eee6;stroke:#a8c9b6}.dash{stroke:#a5b9ad;stroke-dasharray:6 5}.a{stroke:#1c7658;stroke-width:2;fill:none;marker-end:url(#arrow)}.b{stroke:#ad7538;stroke-width:2;fill:none;marker-end:url(#warn)}.s{font-size:13px;fill:#52685c}</style><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#1c7658"/></marker><marker id="warn" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#ad7538"/></marker></defs>
+<text class="h" x="30" y="37">本地优先 · 文档版本与投递分离</text><text class="s" x="30" y="60">设计时序 / 非真实服务运行证据</text>
+<g><rect class="lane" x="28" y="80" width="174" height="44" rx="9"/><rect class="lane" x="245" y="80" width="174" height="44" rx="9"/><rect class="lane" x="460" y="80" width="174" height="44" rx="9"/><rect class="lane" x="675" y="80" width="174" height="44" rx="9"/><rect class="lane" x="890" y="80" width="174" height="44" rx="9"/><text x="75" y="108">手机交互</text><text x="273" y="108">本地 journal</text><text x="501" y="108">同步服务</text><text x="727" y="108">网页端</text><text x="928" y="108">电脑投递</text></g>
+<path class="dash" d="M115 124V570 M332 124V570 M547 124V570 M762 124V570 M977 124V570"/>
+<path class="a" d="M115 160H332"/><text x="128" y="151">起录冻结 A / seq</text><path class="a" d="M115 205H332"/><text x="128" y="195">ASR → 修复 → Markdown</text><path class="a" d="M332 245H115"/><text x="130" y="235">本地事务 revision 1</text>
+<path class="b" d="M332 276H977"/><text x="610" y="266">电脑目标分支：独立冻结投递（非云 ACK）</text>
+<path class="a" d="M332 313H547"/><text x="348" y="303">授权后 push op1</text><path class="a" d="M547 349H332"/><text x="344" y="339">ACK serverVersion 1</text><path class="a" d="M547 386H762"/><text x="560" y="376">pull 文档 A@1</text>
+<path class="a" d="M762 425H547"/><text x="566" y="415">Web 编辑 CAS @1 → 2</text><path class="a" d="M547 465H332"/><text x="348" y="455">手机 pull A@2</text><path class="b" d="M332 505H547"/><text x="345" y="495">离线本地修改仍 @1</text><path class="b" d="M547 542H332"/><text x="346" y="532">CONFLICT 保留两版</text>
+<text class="s" x="30" y="592">约束：冻结 ID 不随导航变化；本地提交与 outbox 原子；冲突不静默覆盖；UNKNOWN 不盲重发。</text></svg>
+
