@@ -1,5 +1,5 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
-import {AccessibilityInfo,Animated,AppState,Image,KeyboardAvoidingView,Modal,Pressable,ScrollView,StyleSheet,Text,TextInput,useWindowDimensions,Vibration,View,type GestureResponderEvent,type ViewStyle} from 'react-native';
+import {AccessibilityInfo,Animated,AppState,Image,KeyboardAvoidingView,Modal,Pressable,ScrollView,StyleSheet,Text,TextInput,useWindowDimensions,View,type GestureResponderEvent,type ViewStyle} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import {useLocales} from 'expo-localization';
@@ -9,6 +9,7 @@ import {NO_MICROPHONE,type VoiceView} from './controller';
 import {createVoiceController,getPermission,isBrowser,isCandidateTrialAvailable,isCandidateTrialFixture,isControlledVoice,openStore,requestPermission,useVoiceStream,type VoiceController} from './voiceRuntime';
 import {useWebPointer} from './webPointer';
 import {useVoiceFeedback} from './voiceFeedback';
+import {feedbackEvent} from './feedbackEvents';
 import {DeviceRail,DraftToolbar,DraftToolbarMenu} from './DraftToolbar';
 import {ComputerSettings} from './ComputerSettings';
 import {resolveLocale,translate,formatLabel,languageTags,type Locale} from './i18n';
@@ -103,7 +104,6 @@ function Board({size,width,maxWidth,dx,dy,candidate,guide,active,locale}:{size:n
 export default function App(){return <SafeAreaProvider style={isBrowser&&s.webBackdrop}><Main/></SafeAreaProvider>}
 function Main(){
  const stream=useVoiceStream();
- const {play:playVoiceFeedback,stop:stopVoiceFeedback}=useVoiceFeedback();
  const systemLocales=useLocales();
  const {width:windowWidth,height:windowHeight}=useWindowDimensions();
  const webFrame:ViewStyle|undefined=isBrowser?{
@@ -149,6 +149,8 @@ function Main(){
  const [voiceActionSize,setVoiceActionSize]=useState({width:0,height:0});
  const [ratio,setRatio]=useState(.4);
  const settingsRef=useRef(settings);
+ const {emit:emitVoiceFeedback,clear:stopVoiceFeedback,holdCapture,releaseCapture,gesture:gestureFeedback,preview:previewVoiceFeedback}=useVoiceFeedback(settingsRef);
+ const trialStatusSeen=useRef(new Map<string,string>());
  const busy=voiceHold==='record'||['starting','recording','finalizing'].includes(view.phase);
  const controlled=isControlledVoice();
  const locale=resolveLocale(settings.uiLocale,systemLocales[0]?.languageTag);
@@ -175,7 +177,7 @@ function Main(){
   return()=>cancelAnimationFrame(frame);
  },[sheet,confirmation,focusSheet]);
  function refresh(){
-  try{const d=store.current?.document();if(d)setDoc(d);setPending(store.current?.blockingPending()??[]);setPendingFinal(store.current?.pendingFinal()??null);setTrialRows(store.current?.trialSegments()??[])}
+  try{const d=store.current?.document();if(d)setDoc(d);setPending(store.current?.blockingPending()??[]);setPendingFinal(store.current?.pendingFinal()??null);const rows=store.current?.trialSegments()??[];for(const row of rows){const prior=trialStatusSeen.current.get(row.id);if(prior==='PENDING'&&row.status==='COMMITTED')emitVoiceFeedback(feedbackEvent('local',row.id,'localCommitted','LOCAL_COMMITTED'));trialStatusSeen.current.set(row.id,row.status)}setTrialRows(rows)}
   catch{setError('本地存储读取失败')}
  }
  function notify(message:string){setView(v=>({...v,message}));}
@@ -195,27 +197,16 @@ function Main(){
    if(disposed){local.close();return}
    try{
     const d=local.document(),rows=local.blockingPending(),final=local.pendingFinal(),pref=local.settings();
-    let previousPhase:VoiceView['phase']='idle';
     const c=createVoiceController(local,stream,v=>{
      if(disposed)return;
      setView(previous=>v.phase==='finalizing'&&v.message!=='取消中…'&&!v.text?{...v,text:previous.text}:v);
      if(v.phase==='failed'&&v.message===NO_MICROPHONE)setPermissionRequest('no-device');
      else if(v.phase==='failed'&&v.message===MICROPHONE_DENIED){setPermission(false);setPermissionRequest('denied')}
      else if(v.phase==='failed'&&MIC_FAILURES.includes(v.message))setPermissionRequest('failed');
-     if(v.phase!==previousPhase){
-      if(v.phase==='starting')stopVoiceFeedback();
-      if(settingsRef.current.voiceSound&&AppState.currentState==='active'&&(v.phase==='committed'||v.phase==='failed'))playVoiceFeedback(v.phase);
-     }
-     if(settingsRef.current.haptic&&v.phase!==previousPhase){
-      if(v.phase==='recording')Vibration.vibrate(70);
-      if(v.phase==='cancelled')Vibration.vibrate([0,120,50,30]);
-      if(v.phase==='committed')Vibration.vibrate([0,35,40,70]);
-     }
-     previousPhase=v.phase;
      if(['failed','cancelled','committed','saved'].includes(v.phase))resetPointer();
-    },()=>{if(!disposed)refresh()});
+    },()=>{if(!disposed)refresh()},{emit:emitVoiceFeedback,holdCapture,releaseCapture});
     store.current=local;controller.current=c;
-    settingsRef.current=pref;setDoc(d);setPending(rows);setPendingFinal(final);setTrialRows(local.trialSegments());setSettings(pref);setRatio(pref.split);setError('');
+    settingsRef.current=pref;setDoc(d);setPending(rows);setPendingFinal(final);const initialTrials=local.trialSegments();trialStatusSeen.current=new Map(initialTrials.map(row=>[row.id,row.status]));setTrialRows(initialTrials);setSettings(pref);setRatio(pref.split);setError('');
     if(trialFixture)Object.assign(window,{__voiceCandidateAudit:()=>({document:local.document(),rows:local.trialSegments()})});
     refreshPermission();
    }catch{try{local.close()}catch{}setError('本地存储读取失败')}
@@ -238,7 +229,7 @@ function Main(){
    controller.current=null;store.current=null;
    if(c&&local)void c.dispose().finally(()=>local.close());
   };
- },[stream,storeAttempt,playVoiceFeedback,stopVoiceFeedback,trialFixture]);
+ },[stream,storeAttempt,emitVoiceFeedback,stopVoiceFeedback,holdCapture,releaseCapture,trialFixture]);
  function toggleTrial(){
   if(!trialAvailable||!controller.current?.setTrial)return;
   warming.current?.abort();
@@ -266,7 +257,7 @@ function Main(){
    const snapshot=row.snapshot;
    store.current.chooseTrial(row.id,choice,snapshot.rawHash,snapshot.reviewHash);
    controller.current?.cancelRefinement?.(row.id);
-  }catch{notify('确认失败，文稿状态待核验')}
+  }catch{emitVoiceFeedback(feedbackEvent('failed',null,'trialChoiceFailed'));notify('确认失败，文稿状态待核验')}
   refresh();
  }
  function persist(patch:Partial<Settings>){
@@ -277,7 +268,7 @@ function Main(){
    return false;
   }
   settingsRef.current=next;setSettings(next);
-  if(patch.voiceSound===false)stopVoiceFeedback();
+  if(patch.voiceSound===false||patch.haptic===false)stopVoiceFeedback();
   if(patch.endpoint!==undefined||patch.authorized!==undefined||patch.lang!==undefined){
    setView(v=>v.phase==='failed'&&(SERVICE_FAILURES.includes(v.message)||v.message===STREAM_LANGUAGE||
     v.message==='需要已授权的 WSS 或 HTTPS /recognize 服务')?EMPTY:v);
@@ -341,16 +332,17 @@ function Main(){
    const saved=store.current.confirmHead(operationId,choice,r?.rawHash,r?.reviewHash??null);
    lastConfirmed.current=operationId;
    setDoc(saved);refresh();setSheet(null);
+   if(store.current.journal.operation(operationId)?.status!=='COMMITTED')throw Error('confirmation-unproven');
    setView({phase:'committed',message:'已保存到本地文稿',text});
-   if(settings.haptic)Vibration.vibrate([0,35,40,70]);
-  }catch{notify('确认失败，文稿状态待核验');refresh()}
+   emitVoiceFeedback(feedbackEvent('local',operationId,'localCommitted','LOCAL_COMMITTED'));
+  }catch{emitVoiceFeedback(feedbackEvent('failed',null,'confirmFailed'));notify('确认失败，文稿状态待核验');refresh()}
  }
  function discard(row:OpRow){
   setConfirmation({title:'放弃未确认段？',detail:'不会删除已经保存的文稿。',label:'放弃',apply:()=>{
    try{
-    store.current?.discardHead(row.id);refresh();setSheet(null);
+    if(!store.current)throw Error('store-unavailable');store.current.discardHead(row.id);if(store.current.journal.operation(row.id)?.status!=='SKIPPED')throw Error('discard-unconfirmed');refresh();setSheet(null);emitVoiceFeedback(feedbackEvent('cancelled',row.id,'cancelled'));
     setView({phase:'cancelled',text:'',message:'未确认段已放弃'});
-   }catch{notify('未能处理该段')}
+   }catch{emitVoiceFeedback(feedbackEvent('failed',null,'discardFailed'));notify('未能处理该段')}
   }});
  }
  async function copy(value:string){try{await Clipboard.setStringAsync(value);notify('已复制')}catch{notify('复制失败')}}
@@ -361,9 +353,9 @@ function Main(){
  }
  function haptic(next:Format,prev:Format){
   if(!settings.haptic||next===prev)return;
-  if(next==='cancel')Vibration.vibrate([0,35,45,35]);
-  else if(FAR.has(next))Vibration.vibrate(settings.farDouble?[0,35,45,35]:95);
-  else Vibration.vibrate(next==='plain'||FAR.has(prev)?18:35);
+  if(next==='cancel')gestureFeedback('cancelCandidate');
+  else if(FAR.has(next))gestureFeedback('far');
+  else gestureFeedback(next==='plain'||FAR.has(prev)?'return':'near');
  }
  function resetPointer(){pointer.current=null;setVoiceHold(null);setMotion({x:0,y:0});setCandidate('plain')}
  function cancelPointer(){resetPointer();void controller.current?.cancel()}
@@ -392,7 +384,7 @@ function Main(){
  }
  function startVoice(fromMenu=false){
   if(!canStartVoice(fromMenu))return false;
-  if(unavailable&&!controlled)return false;
+  if(unavailable&&!controlled){emitVoiceFeedback(feedbackEvent(pending.length||trialPending.length?'pending':'failed',null,'captureUnavailable'));return false;}
   if(!controller.current?.begin(settingsRef.current))return false;
   recordingFormat.current=preferred;
   controller.current.setFormat?.(recordingFormat.current);
@@ -411,6 +403,7 @@ function Main(){
  function beginPointer(x:number,y:number){
   if(!canStartVoice())return false;
   const practice=!controlled&&Boolean(unavailable);
+  if(practice)emitVoiceFeedback(feedbackEvent(pending.length||trialPending.length?'pending':'failed',null,'captureUnavailable'));
   if(!practice&&!startVoice())return false;
   pointer.current={x,y,format:'plain',practice,dragged:false};return true;
  }
@@ -656,7 +649,7 @@ function Main(){
       </>:<VoiceSettings locale={locale} settings={settings} store={store.current} canSave={!!doc} storageError={error}
        addressDraft={addressDraft} onAddressDraft={setAddressDraft} saveSettings={persist} permission={permission}
        microphoneRequest={permissionRequest} requestMicrophone={()=>void grantMicrophone()}
-       serviceError={serviceFailure}/>}
+       serviceError={serviceFailure} previewFeedback={previewVoiceFeedback}/>}
      </ScrollView>
     </SafeAreaView>
    </SafeAreaView>

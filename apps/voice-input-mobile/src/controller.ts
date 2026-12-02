@@ -5,6 +5,7 @@ import type { AsrRoute } from './asrRoute';
 import { streamAsr } from './streamingAsr';
 import type { Store, Settings } from './storage';
 import type { VoiceCapture } from './capture';
+import {feedbackEvent,type FeedbackHooks,type FeedbackKind,type FeedbackEvidence} from './feedbackEvents';
 import { makeContext,prepareReview,type Plan } from './refinement/segmentStore';
 import type {CandidateTiming,CandidateTrial} from './refinement/candidateTrial';
 export type VoicePhase='idle'|'starting'|'recording'|'finalizing'|'saved'|'committed'|'cancelled'|'failed';
@@ -30,11 +31,20 @@ export class LocalVoiceController {
  private count=0;
  private trial:CandidateTrial|null=null;
  private repairs=new Map<string,AbortController>();
- constructor(private store:Store,private driver:VoiceCapture,private update:(v:VoiceView)=>void,private changed:()=>void,private measure?:(value:TrialMeasurement)=>void){
+ constructor(private store:Store,private driver:VoiceCapture,private update:(v:VoiceView)=>void,private changed:()=>void,private measure?:(value:TrialMeasurement)=>void,private feedback?:FeedbackHooks){
   this.lease=new CaptureLease(driver,{owner:null});
  }
  private emit(phase:VoicePhase,message:string,text=''){
-  if(!this.disposed)this.update({phase,message,text});
+  if(this.disposed)return;
+  const id=this.active?.row.id??null;
+  if(phase==='failed')this.signal('failed',id,'failed');
+  else if(phase==='committed')this.signal('local',id,'localCommitted','LOCAL_COMMITTED');
+  else if(phase==='saved')this.signal('pending',id,'rawSaved');
+  else if(phase==='cancelled')this.signal('cancelled',id,'cancelled');
+  this.update({phase,message,text});
+ }
+ private signal(kind:FeedbackKind,id:string|null,stage:string,evidence:FeedbackEvidence='OBSERVED'){
+  if(!this.disposed)try{this.feedback?.emit(feedbackEvent(kind,id,stage,evidence))}catch{/* Feedback cannot change business results. */}
  }
  private event(c:Context,type:string,fields:Record<string,unknown>={}){
   return c.seg.dispatch({type,identity:c.identity,now:performance.now(),...fields});
@@ -102,6 +112,7 @@ export class LocalVoiceController {
    finally{
     this.repairs.delete(id);
     if(!this.disposed){
+     try{if(this.store.journal.operation(id)?.status==='PENDING'&&!abort.signal.aborted)this.signal(error?'failed':'pending',id,error?'refinementFailed':'refinementReview')}catch{}
      this.measure?.({id,sequence:item.row.seq,confirmedAt,readyAt:performance.now(),outcome,error,calls,timing});
      this.changed();
     }
@@ -139,6 +150,8 @@ export class LocalVoiceController {
  }
 
  private async startCapture(c:Context){
+  if(this.feedback)await this.feedback.holdCapture();
+  if(c.cancelled||this.active!==c)return;
   const permitted=await this.driver.prepare(c.abort.signal);
   if(c.cancelled||this.active!==c)return;
   if(!permitted){
@@ -152,6 +165,7 @@ export class LocalVoiceController {
   if(c.cancelled||this.active!==c)return;
   c.startedAt=performance.now();
   this.event(c,'captureStarted');
+  this.signal('start',c.row.id,'captureStarted','CAPTURE_CONFIRMED');
   if(c.route.kind==='stream'){
    c.stream=streamAsr(c.route.endpoint,c.identity.attemptId,(size,flush)=>this.driver.readPcmFrame(size,flush),snapshot=>{
     if(this.active!==c||c.cancelled||c.releasedAt!==null)return;
@@ -198,7 +212,8 @@ export class LocalVoiceController {
 
  private reportCancellation(c:Context){
   if(c.failure)this.emit('failed',c.failure);
-  else this.emit('cancelled',c.interrupted?'录音已中断':'已取消本段');
+  else if(c.interrupted)this.emit('failed','录音已中断');
+  else this.emit('cancelled','已取消本段');
  }
 
  private async complete(c:Context){
@@ -211,6 +226,7 @@ export class LocalVoiceController {
    if(this.active!==c)throw Error('capture-owner-changed');
    if(c.cancelled||c.releasedAt===null)throw Error('cancelled');
    const stoppedAt=performance.now();
+   if(this.lease.state.resourceState==='RELEASED'){this.signal('stop',c.row.id,'captureStopped','CAPTURE_CONFIRMED');this.feedback?.releaseCapture();}
    const deadline=stoppedAt+FINAL_WAIT;
    this.event(c,'release',{intent:c.format,now:stoppedAt});
    const bytes=this.driver.finalizedBytes;
@@ -257,6 +273,7 @@ export class LocalVoiceController {
    }else{
     const context=makeContext(c.identity,c.documentVersion,candidate.formatIntent,c.plan);
     this.store.commitOriginal(candidate,context);
+    if(this.store.journal.operation(c.row.id)?.status!=='COMMITTED')throw Error('local-commit-unconfirmed');
     this.emit('committed','已保存到本地文稿',raw);
    }
   }catch(error){
@@ -283,6 +300,7 @@ export class LocalVoiceController {
    c.stream?.cancel();
    this.driver.cleanup();
    if(this.active===c)this.active=null;
+   if(['RELEASED','IDLE'].includes(this.lease.state.resourceState))this.feedback?.releaseCapture();
    if(!this.disposed)this.changed();
   }
  }

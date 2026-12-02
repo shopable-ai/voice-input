@@ -3,6 +3,7 @@ import type { NativeStream } from './capture';
 import { LocalVoiceController, type VoiceView } from './controller';
 import { browserCaptureAvailable, BrowserPcmCapture, requestBrowserMicrophone } from './browserCapture';
 import type { Format } from './core';
+import type { FeedbackHooks } from './feedbackEvents';
 import { Store } from './storage';
 import type { VoiceController } from './voiceRuntime';
 
@@ -36,12 +37,12 @@ export async function openStore() {
 }
 
 export function createVoiceController(
-  store: Store, _stream: NativeStream | null, update: (view: VoiceView) => void, refresh: () => void,
+  store: Store, _stream: NativeStream | null, update: (view: VoiceView) => void, refresh: () => void, feedback?:FeedbackHooks,
 ): VoiceController {
   const measure=isCandidateTrialFixture()?(value:import('./controller').TrialMeasurement)=>{
     window.dispatchEvent(new CustomEvent('voice-candidate-measurement',{detail:value}));
   }:undefined;
-  const production = new LocalVoiceController(store, new BrowserPcmCapture(), update, refresh, measure);
+  const production = new LocalVoiceController(store, new BrowserPcmCapture(), update, refresh, measure,feedback);
   const interrupt = () => { void production.cancel(); };
   window.addEventListener('blur', interrupt);
   window.addEventListener('pagehide', interrupt);

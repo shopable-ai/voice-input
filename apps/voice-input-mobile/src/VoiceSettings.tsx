@@ -8,6 +8,7 @@ import { nativeTextModel } from './refinement/nativeTextModel';
 import { NATIVE_REFINEMENT_GATE } from './refinement/segmentStore';
 import type { Settings, Store } from './storage';
 import { isBrowser } from './voiceRuntime';
+import type {FeedbackKind} from './feedbackEvents';
 
 export const STREAM_LANGUAGE = '当前流式服务使用中文识别，请在设置中选择中文';
 export type MicrophoneRequest = 'idle' | 'requesting' | 'denied' | 'failed' | 'no-device';
@@ -27,6 +28,7 @@ type Props = {
   microphoneRequest: MicrophoneRequest;
   requestMicrophone: () => void;
   serviceError: string;
+  previewFeedback: (kind:FeedbackKind)=>void;
 };
 
 export function speechRoute(endpoint: string) {
@@ -63,7 +65,7 @@ export function radioKeyboard(checked: boolean, onSelect: () => void, disabled =
 }
 
 export function VoiceSettings({ locale, settings, store, canSave, storageError, addressDraft, onAddressDraft,
-  saveSettings, permission, microphoneRequest, requestMicrophone, serviceError }: Props) {
+  saveSettings, permission, microphoneRequest, requestMicrophone, serviceError, previewFeedback }: Props) {
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [failed, setFailed] = useState<Partial<Record<Preference, boolean>>>({});
@@ -230,6 +232,8 @@ export function VoiceSettings({ locale, settings, store, canSave, storageError, 
         {toggle('guide', '方向文字')}
         {toggle('haptic', '震动反馈')}
         {toggle('voiceSound', '识别提示音')}
+        <Text style={styles.heading}>{t('反馈试听')}</Text>
+        <View style={styles.options}>{([['start','开始录音'],['stop','结束录音'],['local','本地完成'],['computer','电脑完成'],['failed','失败'],['pending','待确认'],['cancelled','取消']] as const).map(([kind,label])=><Pressable key={kind} accessibilityRole="button" onPress={()=>previewFeedback(kind)}><Text style={{padding:8}}>{t(label)}</Text></Pressable>)}</View>
         {toggle('farDouble', '远档双短震')}
         {NATIVE_REFINEMENT_GATE && toggle('localRefinement', '正式语音使用本地词库')}
       </View>}

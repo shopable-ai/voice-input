@@ -2,6 +2,7 @@ import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync, useAudi
 import { WavDriver, type NativeStream } from './capture';
 import { LocalVoiceController, type VoiceView } from './controller';
 import type { Format } from './core';
+import type { FeedbackHooks } from './feedbackEvents';
 import { Store, type Settings } from './storage';
 import type { CandidateTrial } from './refinement/candidateTrial';
 
@@ -28,7 +29,7 @@ export const getPermission = async () => (await getRecordingPermissionsAsync()).
 export const requestPermission = async () => (await requestRecordingPermissionsAsync()).granted;
 
 export function createVoiceController(
-  store: Store, stream: NativeStream, update: (view: VoiceView) => void, refresh: () => void,
+  store: Store, stream: NativeStream, update: (view: VoiceView) => void, refresh: () => void, feedback?:FeedbackHooks,
 ): VoiceController {
-  return new LocalVoiceController(store, new WavDriver(stream), update, refresh);
+  return new LocalVoiceController(store, new WavDriver(stream), update, refresh,undefined,feedback);
 }
