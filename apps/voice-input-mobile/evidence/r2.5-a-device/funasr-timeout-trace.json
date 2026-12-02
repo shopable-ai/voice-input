@@ -1,0 +1,331 @@
+{
+  "dateCST": "2026-12-02",
+  "phoneHardFinalDeadlineMs": 8000,
+  "baseline": {
+    "source": "53f5c66129edc8bc25044eed30349a0e334aa6aa",
+    "captureAttempts": 20,
+    "commits": 13,
+    "timedOut": [
+      1,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "sameLocalDeployedProviderAsRepo": "sha256:2dd8bb20dac6ffd5d541644187bfc852cd3be10d88526df44c84744acc85f1ab",
+    "maxObservedOpenMinusClosed": 3,
+    "historicalOverlapPeriodCST": "18:47:26.073–18:48:03.149",
+    "associatedPhoneCases": [
+      10,
+      11,
+      12
+    ],
+    "limitation": "Provider logs record socket open and close only; the historical inference and wait durations are unavailable."
+  },
+  "hostDirect": {
+    "excludesPhoneAndAdb": true,
+    "endpointModel": "Paraformer online v2.0.4",
+    "frameBytes": 1920,
+    "timeBasis": "client sends stop marker to receives is_final=true, up to 25 s.",
+    "repeatShortSamples": [
+      {
+        "group": "single",
+        "case": 2,
+        "pace_ms": 60,
+        "pcm_bytes": 101184,
+        "first_ms": 2002,
+        "final_ms": 1754,
+        "misses_phone_8s": false,
+        "parts": 5,
+        "parts_after_stop": 3,
+        "max_partial_gap_ms": 828
+      },
+      {
+        "group": "single",
+        "case": 1,
+        "pace_ms": 60,
+        "pcm_bytes": 69252,
+        "first_ms": 2292,
+        "final_ms": 2717,
+        "misses_phone_8s": false,
+        "parts": 3,
+        "parts_after_stop": 3,
+        "max_partial_gap_ms": 1657
+      },
+      {
+        "group": "single",
+        "case": 7,
+        "pace_ms": 60,
+        "pcm_bytes": 106548,
+        "first_ms": 1719,
+        "final_ms": 771,
+        "misses_phone_8s": false,
+        "parts": 5,
+        "parts_after_stop": 2,
+        "max_partial_gap_ms": 635
+      },
+      {
+        "group": "single",
+        "case": 8,
+        "pace_ms": 60,
+        "pcm_bytes": 90304,
+        "first_ms": 1742,
+        "final_ms": 669,
+        "misses_phone_8s": false,
+        "parts": 4,
+        "parts_after_stop": 2,
+        "max_partial_gap_ms": 591
+      },
+      {
+        "group": "single",
+        "case": 9,
+        "pace_ms": 60,
+        "pcm_bytes": 109604,
+        "first_ms": 1726,
+        "final_ms": 2848,
+        "misses_phone_8s": false,
+        "parts": 5,
+        "parts_after_stop": 4,
+        "max_partial_gap_ms": 1704
+      },
+      {
+        "group": "single",
+        "case": 10,
+        "pace_ms": 60,
+        "pcm_bytes": 90860,
+        "first_ms": 1764,
+        "final_ms": 1491,
+        "misses_phone_8s": false,
+        "parts": 4,
+        "parts_after_stop": 2,
+        "max_partial_gap_ms": 1149
+      },
+      {
+        "group": "single",
+        "case": 11,
+        "pace_ms": 60,
+        "pcm_bytes": 69252,
+        "first_ms": 1899,
+        "final_ms": 891,
+        "misses_phone_8s": false,
+        "parts": 3,
+        "parts_after_stop": 2,
+        "max_partial_gap_ms": 581
+      },
+      {
+        "group": "single",
+        "case": 12,
+        "pace_ms": 60,
+        "pcm_bytes": 103948,
+        "first_ms": 1719,
+        "final_ms": 890,
+        "misses_phone_8s": false,
+        "parts": 5,
+        "parts_after_stop": 2,
+        "max_partial_gap_ms": 639
+      },
+      {
+        "group": "parallel-1",
+        "case": 8,
+        "pace_ms": 60,
+        "pcm_bytes": 90304,
+        "first_ms": 2725,
+        "final_ms": 3662,
+        "misses_phone_8s": false,
+        "parts": 4,
+        "parts_after_stop": 3,
+        "max_partial_gap_ms": 1347
+      },
+      {
+        "group": "parallel-1",
+        "case": 7,
+        "pace_ms": 60,
+        "pcm_bytes": 106548,
+        "first_ms": 2071,
+        "final_ms": 3769,
+        "misses_phone_8s": false,
+        "parts": 5,
+        "parts_after_stop": 4,
+        "max_partial_gap_ms": 1342
+      },
+      {
+        "group": "parallel-2",
+        "case": 1,
+        "pace_ms": 60,
+        "pcm_bytes": 69252,
+        "first_ms": 2049,
+        "final_ms": 2368,
+        "misses_phone_8s": false,
+        "parts": 3,
+        "parts_after_stop": 2,
+        "max_partial_gap_ms": 1306
+      },
+      {
+        "group": "parallel-2",
+        "case": 12,
+        "pace_ms": 60,
+        "pcm_bytes": 103948,
+        "first_ms": 2649,
+        "final_ms": 3007,
+        "misses_phone_8s": false,
+        "parts": 5,
+        "parts_after_stop": 4,
+        "max_partial_gap_ms": 1319
+      },
+      {
+        "group": "parallel-3",
+        "case": 10,
+        "pace_ms": 60,
+        "pcm_bytes": 90860,
+        "first_ms": 2453,
+        "final_ms": 3102,
+        "misses_phone_8s": false,
+        "parts": 4,
+        "parts_after_stop": 3,
+        "max_partial_gap_ms": 1178
+      },
+      {
+        "group": "parallel-3",
+        "case": 9,
+        "pace_ms": 60,
+        "pcm_bytes": 109604,
+        "first_ms": 1965,
+        "final_ms": 3098,
+        "misses_phone_8s": false,
+        "parts": 5,
+        "parts_after_stop": 3,
+        "max_partial_gap_ms": 1183
+      },
+      {
+        "group": "burst",
+        "case": 7,
+        "pace_ms": 0,
+        "pcm_bytes": 106548,
+        "first_ms": 1044,
+        "final_ms": 4107,
+        "misses_phone_8s": false,
+        "parts": 5,
+        "parts_after_stop": 5,
+        "max_partial_gap_ms": 1033
+      },
+      {
+        "group": "burst",
+        "case": 8,
+        "pace_ms": 0,
+        "pcm_bytes": 90304,
+        "first_ms": 1235,
+        "final_ms": 3269,
+        "misses_phone_8s": false,
+        "parts": 4,
+        "parts_after_stop": 4,
+        "max_partial_gap_ms": 716
+      }
+    ],
+    "matched4p8SecondSamples": [
+      {
+        "group": "local-single-matched",
+        "case": 7,
+        "pace_ms": 60,
+        "pcm_bytes": 153600,
+        "first_ms": 1720,
+        "final_ms": 2421,
+        "misses_phone_8s": false,
+        "parts": 5,
+        "parts_after_stop": 1,
+        "max_partial_gap_ms": 3665
+      },
+      {
+        "group": "local-three-matched",
+        "case": 7,
+        "pace_ms": 60,
+        "pcm_bytes": 153600,
+        "first_ms": 2664,
+        "final_ms": 13726,
+        "misses_phone_8s": true,
+        "parts": 5,
+        "parts_after_stop": 3,
+        "max_partial_gap_ms": 8936
+      },
+      {
+        "group": "local-three-matched",
+        "case": 9,
+        "pace_ms": 60,
+        "pcm_bytes": 153600,
+        "first_ms": 3364,
+        "final_ms": 14342,
+        "misses_phone_8s": true,
+        "parts": 5,
+        "parts_after_stop": 4,
+        "max_partial_gap_ms": 3945
+      },
+      {
+        "group": "local-three-matched",
+        "case": 12,
+        "pace_ms": 60,
+        "pcm_bytes": 153600,
+        "first_ms": 3916,
+        "final_ms": 14927,
+        "misses_phone_8s": true,
+        "parts": 5,
+        "parts_after_stop": 4,
+        "max_partial_gap_ms": 5926
+      },
+      {
+        "group": "mac96-three-matched",
+        "case": 7,
+        "pace_ms": 60,
+        "pcm_bytes": 153600,
+        "first_ms": 4013,
+        "final_ms": 22314,
+        "misses_phone_8s": true,
+        "parts": 5,
+        "parts_after_stop": 4,
+        "max_partial_gap_ms": 10165
+      },
+      {
+        "group": "mac96-three-matched",
+        "case": 9,
+        "pace_ms": 60,
+        "pcm_bytes": 153600,
+        "first_ms": 5233,
+        "final_ms": 23411,
+        "misses_phone_8s": true,
+        "parts": 5,
+        "parts_after_stop": 5,
+        "max_partial_gap_ms": 6263
+      },
+      {
+        "group": "mac96-three-matched",
+        "case": 12,
+        "pace_ms": 60,
+        "pcm_bytes": 153600,
+        "first_ms": 9060,
+        "final_ms": 24213,
+        "misses_phone_8s": true,
+        "parts": 5,
+        "parts_after_stop": 5,
+        "max_partial_gap_ms": 10089
+      }
+    ]
+  },
+  "pixelFollowUp": {
+    "source": "64a9a39cab847c859039d8444753d8c34b513c7c",
+    "case": 1,
+    "bothFirstPairCommitted": true,
+    "confirmedProxyRoutes": [
+      {
+        "endpoint": "real-local",
+        "stopMarkerToFinalMs": 927,
+        "pcmBytes": 99200
+      },
+      {
+        "endpoint": "real-mac96",
+        "stopMarkerToFinalMs": 1899,
+        "pcmBytes": 102400
+      }
+    ],
+    "limitation": "An independent test changed the shared ADB reverse after the first pair; other cases are excluded from host comparison."
+  }
+}
