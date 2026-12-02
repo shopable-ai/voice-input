@@ -14,12 +14,9 @@ def build(source,css,js):
         nonlocal s
         if s.count(old)!=1: raise ValueError('Expected one occurrence: '+old[:90])
         s=s.replace(old,new,1)
-    replace('手机语音输入 R2.3</title>','手机语音输入 R2.4 · 候选</title>')
+    replace('手机语音输入 R2.3</title>','手机语音输入 R2.4 · 产品预览候选</title>')
     replace('</style>',css+'\n</style>')
-    replace("(()=>{'use strict';const $=id=>document.getElementById(id);", "(()=>{'use strict';const r24Demo=globalThis.__VOICE_R24_DEMO__===true;const r24Source=r24Demo?'':('<!doctype html>'+document.documentElement.outerHTML);const $=id=>document.getElementById(id);")
-    replace("const key='voice-gesture-demo-r2';", "const key=r24Demo?'voice-gesture-demo-r24-isolated':'voice-gesture-demo-r2';")
     replace("let md=typeof saved.md==='string'?saved.md:defaults", "let md=typeof saved.md==='string'?saved.md:(devMode?defaults:'')")
-    replace('const save=()=>{try{localStorage.setItem','const save=()=>{if(r24Demo)return;try{localStorage.setItem')
     replace("$('rulePanel').hidden=!c.stages.rules;", "$('rulePanel').hidden=$('pipelineSheet').dataset.r24Mode!=='lex';")
     # The queue implementation remains byte-identical; only its rendering is changed.
     replace('header.append(heading,close);dlg.append(header,sub,body);', 'const backButton=btn("‹",()=>back(),"r24-back");backButton.id="r23Back";backButton.setAttribute("aria-label","返回所有语音段");backButton.hidden=true;const foot=el("div","","r23-foot");header.append(backButton,heading,close);dlg.append(header,sub,body,foot);')
@@ -38,7 +35,7 @@ def build(source,css,js):
     replace('body.append(ed,btn("确认手动编辑",()=>queue.choose(s.id,"manual",ed.value),"primary"));','editDetails.append(ed,btn("确认手动编辑",()=>queue.choose(s.id,"manual",ed.value),"primary"));body.append(editDetails);')
     replace('if(s.state==="deliveryFailed")body.append(btn("重试原目标"','if(s.state==="deliveryFailed")foot.append(btn("重试原目标"')
     replace('if(s.state==="local"&&s.anchor&&s.rawText!==s.finalText)body.append(btn','if(s.state==="local"&&s.anchor&&s.rawText!==s.finalText)foot.append(btn')
-    replace('还没有语音段。返回主界面按住手柄，或在 dev=1 下运行演示。','还没有语音段。返回主界面按住说话，或选择体验示例。')
+    replace('还没有语音段。返回主界面按住手柄，或在 dev=1 下运行演示。','还没有语音段。返回主界面按住说话。')
     replace('HTML 模拟 · 不调用麦克风、模型或电脑','模拟预览 · 不调用真实服务')
     # Preserve explicitly opened original details across rerenders.
     replace('const devWasOpen=!!body.querySelector(".r23-dev[open]"),stageWasOpen=', 'const originalWasOpen=!!body.querySelector(".r24-original[open]"),devWasOpen=!!body.querySelector(".r23-dev[open]"),stageWasOpen=')

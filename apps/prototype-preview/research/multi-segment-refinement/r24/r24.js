@@ -5,12 +5,8 @@ function installR24(){
  const size=()=>{const v=window.visualViewport;document.documentElement.style.setProperty('--r24-vh',Math.max(1,Math.floor(v?.height||innerHeight))+'px');document.documentElement.style.setProperty('--r24-top',Math.max(0,Math.floor(v?.offsetTop||0))+'px');document.documentElement.style.setProperty('--r24-vw',Math.max(1,Math.floor(v?.width||innerWidth))+'px');document.documentElement.style.setProperty('--r24-left',Math.max(0,Math.floor(v?.offsetLeft||0))+'px');};size();window.addEventListener('resize',size);visualViewport?.addEventListener('resize',size);visualViewport?.addEventListener('scroll',size);
  const setText=(id,t)=>{$(id).textContent=t;};
  const oldRender=renderDoc;renderDoc=function(){oldRender();if(!md.trim()&&!editing){const empty=el('div','','r24-empty');empty.append(el('strong','开始一段语音'),el('span','松手后，文字会出现在这里。'));$('textView').replaceChildren(empty);}};
- // Direct settings + one clearly labeled preview entry; lower-frequency tools remain available in More.
- for(const id of ['edit','copy','full','foldTop']){const n=$(id);menu.append(n);n.addEventListener('click',()=>closeMenu());}top.querySelector('.doc-tools')?.remove();
- const gear=button('', 'r24Settings',()=>{if(!active)$('openSettings').click();});gear.setAttribute('aria-label','设置');gear.title='设置';gear.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/><path d="M10 2h4l.6 2.5 2 .9 2.3-1.2 2.8 2.8-1.2 2.3.9 2L24 11v2l-2.6.6-.9 2 1.2 2.3-2.8 2.8-2.3-1.2-2 .9L14 23h-4l-.6-2.6-2-.9-2.3 1.2-2.8-2.8 1.2-2.3-.9-2L0 13v-2l2.6-.6.9-2-1.2-2.3 2.8-2.8 2.3 1.2 2-.9z" transform="translate(1.6 1.6) scale(.86)"/></svg>' ;
- const demo=button(r24Demo?'示例选项':'体验示例','r24Demo',()=>{if(!active)(r24Demo?openExamples():openDemo());});top.insertBefore(demo,$('more'));top.insertBefore(gear,$('more'));
+ // Keep the established header and More menu in their original locations.
  document.querySelector('.voice-preview-hint').textContent='按住说话 · 拖动选格式 · 松手完成';
- $('r23Menu').textContent='语音段与修复';$('openSettings').hidden=true;
  const modals=['settings','serviceSheet','pipelineSheet','deviceSettings','scanDrawer','docMenu','deliverySheet'];
  const footIds={settings:['done'],serviceSheet:['checkService','saveService'],pipelineSheet:['savePipeline'],scanDrawer:['manualConnect'],manual:['apply']};
  const frames={};
@@ -59,34 +55,15 @@ function installR24(){
  const aiPanel=$('aiPanel');const consent=$('cloudConsent').closest('label'),auto=$('autoApply').closest('label');consent.lastChild.textContent=' 允许向所选模型服务发送文本';auto.lastChild.textContent=' 修复后自动采用（关闭则由我确认）';
  const model=$('aiServiceConfig'),compiled=$('compiledPrompt').parentElement,consentNote=$('aiConsentNote');const tech=details('处理流程与技术信息',stageList,pipe.body.querySelector('.pipeline-metrics'),$('pipelineFlow'),compiled);tech.classList.add('r24-ai-only');
  const advancedAI=details('模型连接与高级设置',model,consentNote,contextFields);aiPanel.replaceChildren(consent,auto,advancedAI,$('simulateFailure').closest('label'));
- const trial=details('高级 · 处理试运行',...[$('testScenario').previousElementSibling,$('testScenario'),$('testInput').previousElementSibling,$('testInput'),$('tryPipeline'),$('processResult'),$('lastProcess')]);trial.classList.add('r24-ai-only');
+ const trial=details('高级 · 处理试运行',...[$('testScenario').previousElementSibling,$('testScenario'),$('testInput').previousElementSibling,$('testInput'),$('tryPipeline'),$('processResult'),$('lastProcess')]);trial.classList.add('r24-ai-only');trial.hidden=!devMode;
  profile.querySelector('label').textContent='修复方式';const opts=$('processProfile').options;['原样输入','仅纠正个人词库','AI 修复口误','AI 修复 + 清理口语','自定义'].forEach((t,i)=>opts[i].textContent=t);
  aiWrap.append(profile,switches,aiPanel,tech,trial);pipe.body.replaceChildren(aiWrap,lexWrap);const updateOld=updatePipeline;updatePipeline=function(){updateOld();const lex=pipe.root.dataset.r24Mode==='lex';rulePanel.hidden=!lex;lexEnable.textContent=$('stageRules').checked?'停用个人词库纠错':'启用个人词库纠错';};
  function openPipe(mode){pipe.root.dataset.r24Mode=mode;pipe.head.querySelector('strong').textContent=mode==='lex'?'个人词库与专业领域':'AI 文本修复';if(mode==='lex')lexContext.append(contextFields);else advancedAI.append(contextFields);openPipeline();updatePipeline();}
- // Keep normal settings and demo data separate. The iframe has a fresh opaque origin, no actual settings/receipts.
- let demoDialog=null,iframe=null;
- function openDemo(){if(!r24Source)return;if(!demoDialog){demoDialog=el('dialog','','r24-demo-dialog');demoDialog.setAttribute('aria-label','独立体验示例');const head=el('div','','r24-demo-head');head.append(el('strong','独立体验'),button('重新开始','r24Restart',()=>loadDemo()),button('退出体验','r24Exit',()=>demoDialog.close()));iframe=el('iframe','');iframe.title='独立模拟语音输入';iframe.setAttribute('sandbox','allow-scripts');demoDialog.append(head,iframe);document.body.append(demoDialog);demoDialog.addEventListener('close',()=>{iframe.srcdoc='';demo.focus({preventScroll:true});});}demoDialog.showModal();loadDemo();}
- function loadDemo(){iframe.srcdoc=r24Source.replace('<head>','<head><scr'+'ipt>globalThis.__VOICE_R24_DEMO__=true</scr'+'ipt>');}
- let examples;
- function openExamples(){if(!examples){examples=el('div','','settings');examples.id='r24Examples';const sheet=el('div','','sheet'),head=el('div','','sheet-head');const x=button('×','r24CloseExamples',()=>examples.hidden=true);x.setAttribute('aria-label','关闭示例选项');head.append(el('strong','选择体验示例'),x);sheet.append(head);examples.append(sheet);shell.append(examples);const f=frame('r24Examples');const list=el('div','','r24-list');f.body.append(el('p','独立模拟，不修改正常文稿、设备或设置。','note'),list);
-  const add=(id,title,sub,fn)=>{const b=button('',id,()=>{examples.hidden=true;fn();},'r24-link');const label=el('span',title,'r24-label');label.append(el('small',sub));b.append(label,el('span','›','r24-chevron'));list.append(b);};
-  const raw=()=>({...r23.capture(),profile:'raw',stages:{rules:false,ai:false,clean:false},autoApply:false,cloudConsent:false,requireAsrConfirm:false});
-  const plan=(auto=false)=>{const p={...r23.capture(),profile:'clean',stages:{rules:true,ai:true,clean:true},aiService:{mode:'local',url:'http://192.168.1.100:8001/refine',model:'demo-only',auth:'none'},cloudConsent:true,autoApply:auto,requireAsrConfirm:false,fail:false};processing=p;return p;};
-  const sampleText='嗯，我想，呃，先先把 React Native 的语音识别接上。';
-  add('r24One','输入一段','立即体验从语音到文稿',()=>{chooseTarget(-1);r23.submit('plain','这是一次语音输入示例。',-1,raw());});
-  add('r24Six','连续六段','继续输入，不等待上一段',()=>{chooseTarget(-1);r23.scenario();r23.open();});
-  add('r24Review','AI 修复 · 手动确认','比较修改内容，采用或保留原文',()=>{chooseTarget(-1);const s=r23.submit('plain',sampleText,-1,plan(false),{repair:250});if(s)r23.open(s.id);});
-  add('r24Auto','AI 修复 · 自动采用','自动写入后，可恢复原文',()=>{chooseTarget(-1);const s=r23.submit('plain',sampleText,-1,plan(true),{repair:250});if(s)r23.open(s.id);});
-  add('r24Send','电脑发送','向模拟电脑发送，不连接网络',()=>{chooseTarget(0);const s=r23.submit('plain','模拟发送给 Mac A。',0,raw());if(s)r23.open(s.id);});
-  add('r24AsrFail','识别失败','失败不会产生空文稿',()=>{chooseTarget(-1);const s=r23.submit('plain','模拟识别失败',-1,raw(),{asr:200,asrFail:true});if(s)r23.open(s.id);});
-  add('r24DeliveryFail','投递失败','保留原目标，可重试',()=>{chooseTarget(0);const s=r23.submit('plain','这段保留在原电脑目标。',0,raw(),{deliveryFail:true});if(s)r23.open(s.id);});
- }examples.hidden=false;frames.r24Examples.body.scrollTop=0;reconcile();}
  // Give every open sheet a separate scroll root, focus scope and a visible close control.
  let last=null,trigger=null;
  const activeSheet=()=>[...Object.values(frames)].reverse().find(f=>f.root.id!=='manual'&&!f.root.hidden&&getComputedStyle(f.root).visibility!=='hidden');
  const focusable=root=>[...root.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,[tabindex="0"]')].filter(n=>n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden');
- function reconcile(){const f=activeSheet();top.inert=!!f;$('work').inert=!!f;menu.inert=!!f;for(const x of Object.values(frames))if(x.root.id!=='manual')x.sheet.inert=!!f&&x!==f;if(f!==last){if(f){if(!last)trigger=document.activeElement;f.body.scrollTop=0;const a=f.foot.querySelector('.r24-validation');if(a)a.hidden=true;f.head.querySelector('button:not([hidden]):last-child')?.focus({preventScroll:true});}else if(last){(trigger?.isConnected&&!trigger.closest('[hidden]')?trigger:gear).focus({preventScroll:true});}last=f;}}
+ function reconcile(){const f=activeSheet();top.inert=!!f;$('work').inert=!!f;menu.inert=!!f;for(const x of Object.values(frames))if(x.root.id!=='manual')x.sheet.inert=!!f&&x!==f;if(f!==last){if(f){if(!last)trigger=document.activeElement;f.body.scrollTop=0;const a=f.foot.querySelector('.r24-validation');if(a)a.hidden=true;f.head.querySelector('button:not([hidden]):last-child')?.focus({preventScroll:true});}else if(last){(trigger?.isConnected&&!trigger.closest('[hidden]')?trigger:$('more')).focus({preventScroll:true});}last=f;}}
  new MutationObserver(reconcile).observe(shell,{subtree:true,attributes:true,attributeFilter:['hidden']});
  document.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const f=activeSheet();if(!f||document.querySelector('dialog[open]'))return;const a=focusable(f.sheet);if(!a.length)return;if(e.shiftKey&&document.activeElement===a[0]){e.preventDefault();a.at(-1).focus();}else if(!e.shiftKey&&document.activeElement===a.at(-1)){e.preventDefault();a[0].focus();}});
- if(r24Demo)openExamples();
 }

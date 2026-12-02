@@ -1,0 +1,583 @@
+{
+  "main": {
+    "passed": 28,
+    "failed": 0,
+    "results": [
+      {
+        "test": "layout 320x480",
+        "result": "PASS",
+        "detail": {
+          "shell": 480,
+          "gesture": 250
+        }
+      },
+      {
+        "test": "first input 320x480",
+        "result": "PASS",
+        "detail": "actual pointer input; automated elapsed 0.20s (not human time)"
+      },
+      {
+        "test": "all sheets and close 320x480",
+        "result": "PASS",
+        "detail": {
+          "home": [
+            373,
+            443,
+            35
+          ],
+          "ASR": [
+            373,
+            760,
+            194
+          ],
+          "AI": [
+            373,
+            893,
+            260
+          ],
+          "lexicon": [
+            373,
+            588,
+            108
+          ],
+          "gesture": [
+            373,
+            599,
+            113
+          ],
+          "devices": [
+            428,
+            558,
+            65
+          ],
+          "scan": [
+            373,
+            396,
+            12
+          ],
+          "doc": [
+            428,
+            428,
+            0
+          ]
+        }
+      },
+      {
+        "test": "layout 320x568",
+        "result": "PASS",
+        "detail": {
+          "shell": 568,
+          "gesture": 302
+        }
+      },
+      {
+        "test": "first input 320x568",
+        "result": "PASS",
+        "detail": "actual pointer input; automated elapsed 0.12s (not human time)"
+      },
+      {
+        "test": "all sheets and close 320x568",
+        "result": "PASS",
+        "detail": {
+          "home": [
+            451,
+            453,
+            1
+          ],
+          "ASR": [
+            451,
+            770,
+            160
+          ],
+          "AI": [
+            451,
+            903,
+            226
+          ],
+          "lexicon": [
+            451,
+            617,
+            83
+          ],
+          "gesture": [
+            451,
+            628,
+            89
+          ],
+          "devices": [
+            512,
+            568,
+            28
+          ],
+          "scan": [
+            451,
+            451,
+            0
+          ],
+          "doc": [
+            512,
+            512,
+            0
+          ]
+        }
+      },
+      {
+        "test": "layout 360x640",
+        "result": "PASS",
+        "detail": {
+          "shell": 640,
+          "gesture": 346
+        }
+      },
+      {
+        "test": "first input 360x640",
+        "result": "PASS",
+        "detail": "actual pointer input; automated elapsed 0.13s (not human time)"
+      },
+      {
+        "test": "all sheets and close 360x640",
+        "result": "PASS",
+        "detail": {
+          "home": [
+            523,
+            523,
+            0
+          ],
+          "ASR": [
+            523,
+            770,
+            124
+          ],
+          "AI": [
+            523,
+            891,
+            184
+          ],
+          "lexicon": [
+            523,
+            598,
+            38
+          ],
+          "gesture": [
+            523,
+            609,
+            43
+          ],
+          "devices": [
+            584,
+            584,
+            0
+          ],
+          "scan": [
+            523,
+            523,
+            0
+          ],
+          "doc": [
+            584,
+            584,
+            0
+          ]
+        }
+      },
+      {
+        "test": "layout 390x844",
+        "result": "PASS",
+        "detail": {
+          "shell": 844,
+          "gesture": 468
+        }
+      },
+      {
+        "test": "first input 390x844",
+        "result": "PASS",
+        "detail": "actual pointer input; automated elapsed 0.13s (not human time)"
+      },
+      {
+        "test": "all sheets and close 390x844",
+        "result": "PASS",
+        "detail": {
+          "home": [
+            727,
+            727,
+            0
+          ],
+          "ASR": [
+            727,
+            751,
+            12
+          ],
+          "AI": [
+            727,
+            888,
+            81
+          ],
+          "lexicon": [
+            727,
+            727,
+            0
+          ],
+          "gesture": [
+            727,
+            727,
+            0
+          ],
+          "devices": [
+            788,
+            788,
+            0
+          ],
+          "scan": [
+            727,
+            727,
+            0
+          ],
+          "doc": [
+            788,
+            788,
+            0
+          ]
+        }
+      },
+      {
+        "test": "navigation and visible errors",
+        "result": "PASS",
+        "detail": "back chain + validation error + direct close"
+      },
+      {
+        "test": "keyboard-height approximation",
+        "result": "PASS",
+        "detail": "focused input; height reduced to 250px; close/save hit-tested"
+      },
+      {
+        "test": "continuous pointer recording",
+        "result": "PASS",
+        "detail": "5 additional actual pointer recordings, original order"
+      },
+      {
+        "test": "product boundary and original navigation",
+        "result": "PASS",
+        "detail": "original 5 header buttons and More order; edit/full/fold actions; no demo or public dev hooks"
+      },
+      {
+        "test": "target switch",
+        "result": "PASS",
+        "detail": "remote mock receipt and return to local"
+      },
+      {
+        "test": "layout 430x932",
+        "result": "PASS",
+        "detail": {
+          "shell": 932,
+          "gesture": 521
+        }
+      },
+      {
+        "test": "first input 430x932",
+        "result": "PASS",
+        "detail": "actual pointer input; automated elapsed 0.13s (not human time)"
+      },
+      {
+        "test": "all sheets and close 430x932",
+        "result": "PASS",
+        "detail": {
+          "home": [
+            815,
+            815,
+            0
+          ],
+          "ASR": [
+            815,
+            815,
+            0
+          ],
+          "AI": [
+            815,
+            888,
+            37
+          ],
+          "lexicon": [
+            815,
+            815,
+            0
+          ],
+          "gesture": [
+            815,
+            815,
+            0
+          ],
+          "devices": [
+            876,
+            876,
+            0
+          ],
+          "scan": [
+            815,
+            815,
+            0
+          ],
+          "doc": [
+            876,
+            876,
+            0
+          ]
+        }
+      },
+      {
+        "test": "layout 480x760",
+        "result": "PASS",
+        "detail": {
+          "shell": 760,
+          "gesture": 418
+        }
+      },
+      {
+        "test": "first input 480x760",
+        "result": "PASS",
+        "detail": "actual pointer input; automated elapsed 0.13s (not human time)"
+      },
+      {
+        "test": "all sheets and close 480x760",
+        "result": "PASS",
+        "detail": {
+          "home": [
+            643,
+            643,
+            0
+          ],
+          "ASR": [
+            643,
+            751,
+            54
+          ],
+          "AI": [
+            643,
+            888,
+            123
+          ],
+          "lexicon": [
+            643,
+            643,
+            0
+          ],
+          "gesture": [
+            643,
+            643,
+            0
+          ],
+          "devices": [
+            704,
+            704,
+            0
+          ],
+          "scan": [
+            643,
+            643,
+            0
+          ],
+          "doc": [
+            704,
+            704,
+            0
+          ]
+        }
+      },
+      {
+        "test": "large root font",
+        "result": "PASS",
+        "detail": {
+          "home": [
+            727,
+            727,
+            0
+          ],
+          "ASR": [
+            727,
+            751,
+            12
+          ],
+          "AI": [
+            727,
+            888,
+            81
+          ],
+          "lexicon": [
+            727,
+            727,
+            0
+          ],
+          "gesture": [
+            727,
+            727,
+            0
+          ],
+          "devices": [
+            788,
+            788,
+            0
+          ],
+          "scan": [
+            727,
+            727,
+            0
+          ],
+          "doc": [
+            788,
+            788,
+            0
+          ]
+        }
+      },
+      {
+        "test": "touch settings",
+        "result": "PASS",
+        "detail": [
+          null,
+          null,
+          44,
+          null
+        ]
+      },
+      {
+        "test": "mobile pinch scale 125%",
+        "result": "PASS",
+        "detail": {
+          "scale": 1.25,
+          "width": 312,
+          "height": 675.2000122070312
+        }
+      },
+      {
+        "test": "embedded iframe",
+        "result": "PASS",
+        "detail": "320×480 srcdoc within 900×700 host (not ChatGPT host)"
+      },
+      {
+        "test": "JS page errors",
+        "result": "PASS",
+        "detail": []
+      }
+    ]
+  },
+  "regression": [
+    {
+      "test": "simulated first-user exploration",
+      "result": "PASS",
+      "detail": "visual-coordinate recording and original More; 0.52s machine elapsed; NOT participant study"
+    },
+    {
+      "test": "direction gestures and splitter",
+      "result": "PASS",
+      "detail": {
+        "gesture_before": 468,
+        "gesture_after_split": 518,
+        "left_far": "H1",
+        "right_far": "H4"
+      }
+    },
+    {
+      "test": "six overlapping segments and ordered adoption",
+      "result": "PASS",
+      "detail": "6 IDs; later segment waits; all 6 original texts retained; ordered document anchors"
+    },
+    {
+      "test": "failed delivery target/order/dedup",
+      "result": "PASS",
+      "detail": "3 unique mock receipts, original target preserved, independent B, A order maintained"
+    },
+    {
+      "test": "document and full-text navigation",
+      "result": "PASS",
+      "detail": "delivery subpage back, document management, full-text preview back/close"
+    },
+    {
+      "test": "supplemental page errors",
+      "result": "PASS",
+      "detail": []
+    }
+  ],
+  "boundary": {
+    "passed": 8,
+    "page_errors": [],
+    "results": [
+      {
+        "viewport": [
+          320,
+          480
+        ],
+        "full": false,
+        "max_device_rect_delta_css_px": 0,
+        "same_device_nodes": true
+      },
+      {
+        "viewport": [
+          320,
+          480
+        ],
+        "full": true,
+        "max_device_rect_delta_css_px": 0,
+        "same_device_nodes": true
+      },
+      {
+        "viewport": [
+          320,
+          568
+        ],
+        "full": false,
+        "max_device_rect_delta_css_px": 0,
+        "same_device_nodes": true
+      },
+      {
+        "viewport": [
+          320,
+          568
+        ],
+        "full": true,
+        "max_device_rect_delta_css_px": 0,
+        "same_device_nodes": true
+      },
+      {
+        "viewport": [
+          390,
+          844
+        ],
+        "full": false,
+        "max_device_rect_delta_css_px": 0,
+        "same_device_nodes": true
+      },
+      {
+        "viewport": [
+          390,
+          844
+        ],
+        "full": true,
+        "max_device_rect_delta_css_px": 0,
+        "same_device_nodes": true
+      },
+      {
+        "viewport": [
+          430,
+          932
+        ],
+        "full": false,
+        "max_device_rect_delta_css_px": 0,
+        "same_device_nodes": true
+      },
+      {
+        "viewport": [
+          430,
+          932
+        ],
+        "full": true,
+        "max_device_rect_delta_css_px": 0,
+        "same_device_nodes": true
+      }
+    ]
+  },
+  "candidate": {
+    "sha256": "33531dc53645b5b5471d5008faed1c687217d50580c481682041e2de1fb2aabf",
+    "git_blob": "e1f54e5c785627314899caba7f4b07e8db2846d2",
+    "base": "c9bf6d93ec9307636db9a52e757bc4c595b4905b",
+    "note": "Chromium set_content; mock services; 28+6+8 checks; not actual ChatGPT/iOS/Android or human acceptance"
+  }
+}
