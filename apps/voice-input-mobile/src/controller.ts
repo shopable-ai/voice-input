@@ -6,7 +6,7 @@ import { streamAsr } from './streamingAsr';
 import type { Store, Settings } from './storage';
 import type { VoiceCapture } from './capture';
 import {feedbackEvent,type FeedbackHooks,type FeedbackKind,type FeedbackEvidence} from './feedbackEvents';
-import { makeContext,prepareReview,type Plan } from './refinement/segmentStore';
+import { makeContext,prepareReview,type Plan,type SegmentContext } from './refinement/segmentStore';
 import type {CandidateTiming,CandidateTrial} from './refinement/candidateTrial';
 export type VoicePhase='idle'|'starting'|'recording'|'finalizing'|'saved'|'committed'|'cancelled'|'failed';
 export type VoiceView={phase:VoicePhase;text:string;message:string};
@@ -220,6 +220,7 @@ export class LocalVoiceController {
   let timer:ReturnType<typeof setTimeout>|null=null;
   let onAbort:(()=>void)|undefined;
   let candidate:FinalCandidate|null=null;
+  let commitContext:SegmentContext|null=null;
   try{
    // stop() requests early-stop synchronously, even during native acquisition.
    const [,uri]=await Promise.all([c.start,this.lease.stop()]);
@@ -271,8 +272,8 @@ export class LocalVoiceController {
     this.saveTrial(c,candidate,receivedAt);
     this.emit('saved','原始转写已保存',raw);
    }else{
-    const context=makeContext(c.identity,c.documentVersion,candidate.formatIntent,c.plan);
-    this.store.commitOriginal(candidate,context);
+    commitContext=makeContext(c.identity,c.documentVersion,candidate.formatIntent,c.plan);
+    this.store.commitOriginal(candidate,commitContext);
     if(this.store.journal.operation(c.row.id)?.status!=='COMMITTED')throw Error('local-commit-unconfirmed');
     this.emit('committed','已保存到本地文稿',raw);
    }
@@ -284,7 +285,13 @@ export class LocalVoiceController {
    try{row=this.store.journal.operation(c.row.id)}catch{}
    if(row?.status==='PENDING'){
     try{
-     if(candidate&&!c.cancelled)this.store.journal.saveReview({...reservation(row),text:candidate.text,revision:candidate.finalRevision,reason:'mobile-final-write-failed'});
+     if(candidate&&!c.cancelled){
+      let retrySaved=false;
+      if(commitContext){
+       try{this.store.saveOriginalForRetry(candidate,commitContext);retrySaved=true}catch{}
+      }
+      if(!retrySaved)this.store.journal.saveReview({...reservation(row),text:candidate.text,revision:candidate.finalRevision,reason:'mobile-final-write-failed'});
+     }
      else this.discard(c);
     }catch{}
    }

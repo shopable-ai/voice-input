@@ -95,6 +95,28 @@ function fixture(t) {
   };
 }
 
+test('failed voice write saves the frozen format for one explicit original-text retry after restart', t => {
+  const f = fixture(t);
+  const part = f.reserve('write-fault', 'h2', '语音复测', false);
+  f.inspection.exec("CREATE TRIGGER fail_body BEFORE UPDATE OF body ON vi_document BEGIN SELECT RAISE(ABORT, 'write fault'); END;");
+  assert.throws(() => f.store.commitOriginal(part.candidate, part.context), /write fault/);
+  assert.equal(f.store.document().body, '');
+  f.store.saveOriginalForRetry(part.candidate, part.context);
+  f.store.saveOriginalForRetry(part.candidate, part.context);
+  const reopened = f.reopen();
+  const pending = reopened.pendingFinal();
+  assert.equal(pending.text, '语音复测');
+  assert.equal(pending.format_intent, 'h2');
+  assert.equal(pending.refinement.state, 'RAW_SAVED');
+  reopened.acknowledgeHead(part.id, pending.refinement.rawHash, pending.refinement.reviewHash);
+  assert.throws(() => reopened.confirmHead(part.id, 'raw', pending.refinement.rawHash), /write fault/);
+  assert.equal(reopened.document().body, '');
+  f.inspection.exec('DROP TRIGGER fail_body');
+  assert.equal(reopened.confirmHead(part.id, 'raw', pending.refinement.rawHash).body, '## 语音复测\n');
+  assert.throws(() => reopened.confirmHead(part.id, 'raw', pending.refinement.rawHash), /confirmation-missing/);
+  assert.equal(f.reopen().document().body, '## 语音复测\n');
+});
+
 test('trial keeps persisted terms, stays distinct from legacy, and writes reviewed segments once in capture order', async t => {
   const f = fixture(t);
   const legacy = f.store.captureRefinement(settings);

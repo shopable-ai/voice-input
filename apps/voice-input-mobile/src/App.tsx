@@ -281,10 +281,12 @@ function Main(){
    const granted=await requestPermission();
    setPermission(granted);setPermissionRequest(granted?'idle':'denied');
    if(granted)setView(v=>v.phase==='failed'&&MIC_FAILURES.includes(v.message)?EMPTY:v);
+   else emitVoiceFeedback(feedbackEvent('failed',null,'capturePermissionDenied'));
   }catch(error){
    setPermission(false);
    const name=error instanceof Error?error.name:'';
    setPermissionRequest(name==='NotFoundError'?'no-device':name==='NotAllowedError'||name==='SecurityError'?'denied':'failed');
+   emitVoiceFeedback(feedbackEvent('failed',null,'capturePermissionFailed'));
   }
  }
  function openSheet(kind:'settings'|'devices'|'format',origin?:'voiceSettings'|'deviceRail'){
@@ -403,7 +405,7 @@ function Main(){
  function beginPointer(x:number,y:number){
   if(!canStartVoice())return false;
   const practice=!controlled&&Boolean(unavailable);
-  if(practice)emitVoiceFeedback(feedbackEvent(pending.length||trialPending.length?'pending':'failed',null,'captureUnavailable'));
+  if(practice&&!canFixSetup)emitVoiceFeedback(feedbackEvent(pending.length||trialPending.length?'pending':'failed',null,'captureUnavailable'));
   if(!practice&&!startVoice())return false;
   pointer.current={x,y,format:'plain',practice,dragged:false};return true;
  }

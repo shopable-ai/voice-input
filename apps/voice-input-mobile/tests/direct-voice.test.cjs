@@ -385,8 +385,12 @@ test('R2.5 denied microphone does not emit start or local completion',async t=>{
 });
 test('R2.5 failed local write cannot emit completion',async t=>{
  const h=harness(t,'wav',{feedback:true});h.store.commitOriginal=()=>{throw Error('injected transaction failure')};
- const socket=await h.record();const finished=h.controller.finish('plain');await settle();
+ let retry;
+ h.store.saveOriginalForRetry=(candidate,context)=>{retry={candidate,context}};
+ const socket=await h.record();const finished=h.controller.finish('h2');await settle();
  h.waiting(socket).answer('not committed');await finished;
+ assert.equal(retry.candidate.text,'not committed');
+ assert.equal(retry.context.identity.formatIntent,'h2');
  assert.equal(h.view().phase,'failed');assert.equal(h.store.commits.length,0);
  assert.deepEqual(h.cues.map(e=>e.kind),['start','stop','failed']);
  assert.equal(h.cues.at(-1).stage,'localSaveFailed');

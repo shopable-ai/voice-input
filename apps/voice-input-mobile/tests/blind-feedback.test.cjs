@@ -31,6 +31,20 @@ test('R2.5 in-flight audio mode settles before capture; old failure is retained 
  t.mock.timers.tick(500);await settle();h.modes.shift()();await settle();
  assert.deepEqual(h.play(),['voice-success.mp3','voice-failure.mp3']);
 });
+test('R2.5 a completion that started playing cannot be replayed after the next recording',async t=>{
+ const h=harness(t);const {q,event}=h;
+ q.emit(event('local','saved','localCommitted','LOCAL_COMMITTED'));await settle();
+ h.modes.shift()();await settle();
+ assert.deepEqual(h.play(),['voice-success.mp3']);
+ await q.holdCapture();
+ q.emit(event('start','next','captureStarted','CAPTURE_CONFIRMED'));
+ q.emit(event('failed','next','asrEmpty'));
+ q.releaseCapture();await settle();
+ h.modes.shift()();await settle();
+ assert.deepEqual(h.play(),['voice-success.mp3','voice-failure.mp3']);
+ t.mock.timers.tick(500);await settle();
+ assert.equal(h.modes.length,0);
+});
 test('R2.5 duplicate events are suppressed and sound/gesture toggles are independent',async t=>{
  const h=harness(t);const {q,event,prefs}=h;prefs.current.voiceSound=false;
  const a=event('failed','a','failed');q.emit(a);q.emit(a);q.emit(event('failed','b','failed'));

@@ -66,8 +66,14 @@ export function useVoiceFeedback(prefs:{current:Prefs}) {
  },[prefs,drainAudio,drainHaptic]);
  const holdCapture=useCallback(async()=>{
   const s=state.current;s.held=true;s.generation++;
+  const startedPlaying=s.audioTimer!==null;
   if(s.audioTimer!==null){clearTimeout(s.audioTimer);s.audioTimer=null}
-  if(s.current&&['local','failed','pending','cancelled','computer'].includes(s.current.kind))s.audio.unshift(s.current);
+  if(s.current){
+   const {kind}=s.current;
+   const completion=kind==='local'||kind==='computer';
+   // A completion already handed to the player must never sound like the next segment's result.
+   if((completion&&!startedPlaying)||kind==='failed'||kind==='pending'||kind==='cancelled')s.audio.unshift(s.current);
+  }
   s.current=null;pause();
   await s.task;pause();
  },[pause]);

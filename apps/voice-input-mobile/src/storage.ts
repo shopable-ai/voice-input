@@ -80,6 +80,14 @@ export class Store {
   const d=this.refinement.commitOriginal(input,context);
   return d.next_seq===d.resolved_seq+1?d:this.resumeTrial();
  }
+ saveOriginalForRetry(input:FinalCandidate,context:SegmentContext){
+  this.journal.tx(()=>{
+   this.refinement.saveRaw(input,context);
+   this.db.runSync('INSERT INTO vi_confirmation VALUES (?,?,?,?) ON CONFLICT(operation_id) DO NOTHING',
+    input.operationId,input.text,input.formatIntent,input.finalRevision);
+   if(this.pendingFinal()?.operation_id!==input.operationId)throw Error('confirmation-missing');
+  });
+ }
  acknowledgeHead(id:string,rawHash:string,reviewHash:string|null){
   const snapshot=this.pendingFinal();
   if(!snapshot||snapshot.operation_id!==id||snapshot.refinement?.rawHash!==rawHash)throw Error('confirmation-missing');
