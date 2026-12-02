@@ -1,0 +1,6 @@
+{"id": "0_george_0", "started_at": 1796199147.972652, "finished_at": 1796199149.102726, "audio_sha256": "228ab63fccdf262d2e05817b6ec918b15e7d9e4bfb6bb20183c46ae088405240", "reference": "zero", "raw": "第一周", "final_ms": 820.03}
+{"id": "1_jackson_0", "started_at": 1796199151.144641, "finished_at": 1796199152.5390248, "audio_sha256": "b3739400f793620875bb7849bfd8629dc6b2966ed6bda8276aa14178a612f13a", "reference": "one", "raw": "我", "final_ms": 861.25}
+{"id": "2_lucas_0", "started_at": 1796199154.571986, "finished_at": 1796199155.780604, "audio_sha256": "1cc45214f58b07f3188a0474060cf04c600123d1bc05c9889f81a24e77edab2f", "reference": "two", "raw": "two", "final_ms": 823.06}
+{"id": "3_nicolas_0", "started_at": 1796199157.814929, "finished_at": 1796199159.059519, "audio_sha256": "5da068172b180b74cd8ed019d131679249387b0199cb972992adf18e21f1d82d", "reference": "three", "raw": "对", "final_ms": 898.33}
+{"id": "4_theo_0", "started_at": 1796199161.102201, "finished_at": 1796199162.363009, "audio_sha256": "4b96496d35d799b61b8341ac42161907b0a4dac68564310016396d9c6cffebe4", "reference": "four", "raw": "poor", "final_ms": 977.05}
+{"id": "5_yweweler_0", "started_at": 1796199164.400741, "finished_at": 1796199165.557848, "audio_sha256": "8850c7830e4a4427c1c53c6f4dad91debc90ec08f9ac104621d66e684a7cae76", "reference": "five", "raw": "five", "final_ms": 841.76}

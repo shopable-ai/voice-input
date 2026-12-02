@@ -1,0 +1,19 @@
+{
+  "sqliteIntegrity": "ok",
+  "originalAndFinalTextPreserved": true,
+  "markdownAndJournalStable": true,
+  "pendingConfirmations": 0,
+  "formatOrder": [
+    "plain",
+    "h2",
+    "list",
+    "todo",
+    "quote",
+    "h1",
+    "bold",
+    "h3",
+    "nn",
+    "h4"
+  ],
+  "documentSHA256": "40716e938f923afca70524ee09cef1fc13169d49aed15453ed4f737113a989e7"
+}

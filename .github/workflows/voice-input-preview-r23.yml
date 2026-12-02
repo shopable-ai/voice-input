@@ -5,6 +5,8 @@ on:
     paths:
       - 'apps/prototype-preview/voice-input.html'
       - 'apps/prototype-preview/tests/test_r23.py'
+      - 'apps/prototype-preview/tests/test_device_overlay.py'
+      - 'apps/prototype-preview/research/multi-segment-refinement/r24/build_r24.py'
       - '.github/workflows/voice-input-preview-r23.yml'
   workflow_dispatch:
 permissions:
@@ -20,6 +22,15 @@ jobs:
           python-version: '3.12'
       - run: pip install playwright
       - run: python -m playwright install --with-deps chromium
+      - name: Run device overlay stability
+        shell: bash
+        env:
+          VOICE_EVIDENCE: ${{ runner.temp }}/voice-input-device-overlay
+        run: |
+          mkdir -p "$VOICE_EVIDENCE"
+          python -u apps/prototype-preview/tests/test_device_overlay.py | tee "$VOICE_EVIDENCE/test-log.txt"
+      - name: Rebuild staged R2.4 candidate (not promotion)
+        run: python apps/prototype-preview/research/multi-segment-refinement/r24/build_r24.py apps/prototype-preview/voice-input.html "${{ runner.temp }}/voice-input-r24.html"
       - name: Run browser acceptance
         shell: bash
         env:
@@ -35,4 +46,5 @@ jobs:
           path: |
             apps/prototype-preview/voice-input.html
             ${{ runner.temp }}/voice-input-r23/
+            ${{ runner.temp }}/voice-input-device-overlay/
           if-no-files-found: warn

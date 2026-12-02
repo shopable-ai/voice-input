@@ -1,0 +1,100 @@
+[
+  {
+    "id": "01",
+    "format": "plain",
+    "rawExactIgnorePunctuationAndSpaces": false,
+    "firstPreviewMs": 2517,
+    "releaseToFinalMs": 1721,
+    "frames": 48000,
+    "revision": 4
+  },
+  {
+    "id": "02",
+    "format": "h2",
+    "rawExactIgnorePunctuationAndSpaces": false,
+    "firstPreviewMs": 1632,
+    "releaseToFinalMs": 1881,
+    "frames": 75200,
+    "revision": 8
+  },
+  {
+    "id": "03",
+    "format": "list",
+    "rawExactIgnorePunctuationAndSpaces": false,
+    "firstPreviewMs": 1775,
+    "releaseToFinalMs": 701,
+    "frames": 70400,
+    "revision": 6
+  },
+  {
+    "id": "04",
+    "format": "todo",
+    "rawExactIgnorePunctuationAndSpaces": true,
+    "firstPreviewMs": 3796,
+    "releaseToFinalMs": 3530,
+    "frames": 67200,
+    "revision": 5
+  },
+  {
+    "id": "05",
+    "format": "quote",
+    "rawExactIgnorePunctuationAndSpaces": true,
+    "firstPreviewMs": 2371,
+    "releaseToFinalMs": 913,
+    "frames": 75200,
+    "revision": 5
+  },
+  {
+    "id": "06",
+    "format": "h1",
+    "rawExactIgnorePunctuationAndSpaces": false,
+    "firstPreviewMs": 1749,
+    "releaseToFinalMs": 3196,
+    "frames": 334400,
+    "revision": 33,
+    "referenceFirstAndLastClausesPresent": true
+  },
+  {
+    "id": "07",
+    "format": "bold",
+    "rawExactIgnorePunctuationAndSpaces": false,
+    "firstPreviewMs": 1734,
+    "releaseToFinalMs": 1249,
+    "frames": 86400,
+    "revision": 7,
+    "expectedEnglishTerms": {
+      "Wi-Fi": true
+    }
+  },
+  {
+    "id": "08",
+    "format": "h3",
+    "rawExactIgnorePunctuationAndSpaces": false,
+    "firstPreviewMs": 1759,
+    "releaseToFinalMs": 4135,
+    "frames": 88000,
+    "revision": 6,
+    "expectedEnglishTerms": {
+      "SQLite": false,
+      "Markdown": false
+    }
+  },
+  {
+    "id": "09",
+    "format": "nn",
+    "rawExactIgnorePunctuationAndSpaces": false,
+    "firstPreviewMs": 1008,
+    "releaseToFinalMs": 779,
+    "frames": 54400,
+    "revision": 5
+  },
+  {
+    "id": "10",
+    "format": "h4",
+    "rawExactIgnorePunctuationAndSpaces": false,
+    "firstPreviewMs": 1039,
+    "releaseToFinalMs": 4657,
+    "frames": 62400,
+    "revision": 7
+  }
+]

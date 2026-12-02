@@ -1,0 +1,2 @@
+{"concurrency": 1, "replies": [{"index": 4, "http": 200, "error": null, "ms": 2821}, {"index": 9, "http": 200, "error": null, "ms": 1349}], "elapsed_s": 4.489245583012234, "requests_per_s": 0.4455091536021565}
+{"concurrency": 2, "replies": [{"index": 4, "http": 200, "error": null, "ms": 2819}, {"index": 9, "http": 200, "error": null, "ms": 1610}], "elapsed_s": 2.9711189580266364, "requests_per_s": 0.6731470628588914}
