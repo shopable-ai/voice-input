@@ -1,4 +1,17 @@
-# GOAL: Voice Input Mobile R1.1 — native build and local real ASR gate, then secure receiver integration
+# Voice Input Mobile — R1.2 基础产品本地验收
+
+## 当前执行目标（2026-12-02）
+
+任务 VOICE-INPUT-MOBILE-R1.2-LOCAL-BASELINE-ACCEPTANCE。正式手机工程为本目录，正式桌面接收器为 `../desktop-receiver`，集成分支为 `main`。以下两条工作线属于同一次验收。本文件是唯一执行入口，下文 R1.1 与 R2.x 内容保留为历史记录。
+
+1. **网页版 UI 对照。** 在 Ego 浏览器并排打开正式 App 的 Web 运行版和 [交互预览](../prototype-preview/voice-input.html)，按 [正式 PRD](../prototype-preview/PRD.md) §§4.1、4.2、11.1–11.3 对照。覆盖 320×568、360×640、390×844、844×390，验收竖屏文稿与语音区、分隔线、全屏、八方向/近远档、12 种动作、手柄位移及归中、设置与文稿工具。修复后复跑并保存同尺寸截图。物理震感在手机上复测。
+2. **真实流式 ASR、字幕和文稿。** 复用 [既有流式 FunASR](../../docs/funasr-streaming.md) 的实际服务与协议。真机验证说话期间语音区出现实时字幕、临时文本不污染正文、终稿按手势和显式确认规则写入本地实际 Expo SQLite。用户可现场配合十段口述。覆盖长短句、中文、英文术语、中英混合、重复内容、取消、识别失败、强停恢复和清空；如实记录部署语言、时延和阻塞。整段 HTTP 路径继续显式确认。
+
+UI 工作线优先负责 `src/App.tsx` 的界面和交互。功能线负责录音、ASR、控制器以及存储，优先复用 `VoiceView`；需要共同修改的接线集中整合。两项都通过后做 Android 真机联合回归。真机本地闭环通过后，再接入独立桌面接收器和可靠投递。该完整闭环通过后再继续 R2.2、R2.3。正式 AI 修复保持关闭。
+
+[本地验收进度、脱敏截图与测试记录](evidence/r1.2-local/ACCEPTANCE.zh-CN.md)。Android Pixel 5 已真实安装冷启动，已操作竖屏分隔线、全屏及设置。手机真实流式转写、十段口述、语音段持久化和手机到电脑投递待验收。
+
+## 历史执行记录（R1.1 至 R2.2）
 
 Task ID: VOICE-INPUT-MOBILE-R1.1-NATIVE-INTEGRATION (remaining delta)
 Repository: https://github.com/shopable-ai/voice-input, main only.
