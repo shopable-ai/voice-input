@@ -35,7 +35,9 @@ export class Store {
  pendingFinal():PendingFinal|null{
   const head=this.pending()[0];if(!head)return null;
   const row=this.db.getFirstSync<Omit<PendingFinal,'refinement'>>('SELECT * FROM vi_confirmation WHERE operation_id=?',head.id);
-  return row?{...row,refinement:this.refinement.read(head.id)}:null;
+  const refinement=this.refinement.read(head.id);
+  if(refinement&&(!row||row.text!==refinement.rawText||row.format_intent!==refinement.context.identity.formatIntent||row.final_revision!==refinement.finalRevision||refinement.state==='FROZEN'))throw Error('confirmation-snapshot-conflict');
+  return row?{...row,refinement}:null;
  }
  captureRefinement(settings:Settings){
   return capturePlan(this.refinementDraft(),{localOptIn:settings.localRefinement,nativeGate:NATIVE_REFINEMENT_GATE,aiGate:false,locale:settings.lang},hash);
