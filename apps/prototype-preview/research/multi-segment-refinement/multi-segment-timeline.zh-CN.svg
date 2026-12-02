@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="468" viewBox="0 0 1120 468" role="img" aria-labelledby="title desc"><title id="title">连续多段语音：录音不等待后台，目标按序写入</title><desc id="desc">同一目标电脑，三次录音互不重叠。第二段先完成修复但等待第一段实际写入确认，第一、二、三段依序写入。示例时间非性能实测。</desc><style>text{font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',Arial,sans-serif;fill:#263A40}.minor{fill:#52666D;font-size:13px}.label{font-weight:650;font-size:15px}.bar{font-weight:600;font-size:13px;text-anchor:middle}.white{fill:#fff}.small{font-size:11px}</style><rect width="1120" height="468" rx="20" fill="#fff"/><rect x="1" y="1" width="1118" height="466" rx="19" fill="none" stroke="#D8E3E3"/>
+<text x="28" y="38" font-size="24" font-weight="700">Voice Input  /  连续语音处理时序</text>
+<text x="28" y="65" class="minor">同一目标 Mac A · 已授权自动采用的理想成功路径 · 示例秒数不是实测性能</text>
+<line x1="190" y1="108" x2="190" y2="332" stroke="#DDE5E5" stroke-dasharray="3 5"/>
+<text x="190" y="101" class="minor" text-anchor="middle">0s</text>
+<line x1="328" y1="108" x2="328" y2="332" stroke="#DDE5E5" stroke-dasharray="3 5"/>
+<text x="328" y="101" class="minor" text-anchor="middle">1s</text>
+<line x1="466" y1="108" x2="466" y2="332" stroke="#DDE5E5" stroke-dasharray="3 5"/>
+<text x="466" y="101" class="minor" text-anchor="middle">2s</text>
+<line x1="604" y1="108" x2="604" y2="332" stroke="#DDE5E5" stroke-dasharray="3 5"/>
+<text x="604" y="101" class="minor" text-anchor="middle">3s</text>
+<line x1="742" y1="108" x2="742" y2="332" stroke="#DDE5E5" stroke-dasharray="3 5"/>
+<text x="742" y="101" class="minor" text-anchor="middle">4s</text>
+<line x1="880" y1="108" x2="880" y2="332" stroke="#DDE5E5" stroke-dasharray="3 5"/>
+<text x="880" y="101" class="minor" text-anchor="middle">5s</text>
+<line x1="1018" y1="108" x2="1018" y2="332" stroke="#DDE5E5" stroke-dasharray="3 5"/>
+<text x="1018" y="101" class="minor" text-anchor="middle">6s</text>
+<text x="28" y="136" class="label">第 1 段</text>
+<text x="28" y="154" class="minor">按住 → 松开</text>
+<rect x="190" y="122" width="220.8" height="34" rx="6" fill="#197A70"/><text x="300.4" y="144" class="bar white">录音</text>
+<rect x="410.8" y="122" width="400.2" height="34" rx="6" fill="#DDE8FA"/><text x="610.9" y="144" class="bar">后台处理</text>
+<rect x="811" y="122" width="41.39999999999998" height="34" rx="6" fill="#247A44"/><text x="831.7" y="144" class="bar white">1</text>
+<circle cx="852.4" cy="165" r="3.5" fill="#247A44"/>
+<text x="852.4" y="180" font-size="11" text-anchor="middle" fill="#247A44">✓ 确认</text>
+<text x="28" y="212" class="label">第 2 段</text>
+<text x="28" y="230" class="minor">按住 → 松开</text>
+<rect x="438.4" y="198" width="165.60000000000002" height="34" rx="6" fill="#197A70"/><text x="521.2" y="220" class="bar white">录音</text>
+<rect x="604" y="198" width="110.39999999999998" height="34" rx="6" fill="#DDE8FA"/><text x="659.2" y="220" class="bar">后台处理</text>
+<rect x="714.4" y="198" width="138" height="34" rx="6" fill="#F8E7C1"/><text x="783.4" y="220" class="bar">等待第 1 段</text>
+<rect x="852.4" y="198" width="41.39999999999998" height="34" rx="6" fill="#247A44"/><text x="873.0999999999999" y="220" class="bar white">2</text>
+<circle cx="893.8" cy="241" r="3.5" fill="#247A44"/>
+<text x="893.8" y="256" font-size="11" text-anchor="middle" fill="#247A44">✓ 确认</text>
+<text x="28" y="288" class="label">第 3 段</text>
+<text x="28" y="306" class="minor">按住 → 松开</text>
+<rect x="631.6" y="274" width="165.60000000000002" height="34" rx="6" fill="#197A70"/><text x="714.4000000000001" y="296" class="bar white">录音</text>
+<rect x="797.2" y="274" width="124.19999999999993" height="34" rx="6" fill="#DDE8FA"/><text x="859.3" y="296" class="bar">后台处理</text>
+<rect x="921.4" y="274" width="41.39999999999998" height="34" rx="6" fill="#247A44"/><text x="942.0999999999999" y="296" class="bar white">3</text>
+<circle cx="962.8" cy="317" r="3.5" fill="#247A44"/>
+<text x="962.8" y="332" font-size="11" text-anchor="middle" fill="#247A44">✓ 确认</text>
+<rect x="28" y="352" width="1064" height="70" rx="10" fill="#F4F7F8"/>
+<text x="44" y="377" font-size="15" font-weight="650">关键：第二段 3.8s 已就绪，仍须等第 1 段 4.8s 确认后才能提交。</text>
+<text x="44" y="400" class="minor">用户在 1.8s、3.2s 已开始下一段；后台并行不等于编辑器可以乱序写入。</text>
+<rect x="30" y="439" width="13" height="13" rx="3" fill="#197A70"/>
+<text x="50" y="450" class="minor">录音（用户）</text>
+<rect x="225" y="439" width="13" height="13" rx="3" fill="#DDE8FA"/>
+<text x="245" y="450" class="minor">识别/修复/排版（后台）</text>
+<rect x="485" y="439" width="13" height="13" rx="3" fill="#F8E7C1"/>
+<text x="505" y="450" class="minor">等待前段确认</text>
+<rect x="715" y="439" width="13" height="13" rx="3" fill="#247A44"/>
+<text x="735" y="450" class="minor">提交至实际应用确认</text>
+</svg>
