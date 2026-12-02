@@ -5,13 +5,15 @@ const {createHash}=require('node:crypto');
 const {mkdtempSync,rmSync}=require('node:fs');
 const {tmpdir}=require('node:os');
 const {join}=require('node:path');
+const {spawnSync}=require('node:child_process');
 const {LocalDraftJournal}=require('../../../packages/voice-input-core/localDraftJournal');
 const {renderAppend}=require('../../../packages/voice-input-core/gesture');
 const E=require('../src/refinement/engine');
 const {NATIVE_REFINEMENT_GATE,capturePlan,makeContext,prepareReview,SegmentRefinementStore}=require('../src/refinement/segmentStore');
 const sha=s=>createHash('sha256').update(s).digest('hex');
-const folder=mkdtempSync(join(tmpdir(),'vi-r21-'));
-const file=join(folder,'draft.sqlite');
+const childMode=process.argv[2]==='--kill-child';
+const folder=childMode?null:mkdtempSync(join(tmpdir(),'vi-r21-'));
+const file=childMode?process.argv[3]:join(folder,'draft.sqlite');
 const term={id:'kube',version:'1',source:'user-confirmed',confirmed:true,enabled:true,scope:'personal',scopeId:'',language:'any',match:'word',priority:50,standard:'Kubernetes',aliases:['Kubernetis'],hints:[]};
 const draft=(version='v1',preset='dictionary',terms=[term])=>JSON.stringify({profile:{id:'dev',version,preset,terms},sceneId:'dev',projectId:'p',textLocale:'mixed'});
 const raw='不要修改 API v2；Kubernetis。';
@@ -93,6 +95,9 @@ async function main(){
  assert.equal(s.frozen('stale-config').snapshot.profileVersion,'v1');
  const z=reserve('new-config',otherPlan);
  assert.throws(()=>s.attachReview('new-config',z.snap.rawHash,v.review),/unissued-review|review-context-conflict/);
+ // A genuinely engine-issued review for the previous segment cannot attach.
+ const issuedOld=await prepare(x);
+ assert.throws(()=>s.attachReview('new-config',z.snap.rawHash,issuedOld),/review-context-conflict/);
  let late=await prepare(z);skip(z);
  assert.equal(s.read('new-config'),null);
  assert.throws(()=>s.attachReview('new-config',z.snap.rawHash,late),/stale-review/);
@@ -140,6 +145,38 @@ async function main(){
  clear();
  x=reserve('long-original',plan(),'plain','a'.repeat(12001));assert.equal(await prepare(x),null);ack(x,null);confirm(x,null);assert.equal(s.frozen('long-original').snapshot.rawText.length,12001);
  pass('long ASR original not truncated by engine bound');
+ clear();
+ x=reserve('corrupt-original',plan());const originalRow=s.row('corrupt-original');
+ db.prepare('UPDATE vi_segment_refinement SET raw_text=? WHERE operation_id=?').run('different','corrupt-original');
+ assert.throws(()=>s.read('corrupt-original'),/raw-integrity/);
+ assert.throws(()=>ack(x,null),/raw-integrity/);assert.equal(j.document('doc').body,'');
+ db.prepare('UPDATE vi_segment_refinement SET raw_text=? WHERE operation_id=?').run(originalRow.raw_text,'corrupt-original');
+ skip(x);clear();
+ pass('stored raw integrity failure blocks acknowledgement and mutation');
+ // Actual process termination after a committed SQLite transaction, not just a
+ // normal close/reopen. Parent and child share only the same on-disk database.
+ for(const phase of ['ack','frozen']){
+  clear();db.close();db=null;
+  const id='kill-'+phase;
+  const child=spawnSync(process.execPath,[__filename,'--kill-child',file,id,phase],{encoding:'utf8',timeout:15000});
+  assert.equal(child.signal,'SIGKILL',child.stderr||child.stdout||String(child.error));
+  open();
+  const persisted=s.read(id);assert.equal(persisted.rawText,raw);assert.equal(persisted.review.review.localText,corrected);
+  if(phase==='ack'){
+   assert.equal(persisted.state,'ASR_CONFIRMED');assert.equal(j.document('doc').body,'');
+   s.confirm(id,persisted.rawHash,persisted.reviewHash,'local');
+  }else assert.equal(persisted.state,'FROZEN');
+  const f=s.frozen(id),before=j.document('doc');assert.equal(f.snapshot.rawText,raw);
+  assert.equal(f.snapshot.finalText,corrected);assert.equal(before.body,renderAppend('','list',corrected));
+  assert.equal(s.confirm(id,persisted.rawHash,persisted.reviewHash,'local').revision,before.revision);
+ }
+ pass('real child SIGKILL recovery after ASR confirmation and after frozen commit; no duplicate append');
  console.log('R2.1 segment refinement: '+count+' real Node SQLite groups PASS (controlled transcript/provider inputs; no native/real ASR/model/delivery claim)');
 }
-main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{db?.close();rmSync(folder,{recursive:true,force:true})});
+async function killChild(){
+ open();const x=reserve(process.argv[4],plan(),'list');const v=await attach(x);ack(x,v);
+ if(process.argv[5]==='frozen')confirm(x,v,'local');
+ // No explicit close: recover the durable committed state from WAL.
+ process.kill(process.pid,'SIGKILL');
+}
+(childMode?killChild():main()).catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{db?.close();if(folder)rmSync(folder,{recursive:true,force:true})});

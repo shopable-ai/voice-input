@@ -77,8 +77,14 @@ function Main(){
  useEffect(()=>{
   let local:Store;
   try{local=new Store()}catch{setError('无法打开本地文稿数据库');return}
+  // Read all persisted state before publishing a usable controller. A corrupt
+  // or inconsistent confirmation must fail closed, not crash the mount or
+  // allow a second capture over unresolved original data.
+  try{
+   const d=local.document(),rows=local.pending(),final=local.pendingFinal(),pref=local.settings();
+   setDoc(d);setPending(rows);setPendingFinal(final);setSettings(pref);setRatio(pref.split);
+  }catch{try{local.close()}catch{}setError('本地存储读取失败');return}
   store.current=local;
-  setDoc(local.document());setPending(local.pending());setPendingFinal(local.pendingFinal());const pref=local.settings();setSettings(pref);setRatio(pref.split);
   const c=new LocalVoiceController(local,new WavDriver(stream),v=>{
    setView(v);
    if(settingsRef.current.haptic){
