@@ -11,7 +11,7 @@ python apps/prototype-preview/research/multi-segment-refinement/r24/build_r24.py
 python apps/prototype-preview/tests/interaction-lab/build_interaction_lab.py /tmp/voice-input-r24-clean.html /tmp/voice-input-interaction-lab.html
 ```
 
-用本地浏览器打开生成的 `/tmp/voice-input-interaction-lab.html`。单一 HTML 自包含，无需网络。仓库保留生成器而非重复提交整份产品 HTML。每次独立场景前可点击“重新开始”，不会修改正常文稿或配置。预览使用 opaque-origin sandbox iframe；外部桥接仅在生成的测试台副本注入，产品源码没有增加场景控制，CSP 禁止外连。模拟 AI 授权仅对隔离测试环境有效。
+用本地浏览器打开生成的 `/tmp/voice-input-interaction-lab.html`。单一 HTML 自包含，无需网络。仓库同时保留已验收的独立生成成品 [voice-input-interaction-lab.html](voice-input-interaction-lab.html)，可直接下载并在本地浏览器打开；它仅是测试台快照，不是第二个正式产品入口。更新候选后使用生成器重新生成并验收，不手工修改生成文件。每次独立场景前可点击“重新开始”，不会修改正常文稿或配置。预览使用 opaque-origin sandbox iframe；外部桥接仅在生成的测试台副本注入，产品源码没有增加场景控制，CSP 禁止外连。模拟 AI 授权仅对隔离测试环境有效。
 
 ## 操作
 
