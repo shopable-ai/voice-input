@@ -468,5 +468,70 @@
     "正式修复尚未通过真机验收；当前保留原样输入。",
     "Live refinement awaits device acceptance; original input remains active.",
     "実機検証まで実際の音声入力は原文のままです。"
+  ],
+  [
+    "独立 AI 文本传输授权",
+    "Independent AI text transfer consent",
+    "AIテキスト送信の個別同意"
+  ],
+  [
+    "仅本次：发送原文、本地修复结果、专业语境、词库和提示词；不发送音频、文稿或电脑身份。",
+    "This trial only: sends original text, local corrections, context, terms and hints; no audio, document body or computer identity.",
+    "今回のみ原文・ローカル補正・文脈・用語・ヒントを送信します。音声・文書本文・PC識別情報は送信しません。"
+  ],
+  [
+    "授权并试运行",
+    "Authorize and run trial",
+    "同意して試行"
+  ],
+  [
+    "真实文本服务未连接",
+    "Text model service not connected",
+    "テキストモデル未接続"
+  ],
+  [
+    "每次真实试运行需要独立授权",
+    "Separate consent required for every remote trial",
+    "試行ごとに個別同意が必要"
+  ],
+  [
+    "凭据由原生安全存储提供，未核验的服务禁止传输。",
+    "Credentials must come from a native secure vault; unverified services cannot receive text.",
+    "認証情報はネイティブの安全な保管庫から取得し、未確認サービスには送信しません。"
+  ],
+  [
+    "本地试运行",
+    "Local trial",
+    "ローカル試行"
+  ],
+  [
+    "取消试运行",
+    "Cancel trial",
+    "試行を中止"
+  ],
+  [
+    "试运行已取消",
+    "Trial cancelled",
+    "試行を中止しました"
+  ],
+  [
+    "已收到 AI 建议，需手动审阅",
+    "AI suggestion received; manual review required",
+    "AI提案を受信しました。確認が必要です"
+  ],
+  [
+    "修复失败，原文已保留",
+    "Refinement failed; original preserved",
+    "補正に失敗しました。原文は保持されています"
+  ],
+  [
+    "模型请求尝试",
+    "Model request attempts",
+    "モデル要求の試行回数"
+  ],
+  [
+    "失败原因",
+    "Failure reason",
+    "失敗の理由"
   ]
 ]

@@ -1,8 +1,9 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {Pressable,StyleSheet,Switch,Text,TextInput,View} from 'react-native';
+import {Alert,AppState,Pressable,StyleSheet,Switch,Text,TextInput,View} from 'react-native';
 import {renderAppend,uuid,type Format} from '../core';
 import {translate,formatLabel,type Locale} from '../i18n';
 import {PRESETS,normalizeProfile,validateService,refine,choose,protectedSpans,type Profile,type Preset,type Term,type Scope,type TextLocale,type Service,type Review,type Selection} from './engine';
+import type {Diagnostics,TextModelRuntime,TrialTicket} from './textModel';
 type Draft={profile:Profile;service:Service;sceneId:string;projectId:string;textLocale:TextLocale};
 const initial=():Draft=>({profile:{id:'mobile-default',version:'initial',preset:'raw',s2:false,s3:false,s4:false,terms:[],context:'',prompt:'',timeoutMs:2000,failure:'review'},service:{location:'local',endpoint:'',modelId:'',contractId:'',auth:'none'},sceneId:'',projectId:'',textLocale:'mixed'});
 function readDraft(load:()=>string|null):Draft{
@@ -28,21 +29,27 @@ function Choice({label,selected,onPress}:{label:string;selected?:boolean;onPress
 function Line({label,value,onChange,disabled=false}:{label:string;value:boolean;onChange?:(v:boolean)=>void;disabled?:boolean}){
  return <View style={s.line}><Text style={s.flex}>{label}</Text><Switch accessibilityLabel={label} value={value} onValueChange={onChange} disabled={disabled}/></View>;
 }
-// Settings-only candidate. No microphone, provider, document or outbox access.
-export function RefinementPanel({locale,load,save}:{locale:Locale;load:()=>string|null;save:(value:string)=>void}){
+// Settings-only candidate. An independently verified composition root may inject
+// the text runtime; the current app passes none. No document or outbox access.
+export function RefinementPanel({locale,load,save,modelRuntime}:{locale:Locale;load:()=>string|null;save:(value:string)=>void;modelRuntime?:TextModelRuntime}){
  const t=(key:string)=>translate(locale,key);
  const [expanded,setExpanded]=useState(false),[draft,setDraft]=useState<Draft>(()=>readDraft(load)),[message,setMessage]=useState('');
  const [editing,setEditing]=useState<Term|null>(null),[aliasText,setAliasText]=useState(''),[hintText,setHintText]=useState(''),[priority,setPriority]=useState('50');
  const [raw,setRaw]=useState(''),[format,setFormat]=useState<Exclude<Format,'cancel'>>('plain'),[review,setReview]=useState<Review|null>(null),[selection,setSelection]=useState<Selection|null>(null),[running,setRunning]=useState(false);
  const generation=useRef(0);
- useEffect(()=>()=>{generation.current++},[]);
- function invalidate(){generation.current++;setReview(null);setSelection(null);setRunning(false);setMessage('')}
+ const [diagnostics,setDiagnostics]=useState<Diagnostics|null>(null);
+ const cancelTrial=useRef<AbortController|null>(null);
+ useEffect(()=>{
+  const sub=AppState.addEventListener('change',state=>{if(state!=='active'){generation.current++;cancelTrial.current?.abort();modelRuntime?.revoke();setReview(null);setSelection(null);setDiagnostics(null);setRunning(false)}});
+  return()=>{sub.remove();generation.current++;cancelTrial.current?.abort();modelRuntime?.revoke()};
+ },[modelRuntime]);
+ function invalidate(){generation.current++;cancelTrial.current?.abort();cancelTrial.current=null;modelRuntime?.revoke();setDiagnostics(null);setReview(null);setSelection(null);setRunning(false);setMessage('')}
  function update(value:Draft){invalidate();setDraft(value)}
  function profile(p:Partial<Profile>){update({...draft,profile:{...draft.profile,...p}})}
  function service(p:Partial<Service>){update({...draft,service:{...draft.service,...p}})}
  function preset(p:Preset){if(p==='custom'){profile({preset:p});return}const [s2,s3,s4]=PRESETS[p];profile({preset:p,s2,s3,s4})}
  function toggle(k:'s2'|'s3'|'s4',v:boolean){profile({preset:'custom',[k]:v})}
- function startEdit(term:Term){setEditing({...term});setAliasText(term.aliases.join('\n'));setHintText(term.hints.join('\n'));setPriority(String(term.priority))}
+ function startEdit(term:Term){invalidate();setEditing({...term});setAliasText(term.aliases.join('\n'));setHintText(term.hints.join('\n'));setPriority(String(term.priority))}
  function commitTerm(){
   if(!editing)return;
   try{
@@ -61,20 +68,37 @@ export function RefinementPanel({locale,load,save}:{locale:Locale;load:()=>strin
    save(JSON.stringify(next));update(next);setMessage('已保存修复配置草稿');
   }catch{setMessage('修复配置保存失败')}
  }
- async function trial(){
+ function requestRemoteTrial(){
+  if(editing||running||!raw.trim()||!modelRuntime)return;
+  try{
+   const d=modelRuntime.describe(draft.service),seq=generation.current;
+   Alert.alert(t('独立 AI 文本传输授权'),t('仅本次：发送原文、本地修复结果、专业语境、词库和提示词；不发送音频、文稿或电脑身份。')+'\n\n'+d.service.endpoint+'\n'+d.service.modelId+'\n'+d.dataPolicy,[
+    {text:t('取消'),style:'cancel'},
+    {text:t('授权并试运行'),onPress:()=>{if(generation.current===seq)void trial(true)}}
+   ]);
+  }catch{setMessage('真实文本服务未连接')}
+ }
+ async function trial(remote=false){
   if(editing){setMessage('请先确认或取消词条编辑');return}
-  const seq=++generation.current;setReview(null);setSelection(null);setMessage('');setRunning(true);
+  if(remote&&!modelRuntime)return;
+  invalidate();
+  const seq=generation.current,ac=new AbortController();cancelTrial.current=ac;setRunning(true);
+  let ticket:TrialTicket|undefined;
   try{
    const p=normalizeProfile({...draft.profile,version:uuid()});
-   const result=await refine({rawText:raw,identity:{segmentId:uuid(),attemptId:uuid(),documentId:'trial-only',documentVersion:0,documentGeneration:0,sequence:0,profileVersion:p.version,formatIntent:format,locale:draft.textLocale,targetId:null,sceneId:draft.sceneId,projectId:draft.projectId}},p,{service:draft.service});
-   if(generation.current===seq){setReview(result);setSelection(choose(result,'local',renderAppend))}
+   const identity={segmentId:uuid(),attemptId:uuid(),documentId:'trial-only',documentVersion:0,documentGeneration:0,sequence:0,profileVersion:p.version,formatIntent:format,locale:draft.textLocale,targetId:null,sceneId:draft.sceneId,projectId:draft.projectId};
+   if(remote)ticket=modelRuntime!.authorize({service:draft.service,profile:p,identity,rawText:raw,approved:true,purpose:'text-refinement-trial'});
+   const result=await refine({rawText:raw,identity},p,{service:draft.service,...ticket?.options,signal:ac.signal});
+   if(generation.current===seq&&!ac.signal.aborted){setReview(result);setDiagnostics(ticket?.diagnostics()??null);if(result.status!=='cancelled')setSelection(choose(result,'local',renderAppend))}
   }catch{if(generation.current===seq)setMessage('试运行失败，请检查输入和配置')}
-  finally{if(generation.current===seq)setRunning(false)}
+  finally{ticket?.cancel();if(generation.current===seq){setRunning(false);cancelTrial.current=null}}
  }
  const p=draft.profile;
- const status=(r:Review)=>r.status==='blocked'?t('真实 AI 尚未授权或接入，本次仅执行本地阶段'):r.uncertain.length?t('有待确认内容，未擅自修改'):t('本地试运行完成');
+ let remoteAvailable=false;
+ try{remoteAvailable=!!modelRuntime?.describe(draft.service)}catch{}
+ const status=(r:Review)=>r.status==='blocked'?t('真实 AI 尚未授权或接入，本次仅执行本地阶段'):r.status==='suggestion-ready'?t('已收到 AI 建议，需手动审阅'):r.error?t('修复失败，原文已保留'):r.uncertain.length?t('有待确认内容，未擅自修改'):t('本地试运行完成');
  return <View style={s.root}>
-  <Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={()=>setExpanded(v=>!v)} style={s.line}><Text style={s.heading}>{t('语音纠错与处理')}</Text><Text style={s.choiceText}>{expanded?'−':'＋'}</Text></Pressable>
+  <Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={()=>{invalidate();setExpanded(v=>!v)}} style={s.line}><Text style={s.heading}>{t('语音纠错与处理')}</Text><Text style={s.choiceText}>{expanded?'−':'＋'}</Text></Pressable>
   {expanded&&<>
    <Text style={s.help}>{t('试运行仅处理输入文字，不改文稿、不发送电脑。正式语音仍为原样输入。')}</Text>
    <Text style={s.heading}>{t('快速方案')}</Text>
@@ -118,9 +142,9 @@ export function RefinementPanel({locale,load,save}:{locale:Locale;load:()=>strin
    <View style={s.wrap}>{[1000,2000,5000,10000].map(ms=><Choice key={ms} label={String(ms)+' ms'} selected={p.timeoutMs===ms} onPress={()=>profile({timeoutMs:ms})}/>)}</View>
    <View style={s.wrap}><Choice label={t('失败时待确认')} selected={p.failure==='review'} onPress={()=>profile({failure:'review'})}/><Choice label={t('失败时回退本地')} selected={p.failure==='local'} onPress={()=>profile({failure:'local'})}/></View>
    <Choice label={t('检查配置（仅格式）')} onPress={()=>{try{validateService(draft.service);setMessage('格式通过，不代表服务已连接')}catch{setMessage('文本模型配置无效')}}}/>
-   <Line label={t('AI 文本传输授权')} value={false} disabled/>
+   <Text style={s.help}>{t(remoteAvailable?'每次真实试运行需要独立授权':'真实文本服务未连接')}</Text>
    <Line label={t('自动采用 AI 结果')} value={false} disabled/>
-   <Text style={s.help}>{t('真实模型与自动采用尚未接入；不会收集密钥或发送文本。')}</Text>
+   <Text style={s.help}>{t('凭据由原生安全存储提供，未核验的服务禁止传输。')}</Text>
    <Choice label={t('保存配置草稿')} onPress={saveDraft}/>
    {message!==''&&<Text accessibilityLiveRegion="polite" style={s.help}>{t(message)}</Text>}
    <Text style={s.heading}>{t('试运行与差异审阅')}</Text>
@@ -130,13 +154,17 @@ export function RefinementPanel({locale,load,save}:{locale:Locale;load:()=>strin
    <Field label={t('待修复文字')} value={raw} onChange={v=>{invalidate();setRaw(v)}} multiline maxLength={12000}/>
    <Choice label={t('填入示例原文')} onPress={()=>{invalidate();setRaw('把 Kubernetis 的 deployment 和 config map 写到马克当文档里。')}}/>
    <View style={s.wrap}>{(['plain','h2','list','todo','quote','bold'] as const).map(f=><Choice key={f} label={formatLabel(locale,f)} selected={format===f} onPress={()=>{invalidate();setFormat(f)}}/>)}</View>
-   <Pressable accessibilityRole="button" disabled={running||!raw.trim()} onPress={()=>void trial()} style={[s.run,(running||!raw.trim())&&{opacity:.45}]}><Text style={s.runText}>{t(running?'处理中…':'试运行')}</Text></Pressable>
+   <Pressable accessibilityRole="button" disabled={running||!raw.trim()} onPress={()=>void trial()} style={[s.run,(running||!raw.trim())&&{opacity:.45}]}><Text style={s.runText}>{t(running?'处理中…':'本地试运行')}</Text></Pressable>
+   <Pressable accessibilityRole="button" disabled={!remoteAvailable||running||!raw.trim()||(!p.s3&&!p.s4)} onPress={requestRemoteTrial} style={[s.run,(!remoteAvailable||running||!raw.trim()||(!p.s3&&!p.s4))&&{opacity:.45}]}><Text style={s.runText}>{t('授权并试运行')}</Text></Pressable>
+   {running&&<Choice label={t('取消试运行')} onPress={()=>{invalidate();setMessage('试运行已取消')}}/>}
    {review&&<View style={s.term}>
-    <Text style={s.help}>{status(review)} · {t('实际模型调用')}: {review.modelCalls} · {review.elapsedMs} ms</Text>
+    <Text style={s.help}>{status(review)} · {t('模型请求尝试')}: {diagnostics?.attempts??0} · {review.elapsedMs} ms</Text>
+    {(review.error||diagnostics?.code)&&<Text selectable style={s.help}>{t('失败原因')}: {diagnostics?.code??review.error}</Text>}
     <Text style={s.heading}>{t('原文')}</Text><Text selectable>{review.rawText}</Text>
     <Text style={s.heading}>{t('本地结果')}</Text><Text selectable>{review.localText}</Text>
     <Text style={s.heading}>{t('AI 建议')}</Text><Text>{review.suggestionText??t('未生成')}</Text>
-    {review.localChanges.map((c,i)=><Text key={i} style={s.diff}>{c.from} → {c.to} · {c.source}</Text>)}
+    {review.localChanges.map((c,i)=><Text key={'local-'+i} style={s.diff}>{c.from} → {c.to} · {c.source}</Text>)}
+    {review.aiChanges.map((c,i)=><Text key={'ai-'+i} style={s.diff}>{c.from} → {c.to} · {c.reason}</Text>)}
     {review.uncertain.map((u,i)=><Text key={i} style={s.help}>{t('待确认')}: {u.text} · {t(u.reason==='term-conflict'?'词条冲突':'保护或范围限制')}</Text>)}
     <Text style={s.help}>{t('受保护片段')}: {protectedSpans(review.rawText).length}</Text>
     <View style={s.wrap}><Choice label={t('采用原文')} selected={selection?.choice==='raw'} onPress={()=>setSelection(choose(review,'raw',renderAppend))}/><Choice label={t('采用本地结果')} selected={selection?.choice==='local'} onPress={()=>setSelection(choose(review,'local',renderAppend))}/>{review.status==='suggestion-ready'&&<Choice label={t('采用 AI 建议')} selected={selection?.choice==='suggestion'} onPress={()=>setSelection(choose(review,'suggestion',renderAppend))}/>}</View>
