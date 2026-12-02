@@ -220,3 +220,7 @@ H2      "## 检查 API，保留 `go test`。 继续验证\n"
 独立评审用 Playwright 1.60.0，Chromium 148 做文件入口、触控拖动、键盘和录音分支，WebKit 26.4 做点按、鼠标拖动和取消，两个引擎都测了四种尺寸。Chromium 使用模拟麦克风与页面自己的 MediaRecorder，音频 POST 发往隔离本地服务，服务按测试情境回传结果或错误。60 秒上限和没有前端显式请求超时由代码核对。真人实麦、真人读屏和手机真机未核验。主线的 Mac96 实测另见上文。 [初始页](voice-input-requirements-evidence/chromium-390x844-file-idle.png) · [取消前](voice-input-requirements-evidence/chromium-390x844-touch-cancel-armed.png) · [等待转写](voice-input-requirements-evidence/chromium-390x844-mock-pending.png) · [写入后](voice-input-requirements-evidence/chromium-390x844-mock-final.png)
 
 手工复验可以直接打开旧版 HTML，将窗口设为 390 × 844，在麦克风中心按下并左拖，保持按住观察文稿，再松手查看二级标题。预置一段正文后向上重做，比较前后的 Markdown。在线入口需已启动预览服务且健康检查通过。在当前工作区环境可执行 node /private/tmp/gamejoypad-old-ux.8hqYnT/review.cjs 重跑独立模拟评审。该临时目录含浏览器尺寸、请求和截图记录，属于本机复验辅助，长期留存证据见上面的仓库内截图。 [评审脚本](/private/tmp/gamejoypad-old-ux.8hqYnT/review.cjs) · [观察记录](/private/tmp/gamejoypad-old-ux.8hqYnT/observations.json)
+
+## R2.5 P0：非视觉结果反馈
+
+[正式盲操作反馈专项 PRD 与 BF-01～15 验收](../apps/prototype-preview/BLIND-FEEDBACK-PRD.zh-CN.md) 细化录音开始/结束、失败、持久化成功、电脑实际应用、未知及取消的非视觉反馈。复用现有 voiceFeedback.ts、声音资源、手势与本地提交；补齐失败触觉与按段结果、录音音频焦点、并发去重和恢复。不得把模拟、接收确认或仅调用震动 API 当作真实写入或可辨识性证据；不改变当前 NEXT/T1–T4、安全配对及 AI 授权门禁。当前仅需求审计，接线及真机待验。
