@@ -1,6 +1,6 @@
 # Voice Input · Interaction Lab R3
 
-**状态：实现候选，浏览器/真人门禁尚待本轮实际证据。** 本轮基线 `53f5c66129edc8bc25044eed30349a0e334aa6aa`，正式 HTML blob `6f83da9df369c9f5ec472717a747871ba35e3f66`。独立实验；不改正式产品、原生 ASR、模型、电脑接收器或生产授权。
+**状态：R3 Chromium 21/21 通过；真人 UX 与独立评分门禁仍待验收。** 被测提交 `625d0afb6eacd298bd506429eec890faa7373e49`。详见 [本轮实际验收与可下载成品](R3-BROWSER-ACCEPTANCE.zh-CN.md)。 本轮基线 `53f5c66129edc8bc25044eed30349a0e334aa6aa`，正式 HTML blob `6f83da9df369c9f5ec472717a747871ba35e3f66`。独立实验；不改正式产品、原生 ASR、模型、电脑接收器或生产授权。
 
 ## 如何直接体验
 
@@ -19,7 +19,7 @@ node apps/prototype-preview/tests/interaction-lab/test_interaction_lab_core.js
 python apps/prototype-preview/tests/interaction-lab/test_interaction_lab_r3.py apps/prototype-preview/tests/interaction-lab/voice-input-interaction-lab.html /tmp/voice-input-lab-evidence
 ```
 
-专用 Actions 工作流生成真实 Chromium 截图、结果 JSON 与完整 HTML artifact。已执行的静态解析/历史隔离逻辑证据见 `r3-implementation-results.json`；不能将测试脚本存在视作通过。MP-01/02 实际三段手柄及乱序；MP-03 冻结目标和首次模拟发现；MP-04 取消/迟到/错误；MP-05 原文、词库、模拟候选、保护；MP-06 重试和未知；MP-07 BF 模拟；MP-08 file://、截图；MP-09 三策略与隔离；MP-10 真模型和真机不属于本 Lab。真人评分与原生验收独立。唯一差量入口 [NEXT.md](NEXT.md)。
+专用 Actions 工作流已真实执行并成功生成 8 张 Chromium 截图、结果 JSON 与完整 HTML artifact；Python 重建 cmp、Node 12/12、R3 Chromium 21/21 通过。实际结果与截图下载见 [验收记录](R3-BROWSER-ACCEPTANCE.zh-CN.md) 和 `r3-implementation-results.json`。MP-01/02 实际三段手柄及乱序；MP-03 冻结目标和首次模拟发现；MP-04 取消/迟到/错误；MP-05 原文、词库、模拟候选、保护；MP-06 重试和未知；MP-07 BF 模拟；MP-08 file://、截图；MP-09 三策略与隔离；MP-10 真模型和真机不属于本 Lab。真人评分与原生验收独立。唯一差量入口 [NEXT.md](NEXT.md)。
 
 ## 历史 R2 / R2.5 说明（原记录保留，不作为 R3 通过证据）
 
