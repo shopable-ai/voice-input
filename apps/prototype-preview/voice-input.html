@@ -439,7 +439,7 @@ header #foldTop[aria-expanded=false]{background:#e7f1ed;color:#176b5c}
 
 
 /* R2.3 — compact status in existing header; no loss of gesture height */
-header .r23-chip{font:600 11px/1.25 inherit;color:#11675a;padding:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:3px;background:transparent;min-height:18px}
+header .r23-chip{font:inherit;font-size:11px;font-weight:600;line-height:1.25;color:#11675a;padding:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:3px;background:transparent;min-height:18px}
 .r23-chip[hidden]{display:none!important}
 .r23-dialog{box-sizing:border-box;position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,480px);max-width:100%;max-height:calc(100dvh - 12px);border:0;border-radius:18px 18px 0 0;background:#fff;color:#213a34;padding:0;box-shadow:0 -10px 45px #17382c26;font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow:hidden}
 .r23-dialog[open]{display:flex;flex-direction:column}.r23-dialog::backdrop{background:#132d2866}.r23-head{display:flex;justify-content:space-between;align-items:center;padding:11px 16px;border-bottom:1px solid #e6ede9;font-size:17px}.r23-close{min-width:44px;min-height:44px;font-size:24px}.r23-sub{font-size:12px;color:#647970;margin:8px 16px;overflow-wrap:anywhere}.r23-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 16px max(18px,env(safe-area-inset-bottom));}.r23-body .r23-sub{margin:8px 0 12px}.r23-row{display:block;text-align:left;width:100%;padding:12px 0;border-bottom:1px solid #e6ede9;min-height:58px}.r23-rowhead{display:flex;justify-content:space-between;gap:6px;font-size:12px}.r23-state{color:#55776a}.r23-state.review,.r23-state.deliveryFailed,.r23-state.asrFailed{color:#975916}.r23-line{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-top:4px;font-size:14px}.r23-group{display:block;margin-top:16px;color:#657970;font-size:12px}.r23-btn{border:1px solid #d1e2d9;border-radius:9px;padding:9px 10px;min-height:44px;background:#fff;color:#255b4c;margin:5px 4px 5px 0;overflow-wrap:anywhere}.r23-btn.primary{background:#087c71;color:#fff;border-color:#087c71}.r23-actions{display:flex;flex-wrap:wrap;gap:4px}.r23-section{border:1px solid #e0e9e4;border-radius:10px;padding:12px;margin:10px 0}.r23-section small,.r23-meta{font-size:12px;color:#60766c}.r23-text{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:5px;user-select:text}.r23-change{overflow-wrap:anywhere;padding:8px 0;border-bottom:1px solid #e4eae6}.r23-change del{color:#994b48}.r23-change ins{color:#16734e;text-decoration:none}.r23-change p{font-size:12px;color:#60766c;margin:4px 0}.r23-warning{font-size:13px;color:#8b571c;background:#fff7e9;padding:9px;border-radius:8px;overflow-wrap:anywhere}.r23-edit{display:block;width:100%;padding:10px;border:1px solid #bcd4ca;border-radius:8px;font:inherit;resize:vertical;min-height:90px}.r23-dev{margin-top:20px;border-top:1px solid #e6ede9;padding:12px 0}.r23-dev summary{cursor:pointer;font-size:12px;color:#61776d}
@@ -502,7 +502,7 @@ const save=()=>{try{localStorage.setItem(key,JSON.stringify({md,prior,devices,ta
 function syncDocControls(){$('send').disabled=!!active;$('openDraftSend').disabled=!!active||!md.trim()||!devices.length;$('openManual').disabled=!!active||editing;$('edit').disabled=!!active;$('copy').disabled=!!active;}
 function icon(name){const paths={pencil:'<path d="M14 5 19 10M4 20l5-1 11-11a2 2 0 0 0-4-4L5 15z"/>',add:'<path d="M12 5v14M5 12h14"/>',close:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16m-7-11 3 3-3 3"/>',open:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16m-4-11-3 3 3 3"/>'};const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.75');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');svg.innerHTML=paths[name];return svg;}
 function setEditIcon(on){const b=$('edit');b.innerHTML=on?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5 19 10M4 20l5-1 11-11a2 2 0 0 0-4-4L5 15z"/></svg>';b.title=on?'保存编辑':'编辑文稿';b.setAttribute('aria-label',b.title);}
-function saveEditor(){if(!editing)return;if(md!==$('editor').value){md=$('editor').value;history=[];}editing=false;$('editor').hidden=true;$('textView').hidden=false;$('edit').setAttribute('aria-pressed','false');setEditIcon(false);save();}
+function saveEditor(){if(!editing)return;if(md!==$('editor').value){md=$('editor').value;history=[];r23?.queue.invalidateAnchors();}editing=false;$('editor').hidden=true;$('textView').hidden=false;$('edit').setAttribute('aria-pressed','false');setEditIcon(false);save();}
 function updateLayout(){ if(splitDrag)endSplit(false);$('shell').classList.toggle('full',full);$('shell').classList.toggle('local-mode',target<0);$('shell').classList.toggle('remote-offline',target>=0&&!devices[target]?.online);$('full').setAttribute('aria-pressed',String(full));$('full').title=full?'显示文稿和手势区':'全屏手势';$('full').setAttribute('aria-label',$('full').title);$('full').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(full?'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16"/>':'<path d="M9 4H4v5m11-5h5v5m0 6v5h-5M4 15v5h5"/>')+'</svg>';updateSplit(); }
 function chooseTarget(i){if(active||i===target)return;saveEditor();$('notice').hidden=true;clearTimeout(timer);resetVoiceStatus();target=i;full=i>=0;save();updateLayout();renderTabs();updateSend();renderDoc();}
 function renderTabs(){const t=$('tabs');t.replaceChildren();t.classList.toggle('collapsed',vertical&&collapsed);t.classList.toggle('vertical-tabs',vertical);const list=el('div','','tab-items'),actions=el('div','','tab-actions');list.id='deviceTabList';list.setAttribute('role','tablist');list.setAttribute('aria-label','接收电脑');list.setAttribute('aria-orientation',vertical?'vertical':'horizontal');const local=el('button','','tab local-tab');local.type='button';local.setAttribute('role','tab');local.setAttribute('aria-selected',String(target===-1));local.setAttribute('aria-label','本地文稿');local.title='仅写入本地文稿，不自动发送';local.disabled=!!active;const localMark=el('span','','local-mark');localMark.innerHTML='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="2" width="10" height="12" rx="2"/><path d="M6 6h4m-4 3h4"/></svg>';local.append(localMark,el('span','本地文稿','tab-name'));local.onclick=()=>chooseTarget(-1);list.append(local);devices.forEach((d,i)=>{const b=el('button','', 'tab');b.type='button';b.setAttribute('role','tab');b.setAttribute('aria-selected',String(target===i));b.title=d.name;b.setAttribute('aria-label',d.name+(d.online?'（模拟在线）':'（未连接）'));b.disabled=!!active;const dot=el('span','','dot'+(d.online?'':' off'));b.append(dot,el('span',d.name,'tab-name'));b.onclick=()=>chooseTarget(i);list.append(b)});const add=el('button','', 'add');add.type='button';add.append(icon('add'));add.setAttribute('aria-label','添加或管理电脑');add.title='电脑连接设置';add.disabled=!!active;add.onclick=()=>openDevices();actions.append(add);const fold=$('foldTop');fold.replaceChildren(icon(collapsed?'open':'close'));const foldLabel=collapsed?'展开右侧设备':'收起右侧设备';fold.setAttribute('aria-label',foldLabel);fold.title=foldLabel;fold.setAttribute('aria-expanded',String(!collapsed));fold.disabled=!!active;fold.onclick=()=>{if(active)return;collapsed=!collapsed;save();renderTabs();fold.focus({preventScroll:true});};t.append(list,actions);$('work').classList.add('vertical');}
@@ -510,7 +510,7 @@ function updateSend(){const d=devices[target],pending=deliveries.filter(x=>x.sta
 function renderDeliveries(){const box=$('deliveryList');box.replaceChildren();if(!deliveries.some(r=>deliveryDebug||r.status==='pending')){box.append(el('div',deliveryDebug?'暂无模拟投递日志':'没有待发送内容','note'));return}for(const r of deliveries.filter(r=>deliveryDebug||r.status==='pending').slice().reverse()){const row=el('div','','delivery-row'+(r.status==='pending'?' pending':'')),meta=el('div',r.name+' · '+(r.kind==='draft'?'全文':labels[r.format]||'语音段'),'delivery-meta'),status=el('span',r.status==='sent'?'模拟已接收':r.status==='pending'?'待发送':r.status==='retracted'?(r.retractedFrom==='pending'?'已取消待发送':'模拟已撤销'):'未确认','delivery-status');row.append(meta,status);row.append(el('div',r.text,'delivery-text'));if(r.status==='pending'){const btn=el('button','重试原目标','secondary');btn.type='button';btn.onclick=()=>retryDelivery(r.id);row.append(btn)}box.append(row)}}
 function openDelivery(showDraft=false,dev=false){deliveryDebug=dev;$('deliveryTitle').textContent=dev?'模拟投递日志':showDraft?'发送本地文稿':'待发送内容';$('deliveryList').hidden=showDraft;$('menu').hidden=true;$('sendDraft').hidden=!showDraft;const sel=$('draftTarget');sel.replaceChildren();devices.forEach(d=>sel.append(new Option(d.name+(d.online?'':'（模拟离线）'),d.id)));if(devices[target])sel.value=devices[target].id;$('confirmDraftSend').disabled=!devices.length||!md.trim();renderDeliveries();$('deliverySheet').hidden=false;}
 function deliver(d,text,f,kind='segment'){if(!d||!text.trim())return false;const r={id:uid(),deviceId:d.id,name:d.name,text,format:f,kind,status:d.online?'sent':'pending'};deliveries.push(r);save();updateSend();feedback(d.online?'send':'error',d.name);if(kind==='draft')toast(d.online?'模拟已发送至 '+d.name:'模拟离线 · 本段已保留，等待重试');return true;}
-function retryDelivery(id){const r=deliveries.find(x=>x.id===id&&x.status==='pending');if(!r)return;const d=devices.find(x=>x.id===r.deviceId);if(!d?.online){feedback('error',r.name);toast(d?'原目标仍离线':'原目标已解除配对，保留记录');return}r.status='sent';save();updateSend();renderDeliveries();feedback('send',r.name);toast('模拟重试成功 · '+r.name);}
+function retryDelivery(id){const r=deliveries.find(x=>x.id===id&&x.status==='pending');if(!r)return;const d=devices.find(x=>x.id===r.deviceId);if(!d?.online){feedback('error',r.name);toast(d?'原目标仍离线':'原目标已解除配对，保留记录');return}r.status='sent';save();updateSend();renderDeliveries();feedback('send',r.name);toast('模拟重试成功 · '+r.name);r23?.queue.pump();}
 
 const farFormats=['h1','h4','nn'];const sectorByFormat={h3:0,h4:0,bold:1,nl:2,nn:2,quote:3,h2:4,h1:4,list:5,cancel:6,todo:7};
 function classify(dx,dy,previous='plain'){const r=Math.hypot(dx,dy);if(r<(previous==='plain'?28:23))return 'plain';const angle=Math.atan2(dy,dx)/(Math.PI/4);let sector=(Math.round(angle)+8)%8;const prev=sectorByFormat[previous];if(prev!==undefined){const d=Math.abs(((angle-prev+12)%8)-4);if(d<=.5+4/45)sector=prev}const far=(sector===2?100:75)-(farFormats.includes(previous)&&prev===sector?8:0);return [r>=far?'h4':'h3','bold',r>=far?'nn':'nl','quote',r>=far?'h1':'h2','list','cancel','todo'][sector]}
@@ -903,13 +903,16 @@ function makeSegmentQueue(host, initial=[]){
   s.rawText=raw;s.partial=null;s.state="repair";s.revision++;
   // Compute the deterministic stage immediately; the model response may arrive later.
   const local=host.process(raw,{...s.plan,stages:{...s.plan.stages,ai:false,clean:false},fail:false});
-  s.localText=local.localText;s.result=local;
+  s.localText=host.protectedEqual(raw,local.localText)?local.localText:raw;s.result=local;
   notify();return true;
  }
- function safe(s){return s.suggestionText!==null&&s.suggestionText.trim()&&(!s.result?.protectedSpans||s.result.protectedSpans.every(t=>s.suggestionText.includes(t)));}
+ function safe(s){return typeof s.suggestionText==="string"&&s.suggestionText.trim()&&host.protectedEqual(s.rawText,s.suggestionText);}
  function finishRepair(id,rev,result){
   const s=find(id);if(!s||s.state!=="repair"||s.revision!==rev)return false;
   s.result=copy(result);s.localText=result.localText;s.suggestionText=result.suggestion;
+  if(!host.protectedEqual(s.rawText,s.localText)){
+   s.localText=s.rawText;s.result.localText=s.rawText;s.result.changes=[];s.result.status="fallback";s.result.reason="词库涉及受保护内容，已安全保留原文";s.suggestionText=null;s.result.suggestion=null;
+  }
   const ai=!!(s.plan.stages.ai||s.plan.stages.clean);
   if(ai&&(result.status==="fallback"||result.uncertainSpans?.length||!safe(s)||result.status!=="simulated-applied"||!host.autoAllowed(s))){s.state="review";notify();return true}
   return choose(id,ai?"ai":"local");
@@ -918,7 +921,7 @@ function makeSegmentQueue(host, initial=[]){
   const s=find(id);if(!s||!["repair","review"].includes(s.state))return false;
   const t=choice==="raw"?s.rawText:choice==="local"?s.localText:choice==="ai"&&safe(s)?s.suggestionText:choice==="manual"?manual:null;
   if(typeof t!=="string"||!t.trim())return false;
-  s.finalText=t;s.renderedText=host.format(s.format,t,"");s.choice=choice;s.revision++;s.state="ready";notify();pump();return true;
+  s.finalText=t;s.renderedText=host.format(s.format,t,"");s.choice=choice;host.onChoice(s);s.revision++;s.state="ready";notify();pump();return true;
  }
  function cancel(id){const s=find(id);if(!s||terminal(s)||s.state==="sending")return false;s.revision++;s.state="cancelled";notify();pump();return true}
  function retryRepair(id){const s=find(id);if(!s||s.state!=="review")return false;s.revision++;s.state="repair";s.fixture.fail=false;s.suggestionText=null;notify();host.scheduleRepair(s);return true}
@@ -933,6 +936,7 @@ function makeSegmentQueue(host, initial=[]){
     if(!host.canWrite()){blocked.add(k);continue}
     s.anchor=host.write(s);s.state="local";notify();
    }else{
+    if(host.hasOlderPending(k)){blocked.add(k);continue}
     const d=host.device(k);if(!d?.online){s.state="deliveryFailed";s.error=d?"原目标离线":"原目标已解除配对";notify();blocked.add(k);continue}
     s.state="sending";notify();blocked.add(k);host.send(s);
    }
@@ -948,26 +952,36 @@ function makeSegmentQueue(host, initial=[]){
  // A reload cannot prove an in-flight mock request was applied. Reconcile against
  // the same stable receipt id; never silently re-run an unknown send.
  for(const s of rows){if(s.state==="sending"){s.state=host.receipt(s.id)?"sent":"deliveryFailed";s.error="中断后需确认原目标";}if(s.state==="asr"){s.state="asrFailed";s.error="页面中断，原文未确认";}if(s.state==="repair"){s.state="review";s.error="处理被中断，可重试或采用原文";}}
- return {rows,create,find,finishAsr,finishRepair,choose,cancel,retryRepair,pump,ack,retryDelivery,restore,invalidateAnchors,terminal};
+ return {rows,create,find,finishAsr,finishRepair,choose,cancel,retryRepair,pump,ack,retryDelivery,restore,invalidateAnchors,terminal,safe};
 }
 function installR23(){
  const clone=x=>JSON.parse(JSON.stringify(x)), chip=el("button","","r23-chip"), menuEntry=el("button","语音段与修复"), dlg=el("dialog","","r23-dialog"), body=el("div","","r23-body"), heading=el("strong","语音段"), close=el("button","×","r23-close"), header=el("div","","r23-head"), sub=el("div","HTML 模拟 · 不调用麦克风、模型或电脑","r23-sub");
  chip.id="r23Chip";chip.hidden=true;chip.setAttribute("aria-label","查看待处理语音段");$("modeHint").after(chip);menuEntry.id="r23Menu";$("openSettings").before(menuEntry);
  dlg.id="r23Dialog";dlg.setAttribute("aria-label","语音段与修复");close.setAttribute("aria-label","关闭语音段");header.append(heading,close);dlg.append(header,sub,body);document.body.append(dlg);
  const pending=s=>!queue.terminal(s), stateNames={asr:"等待识别",repair:"修复中",review:"待审阅",ready:"等待前段",sending:"发送中",sent:"模拟已送达",local:"已写入",asrFailed:"识别失败",deliveryFailed:"待重试",cancelled:"已取消",undone:"已撤销"};
- let selected=null, reviewEdit=null, fixtureNext={}, demoIndex=0, fullSuggestion=null;
+ let selected=null, reviewEdit=null, fixtureNext={}, fullSuggestion=null, fullBase=null, detailKey="";
  const examples=["把 Kubernetis 的 deployment 和 config map 写到马克当文档里。","先把它放在首页，不对，放到设置里面。","嗯，我想，呃，先先把 React Native 的语音识别接上。","识别出来的是三峡，但我不确定这里指的是哪个专业术语。","不要改 API v2 的 timeout=30s，路径 /apps/voice-input-mobile/src/App.tsx。","下一步验证手机到电脑的连续投递。"];
  const capture=()=>clone({...processing,stages:stageConfig(processing)});
+ function protectedEqual(raw,candidate){
+  if(typeof raw!=="string"||typeof candidate!=="string")return false;
+  const spans=collectProtectedSpans(raw),next=collectProtectedSpans(candidate);
+  const count=(s,t)=>s.split(t).length-1;
+  return spans.length===next.length&&spans.every(t=>next.includes(t)&&count(raw,t)===count(candidate,t));
+ }
  function btn(t,fn,cls=""){const b=el("button",t,"r23-btn "+cls);b.type="button";b.onclick=fn;return b}
  function section(t,v){const a=el("section","","r23-section");a.append(el("small",t),el("div",v??"尚无结果","r23-text"));return a}
  function open(id=null){if(active)return;closeMenu();selected=id;reviewEdit=null;fullSuggestion=null;render();if(!dlg.open)dlg.showModal();close.focus()}
  function back(){selected=null;reviewEdit=null;fullSuggestion=null;render()}
- function update(){const count=queue.rows.filter(pending).length, reviews=queue.rows.filter(s=>s.state==="review").length;chip.hidden=!count;chip.textContent=reviews?`待审阅 ${reviews} · 共 ${count} ›`:`处理中 ${count} ›`;chip.setAttribute("aria-label",`查看 ${count} 个未完成语音段`);$("modeHint").hidden=!!count; if(dlg.open)render();}
+ function update(){const count=queue.rows.filter(pending).length, reviews=queue.rows.filter(s=>s.state==="review").length;chip.hidden=!count;chip.textContent=reviews?`待审阅 ${reviews} · 共 ${count} ›`:`处理中 ${count} ›`;chip.setAttribute("aria-label",`查看 ${count} 个未完成语音段`);$("modeHint").hidden=!!count; if(dlg.open){const k=selected?JSON.stringify(queue.find(selected)):"";if(!selected||k!==detailKey)render();}}
  function render(){
   heading.textContent=selected?"单段修复":fullSuggestion!==null?"全文优化预览":"语音段";
-  const scroll=body.scrollTop, focused=document.activeElement; if(focused?.id==="r23Edit")reviewEdit=focused.value;
+  detailKey=selected?JSON.stringify(queue.find(selected)):"";
+  const scroll=body.scrollTop, focused=document.activeElement, range=focused?.id==="r23Edit"?[focused.selectionStart,focused.selectionEnd]:null, focusSegment=focused?.dataset?.segment;if(range)reviewEdit=focused.value;
   body.replaceChildren();
-  if(fullSuggestion!==null){body.append(btn("‹ 返回",back),section("当前文稿",md),section("全文优化建议 · 本地模拟",fullSuggestion),el("p","仅查看与复制。不得自动写入或发送；已有手势结构不变。","r23-sub"),btn("复制建议",()=>navigator.clipboard.writeText(fullSuggestion).then(()=>toast("已复制"),()=>toast("复制受限，请手动选择文字"))));return}
+  if(fullSuggestion!==null){
+   body.append(btn("‹ 返回",back),section("当前文稿",fullBase),section("全文优化建议 · 本地模拟",fullSuggestion),el("p","仅在明确采用后更新本地文稿，不会自动发送。","r23-sub"),btn("复制建议",()=>navigator.clipboard.writeText(fullSuggestion).then(()=>toast("已复制"),()=>toast("复制受限，请手动选择文字"))));
+   const apply=btn("采用到本地文稿",()=>{if(md!==fullBase||!protectedEqual(fullBase,fullSuggestion)||queue.rows.some(s=>pending(s)&&s.dest.id==="local")){toast("文稿已变化或保护校验失败，请重新预览");return}if(!confirm("采用全文优化，仅更新本地文稿，不发送电脑？"))return;md=fullSuggestion;history=[];queue.invalidateAnchors();save();renderDoc();back();toast("已采用，仅本地保存");},"primary");apply.disabled=fullSuggestion===fullBase||!protectedEqual(fullBase,fullSuggestion);body.append(apply);return
+  }
   if(selected){
    const s=queue.find(selected);if(!s){back();return}
    body.append(btn("‹ 所有语音段",back),el("p",`#${s.seq} · ${s.dest.name} · ${labels[s.format]||s.format} · ${stateNames[s.state]}`,"r23-meta"));
@@ -979,7 +993,7 @@ function installR23(){
    if(s.restoration)body.append(section("文稿已主动恢复",s.restoration.rendered));
    if(["review","repair"].includes(s.state)){
     const actions=el("div","","r23-actions");actions.append(btn("采用原文",()=>{queue.choose(s.id,"raw");}),btn("采用词库",()=>queue.choose(s.id,"local")));
-    if(s.suggestionText!==null){const a=btn("采用 AI 建议",()=>queue.choose(s.id,"ai"),"primary");a.disabled=!(s.suggestionText.trim()&&(s.result?.protectedSpans||[]).every(t=>s.suggestionText.includes(t)));actions.append(a);if(a.disabled)body.append(el("p","建议涉及保护内容，不能直接采用；请核对并手动编辑。","r23-warning"));}
+    if(s.suggestionText!==null){const a=btn("采用 AI 建议",()=>queue.choose(s.id,"ai"),"primary");a.disabled=!queue.safe(s);actions.append(a);if(a.disabled)body.append(el("p","建议涉及保护内容，不能直接采用；请核对并手动编辑。","r23-warning"));}
     body.append(actions);const ed=el("textarea","","r23-edit");ed.id="r23Edit";ed.rows=4;ed.setAttribute("aria-label","手动编辑后确认");ed.value=reviewEdit??s.suggestionText??s.localText??s.rawText??"";ed.oninput=()=>reviewEdit=ed.value;body.append(ed,btn("确认手动编辑",()=>queue.choose(s.id,"manual",ed.value),"primary"));
     if(s.state==="review")body.append(btn("重新修复",()=>queue.retryRepair(s.id)));
    }
@@ -994,19 +1008,21 @@ function installR23(){
    const groups=[["处理中与待确认",activeRows],["已完成 / 已取消",done.slice().reverse()]];
    for(const [label,items] of groups){if(!items.length)continue;body.append(el("small",label,"r23-group"));for(const s of items){const b=el("button","","r23-row");b.type="button";b.dataset.segment=s.id;const top=el("span","","r23-rowhead");top.append(el("strong",`#${s.seq} · ${s.dest.name}`),el("span",stateNames[s.state],`r23-state ${s.state}`));b.append(top,el("span",s.finalText??s.rawText??s.partial??"无最终文字","r23-line"));b.onclick=()=>{selected=s.id;reviewEdit=null;render();body.scrollTop=0};body.append(b)}}
    if(!queue.rows.length)body.append(el("p","还没有语音段。返回主界面按住手柄，或在 dev=1 下运行演示。","r23-sub"));
-   body.append(btn("主动全文优化…",()=>{if(queue.rows.some(s=>pending(s)&&s.dest.id==="local")){toast("请先处理待确认的本地语音段");return}fullSuggestion=md.split("\n").map(l=>l.replace(/^(嗯|呃)[，,]\s*/,"").replace(/(先)\1+/g,"$1")).join("\n");render();}));
-   if(devMode){const details=el("details","","r23-dev");details.append(el("summary","测试场景（仅开发模式）"),btn("连续 6 段 · 乱序/失败/审阅",scenario),btn("下一段 ASR 迟到",()=>{fixtureNext={asr:3500};toast("下一段 ASR 将延迟")}),btn("下一段 AI 失败",()=>{fixtureNext={fail:true};toast("下一段 AI 将失败")}),btn("下一段发送失败",()=>{fixtureNext={deliveryFail:true};toast("下一段模拟发送失败")}),btn("切换当前电脑模拟在线",()=>{if(target<0){toast("请先选择电脑");return}devices[target].online=!devices[target].online;save();renderTabs();updateSend();update();}));body.append(details);}
+   body.append(btn("主动全文优化…",()=>{if(queue.rows.some(s=>pending(s)&&s.dest.id==="local")){toast("请先处理待确认的本地语音段");return}fullBase=md;fullSuggestion=md.split("\n").map(l=>l.replace(/^(嗯|呃)[，,]\s*/,"").replace(/(先)\1+/g,"$1")).join("\n");render();}));
+   if(devMode){const details=el("details","","r23-dev");details.append(el("summary","测试场景（仅开发模式）"),btn("连续 6 段 · 乱序/失败/审阅",scenario),btn("下一段 ASR 迟到",()=>{fixtureNext={asr:3500};toast("下一段 ASR 将延迟")}),btn("下一段 ASR 失败",()=>{fixtureNext={asr:300,asrFail:true};toast("下一段识别将失败")}),btn("下一段 AI 失败",()=>{fixtureNext={fail:true};toast("下一段 AI 将失败")}),btn("下一段发送失败",()=>{fixtureNext={deliveryFail:true};toast("下一段模拟发送失败")}),btn("切换当前电脑模拟在线",()=>{if(target<0){toast("请先选择电脑");return}devices[target].online=!devices[target].online;save();renderTabs();updateSend();update();}));body.append(details);}
   }
-  body.scrollTop=scroll;if(focused?.id==="r23Edit"){const ed=$("r23Edit");if(ed){ed.focus();ed.setSelectionRange(ed.value.length,ed.value.length)}}
+  body.scrollTop=scroll;if(range){const ed=$("r23Edit");if(ed){ed.focus({preventScroll:true});ed.setSelectionRange(...range)}}else if(focusSegment&&!selected){[...body.querySelectorAll("[data-segment]")].find(b=>b.dataset.segment===focusSegment)?.focus({preventScroll:true});}
  }
  const host={
-  id:uid,changed:()=>{save();if(queueReady)update();},process:processText,format:formatText,
+  id:uid,changed:()=>{save();if(queueReady)update();},process:processText,format:formatText,protectedEqual,
+  onChoice:s=>{lastProcess={...s.result,raw:s.rawText,applied:s.finalText,format:s.format,target:s.dest.id,choice:s.choice};},
+  hasOlderPending:id=>deliveries.some(r=>r.deviceId===id&&r.status==="pending"),
   autoAllowed:s=>!!s.plan.autoApply&&!!s.plan.cloudConsent&&!!processing.autoApply&&!!processing.cloudConsent&&!validateAiService(processing.aiService)&&JSON.stringify(s.plan.aiService)===JSON.stringify(processing.aiService),
   device:id=>devices.find(d=>d.id===id),receipt:id=>deliveries.some(r=>r.id===id&&r.status==="sent"),canWrite:()=>!editing,
   write:s=>{const start=md.length,next=formatText(s.format,s.finalText,md),suffix=next.slice(start);history.push({start,suffix});if(history.length>50)history.shift();md=next;renderDoc();feedback("commit",labels[s.format]);return {start,suffix};},
   restore:(s,rows)=>{const a=s.anchor;if(md.slice(a.start,a.start+a.suffix.length)!==a.suffix)return false;const prefix=md.slice(0,a.start),suffix=formatText(s.format,s.rawText,prefix).slice(a.start);md=prefix+suffix+md.slice(a.start+a.suffix.length);const delta=suffix.length-a.suffix.length;for(const r of rows){if(r!==s&&r.anchor&&r.anchor.start>a.start)r.anchor.start+=delta;}s.anchor={start:a.start,suffix};history=[];renderDoc();return suffix;},
   send:s=>setTimeout(()=>{if(s.state!=="sending")return;const d=devices.find(x=>x.id===s.dest.id);if(!d?.online||s.fixture.deliveryFail){queue.ack(s.id,false);feedback("error",s.dest.name);return;}if(!deliveries.some(r=>r.id===s.id))deliveries.push({id:s.id,deviceId:d.id,name:d.name,text:s.renderedText,format:s.format,kind:"segment",status:"sent"});queue.ack(s.id,true);updateSend();feedback("send",d.name);},s.fixture.send??250),
-  scheduleRepair:s=>{const rev=s.revision, p={...s.plan,fail:!!(s.fixture.fail||s.plan.fail)};const run=()=>queue.finishRepair(s.id,rev,processText(s.rawText,p));if(p.stages.ai||p.stages.clean)setTimeout(run,s.fixture.repair??1100);else run();}
+  scheduleRepair:s=>{const rev=s.revision, p={...s.plan,fail:!!(s.fixture.fail||s.plan.fail)};const run=()=>{try{queue.finishRepair(s.id,rev,processText(s.rawText,p))}catch(e){queue.finishRepair(s.id,rev,{raw:s.rawText,localText:s.localText??s.rawText,suggestion:null,status:"fallback",changes:[],suggestedChanges:[],uncertainSpans:[],protectedSpans:collectProtectedSpans(s.rawText),reason:"模拟处理失败，可采用原文或重试"})}};if(p.stages.ai||p.stages.clean)setTimeout(run,s.fixture.repair??1100);else run();}
  };
  let queueReady=false;
  const queue=makeSegmentQueue(host,Array.isArray(saved.r23Segments)?saved.r23Segments:[]);queueReady=true;
@@ -1031,6 +1047,7 @@ function installR23(){
  for(const id of ["newDoc","restore","reset","edit","openDraftSend","confirmDraftSend"]){
   const node=$(id),old=node.onclick;node.onclick=e=>{
    if(queue.rows.some(s=>pending(s)&&s.dest.id==="local")){toast("请先处理本地待确认语音段");return;}
+   if(id==="confirmDraftSend"&&queue.rows.some(s=>pending(s)&&s.dest.id===$("draftTarget").value)){toast("原目标仍有待提交语音段，请先处理");return;}
    const previous=md;old?.call(node,e);if(md!==previous)queue.invalidateAnchors();
   };
  }
@@ -1041,13 +1058,13 @@ function installR23(){
   const previous=md;originalUndo(d);if(previous!==md){for(const s of queue.rows)if(s.anchor&&s.anchor.start+s.anchor.suffix.length>md.length){s.anchor=null;s.state="undone";}save();update();}
  };
  const devSamples=examples; if(devMode){sample=devSamples[0];}
- update();queue.pump();
+ update();
  return {queue,capture,submit,scenario,open,examples:devSamples,setNext:f=>fixtureNext=f};
 }
 let r23;
 function r23Persist(){return r23?.queue.rows??saved.r23Segments??[]}
 function commit(f,t,destination=target,plan){const s=r23.submit(f,t,destination,plan);if(s){idx=(idx+1)%samples.length;sample=(devMode?r23.examples:samples)[idx];}return s}
-r23=installR23();
+r23=installR23();r23.queue.pump();
 window.__voiceR23=devMode?{get rows(){return r23.queue.rows.map(x=>JSON.parse(JSON.stringify(x)))},scenario:r23.scenario,open:r23.open,setNext:r23.setNext}:undefined;
 $('shell').classList.toggle('debug',debug);$('shell').classList.toggle('quiet-guide',!showGuide);renderTabs();renderDoc();updateSend();updateLayout();save();window.__voiceDemo={classify,gestureMotion,gestureGeometry,get feedback(){return feedbackEvents.slice()},get state(){return {md,target,vertical,undoDepth:history.length,nextSilent,active:!!active,origin:active?{x:active.x,y:active.y}:null,format,prior,debug,showGuide,devices:devices.map(d=>({...d})),full,collapsed,hapticStyle,docRatio,splitResizing:!!splitDrag,processing:{...processing},asr:JSON.parse(JSON.stringify(asr)),lastProcess,deliveries:deliveries.map(d=>({...d})),mode:target<0?'local':'remote'}}};})();
 </script></body></html>
