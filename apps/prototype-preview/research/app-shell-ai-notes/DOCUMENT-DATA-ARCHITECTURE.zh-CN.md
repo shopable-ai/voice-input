@@ -25,3 +25,6 @@ A 的离线优势被全量副本、outbox、冲突、迁移和成本抵消；B �
 本地稿通过现有 journal 原子追加、编辑 CAS、原文/撤销保护，不新增多文档 migration、revision table、sync cursor/outbox。保留所有既有存储和投递门禁；若已有未决段需原机制恢复，禁止直接替换或清空。
 SaaS 服务未来最小接口：GET /documents（分页、搜索）、POST /documents（显式创建，clientMutationId 去重）、GET /documents/:id、PATCH（If-Match revision + clientMutationId，原子校验 owner/version 与保存回执）、DELETE（软删除）、restore（期限待定）。服务端鉴权按 ownerId 隔离，TLS、容量限额、凭据保护、最小内容上传；不上传语音历史、音频/原始 ASR、词库、诊断或配对凭据。账号与模型授权分离；无账号不影响核心。编辑约500ms防抖，失败保留未确认缓冲；409/412 提示保存副本/导出后重新加载；不默认 CRDT、全量历史、后台双向合并、同步状态面板。并发只需要基础 CAS，ACK 不明先查询/同 mutationId 安全重试。退出或清除缓存前告知未保存，不能仅靠 beforeunload。
 尚未实现真实服务/事务/身份迁移/焦点证据；建议保留简化决策但不宣布验收通过。
+
+## R3.2 决策补充
+用户已认可 D→C 分阶段。见 [架构基线及计算位置备选](PRODUCT-ARCHITECTURE-ROADMAP.zh-CN.md) 与 [产品架构图](product-architecture-roadmap.svg)。本文目标逻辑架构不强制处理发生在手机本机；电脑端模型服务作为独立可选 provider，现有 receiver v1 最终文本不可变合同不变。先 D0/D1 简单真实闭环，再按实际瓶颈引入 D2 并行与 AI，SaaS 是后续独立扩展。M2/M3 不得视为已实现、已获准启用或已过模型门禁。

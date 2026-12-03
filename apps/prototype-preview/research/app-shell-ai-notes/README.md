@@ -16,3 +16,6 @@ R3 审计基线 main = [6d680887](https://github.com/shopable-ai/voice-input/com
 
 ## 本轮证据
 [12组受控结果](tests/r31-results.json)，[复跑脚本](tests/test_r31.py)。手机 blob c2f74f46c8b669368782f17d26533d6939e38729，Web blob 4519a8ae2d9275e2286b184cf60633dbcd71c892，与本轮实际受控测试文件匹配。浏览器直接 URL 被环境阻断，采用 set_content 及显式存储适配器；实际截图另随对话交付，可由脚本重建。模拟不是正式手势规范，不覆盖原有生产流程。已修复设备浮层遮挡、文本焦点不更新、跨目标最近输入混淆、受控重新载入脚本重复声明；正式 ASR/AI、真实目标回执、系统声音震动、崩溃恢复、云端权限及跨设备同步未验。
+
+## R3.2 用户认可的架构基线（2026-12-03）
+[分阶段产品架构与计算位置决策](PRODUCT-ARCHITECTURE-ROADMAP.zh-CN.md) · [D→C 架构图](product-architecture-roadmap.svg) · [跨屏 MVP / 最终目标时序图](cross-screen-input-phases.svg)。用户明确认可 D→C 分阶段及独立跨屏输入目标，要求前期不必实现复杂调度。电脑端 AI 修复为优先研究备选，不是批准自动修复。现有原型仍 UX_GATE_PENDING；其他文稿、UI 及 SaaS 设计仍待确认。下一轮只做差量研究与需求设计，不覆盖正式业务入口。
