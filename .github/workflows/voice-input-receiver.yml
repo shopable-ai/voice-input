@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'apps/desktop-receiver/**'
+      - 'apps/prototype-preview/desktop-receiver-preview.html'
       - 'apps/mobile/src/services/receiverOutbox.js'
       - 'apps/mobile/tests/receiver-r2.1/**'
       - '.github/workflows/voice-input-receiver.yml'
@@ -60,3 +61,27 @@ jobs:
         env:
           VOICE_INPUT_RECEIVER_BINARY: /tmp/voice-input-receiver
         run: xvfb-run -a node tests/real_runner.cjs
+  browser-management:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.2'
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser test dependency
+        run: |
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - name: Build standalone receiver
+        working-directory: apps/desktop-receiver
+        run: go build -trimpath -o /tmp/voice-input-receiver ./cmd/desktop-receiver
+      - name: Actual local management browser and R3.2.1 prototype regression
+        working-directory: apps/desktop-receiver
+        run: |
+          python research/voice-command-ai-bridge/manage-command-smoke.py /tmp/voice-input-receiver
+          python research/voice-command-ai-bridge/preview-smoke.py
