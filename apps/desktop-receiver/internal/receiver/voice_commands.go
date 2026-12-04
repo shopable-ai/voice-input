@@ -19,35 +19,36 @@ type CommandConfig struct {
 }
 
 type CommandRule struct {
-	ID         string `json:"id"`
-	Phrase     string `json:"phrase"`
-	Kind       string `json:"kind"`
-	SearchURL  string `json:"searchURL"`
-	QueryParam string `json:"queryParam"`
+	ID          string `json:"id"`
+	Phrase      string `json:"phrase"`
+	Kind        string `json:"kind"`
+	SearchURL   string `json:"searchURL"`
+	QueryParam  string `json:"queryParam"`
 	LocalTarget string `json:"localTarget"`
-	Enabled    bool   `json:"enabled"`
-	GrantEpoch string `json:"grantEpoch"`
-	Revision   uint64 `json:"revision"`
+	Enabled     bool   `json:"enabled"`
+	GrantEpoch  string `json:"grantEpoch"`
+	Revision    uint64 `json:"revision"`
 }
 
 const commandPrefix = "电脑指令，"
+
 var commandIDRE = regexp.MustCompile("^[a-z0-9][a-z0-9-]{0,63}$")
 var errCommand = errors.New("invalid or unauthorized command")
 
 func defaultCommandConfig() CommandConfig {
 	return CommandConfig{Rules: []CommandRule{
-		{ID:"legacy-baidu", Phrase:"百度搜索", Kind:"search", SearchURL:"https://www.baidu.com/s?ie=UTF-8", QueryParam:"wd"},
-		{ID:"legacy-google", Phrase:"谷歌搜索", Kind:"search", SearchURL:"https://www.google.com/search?ie=UTF-8", QueryParam:"q"},
-		{ID:"legacy-bilibili", Phrase:"哔哩哔哩搜索", Kind:"search", SearchURL:"https://search.bilibili.com/all", QueryParam:"keyword"},
-		{ID:"legacy-taobao", Phrase:"淘宝搜索", Kind:"search", SearchURL:"https://s.taobao.com/search", QueryParam:"q"},
-		{ID:"legacy-voicenote", Phrase:"打开讯飞语记", Kind:"open_application"},
-		{ID:"legacy-qq", Phrase:"打开QQ", Kind:"open_application"},
-		{ID:"legacy-typora", Phrase:"打开语音文档", Kind:"open_application"},
-		{ID:"legacy-mobile", Phrase:"打开麦克风手机版", Kind:"open_directory"},
-		{ID:"legacy-desktop", Phrase:"打开麦克风电脑版", Kind:"open_directory"},
-		{ID:"legacy-app", Phrase:"打开麦克风APP", Kind:"open_directory"},
-		{ID:"codex-open", Phrase:"打开 Codex", Kind:"open_application"},
-		{ID:"codex-new", Phrase:"Codex 新对话", Kind:"open_new_conversation"},
+		{ID: "legacy-baidu", Phrase: "百度搜索", Kind: "search", SearchURL: "https://www.baidu.com/s?ie=UTF-8", QueryParam: "wd"},
+		{ID: "legacy-google", Phrase: "谷歌搜索", Kind: "search", SearchURL: "https://www.google.com/search?ie=UTF-8", QueryParam: "q"},
+		{ID: "legacy-bilibili", Phrase: "哔哩哔哩搜索", Kind: "search", SearchURL: "https://search.bilibili.com/all", QueryParam: "keyword"},
+		{ID: "legacy-taobao", Phrase: "淘宝搜索", Kind: "search", SearchURL: "https://s.taobao.com/search", QueryParam: "q"},
+		{ID: "legacy-voicenote", Phrase: "打开讯飞语记", Kind: "open_application"},
+		{ID: "legacy-qq", Phrase: "打开QQ", Kind: "open_application"},
+		{ID: "legacy-typora", Phrase: "打开语音文档", Kind: "open_application"},
+		{ID: "legacy-mobile", Phrase: "打开麦克风手机版", Kind: "open_directory"},
+		{ID: "legacy-desktop", Phrase: "打开麦克风电脑版", Kind: "open_directory"},
+		{ID: "legacy-app", Phrase: "打开麦克风APP", Kind: "open_directory"},
+		{ID: "codex-open", Phrase: "打开 Codex", Kind: "open_application"},
+		{ID: "codex-new", Phrase: "Codex 新对话", Kind: "open_new_conversation"},
 	}}
 }
 
@@ -79,7 +80,9 @@ func commandTargetValid(r CommandRule) bool {
 }
 
 func validCommandConfig(c CommandConfig) bool {
-	if len(c.Rules) > 64 || c.Revision > 9007199254740991 { return false }
+	if len(c.Rules) > 64 || c.Revision > 9007199254740991 {
+		return false
+	}
 	for i, r := range c.Rules {
 		if !commandIDRE.MatchString(r.ID) || r.Phrase == "" || r.Phrase != strings.TrimSpace(r.Phrase) ||
 			!cleanCommandString(r.Phrase, 160) || strings.HasPrefix(r.Phrase, commandPrefix) ||
@@ -92,15 +95,23 @@ func validCommandConfig(c CommandConfig) bool {
 		case "search", "open_application", "open_directory":
 			// Incomplete disabled templates may be edited but cannot be enabled.
 		case "open_new_conversation":
-			if r.Enabled || r.GrantEpoch != "" || r.SearchURL != "" || r.QueryParam != "" || r.LocalTarget != "" { return false }
+			if r.Enabled || r.GrantEpoch != "" || r.SearchURL != "" || r.QueryParam != "" || r.LocalTarget != "" {
+				return false
+			}
 		default:
 			return false
 		}
-		if r.Enabled && !commandTargetValid(r) { return false }
-		if r.GrantEpoch != "" && (!r.Enabled || !uuidRE.MatchString(r.GrantEpoch)) { return false }
+		if r.Enabled && !commandTargetValid(r) {
+			return false
+		}
+		if r.GrantEpoch != "" && (!r.Enabled || !uuidRE.MatchString(r.GrantEpoch)) {
+			return false
+		}
 		for _, previous := range c.Rules[:i] {
 			if previous.ID == r.ID || strings.HasPrefix(previous.Phrase, r.Phrase) ||
-				strings.HasPrefix(r.Phrase, previous.Phrase) { return false }
+				strings.HasPrefix(r.Phrase, previous.Phrase) {
+				return false
+			}
 		}
 	}
 	return true
@@ -117,7 +128,9 @@ func matchVoiceCommand(raw string, c CommandConfig) (CommandRule, string, bool) 
 		if r.Kind == "search" {
 			if strings.HasPrefix(body, r.Phrase) {
 				query := strings.TrimSpace(strings.TrimPrefix(body, r.Phrase))
-				if query != "" && cleanCommandString(query, 2048) { return r, query, true }
+				if query != "" && cleanCommandString(query, 2048) {
+					return r, query, true
+				}
 			}
 		} else if body == r.Phrase || body == r.Phrase+"。" {
 			return r, "", true
@@ -127,7 +140,9 @@ func matchVoiceCommand(raw string, c CommandConfig) (CommandRule, string, bool) 
 }
 
 func (s *Server) commandConfig() CommandConfig {
-	if s.st.Commands == nil { return defaultCommandConfig() }
+	if s.st.Commands == nil {
+		return defaultCommandConfig()
+	}
 	c := *s.st.Commands
 	c.Rules = append([]CommandRule{}, c.Rules...)
 	return c
@@ -145,70 +160,124 @@ func (s *Server) planVoiceCommand(i ActionIntent, raw string, revision uint64, c
 		r.ID != i.ActionID || query != i.TypedQuery || !commandTargetValid(r) {
 		return ActionPlan{}, errCommand
 	}
-	return PlanAction(i, []ActionRule{{ID:r.ID, Kind:r.Kind, SearchURL:r.SearchURL, QueryParam:r.QueryParam, LocalTarget:r.LocalTarget}}, s.st.Device, p.Epoch, true)
+	return PlanAction(i, []ActionRule{{ID: r.ID, Kind: r.Kind, SearchURL: r.SearchURL, QueryParam: r.QueryParam, LocalTarget: r.LocalTarget}}, s.st.Device, p.Epoch, true)
 }
 
 // Called only by Local() after existing Host/Origin, admin bearer and mutex checks.
 func (s *Server) manageCommands(w http.ResponseWriter, req *http.Request) {
 	c := s.commandConfig()
-	if !validCommandConfig(c) { fail(w, 503, "NOT_READY"); return }
+	if !validCommandConfig(c) {
+		fail(w, 503, "NOT_READY")
+		return
+	}
 	if req.Method == "GET" {
 		// Revoked pairing epochs never remain effective in the local view.
 		for i, r := range c.Rules {
-			if p, ok := s.st.Peers[r.GrantEpoch]; !ok || p.Revoked { c.Rules[i].GrantEpoch = "" }
+			if p, ok := s.st.Peers[r.GrantEpoch]; !ok || p.Revoked {
+				c.Rules[i].GrantEpoch = ""
+			}
 		}
 		send(w, 200, c)
 		return
 	}
-	if req.Method != "POST" { fail(w, 404, "NOT_FOUND"); return }
-	var a struct {
-		Op string `json:"op"`
-		Revision *uint64 `json:"revision"`
-		Rule *CommandRule `json:"rule"`
-		ID string `json:"id"`
-		Epoch string `json:"epoch"`
-		Text string `json:"text"`
-	}
-	if !read(w, req, &a, "op", "revision", "rule", "id", "epoch", "text") { return }
-	if a.Revision == nil || *a.Revision != c.Revision { fail(w, 409, "ID_CONFLICT"); return }
-	if a.Op == "test" {
-		r, query, ok := matchVoiceCommand(a.Text, c)
-		if !ok { send(w, 200, map[string]any{"matched":false, "executed":false}); return }
-		target := ""
-		if commandTargetValid(r) {
-			target, _ = actionTarget(ActionRule{ID:r.ID, Kind:r.Kind, SearchURL:r.SearchURL, QueryParam:r.QueryParam, LocalTarget:r.LocalTarget}, query)
-		}
-		send(w, 200, map[string]any{"matched":true, "phrase":r.Phrase, "kind":r.Kind, "target":target, "executed":false})
+	if req.Method != "POST" {
+		fail(w, 404, "NOT_FOUND")
 		return
 	}
-	if c.Revision >= 9007199254740991 { fail(w, 507, "STORE_FULL"); return }
+	var a struct {
+		Op       string       `json:"op"`
+		Revision *uint64      `json:"revision"`
+		Rule     *CommandRule `json:"rule"`
+		ID       string       `json:"id"`
+		Epoch    string       `json:"epoch"`
+		Text     string       `json:"text"`
+	}
+	if !read(w, req, &a, "op", "revision", "rule", "id", "epoch", "text") {
+		return
+	}
+	if a.Revision == nil || *a.Revision != c.Revision {
+		fail(w, 409, "ID_CONFLICT")
+		return
+	}
+	if a.Op == "test" {
+		r, query, ok := matchVoiceCommand(a.Text, c)
+		if !ok {
+			send(w, 200, map[string]any{"matched": false, "executed": false})
+			return
+		}
+		target := ""
+		if commandTargetValid(r) {
+			target, _ = actionTarget(ActionRule{ID: r.ID, Kind: r.Kind, SearchURL: r.SearchURL, QueryParam: r.QueryParam, LocalTarget: r.LocalTarget}, query)
+		}
+		send(w, 200, map[string]any{"matched": true, "phrase": r.Phrase, "kind": r.Kind, "target": target, "executed": false})
+		return
+	}
+	if c.Revision >= 9007199254740991 {
+		fail(w, 507, "STORE_FULL")
+		return
+	}
 	index := -1
-	for j, r := range c.Rules { if r.ID == a.ID { index = j; break } }
+	for j, r := range c.Rules {
+		if r.ID == a.ID {
+			index = j
+			break
+		}
+	}
 	c.Revision++
 	switch a.Op {
 	case "save":
-		if a.Rule == nil || a.Rule.ID != a.ID || a.Rule.GrantEpoch != "" { fail(w, 400, "INVALID_REQUEST"); return }
+		if a.Rule == nil || a.Rule.ID != a.ID || a.Rule.GrantEpoch != "" {
+			fail(w, 400, "INVALID_REQUEST")
+			return
+		}
 		r := *a.Rule
 		r.Revision = c.Revision
-		if index < 0 { c.Rules = append(c.Rules, r) } else { c.Rules[index] = r }
+		if index < 0 {
+			c.Rules = append(c.Rules, r)
+		} else {
+			c.Rules[index] = r
+		}
 	case "delete":
-		if index < 0 { fail(w, 404, "NOT_FOUND"); return }
+		if index < 0 {
+			fail(w, 404, "NOT_FOUND")
+			return
+		}
 		c.Rules = append(c.Rules[:index], c.Rules[index+1:]...)
 	case "grant", "revoke":
-		if index < 0 { fail(w, 404, "NOT_FOUND"); return }
+		if index < 0 {
+			fail(w, 404, "NOT_FOUND")
+			return
+		}
 		r := &c.Rules[index]
 		if a.Op == "grant" {
 			p, ok := s.st.Peers[a.Epoch]
-			if !ok || p.Revoked || !r.Enabled || !commandTargetValid(*r) { fail(w, 409, "ID_CONFLICT"); return }
+			if !ok || p.Revoked || !r.Enabled || !commandTargetValid(*r) {
+				fail(w, 409, "ID_CONFLICT")
+				return
+			}
 			r.GrantEpoch = p.Epoch
-		} else { r.GrantEpoch = "" }
+		} else {
+			r.GrantEpoch = ""
+		}
 		r.Revision = c.Revision
 	default:
-		fail(w, 400, "INVALID_REQUEST"); return
+		fail(w, 400, "INVALID_REQUEST")
+		return
 	}
-	if !validCommandConfig(c) { fail(w, 400, "INVALID_REQUEST"); return }
-	n := clone(s.st)
+	if !validCommandConfig(c) {
+		fail(w, 400, "INVALID_REQUEST")
+		return
+	}
+	n := s.st
 	n.Commands = &c
-	if !s.commit(n) { fail(w, 503, "NOT_READY"); return }
-	send(w, 200, map[string]bool{"ok":true})
+	err := s.saveSnapshot(n, maxSnapshotBytes)
+	if err == errSnapshotCapacity {
+		fail(w, 507, "STORE_FULL")
+		return
+	}
+	if err != nil {
+		fail(w, 503, "NOT_READY")
+		return
+	}
+	send(w, 200, map[string]bool{"ok": true})
 }

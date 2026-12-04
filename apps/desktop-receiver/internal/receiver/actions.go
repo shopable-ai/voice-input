@@ -33,7 +33,9 @@ func PlanAction(i ActionIntent, rules []ActionRule, device, epoch string, locall
 		return ActionPlan{}, deny
 	}
 	target, err := actionTarget(*rule, i.TypedQuery)
-	if err != nil { return ActionPlan{}, deny }
+	if err != nil {
+		return ActionPlan{}, deny
+	}
 	return ActionPlan{OperationID: i.OperationID, Kind: rule.Kind, Target: target}, nil
 }
 

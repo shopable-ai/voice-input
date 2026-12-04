@@ -31,9 +31,11 @@ const maxPayload = 64 << 10
 const maxDocument = 4 << 20
 const maxRecords = 10000
 const maxStoredPayload = 64 << 20
+const maxSnapshotBytes = 128 << 20
 
 var uuidRE = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 var scopes = []string{"receive", "query", "cancel", "self_revoke"}
+var errSnapshotCapacity = errors.New("state exceeds snapshot capacity")
 
 func UUID() string {
 	var b [16]byte
@@ -202,7 +204,7 @@ func Open(dir, device, name, pin, endpoint, adminToken, adminHost string) (*Serv
 	s := &Server{path: filepath.Join(dir, "state.json"), name: name, pin: pin, endpoint: endpoint, adminToken: adminToken, adminHost: adminHost, paused: true, slots: make(chan struct{}, 32), peerRates: map[string]peerRate{}, lastContact: map[string]time.Time{}}
 	info, e := os.Lstat(s.path)
 	if e == nil {
-		if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > 128<<20 {
+		if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > maxSnapshotBytes {
 			return nil, errors.New("unsafe state file")
 		}
 		b, e := os.ReadFile(s.path)
@@ -243,25 +245,35 @@ func clone(st State) State {
 	return n
 }
 
-// Never acknowledge an uncertain disk commit. Freeze writes and restart/reconcile instead.
 func (s *Server) commit(n State) bool {
+	err := s.saveSnapshot(n, maxSnapshotBytes)
+	if err == errSnapshotCapacity {
+		// Existing callers can be recording a native effect that already happened.
+		s.failed = true
+		s.bound = ""
+	}
+	return err == nil
+}
+
+// An oversized snapshot is rejected before disk I/O. Freeze writes on other failures.
+func (s *Server) saveSnapshot(n State, maxBytes int) error {
 	if s.failed {
-		return false
+		return errors.New("state is unavailable")
 	}
 	e := func() error {
+		b, e := json.Marshal(n)
+		if e != nil {
+			return e
+		}
+		if len(b) > maxBytes {
+			return errSnapshotCapacity
+		}
 		f, e := os.CreateTemp(filepath.Dir(s.path), ".state-")
 		if e != nil {
 			return e
 		}
 		defer os.Remove(f.Name())
 		defer f.Close()
-		b, e := json.Marshal(n)
-		if e != nil {
-			return e
-		}
-		if len(b) > 128<<20 {
-			return errors.New("state exceeds snapshot capacity")
-		}
 		if _, e = f.Write(b); e != nil {
 			return e
 		}
@@ -281,13 +293,16 @@ func (s *Server) commit(n State) bool {
 		defer d.Close()
 		return d.Sync()
 	}()
+	if e == errSnapshotCapacity {
+		return e
+	}
 	if e != nil {
 		s.failed = true
 		s.bound = ""
-		return false
+		return e
 	}
 	s.st = n
-	return true
+	return nil
 }
 func send(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
