@@ -94,3 +94,7 @@ F. 以 ACCEPTANCE.zh-CN.md VC01–VC18 与原 BF/ASR/DR 门禁逐条核实。左
 - 正式共享 outbox 的实盘 SQLite 回归 11/11。新增用例覆盖已绑定与旧记录两种先后顺序、重启、同一电脑换配对、独立电脑及确认未写入后原内容继续。用同一测试替换旧实现可复现失败。隔离手机候选的独立直写协议另验证 13/13 个 dispatch 用例、12/12 个旧 outbox 用例和 TypeScript。丢 POST 回执、UNKNOWN 和 RECEIVED 均阻挡后段，查询从未发出的 PENDING 记录不会把它改成 UNKNOWN。该候选使用每笔 invocationId，仍待与正式手机和桌面合同协调。
 - 正式 Android 与 iOS 构建见 [移动 CI](https://github.com/shopable-ai/voice-input/actions/runs/47381803123)。旧的同包名状态候选与 Pixel 正式安装签名不同，保留现有安装、配对和数据。 [同包名 APK 签名核对](LOCAL-PIXEL-APK-SIGNING-CHECK.txt)
 - 正式手机的起录绑定、原始 final 与 outbox 的持久交接仍在 P0。现有真实第 7 笔 UNKNOWN 保留，合规的 Codex 写入、新对话及三类历史真实动作仍待证；生产快捷动作保持关闭。
+
+## 12. 独立手机候选的真实发现（2026-12-05）
+
+- 仅切换 Android 包名的状态候选已通过 ARM64 release 构建、签名验证及 USB 侧装。Pixel 5 冷启动后从「设置 → 电脑连接 → 查找电脑」，真实发现 Mac96 和 Mac4g。保留正式 APK 和之前的验收包。两条扫描结果仍需分别验配对、能力识别及选择可写目标。 [版本和实测](LOCAL-PIXEL-SIDECAR-DISCOVERY-2026-12-05.zh-CN.md) · [脱敏实窗](LOCAL-PIXEL-SIDECAR-DISCOVERY-2026-12-05.png)
