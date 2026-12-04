@@ -2,6 +2,7 @@ package receiver
 
 import (
 	"bytes"
+	"encoding/json"
 	"testing"
 )
 
@@ -89,5 +90,87 @@ func TestNativeFocusRetryAndDurableUncertainty(t *testing.T) {
 	}
 	if got := x.remote("POST", segmentPath, last, 200); !bytes.Equal(got, uncertain) {
 		t.Fatal("retry after restart changed the uncertain receipt")
+	}
+}
+
+func TestNativeDeliveryCannotMoveToReplacementBinding(t *testing.T) {
+	x := newRig(t)
+	x.pair()
+	setTarget := func() (*nativeBinding, *fakeNativeField) {
+		field := &fakeNativeField{state: inputReady, result: insertProved}
+		binding := &nativeBinding{id: UUID(), epoch: x.epoch, field: field, confirmed: true}
+		x.s.mu.Lock()
+		x.s.clearNative()
+		x.s.desktop, x.s.native = fakeNativeDesktop{}, binding
+		x.s.mu.Unlock()
+		return binding, field
+	}
+	healthBinding := func() string {
+		var health struct {
+			ID string `json:"targetBindingId"`
+		}
+		if err := json.Unmarshal(x.remote("GET", "/v1/health", nil, 200), &health); err != nil {
+			t.Fatal(err)
+		}
+		return health.ID
+	}
+	first, firstField := setTarget()
+	if got := healthBinding(); got != first.id {
+		t.Fatalf("health binding = %q, want %q", got, first.id)
+	}
+	applied := x.delivery(1, "already inserted")
+	applied.Binding = targetBindingID(first.id)
+	proof := x.remote("POST", segmentPath, applied, 202)
+	delayed := x.delivery(2, "still on the original phone")
+	delayed.Binding = applied.Binding
+	badWire, err := json.Marshal(delayed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	x.remote("POST", segmentPath, bytes.Replace(badWire, []byte(first.id), nil, 1), 400)
+
+	second, secondField := setTarget()
+	if got := healthBinding(); got != second.id {
+		t.Fatalf("replacement health binding = %q, want %q", got, second.id)
+	}
+	rejection := x.remote("POST", segmentPath, delayed, 202)
+	if r := receipt(t, rejection); r.State != "NOT_APPLIED" || r.Apply != "REJECTED" || r.ErrorCode != "TARGET_BINDING_CHANGED" || r.Anchor != nil {
+		t.Fatalf("wrong receipt for replaced binding: %+v", r)
+	}
+	if got := x.remote("POST", segmentPath, applied, 200); !bytes.Equal(got, proof) {
+		t.Fatal("the original receipt changed after rebind")
+	}
+	x.s.mu.Lock()
+	firstCalls, secondCalls := firstField.calls, secondField.calls
+	x.s.mu.Unlock()
+	if firstCalls != 1 || secondCalls != 0 {
+		t.Fatalf("insert counts after rebind: original=%d replacement=%d", firstCalls, secondCalls)
+	}
+	fresh := x.delivery(3, "recorded after the new binding")
+	fresh.Binding = targetBindingID(second.id)
+	if r := receipt(t, x.remote("POST", segmentPath, fresh, 202)); r.State != "APPLIED" || r.Anchor == nil || r.Anchor.Document != second.id {
+		t.Fatalf("a fresh recording could not use the replacement: %+v", r)
+	}
+
+	x.restart()
+	if got := healthBinding(); got != "" {
+		t.Fatalf("health exposed a vanished binding: %q", got)
+	}
+	if got := x.remote("GET", segmentPath+"/"+delayed.ID, nil, 200); !bytes.Equal(got, rejection) {
+		t.Fatal("the no-write receipt did not survive restart")
+	}
+	if got := x.remote("POST", segmentPath, delayed, 200); !bytes.Equal(got, rejection) {
+		t.Fatal("retry changed the no-write receipt")
+	}
+	if got := x.remote("POST", segmentPath, applied, 200); !bytes.Equal(got, proof) {
+		t.Fatal("the original receipt changed after restart")
+	}
+	x.adminCall("POST", "/resume", map[string]any{}, 200)
+	x.bind()
+	before := x.document().Text
+	lostBinding := x.delivery(4, "not for the controlled document")
+	lostBinding.Binding = fresh.Binding
+	if r := receipt(t, x.remote("POST", segmentPath, lostBinding, 202)); r.ErrorCode != "TARGET_BINDING_CHANGED" || x.document().Text != before {
+		t.Fatalf("a vanished native binding fell back to another target: %+v", r)
 	}
 }

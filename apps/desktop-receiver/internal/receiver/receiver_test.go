@@ -138,7 +138,10 @@ func (x *rig) bind() {
 	x.adminCall("POST", "/bind", map[string]any{"epoch": x.epoch, "revision": doc["revision"]}, 200)
 }
 func (x *rig) delivery(seq uint64, txt string) Delivery {
-	return Delivery{1, UUID(), UUID(), x.sender, x.device, x.epoch, seq, "segment", 1, txt, Hash(txt)}
+	return Delivery{
+		Version: 1, ID: UUID(), Segment: UUID(), Sender: x.sender, Target: x.device, Epoch: x.epoch,
+		Sequence: seq, Kind: "segment", Format: 1, Payload: txt, Hash: Hash(txt),
+	}
 }
 
 const segmentPath = "/v1/voice-input/segments"

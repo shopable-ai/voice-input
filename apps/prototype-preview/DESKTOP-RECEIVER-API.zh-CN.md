@@ -38,9 +38,12 @@ GET 健康不投递；没有 remote apply/execute/pressKey/submit 路由。P0 �
 | kind | segment 或 draft（显式全文），禁止命令/删除/任意按键 |
 | payload | 合法 Unicode scalar 的 UTF8 原样；不 NFC、不 trim、不 LF/CRLF 转换；拒绝零字节/NUL，允许结构换行；纯文本 |
 | payloadHash | lowercase 64hex SHA256(精确 payload UTF8 bytes)，非 JSON 序列化，服务重算 |
+| targetBindingId | 可选。对两步本地授权的 macOS AX 输入框，手机起录时从已认证的 `GET /v1/health` 冻结该 UUID，并与原投递写入同一条 outbox 记录。只有该配对的已确认输入框就绪时，健康响应才提供此字段。 |
 | receiptId,revision | 稳定 UUID，初始1，状态事务+1；手机验证 ID/hash/epoch/sequence/身份，拒绝旧 revision 降级 |
 | state,applyStatus | 如下；可带 errorCode/appliedAnchor（非明文） |
 同 deliveryId 同全部不可变字段（逐字段或 RFC8785 canonical JSON digest）返原 receipt；同 ID 异 hash/sequence/kind/元数据409；跨 peer 隐藏记录；同文本不同 ID合法。同 lane sequence 异 ID冲突；先查已知 ID 再校验序列，新 ID 必须 > maxAcceptedSequence。手机每 lane 单派发 owner；前段持久 ACK 或明确取消/放弃且无未决效果后推进，不靠跳号掩盖 UNKNOWN。接收事务写 inbox/ledger/maxSequence/receipt/ordinal，一次 commit 后才 ACK；失败不推进。丢 ACK 同请求查询/重传不产生 OS 副作用。
+带 `targetBindingId` 的新投递在接收开启、原绑定已更换或消失时，随原序号持久记录 `NOT_APPLIED / REJECTED`，`errorCode` 为 `TARGET_BINDING_CHANGED`，无写入及应用锚点。手机按原 ID 查询该结果，保留原文供用户明确处理，收到回执后队列可继续处理新记录。原绑定仍在但临时失焦，或接收暂停时返回 `503 NOT_READY`；同 ID 的已知回执先于当前绑定检查返回。带绑定的成功回执以原绑定 UUID 作为 macOS AX `appliedAnchor.documentId`。旧客户端省略该字段时沿用 v1 接收行为。
+
 状态组合：
 - RECEIVED/NOT_REQUESTED：P0 持久接收；主动复制不改变 receipt，不证明外部输入。
 - RECEIVED/HELD：P1 等待本地授权；CAS→APPLYING/IN_PROGRESS（先持久 intent+锚点+consentGeneration）。

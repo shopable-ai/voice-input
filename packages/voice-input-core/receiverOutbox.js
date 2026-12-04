@@ -28,12 +28,17 @@ function normalizedReceipt(r, d) {
   const out = {version:1};
   for (const k of fields) out[k] = r[k];
   Object.assign(out,{receiptId:r.receiptId,revision:r.revision,state:r.state,applyStatus:r.applyStatus});
+  if (r.errorCode === 'TARGET_BINDING_CHANGED') {
+    if (d.targetBindingId === undefined || r.state !== 'NOT_APPLIED' || r.appliedAnchor !== undefined) fail('invalid-binding-rejection');
+    out.errorCode = r.errorCode;
+  }
   if (r.appliedAnchor !== undefined) {
     const a = r.appliedAnchor;
     if (!a || !isId(a.documentId) || !Number.isSafeInteger(a.documentGeneration) || a.documentGeneration < 1 || !Number.isSafeInteger(a.revision) || a.revision < 1 || !Number.isSafeInteger(a.rangeStart) || a.rangeStart < 0 || !Number.isSafeInteger(a.rangeEnd) || a.rangeEnd <= a.rangeStart || a.rangeUnit !== 'utf8_bytes' || !isHash(a.rangeHash) || typeof a.targetRef !== 'string' || !a.targetRef.length || a.targetRef.length > 512) fail('invalid-anchor');
     // Current v1 adapters insert the exact UTF-8 payload; a plausible-looking
     // anchor for different text or length is not application proof.
-    if (['controlled-editor','vscode'].includes(a.targetRef) &&
+    if (d.targetBindingId !== undefined && (a.targetRef !== 'macos_ax' || a.documentId !== d.targetBindingId || a.documentGeneration !== 1)) fail('anchor-binding-conflict');
+    if ((d.targetBindingId !== undefined || ['controlled-editor','vscode'].includes(a.targetRef)) &&
         (a.rangeHash!==d.payloadHash||a.rangeEnd-a.rangeStart!==payloadSize(d.payload))) fail('anchor-payload-conflict');
     out.appliedAnchor = Object.fromEntries(['documentId','documentGeneration','revision','rangeStart','rangeEnd','rangeUnit','rangeHash','targetRef'].map(k=>[k,a[k]]));
   }
@@ -57,12 +62,13 @@ class ReceiverOutbox {
   inspect(id) { const r=this.row(id); return {wire:JSON.parse(r.wire),pin:r.pin,status:r.status,attemptId:r.attempt,receipt:r.receipt?JSON.parse(r.receipt):null}; }
   enqueue(input) {
     if (!input || !fields.slice(0,5).every(k=>isId(input[k])) || !isHash(input.pin) || !['segment','draft'].includes(input.kind)) fail('invalid-delivery');
-    const {deliveryId,segmentId,senderId,targetDeviceId,pairingEpoch,pin,kind,payload}=input;
+    const {deliveryId,segmentId,senderId,targetDeviceId,pairingEpoch,pin,kind,payload,targetBindingId}=input;
+    if(targetBindingId!==undefined&&!isId(targetBindingId))fail('invalid-target-binding');
     payloadSize(payload);
     const payloadHash=this.sha256(payload); if(!isHash(payloadHash))fail('invalid-hash');
     return this.tx(()=>{
       const old=this.get('SELECT * FROM vi_receiver_outbox WHERE id=?',deliveryId);
-      const wire=sequence=>({version:1,deliveryId,segmentId,senderId,targetDeviceId,pairingEpoch,sequence,kind,formatVersion:1,payload,payloadHash});
+      const wire=sequence=>({version:1,deliveryId,segmentId,senderId,targetDeviceId,pairingEpoch,sequence,kind,formatVersion:1,payload,payloadHash,targetBindingId});
       if(old){if(old.pin!==pin||old.wire!==JSON.stringify(wire(old.seq)))fail('delivery-conflict');return this.inspect(deliveryId);}
       const lane=[senderId,targetDeviceId,pairingEpoch];
       let l=this.get('SELECT * FROM vi_receiver_lane WHERE sender=? AND target=? AND epoch=?',...lane);

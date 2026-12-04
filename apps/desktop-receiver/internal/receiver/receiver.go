@@ -73,7 +73,26 @@ type Delivery struct {
 	Format   int    `json:"formatVersion"`
 	Payload  string `json:"payload"`
 	Hash     string `json:"payloadHash"`
+
+	Binding targetBindingID `json:"targetBindingId,omitempty"`
 }
+
+// An omitted binding keeps the original v1 wire format. A supplied binding
+// must be a valid ID and cannot fall back to an unbound delivery.
+type targetBindingID string
+
+func (id *targetBindingID) UnmarshalJSON(data []byte) error {
+	var value string
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	if !uuidRE.MatchString(value) {
+		return errors.New("invalid target binding ID")
+	}
+	*id = targetBindingID(value)
+	return nil
+}
+
 type Anchor struct {
 	Document   string `json:"documentId"`
 	Generation uint64 `json:"documentGeneration"`
@@ -98,6 +117,7 @@ type Receipt struct {
 	Revision  uint64  `json:"revision"`
 	Apply     string  `json:"applyStatus"`
 	Anchor    *Anchor `json:"appliedAnchor,omitempty"`
+	ErrorCode string  `json:"errorCode,omitempty"`
 }
 type Undo struct {
 	Version   int     `json:"version"`
@@ -586,7 +606,12 @@ func (s *Server) LAN() http.Handler {
 		case r.Method == "GET" && path == "/v1/health":
 			p, ok := s.peer(w, r, true)
 			if ok {
-				send(w, 200, map[string]any{"version": 1, "deviceId": s.st.Device, "senderId": p.Sender, "pairingEpoch": p.Epoch, "receiveReady": !s.paused, "applyReady": !s.paused && (s.bound == p.Epoch || s.externalReady(p.Epoch) || s.nativeReady(p.Epoch)), "capabilities": s.capabilities()})
+				nativeReady := !s.paused && s.nativeReady(p.Epoch)
+				health := map[string]any{"version": 1, "deviceId": s.st.Device, "senderId": p.Sender, "pairingEpoch": p.Epoch, "receiveReady": !s.paused, "applyReady": !s.paused && (s.bound == p.Epoch || s.externalReady(p.Epoch) || nativeReady), "capabilities": s.capabilities()}
+				if nativeReady {
+					health["targetBindingId"] = s.native.id
+				}
+				send(w, 200, health)
 			}
 		case r.Method == "POST" && path == "/v1/voice-input/segments":
 			p, ok := s.peer(w, r, false)
@@ -741,7 +766,7 @@ func (s *Server) clearPeerTarget(epoch string) {
 }
 func (s *Server) receive(w http.ResponseWriter, r *http.Request, p Peer) {
 	var d Delivery
-	if !read(w, r, &d, "version", "deliveryId", "segmentId", "senderId", "targetDeviceId", "pairingEpoch", "sequence", "kind", "formatVersion", "payload", "payloadHash") {
+	if !read(w, r, &d, "version", "deliveryId", "segmentId", "senderId", "targetDeviceId", "pairingEpoch", "sequence", "kind", "formatVersion", "payload", "payloadHash", "targetBindingId") {
 		return
 	}
 	if d.Version != 1 || d.Format != 1 {
@@ -773,6 +798,8 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request, p Peer) {
 		send(w, 200, old.Receipt)
 		return
 	}
+	native := s.native != nil && s.native.epoch == p.Epoch
+	bindingChanged := d.Binding != "" && (!native || !s.native.confirmed || targetBindingID(s.native.id) != d.Binding)
 	if s.paused {
 		fail(w, 503, "NOT_READY")
 		return
@@ -795,14 +822,15 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request, p Peer) {
 		fail(w, 507, "STORE_FULL")
 		return
 	}
-	native := s.native != nil && s.native.epoch == p.Epoch
-	if native && !s.nativeReady(p.Epoch) {
+	if !bindingChanged && native && !s.nativeReady(p.Epoch) {
 		// Focus or permission can be restored. Keep the ID and sequence reusable.
 		fail(w, 503, "NOT_READY")
 		return
 	}
 	rc := Receipt{Version: 1, ID: d.ID, Segment: d.Segment, Sender: d.Sender, Target: d.Target, Epoch: d.Epoch, Sequence: d.Sequence, Hash: d.Hash, ReceiptID: UUID(), State: "RECEIVED", Revision: 1, Apply: "NOT_REQUESTED"}
-	if native {
+	if bindingChanged {
+		rc.State, rc.Apply, rc.ErrorCode = "NOT_APPLIED", "REJECTED", "TARGET_BINDING_CHANGED"
+	} else if native {
 		rc.State, rc.Apply = "UNKNOWN", "UNCERTAIN"
 	}
 	n := clone(s.st)
@@ -810,12 +838,16 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request, p Peer) {
 	n.Peers[p.Epoch] = p
 	n.Ordinal++
 	entry := Entry{Ordinal: n.Ordinal, Delivery: d, Receipt: rc}
-	if s.externalActive(p.Epoch) {
+	if !bindingChanged && s.externalActive(p.Epoch) {
 		entry.ExternalSession = s.external.ID
 	}
 	n.Entries[k] = entry
 	if !s.commit(n) {
 		fail(w, 503, "NOT_READY")
+		return
+	}
+	if bindingChanged {
+		send(w, 202, rc)
 		return
 	}
 	if native {
