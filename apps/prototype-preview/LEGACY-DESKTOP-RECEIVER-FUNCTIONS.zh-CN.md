@@ -53,3 +53,8 @@ LF13/14 阶段一先恢复需求、配置与受控测试能力，真实外部打
 ## 5 实际检查结果与证据限制
 两 Python AST parse 成功；当前沙箱没有 Flask、Flask-CORS、pynput，因此未启动真实服务。实际执行恢复源码 main.py（非 __main__，路由装饰器/Response 替身）和真实 TextHelper.py（keyboard/clipboard/browser 替身），config.txt 原样加载，未连接网络或实际桌面。20/20 断言吻合旧行为（含缺陷），详见 tests/desktop-receiver-r2/legacy-observations.json 与 README。不是旧产品真实运行或新实现通过。
 下一轮按 LF01–LF18 逐项建 traceability（需求→接口→实现→测试→实际证据），按 LB01–LB10 反向验证缺陷不继承。R1 参考23项与本轮20项属不同层级，不相加冒充生产覆盖。
+
+## 6 2026-12-04 源码归档与新增需求索引
+
+本文件的原始 LF/LB 编号与历史隔离测试结论不变。此次已核查正式仓库中存在公开的 `apps/aiphone-legacy/` 与 `apps/aiphone/` 源码；不再仅依赖本文件摘要。关键代码、完整历史配置、手机链路摘要、现有 Go 动作合同统一提取到 [LEGACY-VOICE-COMMAND-SOURCE.zh-CN.md](../desktop-receiver/LEGACY-VOICE-COMMAND-SOURCE.zh-CN.md)。新增 AI 协同候选需求见 [VOICE-COMMAND-PRD.zh-CN.md](../desktop-receiver/VOICE-COMMAND-PRD.zh-CN.md)。不代表 LF13/LF14 已生产实测，也不改变旧缺陷或复跑门禁。
+

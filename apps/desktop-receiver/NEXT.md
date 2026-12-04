@@ -48,3 +48,8 @@
 必读 README.md、tests/README.md，按需读 ../prototype-preview/DESKTOP-RECEIVER-API.zh-CN.md、DESKTOP-RECEIVER-R2-DESIGN.zh-CN.md、DESKTOP-RECEIVER-TEST-MATRIX.zh-CN.md、LEGACY-DESKTOP-RECEIVER-FUNCTIONS.zh-CN.md、ASR-STATE-MACHINE.zh-CN.md §2.3；保留原 DR/LF/LB/ISO 测试门禁。
 最终用户验收：真实手机发现并配对→绑定 Mac 日常外部编辑器→连续说三段→原样文字/Markdown→重复请求无重复→条件修订/撤销→断网、换 IP、重启无丢稿或误投。真实 Linux 编辑器子门禁已通过，但尚无真实手机/Mac；阶段一 NOT PASSED。
 越权、误投、误删、重复副作用、伪 APPLIED、静默补发、丢稿、破坏旧应用、电脑 ASR 强依赖一票否决。独立评估产品/架构/移动/桌面/网络安全/可靠性/交互/测试，100分制等权算术平均；提示词、架构、工程、实测评分分离。95 是目标，禁止虚构评分或实际证据。
+
+## 候选后续专项（不替换本页当前执行入口）
+
+2026-12-04：用户提出语音前缀指令与桌面 Codex 协同。历史代码/配置已归档 [源码提取](LEGACY-VOICE-COMMAND-SOURCE.zh-CN.md)；独立候选需求及 S0 研究门禁见 [专项 PRD](VOICE-COMMAND-PRD.zh-CN.md)。先完成/核实本页与正式手机 NEXT 的基础链路，不将候选自动派发为业务实施任务。后续单独审查、实测和确认范围；复用已有 PlanAction，不恢复无授权旧 HTTP/按键。
+
