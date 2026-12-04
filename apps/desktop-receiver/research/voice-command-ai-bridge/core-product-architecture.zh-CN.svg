@@ -1,40 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="718" viewBox="0 0 356 376" role="img" aria-labelledby="title desc">
-<title id="title">Voice Input R3.2 核心业务架构</title>
-<desc id="desc">手机语音输入经过可信桌面接收器，分为普通文字、固定快捷指令、明确提交 AI 任务三个分支，并向手机返回结果。设计目标，非已实现状态。</desc>
-<rect width="356" height="376" rx="12" fill="#ffffff"/>
-<g transform="translate(8 8)" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" text-anchor="middle">
-  <rect x="85" y="8" width="170" height="50" rx="12" fill="#64748b" fill-opacity="0.1" stroke="#94a3b8"/>
-  <text x="170" y="29" font-size="14" fill="#243037" font-weight="650">Voice Input 手机端</text>
-  <text x="170" y="45" font-size="10" fill="#243037">连续口述 · Markdown · AI 修复</text>
-  <path d="M170 58 V78" fill="none" stroke="#94a3b8" stroke-width="1.5"/>
-  <rect x="85" y="78" width="170" height="46" rx="10" fill="#64748b" fill-opacity="0.1" stroke="#94a3b8"/>
-  <text x="170" y="97" font-size="13" fill="#243037" font-weight="650">桌面接收器</text>
-  <text x="170" y="113" font-size="10" fill="#243037">可信连接 · 授权 · 路由</text>
-  <path d="M170 124 V141 H54 V157 M170 141 V157 M170 141 H286 V157" fill="none" stroke="#94a3b8" stroke-width="1.5"/>
-  <rect x="3" y="157" width="102" height="50" rx="8" fill="#64748b" fill-opacity="0.1" stroke="#64748b"/>
-  <text x="54" y="178" font-size="13" fill="#243037" font-weight="650">普通输入</text>
-  <text x="54" y="194" font-size="10" fill="#243037">原有主业务</text>
-  <rect x="119" y="157" width="102" height="50" rx="8" fill="#0d9488" fill-opacity="0.1" stroke="#0d9488"/>
-  <text x="170" y="178" font-size="13" fill="#243037" font-weight="650">快捷指令</text>
-  <text x="170" y="194" font-size="10" fill="#243037">固定前缀匹配</text>
-  <rect x="235" y="157" width="102" height="50" rx="8" fill="#6366f1" fill-opacity="0.1" stroke="#6366f1"/>
-  <text x="286" y="178" font-size="13" fill="#243037" font-weight="650">AI 任务</text>
-  <text x="286" y="194" font-size="10" fill="#243037">明确提交</text>
-  <path d="M54 207 V229 M170 207 V229 M286 207 V229" fill="none" stroke="#94a3b8" stroke-width="1.5"/>
-  <rect x="3" y="229" width="102" height="58" rx="8" fill="#64748b" fill-opacity="0.07" stroke="#94a3b8"/>
-  <text x="54" y="252" font-size="12" fill="#243037">指定编辑器</text>
-  <text x="54" y="269" font-size="10" fill="#243037">输入文字</text>
-  <rect x="119" y="229" width="102" height="58" rx="8" fill="#0d9488" fill-opacity="0.07" stroke="#0d9488"/>
-  <text x="170" y="247" font-size="11" fill="#243037">浏览器搜索</text>
-  <text x="170" y="262" font-size="11" fill="#243037">打开应用</text>
-  <text x="170" y="277" font-size="11" fill="#243037">打开目录</text>
-  <rect x="235" y="229" width="102" height="58" rx="8" fill="#6366f1" fill-opacity="0.07" stroke="#6366f1"/>
-  <text x="286" y="247" font-size="12" fill="#243037" font-weight="650">Codex</text>
-  <text x="286" y="262" font-size="10" fill="#243037">理解并执行任务</text>
-  <text x="286" y="277" font-size="10" fill="#243037">自身权限与审批</text>
-  <path d="M54 287 V300 H286 V287 M170 287 V307" fill="none" stroke="#94a3b8" stroke-width="1"/>
-  <rect x="65" y="307" width="210" height="26" rx="6" fill="#64748b" fill-opacity="0.1" stroke="none"/>
-  <text x="170" y="324" font-size="11" fill="#243037">手机反馈：成功 / 失败 / 结果未知</text>
-  <text x="170" y="350" font-size="10" fill="#64748b">R3.2 核心业务架构（设计目标，非已实现状态）</text>
-</g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="780" viewBox="0 0 340 390" role="img" aria-labelledby="title desc">
+<title id="title">R3.2.1 逐段直投与快捷指令</title><desc id="desc">普通每段松手后沿原有链路输入 Codex 或其他编辑器，仅保留语法触发经授权快捷操作。</desc>
+<rect width="340" height="390" rx="10" fill="#fff"/><g font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle" fill="#263746">
+<rect x="68" y="12" width="204" height="47" rx="8" fill="#eef2f5" stroke="#94a3b8"/><text x="170" y="31" font-size="13" font-weight="600">手机：每段说话 · 松手</text><text x="170" y="47" font-size="10">原 ASR final 与确认合同</text>
+<path d="M170 59V82H82V101M170 82H258V101" fill="none" stroke="#94a3b8"/>
+<rect x="8" y="101" width="148" height="48" rx="8" fill="#eef2f5" stroke="#94a3b8"/><text x="82" y="120" font-size="13" font-weight="600">普通文字（原有）</text><text x="82" y="136" font-size="10">修复 / Markdown / 本段</text>
+<rect x="184" y="101" width="148" height="48" rx="8" fill="#e8f5f1" stroke="#0d9488"/><text x="258" y="120" font-size="13" font-weight="600">特殊指令（新增）</text><text x="258" y="136" font-size="10">严格匹配 / 明确意图</text>
+<path d="M82 149V169M258 149V169" fill="none" stroke="#94a3b8"/>
+<rect x="8" y="169" width="148" height="43" rx="8" fill="#eef2f5" stroke="#94a3b8"/><text x="82" y="186" font-size="12" font-weight="600">原 v1 单段自动投递</text><text x="82" y="200" font-size="10">本地模式仍本地保存</text>
+<rect x="184" y="169" width="148" height="43" rx="8" fill="#e8f5f1" stroke="#0d9488"/><text x="258" y="186" font-size="12" font-weight="600">独立动作意图</text><text x="258" y="200" font-size="10">本机规则及授权</text>
+<path d="M82 212V229H170M258 212V229H170V240" fill="none" stroke="#94a3b8"/>
+<rect x="38" y="240" width="264" height="39" rx="8" fill="#eef2f5" stroke="#94a3b8"/><text x="170" y="255" font-size="12" font-weight="600">原桌面接收器 · 同目标顺序与绑定</text><text x="170" y="270" font-size="10">仅增加固定动作执行分支</text>
+<path d="M170 279V293H82V305M170 293H258V305" fill="none" stroke="#94a3b8"/>
+<rect x="8" y="305" width="148" height="45" rx="8" fill="#eef2f5" stroke="#94a3b8"/><text x="82" y="323" font-size="12" font-weight="600">Codex / 其他编辑器</text><text x="82" y="339" font-size="10">每段直接输入原文本框</text>
+<rect x="184" y="305" width="148" height="45" rx="8" fill="#e8f5f1" stroke="#0d9488"/><text x="258" y="323" font-size="12" font-weight="600">搜索 / 打开应用目录</text><text x="258" y="339" font-size="10">新对话及输入就绪待验证</text>
+<path d="M82 350V361H258V350M170 361V367" fill="none" stroke="#94a3b8"/><text x="170" y="381" font-size="11">原文字/动作真实回执 · 声音/震动</text>
+</g></svg>
