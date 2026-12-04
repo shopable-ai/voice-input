@@ -45,7 +45,7 @@ GET 健康不投递；没有 remote apply/execute/pressKey/submit 路由。P0 �
 带 `targetBindingId` 的新投递在接收开启、原绑定已更换或消失时，随原序号持久记录 `NOT_APPLIED / REJECTED`，`errorCode` 为 `TARGET_BINDING_CHANGED`，无写入及应用锚点。手机按原 ID 查询该结果，保留原文供用户明确处理，收到回执后队列可继续处理新记录。原绑定仍在但临时失焦，或接收暂停时返回 `503 NOT_READY`；同 ID 的已知回执先于当前绑定检查返回。带绑定的成功回执以原绑定 UUID 作为 macOS AX `appliedAnchor.documentId`。旧客户端省略该字段时沿用 v1 接收行为。
 
 状态组合：
-- RECEIVED/NOT_REQUESTED：P0 持久接收；主动复制不改变 receipt，不证明外部输入。
+- RECEIVED/NOT_REQUESTED：P0 持久接收。若账本证明原段只进入接收箱、从未绑定自动应用，已认证回执可携带 `copyOnly: true`。旧记录按原 ID 查询时可补读此属性，原 receiptId 和 revision 保持相同。主动复制不改变回执，外部编辑器等待处理的记录不带此属性。
 - RECEIVED/HELD：P1 等待本地授权；CAS→APPLYING/IN_PROGRESS（先持久 intent+锚点+consentGeneration）。
 - APPLIED/PROVED：可信目标范围/版本/内容或受控事务证明；NOT_APPLIED/REJECTED：明确无效果，只有本地显式许可及新 apply attempt 才可再执行。
 - UNKNOWN/UNCERTAIN：崩溃、结果不明；阻断同目标自动输入（可收件）；仅可信证明可转 APPLIED/NOT_APPLIED；用户跳过记录独立决议，不伪造结果。重启 APPLYING→UNKNOWN，禁止盲重放。

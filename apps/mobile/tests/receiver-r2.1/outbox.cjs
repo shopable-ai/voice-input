@@ -140,5 +140,33 @@ try{
       assert.deepEqual(later.wire,nextWire);
     }
   });
+  test('copy-only proof releases bound writes without claiming application',()=>{
+    const copy=sample();
+    const bound={...copy,deliveryId:id(),segmentId:id(),targetBindingId:id()};
+    const newEpoch={...bound,deliveryId:id(),segmentId:id(),pairingEpoch:id()};
+    const copyWire=box.enqueue(copy).wire;
+    box.enqueue(bound);
+    box.enqueue(newEpoch);
+    let at=id();
+    box.begin(copy.deliveryId,at,'send');
+    const beforeUpgrade=receipt(copyWire);
+    assert.equal(box.accept(copy.deliveryId,at,pin,beforeUpgrade).status,'ACKED');
+    assert.throws(()=>box.begin(bound.deliveryId,id(),'send'),/sequence-blocked/);
+    assert.throws(()=>box.begin(newEpoch.deliveryId,id(),'send'),/target-unresolved/);
+    at=id();
+    box.begin(copy.deliveryId,at,'query');
+    assert.throws(()=>box.accept(copy.deliveryId,at,pin,{...beforeUpgrade,applyStatus:'HELD',copyOnly:true}),/invalid-copy-only-receipt/);
+    const accepted=box.accept(copy.deliveryId,at,pin,{...beforeUpgrade,copyOnly:true});
+    assert.equal(accepted.receipt.state,'RECEIVED');
+    assert.equal(accepted.receipt.copyOnly,true);
+    at=id();
+    box.begin(copy.deliveryId,at,'query');
+    assert.equal(box.uncertain(copy.deliveryId,at).status,'ACKED');
+    at=id();
+    const boundWire=box.begin(bound.deliveryId,at,'send').wire;
+    assert.throws(()=>box.accept(bound.deliveryId,at,pin,{...receipt(boundWire),copyOnly:true}),/invalid-copy-only-receipt/);
+    box.accept(bound.deliveryId,at,pin,receipt(boundWire,'NOT_APPLIED','REJECTED'));
+    assert.equal(box.begin(newEpoch.deliveryId,id(),'send').method,'POST');
+  });
   console.log(`${n} tests passed; real SQLite disk and child SIGKILL; no native/TLS/phone claims`);
 }finally{db.close();rmSync(dir,{recursive:true,force:true});}

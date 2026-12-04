@@ -9,7 +9,8 @@ const fields = ['deliveryId','segmentId','senderId','targetDeviceId','pairingEpo
 const combinations = {RECEIVED:['NOT_REQUESTED','HELD'], APPLYING:['IN_PROGRESS'], APPLIED:['PROVED'], NOT_APPLIED:['REJECTED'], UNKNOWN:['UNCERTAIN'], CANCELLED:['CANCELLED'], UNDONE:['UNDONE']};
 const transitions = {RECEIVED:['RECEIVED','APPLYING','APPLIED','NOT_APPLIED','UNKNOWN','CANCELLED','UNDONE'], APPLYING:['APPLYING','APPLIED','NOT_APPLIED','UNKNOWN','UNDONE'], APPLIED:['APPLIED','UNDONE','UNKNOWN'], UNKNOWN:['UNKNOWN','APPLIED','NOT_APPLIED','UNDONE'], NOT_APPLIED:['NOT_APPLIED','APPLYING','APPLIED','UNKNOWN','UNDONE'], CANCELLED:['CANCELLED'], UNDONE:['UNDONE']};
 const fail = reason => { throw Error(reason); };
-const heldForApplication = "(json_extract(receipt,'$.state')='RECEIVED' AND (?=1 OR json_extract(wire,'$.targetBindingId') IS NOT NULL))";
+const heldForApplication = "(json_extract(receipt,'$.state')='RECEIVED' AND coalesce(json_extract(receipt,'$.copyOnly'),0)!=1 " +
+  "AND (?=1 OR json_extract(wire,'$.targetBindingId') IS NOT NULL))";
 const SCHEMA = `CREATE TABLE IF NOT EXISTS vi_receiver_lane (sender TEXT NOT NULL,target TEXT NOT NULL,epoch TEXT NOT NULL,pin TEXT NOT NULL,next_seq INTEGER NOT NULL,PRIMARY KEY(sender,target,epoch));
 CREATE TABLE IF NOT EXISTS vi_receiver_outbox (id TEXT PRIMARY KEY,sender TEXT NOT NULL,target TEXT NOT NULL,epoch TEXT NOT NULL,pin TEXT NOT NULL,seq INTEGER NOT NULL,wire TEXT NOT NULL,status TEXT NOT NULL,attempt TEXT UNIQUE,receipt TEXT,UNIQUE(sender,target,epoch,seq));
 CREATE TABLE IF NOT EXISTS vi_receiver_attempt (id TEXT PRIMARY KEY);`;
@@ -29,6 +30,11 @@ function normalizedReceipt(r, d) {
   const out = {version:1};
   for (const k of fields) out[k] = r[k];
   Object.assign(out,{receiptId:r.receiptId,revision:r.revision,state:r.state,applyStatus:r.applyStatus});
+  if (r.copyOnly !== undefined) {
+    if (r.copyOnly !== true || r.state !== 'RECEIVED' || r.applyStatus !== 'NOT_REQUESTED' ||
+        d.targetBindingId !== undefined || r.appliedAnchor !== undefined) fail('invalid-copy-only-receipt');
+    out.copyOnly = true;
+  }
   if (r.errorCode === 'TARGET_BINDING_CHANGED') {
     if (d.targetBindingId === undefined || r.state !== 'NOT_APPLIED' || r.appliedAnchor !== undefined) fail('invalid-binding-rejection');
     out.errorCode = r.errorCode;
@@ -120,7 +126,8 @@ class ReceiverOutbox {
   // prove that the previous exclusive dispatcher is no longer alive.
   uncertain(id,attemptId) {
     return this.tx(()=>{
-      this.run("UPDATE vi_receiver_outbox SET status=CASE WHEN receipt IS NULL THEN 'UNCONFIRMED' ELSE 'BLOCKED' END,attempt=NULL WHERE id=? AND status='DISPATCHING' AND attempt=?",id,attemptId);
+      this.run("UPDATE vi_receiver_outbox SET status=CASE WHEN receipt IS NULL THEN 'UNCONFIRMED' " +
+        "WHEN json_extract(receipt,'$.copyOnly')=1 THEN 'ACKED' ELSE 'BLOCKED' END,attempt=NULL WHERE id=? AND status='DISPATCHING' AND attempt=?",id,attemptId);
       return this.inspect(id);
     });
   }
@@ -131,7 +138,15 @@ class ReceiverOutbox {
       const r=this.row(id);
       if(r.status!=='DISPATCHING'||r.attempt!==attemptId||r.pin!==verifiedPin)fail('attempt-or-pin-conflict');
       const next=normalizedReceipt(receipt,JSON.parse(r.wire));
-      if(r.receipt){const prev=JSON.parse(r.receipt);if(next.receiptId!==prev.receiptId||next.revision<prev.revision||(next.revision===prev.revision&&JSON.stringify(next)!==r.receipt)||!transitions[prev.state].includes(next.state))fail('receipt-regression-or-conflict');}
+      if(r.receipt){
+        const prev=JSON.parse(r.receipt);
+        const comparable={...next};
+        // An upgraded receiver may classify an existing inbox receipt when queried.
+        if(prev.copyOnly===undefined)delete comparable.copyOnly;
+        if(next.receiptId!==prev.receiptId||next.revision<prev.revision||
+          (next.revision===prev.revision&&JSON.stringify(comparable)!==r.receipt)||
+          !transitions[prev.state].includes(next.state))fail('receipt-regression-or-conflict');
+      }
       const status=['APPLYING','UNKNOWN'].includes(next.state)?'BLOCKED':'ACKED';
       this.run('UPDATE vi_receiver_outbox SET status=?,attempt=NULL,receipt=? WHERE id=? AND attempt=?',status,JSON.stringify(next),id,attemptId);
       return this.inspect(id);

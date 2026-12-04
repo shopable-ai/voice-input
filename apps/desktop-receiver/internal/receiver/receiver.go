@@ -118,6 +118,7 @@ type Receipt struct {
 	Apply     string  `json:"applyStatus"`
 	Anchor    *Anchor `json:"appliedAnchor,omitempty"`
 	ErrorCode string  `json:"errorCode,omitempty"`
+	CopyOnly  bool    `json:"copyOnly,omitempty"`
 }
 type Undo struct {
 	Version   int     `json:"version"`
@@ -149,6 +150,16 @@ type Entry struct {
 	ExternalSession string          `json:"externalSession,omitempty"`
 	ExternalIntent  *externalIntent `json:"externalIntent,omitempty"`
 }
+
+func (e Entry) clientReceipt() Receipt {
+	r := e.Receipt
+	// A receiver-only entry is never scheduled for external application.
+	// Derive this from the ledger so older saved entries can also be queried.
+	r.CopyOnly = r.State == "RECEIVED" && r.Apply == "NOT_REQUESTED" &&
+		e.Delivery.Binding == "" && e.ExternalSession == "" && e.ExternalIntent == nil
+	return r
+}
+
 type Document struct {
 	ID         string `json:"id"`
 	Generation uint64 `json:"generation"`
@@ -630,7 +641,7 @@ func (s *Server) LAN() http.Handler {
 			}
 			if r.Method == "GET" {
 				if x, ok := s.st.Entries[p.Epoch+"/"+id]; ok {
-					send(w, 200, x.Receipt)
+					send(w, 200, x.clientReceipt())
 					return
 				}
 			}
@@ -795,7 +806,7 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request, p Peer) {
 			fail(w, 409, "ID_CONFLICT")
 			return
 		}
-		send(w, 200, old.Receipt)
+		send(w, 200, old.clientReceipt())
 		return
 	}
 	native := s.native != nil && s.native.epoch == p.Epoch
@@ -851,9 +862,7 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request, p Peer) {
 		return
 	}
 	if native {
-		var ok bool
-		rc, ok = s.applyNative(k, entry)
-		if !ok {
+		if _, ok := s.applyNative(k, entry); !ok {
 			fail(w, 503, "NOT_READY")
 			return
 		}
@@ -869,7 +878,7 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request, p Peer) {
 			return
 		}
 	}
-	send(w, 202, rc)
+	send(w, 202, s.st.Entries[k].clientReceipt())
 }
 func (s *Server) undo(w http.ResponseWriter, r *http.Request, p Peer, id string) {
 	var u Undo

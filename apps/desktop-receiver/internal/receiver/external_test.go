@@ -26,7 +26,7 @@ func TestExternalAppendIntentAndReceipt(t *testing.T) {
     if pullExternalTest(x,session,"prefix",1,200)["delivery"] != nil {t.Fatal("old delivery replay")}
     d:=x.delivery(2,"# 中文 🕊\n")
     r:=receipt(t,x.remote("POST",segmentPath,d,202))
-    if r.State!="RECEIVED" {t.Fatal(r)}
+    if r.State!="RECEIVED" || r.CopyOnly {t.Fatal(r)}
     n,b,e:=call(http.DefaultClient,"POST",x.local.URL+"/external/pull","wrong","",map[string]any{})
     if e!=nil||n!=401 {t.Fatalf("unauthorized %d %s %v",n,b,e)}
     job:=pullExternalTest(x,session,"prefix",1,200)

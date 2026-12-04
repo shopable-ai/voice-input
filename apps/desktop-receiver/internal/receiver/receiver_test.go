@@ -313,12 +313,18 @@ func TestHeldCancelRevocationAndEditConflict(t *testing.T) {
 	x.pair()
 	d := x.delivery(1, "held")
 	r := receipt(t, x.remote("POST", segmentPath, d, 202))
-	if r.State != "RECEIVED" || x.document().Text != "" {
+	if r.State != "RECEIVED" || !r.CopyOnly || x.document().Text != "" {
 		t.Fatal(r)
+	}
+	if copyReceipt := receipt(t, x.remote("GET", segmentPath+"/"+d.ID, nil, 200)); copyReceipt != r {
+		t.Fatal(copyReceipt)
+	}
+	if duplicate := receipt(t, x.remote("POST", segmentPath, d, 200)); duplicate != r {
+		t.Fatal(duplicate)
 	}
 	u := x.undoReq(r)
 	r = receipt(t, x.remote("POST", segmentPath+"/"+d.ID+"/undo", u, 200))
-	if r.State != "CANCELLED" {
+	if r.State != "CANCELLED" || r.CopyOnly {
 		t.Fatal(r)
 	}
 	x.bind()
