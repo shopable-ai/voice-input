@@ -6,6 +6,13 @@
 
 用户提出：把语音输入法和 AI 软件配合，特别是桌面版 Codex，通过说话创建任务；旧 Todo User/AI 麦克风可以通过特定前缀匹配电脑操作。应复用历史固定格式和现有接收器，完成简单操作与 AI 任务投递。复杂任务由已授权 AI 应用使用自己的工具、权限和审批执行，不在 Voice Input 自建 Agent、任务管理平台或桌面自动化引擎。保留普通跨屏文字输入为主业务。
 
+### 核心产品方向总览（用户认可保留）
+
+![R3.2 核心业务架构：普通输入、快捷指令、AI 任务](research/voice-command-ai-bridge/core-product-architecture.zh-CN.svg)
+
+图为用户认可并要求保存的产品方向示意，不代表生产实现或全部需求已经确认。详细流程见 [FLOWS.zh-CN.md](research/voice-command-ai-bridge/FLOWS.zh-CN.md)。
+
+
 ## 2. 已有资产与完成状态
 
 | 资产 | 状态/事实 |
