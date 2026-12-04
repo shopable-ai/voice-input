@@ -1,0 +1,53 @@
+# Voice Input R3.3 — 本地 Codex 测试、剩余实现与验收唯一入口
+
+任务：VOICE-INPUT-R3.3-VOICE-COMMAND-IMPLEMENTATION
+正式仓库：shopable-ai/voice-input；唯一分支 main。
+网页端审计基线 e70cf8cbb27493815ed0e4883b5a666a8ceed153。执行时核对最新 main 和本文件的实际提交，勿覆盖并行工作。
+
+## 0. 原始目标与门禁
+
+手机按住、说话、拖动、松手，每个有效确认段按原 ASR final/修复/Markdown/outbox 合同自动送到起录锁定的已配对电脑；已绑定且焦点正确的 Codex 文本框是普通输入目标。十段独立顺序投递，不等待整稿、不自动提交 Codex 任务。恢复旧四搜索/三应用/三目录及固定 Codex 新对话操作。快捷指令使用同一入口、原始 final 严格字面候选、独立确认和本机授权。默认关闭预授权一步直达。
+
+禁止新任务草稿、Codex 专用模式、第二接收器/常驻服务、任意远程 shell/按键/路径/URL、CLI/SDK/App Server 前置、全局盲粘贴、静默改投/补发。真实未确认的副作用必须 UNKNOWN；任何误触、越权、误投、丢稿、重复副作用或伪成功一票否决。
+
+## 1. 网页端 R3.3 实际差量与边界（以代码及 CI 为准）
+
+- actions.go：提取纯 actionTarget，复用原 PlanAction 校验和 URL 参数编码；非授权 dry-run 与授权规划明确分开。
+- voice_commands.go：在已有私有 state.json 原子持久化快照内新增规则配置、配置 revision 乐观并发控制、四搜索及六个历史名称占位、两个 Codex 名称候选；全部默认停用，无历史 Windows 路径自动迁移。只允许固定 HTTPS 和本机绝对规范路径的配置候选，不验证实际存在或 app 身份；新对话禁止启用/授权。
+- 确定性保留语法目前只接受「电脑指令，」全角逗号；搜索在固定短语后切片并编码参数，固定动作精确匹配（允许结尾单个中文句号）。不做 regex 用户规则、LLM 识别或自动执行。短语重叠/重复 ID 拒绝。此语法仍需真实语音误触和易用性验收。
+- 本机管理 /manage/commands 在现有 Host/Origin、管理 bearer、互斥和持久快照保护内，支持 CRUD、启停、单条规则单配对代 grant/revoke、冲突检查和 dry-run。修改规则撤销授权，撤销配对代使其 grant 不再有效；不改变配对码窗口。manage.html 只加折叠入口，目标为本机手填固定路径（非原生选择器），dry-run 明示无实际动作。
+- planVoiceCommand 是内部尚未接线的受控规划候选，验证原文匹配、独立确认布尔值、启停、有效 peer/epoch、配置 revision 与 PlanAction。布尔值不是可由远程请求提供的安全授权凭证；不得直接把它暴露到 LAN。尚未实现手机规则投影、实际确认绑定、共享动作/文字 lane、动作执行 ledger、可信 launcher、新对话适配或盲反馈接线。
+- 原 LAN /v1/voice-input/segments 和 native_input.go 未改：任何文字（即使字面等于保留语法）仍是普通文字；无 LAN action 路由，没有远程动作副作用。R3.3 不能称生产功能完成。
+- 新测试 voice_commands_test.go：10 历史模板、授权/改版/重启/撤权、CRUD/冲突、不安全目标、无 LAN 动作、十段 controlled editor 文本与重复 ID。process_smoke.py 额外验证实际接收器本机配置 API 和拒绝远程动作。manage-command-smoke.py 是待运行的真实浏览器+隔离接收器管理页脚本；preview-smoke.py 原 R3.2.1 原型保持。测试创建不等于通过；以 exact SHA 的运行日志为证据。
+- 审计：正式 RN src/ComputerSettings.tsx 中查找电脑/配对码/保存并选用仍 disabled，controller.ts 原 final 到本地 store；原 NEXT 的 native TLS/pinning、持久 outbox、实际手机投递等基础缺口不是本专项可绕过的已完成工作。先检查本地并行成果，基础工作以各自 NEXT 为 owner。网页端未验证真实 Codex 版本、项目、AX composer 或新对话能力。
+
+## 2. 先执行本机回归，勿重复已写代码
+
+1. 在正确工作区检查 git status、remote、分支与当前 main；安全 fetch/fast-forward，不 reset/覆盖用户修改。阅读专项 PRD、LEGACY 源码、DECISION/FLOWS/ACCEPTANCE、原 ASR/盲反馈 PRD 以及两端 NEXT。核对本文件与实际代码/CI，已完成的差量不重做。
+2. 从 apps/desktop-receiver 运行：
+   - gofmt -l internal/receiver/actions.go internal/receiver/voice_commands.go internal/receiver/voice_commands_test.go（必要时 gofmt -w；原 receiver.go 仅最小修改，不全文件格式化）
+   - go test -race -count=1 -v ./...
+   - go vet ./...
+   - go build -trimpath -o /tmp/voice-input-receiver ./cmd/desktop-receiver
+   - python3 tests/process_smoke.py /tmp/voice-input-receiver
+   - python3 research/voice-command-ai-bridge/manage-command-smoke.py /tmp/voice-input-receiver
+   - python3 research/voice-command-ai-bridge/preview-smoke.py
+   两个浏览器脚本需本机 Playwright + Chromium，可设置 CHROMIUM_PATH；检查 360/768/1440、键盘/读屏、管理与配对原功能、配置持久化、错误显示、未授权和刷新冲突。浏览器仅受控 UI 证据。
+3. 运行原 workflow 的 VS Code core/真实宿主、旧 outbox tests；正式 mobile 只跑既有 npm test/typecheck/verify:legacy 等入口，核查 native build。仅修复本专项回归及与 owner 协调的真缺口，不重做基础系统。
+
+## 3. 真实手机与 Codex 普通输入（先验）
+
+使用用户实际批准的手机、电脑及无害临时项目，记录 OS/Codex 版本、app bundle/进程、真实项目与窗口身份，先核实普通链路的真实状态。若未接通，按原 NEXT 完成基础门禁或明确 BLOCKED，禁止用假发送器代替手机。复用现有 native AX 两步绑定、selectedText 读写及读回，不盲注入焦点。先验证三段，再十段（至少两段 >=15s）独立松手、中文/英文/Markdown/Unicode、已有内容、普通换行不提交、失焦/锁屏/切窗、撤销/原文恢复、断线与重复。记录每段最终快照 ID/hash、接收/应用结果与脱敏截图；不输出私有正文、凭证或路径。只有证据表明通用 AX 不兼容，才从 OpenDesk codex-prompt-shortcuts/targets.js 与 insert.js、voice-input-receiver 复用最小差量。严禁创建第二执行 owner。
+
+## 4. 尚未完成的动作执行差量（基础就绪后实施）
+
+A. 手机：最小已授权规则投影仅含 ID/phrase/kind/revision/参数策略，不暴露本机路径或凭据。对未修复且完整原始 final 匹配，先于 AI 修复；保留原始快照和原段 ID/hash/目标代。只有明确确认、绑定候选及版本才能生成独立动作意图，提供按原文输入/取消/失败保留；确认方式需真机验证。正文无额外网络/LLM/步骤。无真实 lane 时保持关闭。
+B. 接收器：在现有可信 TLS/设备/epoch/scopes 下做窄动作入口，服务器二次匹配及规则 revision 校验。复用既有持久账本、每目标单 owner、冻结序列和操作 ID；同 ID 同内容返原回执，冲突拒绝；命令前文本完成，候选未决/UNKNOWN/换绑未证时后续段保留原 pending。执行前持久 UNKNOWN，崩溃后查询/人工解决而非再执行。不能把现有 text receipt 伪造成 action success。
+C. 三类实际 launcher：先核实本机系统和 OpenDesk 可复用的已授权固定动作；本机选择 canonical 真实目标、检查 symlink/身份及变化（应用 bundle/签名等），不接受远程任意参数；搜索严格编码为固定 HTTPS 模板。操作系统 launch 请求成功仅说明请求被接受，无法证明应用/网页/目录实际就绪则 UNKNOWN。用无害本机目标实测。先前三类，后新对话。
+D. 新对话：核实当前真实 Codex 窗口、项目和空草稿，非空/歧义/失焦默认拒绝并保留。核实当前可用菜单或官方可验证固定动作，禁止猜快捷键。执行后真实新输入框及上下文读回、验证原绑定策略；未就绪不写后续段；必要时人工按原机制重新绑定。未证实默认禁用。无自动任务提交。
+E. 反馈及可靠性：原反馈事件分开文字 APPLIED、动作已证实、拒绝/失败、UNKNOWN；录音/HTTP ACK/应用启动不等于任务完成。验证两手机/两电脑、掉线/重启、授权撤销、并行 ASR、动作夹在两段文字中、非空草稿、UNKNOWN 不能重试、真实操作后截图及结果。保留普通段的撤销/格式/自动投递。
+F. 以 ACCEPTANCE.zh-CN.md VC01–VC18 与原 BF/ASR/DR 门禁逐条核实。左右手各 >=30 次口令/普通语音，误触/误投/重复/丢稿 0；区分实际使用和 fixture，记录真实 P95/CPU/RSS 与普通路径零额外网络。缺权限/设备/可信 API 明确 BLOCKED，不能模拟成 PASS。
+
+## 5. 收尾
+
+按真实证据分别给产品、交互、桌面架构、AI Native、安全、可靠性、测试七角色的内部评分（等权算术平均）；与独立评审、代码/CI、实机分开。各设计/代码/综合目标 >=95 是门禁，不是保底分。任何硬否决项未解决不得开放生产动作。保存实际测试、失败/修复、未运行、设备版本、截图和证据路径；直接提交 main（不强推、无并行覆盖），核对最终 SHA/远端内容/exact CI。保留两端 NEXT 优先级，本文件为本专项唯一入口。

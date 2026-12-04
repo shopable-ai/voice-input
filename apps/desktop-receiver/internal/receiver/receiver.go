@@ -141,6 +141,7 @@ type State struct {
 	Ops           map[string]Operation `json:"operations"`
 	Doc           Document             `json:"document"`
 	LastInputTest *inputTestReceipt    `json:"lastInputTest,omitempty"`
+	Commands      *CommandConfig      `json:"commands,omitempty"`
 }
 type Claim struct {
 	Version int    `json:"version"`
@@ -947,6 +948,10 @@ func (s *Server) Local() http.Handler {
 		}
 		if strings.HasPrefix(r.URL.Path, "/external/") {
 			s.externalLocal(w, r)
+			return
+		}
+		if r.URL.Path == "/manage/commands" {
+			s.manageCommands(w, r)
 			return
 		}
 		if r.Method == "GET" && (r.URL.Path == "/state" || r.URL.Path == "/manage/state") {

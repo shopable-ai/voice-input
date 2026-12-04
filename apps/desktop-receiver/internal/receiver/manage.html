@@ -57,6 +57,11 @@
   dialog{width:min(430px,calc(100% - 32px));padding:20px;border:1px solid var(--line);border-radius:13px;color:var(--ink);box-shadow:0 12px 40px #162d2460}
   dialog::backdrop{background:#14322980}
   @media(max-width:680px){.wrap{width:calc(100% - 32px)}.columns{grid-template-columns:1fr}.mast{padding:18px 0}.card{padding:15px}main{padding-top:16px}}
+  #commands{margin-top:16px}
+  #commands input:not([type=checkbox]){width:100%;min-width:0;min-height:40px;border:1px solid #97ada2;border-radius:8px;padding:7px 10px;font:inherit;color:var(--ink)}
+  #commands label{margin-top:9px}
+  #commands .command-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+  #commands output{display:block;white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -121,6 +126,31 @@
       </section>
     </div>
   </div>
+  <details id="commands" class="card">
+    <summary>快捷指令</summary>
+    <p class="muted line">本机规则配置候选 · 默认关闭。暂未接通手机指令执行；本机测试仅预览目标，不打开应用、目录或网页。</p>
+    <div class="actions"><button id="cmd-refresh" type="button">读取 / 刷新</button><button id="cmd-add" type="button" disabled>添加规则</button></div>
+    <div id="cmd-form" hidden>
+      <label for="cmd-list">规则列表</label><select id="cmd-list"></select>
+      <div class="command-grid">
+        <div><label for="cmd-phrase">口述短语（不含「电脑指令，」）</label><input id="cmd-phrase" maxlength="160"></div>
+        <div><label for="cmd-kind">动作</label><select id="cmd-kind"><option value="search">搜索网站</option><option value="open_application">打开应用</option><option value="open_directory">打开目录</option><option value="open_new_conversation">Codex 新对话（未验证）</option></select></div>
+      </div>
+      <div id="cmd-target-fields">
+        <label for="cmd-target" id="cmd-target-label">固定目标</label><input id="cmd-target" maxlength="4096" autocomplete="off" spellcheck="false">
+        <div id="cmd-param-field"><label for="cmd-param">搜索参数名</label><input id="cmd-param" maxlength="64"></div>
+      </div>
+      <label><input id="cmd-enabled" type="checkbox"> 启用规则</label>
+      <p class="muted line">保存编辑会撤销原规则授权。应用与目录填写本机实际绝对路径；历史 Windows 路径不会自动导入。</p>
+      <div class="actions"><button id="cmd-save" class="primary" type="button">保存</button><button id="cmd-delete" class="danger" type="button">删除</button></div>
+      <p class="line" id="cmd-grant-status"></p>
+      <label for="cmd-peer">独立授权手机（单条规则仅一个配对代）</label><select id="cmd-peer"></select>
+      <div class="actions"><button id="cmd-grant" type="button">授权所选手机</button><button id="cmd-revoke" type="button">撤销规则授权</button></div>
+      <label for="cmd-test-text">原始口述测试</label><input id="cmd-test-text" placeholder="电脑指令，谷歌搜索语音识别">
+      <div class="actions"><button id="cmd-test" type="button">预览匹配（不执行）</button></div>
+    </div>
+    <output class="notice line" id="cmd-result" role="status"></output>
+  </details>
 </main>
 <dialog id="revoke-dialog" aria-labelledby="revoke-title" aria-describedby="revoke-help">
   <h2 id="revoke-title">撤销手机授权</h2>
@@ -379,6 +409,100 @@ $('confirm-revoke').onclick = () => {
   $('revoke-dialog').close();
   act('/revoke', {epoch:$('confirm-revoke').value}, '手机授权已撤销。');
 };
+let commandState = null, commandID = '', commandBusy = false;
+const cmd = id => $('cmd-' + id);
+function commandMessage(message, error = false) {
+  cmd('result').textContent = message;
+  cmd('result').dataset.tone = error ? 'error' : 'success';
+}
+function commandCurrent() { return commandState?.rules.find(r => r.id === commandID); }
+function commandKind() {
+  const kind = cmd('kind').value;
+  const blocked = kind === 'open_new_conversation';
+  cmd('target-fields').hidden = blocked;
+  cmd('param-field').hidden = kind !== 'search';
+  cmd('target-label').textContent = kind === 'search' ? '固定 HTTPS 搜索地址（不含 %s）' : '固定本机绝对路径';
+  if (blocked) cmd('enabled').checked = false;
+  cmd('enabled').disabled = blocked || commandBusy;
+}
+function commandControls() {
+  const r = commandCurrent();
+  for (const id of ['refresh','list','phrase','kind','target','param','peer','test-text']) cmd(id).disabled = commandBusy;
+  for (const id of ['add','save','delete','grant','revoke','test']) cmd(id).disabled = commandBusy || !commandState;
+  cmd('delete').disabled ||= !r;
+  cmd('grant').disabled ||= !r?.enabled || !cmd('peer').value || r.kind === 'open_new_conversation';
+  cmd('revoke').disabled ||= !r?.grantEpoch;
+  cmd('save').disabled ||= !commandID;
+  commandKind();
+}
+function commandEdit(id) {
+  commandID = id;
+  const r = commandCurrent();
+  cmd('phrase').value = r?.phrase || '';
+  cmd('kind').value = r?.kind || 'search';
+  cmd('target').value = r?.kind === 'search' ? r.searchURL : r?.localTarget || '';
+  cmd('param').value = r?.queryParam || '';
+  cmd('enabled').checked = !!r?.enabled;
+  cmd('grant-status').textContent = r?.grantEpoch ? '已保存独立规则授权（当前仅配置，不派发）' : '未授权';
+  if (r?.grantEpoch && [...cmd('peer').options].some(o => o.value === r.grantEpoch)) cmd('peer').value = r.grantEpoch;
+  commandControls();
+}
+function commandRender(preferred, peers) {
+  cmd('list').replaceChildren(...commandState.rules.map(r => new Option(r.phrase + (r.enabled ? ' · 已启用' : ' · 停用'), r.id)));
+  cmd('peer').replaceChildren(new Option('选择已配对手机', ''), ...peers.map(p => new Option(p.name + ' · ' + p.senderId.slice(0,8), p.epoch)));
+  commandID = commandState.rules.some(r => r.id === preferred) ? preferred : commandState.rules[0]?.id || '';
+  cmd('list').value = commandID;
+  cmd('form').hidden = false;
+  commandEdit(commandID);
+}
+async function commandLoad(preferred = commandID) {
+  const next = await request('/manage/commands');
+  const current = await request('/manage/state');
+  commandState = next;
+  commandRender(preferred, current.peers);
+}
+async function commandRun(work) {
+  if (commandBusy) return;
+  commandBusy = true;
+  commandControls();
+  try { await work(); }
+  catch (e) { commandMessage(e.message === 'ID_CONFLICT' ? '配置或授权已变化，请刷新后重新检查；未自动重试。' : '未确认完成（' + e.message + '），请刷新检查；未自动重试。', true); }
+  finally { commandBusy = false; commandControls(); }
+}
+function commandMutation(op, extra = {}) {
+  return commandRun(async () => {
+    await request('/manage/commands', {op, revision:commandState.revision, id:commandID, ...extra});
+    await commandLoad(commandID);
+    commandMessage('本机配置已保存；没有执行桌面动作。');
+  });
+}
+cmd('refresh').onclick = () => commandRun(async () => { await commandLoad(); commandMessage('已读取本机配置。'); });
+$('commands').addEventListener('toggle', () => { if ($('commands').open && !commandState) cmd('refresh').click(); });
+cmd('list').onchange = () => commandEdit(cmd('list').value);
+cmd('peer').onchange = commandControls;
+cmd('kind').onchange = () => { cmd('target').value = ''; cmd('param').value = ''; commandKind(); };
+cmd('add').onclick = () => {
+  const id = crypto.randomUUID();
+  cmd('list').add(new Option('新规则（未保存）', id));
+  cmd('list').value = id;
+  commandEdit(id);
+};
+cmd('save').onclick = () => {
+  const kind = cmd('kind').value, target = cmd('target').value.trim();
+  commandMutation('save', {rule:{id:commandID, phrase:cmd('phrase').value.trim(), kind,
+    searchURL:kind === 'search' ? target : '', queryParam:kind === 'search' ? cmd('param').value.trim() : '',
+    localTarget:['open_application','open_directory'].includes(kind) ? target : '', enabled:cmd('enabled').checked}});
+};
+cmd('delete').onclick = () => { if (confirm('删除此规则？')) commandMutation('delete'); };
+cmd('grant').onclick = () => {
+  const r = commandCurrent();
+  if (r && confirm('授权所选手机使用已保存规则「' + r.phrase + '」？编辑规则会撤销此授权。')) commandMutation('grant', {epoch:cmd('peer').value});
+};
+cmd('revoke').onclick = () => commandMutation('revoke');
+cmd('test').onclick = () => commandRun(async () => {
+  const result = await request('/manage/commands', {op:'test', revision:commandState.revision, text:cmd('test-text').value});
+  commandMessage(result.matched ? '匹配：' + result.phrase + '\n目标：' + (result.target || '未配置 / 未验证') + '\n仅预览，没有执行。' : '未匹配；原文不执行任何动作。');
+});
 refresh();
 if (token) {
   setInterval(refresh, 750);

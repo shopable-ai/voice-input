@@ -1,7 +1,6 @@
 package receiver
 
-// Local-only contract prototype. No HTTP route, native launcher, or automatic
-// action matching is registered. A future UI must supply explicit local approval.
+// Local-only action planning. No LAN execution route or native launcher is registered.
 import (
 	"errors"
 	"net/url"
@@ -33,24 +32,31 @@ func PlanAction(i ActionIntent, rules []ActionRule, device, epoch string, locall
 	if rule == nil || rule.ID == "" {
 		return ActionPlan{}, deny
 	}
-	p := ActionPlan{OperationID: i.OperationID, Kind: rule.Kind}
+	target, err := actionTarget(*rule, i.TypedQuery)
+	if err != nil { return ActionPlan{}, deny }
+	return ActionPlan{OperationID: i.OperationID, Kind: rule.Kind, Target: target}, nil
+}
+
+// actionTarget is pure: local dry-run can preview a target without fabricating
+// approval or pairing. Only PlanAction may authorize a plan.
+func actionTarget(rule ActionRule, query string) (string, error) {
+	deny := errors.New("invalid action target")
 	switch rule.Kind {
 	case "search":
 		u, e := url.Parse(rule.SearchURL)
-		if e != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Fragment != "" || rule.QueryParam == "" || i.TypedQuery == "" {
-			return ActionPlan{}, deny
+		if e != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Fragment != "" || rule.QueryParam == "" || query == "" {
+			return "", deny
 		}
 		q := u.Query()
-		q.Set(rule.QueryParam, i.TypedQuery)
+		q.Set(rule.QueryParam, query)
 		u.RawQuery = q.Encode()
-		p.Target = u.String()
+		return u.String(), nil
 	case "open_application", "open_directory":
-		if i.TypedQuery != "" || !filepath.IsAbs(rule.LocalTarget) {
-			return ActionPlan{}, deny
+		if query != "" || !filepath.IsAbs(rule.LocalTarget) {
+			return "", deny
 		}
-		p.Target = rule.LocalTarget
+		return rule.LocalTarget, nil
 	default:
-		return ActionPlan{}, deny
+		return "", deny
 	}
-	return p, nil
 }
