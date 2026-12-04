@@ -62,7 +62,8 @@ jobs:
           VOICE_INPUT_RECEIVER_BINARY: /tmp/voice-input-receiver
         run: xvfb-run -a node tests/real_runner.cjs
   browser-management:
-    runs-on: ubuntu-latest
+    # Playwright 1.51 supports Ubuntu 24.04, not the current 26.04 latest image.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
