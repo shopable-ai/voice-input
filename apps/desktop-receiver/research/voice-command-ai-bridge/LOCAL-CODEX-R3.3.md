@@ -87,3 +87,10 @@ F. 以 ACCEPTANCE.zh-CN.md VC01–VC18 与原 BF/ASR/DR 门禁逐条核实。左
 
 - `192.168.28.244:50189` 是 Mac96 OpenDesk 的历史配对端口，当前已关闭。同一接收器的重启验证实例在 `56973` 通过 TLS 1.3、原 SPKI 钉扎及 UUID 核对，服务只提供配对。手机旧文案将这种能力缺失误报为暂停或接收开关关闭。
 - 当前 Pixel 前台仍是隔离 APK，实窗所选 Mac4g 的原文字接收器在线。既有 UNKNOWN 仍提示保留原投递。隔离的状态差量及主机回归已验证，正式 main 需要手机基础接入，候选 APK 已构建，未覆盖现有安装。真实 Codex 投递仍待通过。 [状态诊断、版本及回归](LOCAL-COMPUTER-STATUS-2026-12-05.zh-CN.md) · [Pixel 裁图](LOCAL-COMPUTER-STATUS-2026-12-05.png)
+
+## 11. 防止已接收但尚未应用的前序段被越过（2026-12-05）
+
+- 持久出站账本现在要求涉及已绑定 AX 目标的投递在前序 `RECEIVED` 仍无写入或拒绝证明时保留待发。同一电脑换配对也要等待，其他电脑的投递可独立进行。按原 ID 查询仍使用 GET。两条旧 v1 投递之间继续支持异步接收。
+- 正式共享 outbox 的实盘 SQLite 回归 11/11。新增用例覆盖已绑定与旧记录两种先后顺序、重启、同一电脑换配对、独立电脑及确认未写入后原内容继续。用同一测试替换旧实现可复现失败。隔离手机候选的独立直写协议另验证 13/13 个 dispatch 用例、12/12 个旧 outbox 用例和 TypeScript。丢 POST 回执、UNKNOWN 和 RECEIVED 均阻挡后段，查询从未发出的 PENDING 记录不会把它改成 UNKNOWN。该候选使用每笔 invocationId，仍待与正式手机和桌面合同协调。
+- 正式 Android 与 iOS 构建见 [移动 CI](https://github.com/shopable-ai/voice-input/actions/runs/47381803123)。旧的同包名状态候选与 Pixel 正式安装签名不同，保留现有安装、配对和数据。 [同包名 APK 签名核对](LOCAL-PIXEL-APK-SIGNING-CHECK.txt)
+- 正式手机的起录绑定、原始 final 与 outbox 的持久交接仍在 P0。现有真实第 7 笔 UNKNOWN 保留，合规的 Codex 写入、新对话及三类历史真实动作仍待证；生产快捷动作保持关闭。

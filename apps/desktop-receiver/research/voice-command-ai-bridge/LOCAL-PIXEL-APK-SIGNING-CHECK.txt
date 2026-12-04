@@ -1,0 +1,18 @@
+Pixel 5 Android 13, USB attached to mac24dev. Read-only APK verification.
+Installed package: com.shopable.voiceinput.mobile, APK SHA-256 starts f28c86ca9909.
+Isolated status candidate: com.shopable.voiceinput.mobile, SHA-256
+529e510585202e3976baf6763ae2512b83612eaa72a27e8a02940d64a417f49b.
+
+candidate_apk_matches_checkpoint=yes
+installed_apk_matches_checkpoint=yes
+signatures_match=no
+
+The installed base APK was pulled to a temporary location and checked with
+Android SDK 36.0.0 apksigner verify --print-certs under JDK 17. The two APKs
+have different signing certificates. The app was neither upgraded nor removed.
+No app data or device credentials were read by the signature check.
+
+Native build CI for 652ab2b457ed0db75b2adaa4c1144dd7091c3102:
+https://github.com/shopable-ai/voice-input/actions/runs/47381803123
+Android APK, iOS simulator compilation, and mobile logic succeeded. The CI
+build is separate from the isolated status candidate and physical delivery.

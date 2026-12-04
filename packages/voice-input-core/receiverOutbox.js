@@ -9,6 +9,7 @@ const fields = ['deliveryId','segmentId','senderId','targetDeviceId','pairingEpo
 const combinations = {RECEIVED:['NOT_REQUESTED','HELD'], APPLYING:['IN_PROGRESS'], APPLIED:['PROVED'], NOT_APPLIED:['REJECTED'], UNKNOWN:['UNCERTAIN'], CANCELLED:['CANCELLED'], UNDONE:['UNDONE']};
 const transitions = {RECEIVED:['RECEIVED','APPLYING','APPLIED','NOT_APPLIED','UNKNOWN','CANCELLED','UNDONE'], APPLYING:['APPLYING','APPLIED','NOT_APPLIED','UNKNOWN','UNDONE'], APPLIED:['APPLIED','UNDONE','UNKNOWN'], UNKNOWN:['UNKNOWN','APPLIED','NOT_APPLIED','UNDONE'], NOT_APPLIED:['NOT_APPLIED','APPLYING','APPLIED','UNKNOWN','UNDONE'], CANCELLED:['CANCELLED'], UNDONE:['UNDONE']};
 const fail = reason => { throw Error(reason); };
+const heldForApplication = "(json_extract(receipt,'$.state')='RECEIVED' AND (?=1 OR json_extract(wire,'$.targetBindingId') IS NOT NULL))";
 const SCHEMA = `CREATE TABLE IF NOT EXISTS vi_receiver_lane (sender TEXT NOT NULL,target TEXT NOT NULL,epoch TEXT NOT NULL,pin TEXT NOT NULL,next_seq INTEGER NOT NULL,PRIMARY KEY(sender,target,epoch));
 CREATE TABLE IF NOT EXISTS vi_receiver_outbox (id TEXT PRIMARY KEY,sender TEXT NOT NULL,target TEXT NOT NULL,epoch TEXT NOT NULL,pin TEXT NOT NULL,seq INTEGER NOT NULL,wire TEXT NOT NULL,status TEXT NOT NULL,attempt TEXT UNIQUE,receipt TEXT,UNIQUE(sender,target,epoch,seq));
 CREATE TABLE IF NOT EXISTS vi_receiver_attempt (id TEXT PRIMARY KEY);`;
@@ -96,12 +97,19 @@ class ReceiverOutbox {
       const r=this.row(id);
       const refreshable=r.status==='ACKED'&&r.receipt&&['RECEIVED','APPLIED','NOT_APPLIED'].includes(JSON.parse(r.receipt).state);
       if(!((action==='send'&&r.status==='PENDING')||(action==='query'&&(['UNCONFIRMED','BLOCKED'].includes(r.status)||refreshable))||(action==='retry'&&r.status==='UNCONFIRMED'&&!r.receipt)))fail('action-not-allowed');
-      const head=this.get("SELECT id FROM vi_receiver_outbox WHERE sender=? AND target=? AND epoch=? AND seq<? AND status!='ACKED' LIMIT 1",r.sender,r.target,r.epoch,r.seq);
-      if(head)fail('sequence-blocked');
+      if(action!=='query'){
+        // A bound delivery needs proof of the preceding result. Keep the
+        // original asynchronous RECEIVED behavior between two legacy rows.
+        const bound=JSON.parse(r.wire).targetBindingId===undefined?0:1;
+        const head=this.get("SELECT id FROM vi_receiver_outbox WHERE sender=? AND target=? AND epoch=? AND seq<? " +
+          "AND (status!='ACKED' OR " + heldForApplication + ") LIMIT 1",r.sender,r.target,r.epoch,r.seq,bound);
+        if(head)fail('sequence-blocked');
+        const other=this.get("SELECT id FROM vi_receiver_outbox WHERE target=? AND (sender!=? OR epoch!=?) " +
+          "AND (status IN ('DISPATCHING','UNCONFIRMED','BLOCKED') OR " + heldForApplication + ") LIMIT 1",r.target,r.sender,r.epoch,bound);
+        if(other)fail('target-unresolved');
+      }
       // Refreshing an earlier ACKED row must not race a later send on this lane.
       if(this.get("SELECT id FROM vi_receiver_outbox WHERE sender=? AND target=? AND epoch=? AND status='DISPATCHING' LIMIT 1",r.sender,r.target,r.epoch))fail('lane-dispatching');
-      const other=this.get("SELECT id FROM vi_receiver_outbox WHERE target=? AND id!=? AND (sender!=? OR epoch!=?) AND status IN ('DISPATCHING','UNCONFIRMED','BLOCKED') LIMIT 1",r.target,id,r.sender,r.epoch);
-      if(other&&action!=='query')fail('target-unresolved');
       if(this.get('SELECT count(*) AS n FROM vi_receiver_attempt').n>=30000)fail('attempt-capacity');
       this.run('INSERT INTO vi_receiver_attempt VALUES (?)',attemptId);
       this.run("UPDATE vi_receiver_outbox SET status='DISPATCHING',attempt=? WHERE id=? AND status=?",attemptId,id,r.status);

@@ -109,5 +109,36 @@ try{
     assert.equal(box.inspect(delayed.deliveryId).wire.payload,delayed.payload);
     assert.equal(box.begin(next.deliveryId,id(),'send').wire.targetBindingId,next.targetBindingId);
   });
+  test('an acknowledged segment still blocks a bound write until application or rejection is proved',()=>{
+    for(const boundFirst of [true,false]){
+      const original=sample();
+      const first={...original,...(boundFirst?{targetBindingId:id()}:{})};
+      const next={...original,deliveryId:id(),segmentId:id(),...(boundFirst?{}:{targetBindingId:id()})};
+      const nextEpoch={...next,deliveryId:id(),segmentId:id(),pairingEpoch:id()};
+      const independent={...sample(),targetBindingId:id()};
+      const wire=box.enqueue(first).wire;
+      const nextWire=box.enqueue(next).wire;
+      box.enqueue(nextEpoch);
+      box.enqueue(independent);
+      const attempt=id();
+      box.begin(first.deliveryId,attempt,'send');
+      const received=receipt(wire,'RECEIVED','HELD');
+      assert.equal(box.accept(first.deliveryId,attempt,pin,received).status,'ACKED');
+      db.close();
+      ({db,box}=open(path));
+      assert.throws(()=>box.begin(next.deliveryId,id(),'send'),/sequence-blocked/);
+      assert.throws(()=>box.begin(nextEpoch.deliveryId,id(),'send'),/target-unresolved/);
+      assert.equal(box.inspect(next.deliveryId).status,'PENDING');
+      assert.equal(box.inspect(nextEpoch.deliveryId).status,'PENDING');
+      assert.equal(box.begin(independent.deliveryId,id(),'send').method,'POST');
+      const query=id();
+      assert.equal(box.begin(first.deliveryId,query,'query').method,'GET');
+      const rejected={...received,revision:2,state:'NOT_APPLIED',applyStatus:'REJECTED'};
+      assert.equal(box.accept(first.deliveryId,query,pin,rejected).status,'ACKED');
+      const later=box.begin(next.deliveryId,id(),'send');
+      assert.equal(later.method,'POST');
+      assert.deepEqual(later.wire,nextWire);
+    }
+  });
   console.log(`${n} tests passed; real SQLite disk and child SIGKILL; no native/TLS/phone claims`);
 }finally{db.close();rmSync(dir,{recursive:true,force:true});}
