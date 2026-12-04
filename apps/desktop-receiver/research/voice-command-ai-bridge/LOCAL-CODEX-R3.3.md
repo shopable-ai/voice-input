@@ -68,3 +68,10 @@ F. 以 ACCEPTANCE.zh-CN.md VC01–VC18 与原 BF/ASR/DR 门禁逐条核实。左
 - 本机修复快捷配置超出共享快照容量导致普通投递停写的问题，并补充回归。专项 Go 格式、race/vet/build、独立进程、Chromium 两套三宽度、VS Code 核心、旧 outbox 及正式手机逻辑与类型检查通过。
 - 本机未识别到 USB Pixel 5。确认实际安装的 Codex 版本和可见窗口，尚无真实手机到 Codex 读回或新对话后置证据。P0 未闭环，三类历史动作和 Codex 新对话未接线，生产动作继续关闭。保留原十段独立自动投递和用户自行提交 Codex 的任务合同。
 - [本次执行证据、风险和分项评审](LOCAL-ACCEPTANCE-2026-12-05.zh-CN.md) · [脱敏回归日志](LOCAL-REGRESSION-2026-12-05.txt)
+
+## 8. Mac24Dev USB Pixel 5 补测（P0 未通过）
+
+- Pixel 5 实际接在 Mac24Dev，Android 13，USB ADB 已授权。§7 的 USB 枚举来自 Mac96。Mac24Dev 的实际 Codex 为 com.openai.codex 26.1120.50957（30866），本次输入目标使用有现成配对的 Mac4g Codex 26.727.51351。
+- 在 Mac4g 的独立验收项目上，经 Pixel 5 实体麦克风和实际 ASR 完成一次 6.7 秒按住松手。录音中接收器新增 0 笔。松手后同一投递在接收器和手机账本均为 UNKNOWN / UNCERTAIN，Codex 正文及光标保持原值，手机原文和 BLOCKED 出站记录均有 SQLite 读回。未重放该操作。
+- 已观察到现有兼容性缺口。并行 Codex 候选使用整框 AXValue，旧写法和该候选已有同条件对照，仍需解决并发编辑覆盖风险，再经可追溯的候选 APK 和唯一接收器复验。同一配对上的未知投递需要查询或人工确认。三类固定动作、Codex 新对话和十段实机通过证据仍待取得。
+- [实机环境、结果及后续门禁](LOCAL-PIXEL-CODEX-PILOT-2026-12-05.zh-CN.md) · [脱敏回执和输入框读回](LOCAL-PIXEL-CODEX-PILOT-2026-12-05.json) · [Codex 输入框实窗裁图](LOCAL-PIXEL-CODEX-PILOT-2026-12-05.png)
