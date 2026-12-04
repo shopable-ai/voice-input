@@ -60,4 +60,4 @@ S0b 先本机只读版本/官方 Remote + 临时项目测试；真实证据回�
 - 优化版 HTML Git blob **6ff750db8ee2a3e7412160ee0b07db4ecf46fc77**（本地计算，提交前核对）。截图审视后减少常驻行按钮：启用/授权手机/更多；低频测试、编辑、删除按需展开；修正配对后说明，UNKNOWN 用独立琥珀色文字提示，提交与明确失败不同颜色且有文字，不以颜色为唯一识别依据。
 - 优化版实际点击通过：管理窗口、模拟六位码配对、授权、普通正文、一次性指令确认、选择 Codex 项目、多段保存、末段撤销、冻结、UNKNOWN 阻止再次点击、关闭与 Escape；无 JS pageerror。360/768/1440 px 的窗口与弹窗横向溢出为 0（弹窗 clientWidth/scrollWidth 322/322、678/678、678/678）；360 px 下额外实点更多、dry-run、编辑、重复前缀拒绝、添加和删除，均通过。截图已实际审视（管理窗、任务模拟）；未做真实 macOS/Android 原生 UI 或触觉测试，不把网页模拟当作产品运行。
 - 可复跑入口：`python apps/desktop-receiver/research/voice-command-ai-bridge/preview-smoke.py`（需要本机 Playwright + Chromium，设置 CHROMIUM_PATH 指向系统 Chromium 或使用 Playwright 已安装 Chromium）；只读取预览，完全离线。VC16 的网页子门禁部分通过，完整真实管理 UI、无障碍及手机盲操作仍待验；其余真实 VC 门禁仍 NOT_RUN。评分不因通过模拟而自动提高，UX 94 / 桌面架构 94 的证据缺口仍在。
-
+- 已按仓库原始脚本 Git blob `70c0b9aac914e21301eb41bc393e5acb658a6985` 和 HTML blob `6ff750db8ee2a3e7412160ee0b07db4ecf46fc77` 精确校验后，实际复跑 `CHROMIUM_PATH=/usr/bin/chromium python .../preview-smoke.py`，退出码 0；输出 `R3.2 simulated browser smoke PASS; physical-device gates NOT_RUN`。三宽度数据与上条一致，实际真机门禁不变。
