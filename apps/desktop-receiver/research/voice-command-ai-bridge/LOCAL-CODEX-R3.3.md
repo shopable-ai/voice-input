@@ -82,3 +82,8 @@ F. 以 ACCEPTANCE.zh-CN.md VC01–VC18 与原 BF/ASR/DR 门禁逐条核实。左
 - 本机通过 Go race/vet/build、真实接收器进程、VS Code 核心 4/4、磁盘 SQLite outbox 10/10、Chromium 正式管理页及 R3.2.1 原型各 360/768/1440。新增 Go 回归覆盖换绑、重启、原回执查询、空 ID 和新目标独立投递。新增 SQLite 回归覆盖重启时保留绑定 ID、拒绝更改目标及拒绝不吻合的成功回执。
 - 这一步验证接收器与共享 outbox。正式手机还需在起录时获取并消费绑定 ID；省略字段的旧 v1 客户端沿用既有行为。现有 Pixel 到 Codex 的 UNKNOWN 记录、通用 AX 写入兼容性、当前 APK 逐段实机以及真实快捷动作仍待验收。两份基础 NEXT 由原工作包维护。 [本轮脱敏回归摘要](LOCAL-AX-BINDING-REGRESSION.txt)
 - AX 差量提交 `256481293f501d3877a8d90bf72f8bcd4f34d70e` 的接收器、真实 Linux VS Code 和 Chromium CI 均成功。并行移动 CI 的 Android job 在构建前被 Expo 兼容检查拦截，要求 Expo、Metro Runtime 和 File System 分别更新到 `58.1.1`、`58.0.18`、`58.0.16`。依照检查要求更新三项补丁版本及 lockfile。Node 22 上重新安装后，Expo 检查、手机 TypeScript、手机逻辑和旧链路回归均通过，实际 APK 构建和实机使用另见后续证据。 [接收器 CI](https://github.com/shopable-ai/voice-input/actions/runs/47380822952) · [触发依赖修复的 Android job](https://github.com/shopable-ai/voice-input/actions/runs/47380823035/job/145208142206)
+
+## 10. Pixel 5「配置电脑」状态诊断（2026-12-05）
+
+- `192.168.28.244:50189` 是 Mac96 OpenDesk 的历史配对端口，当前已关闭。同一接收器的重启验证实例在 `56973` 通过 TLS 1.3、原 SPKI 钉扎及 UUID 核对，服务只提供配对。手机旧文案将这种能力缺失误报为暂停或接收开关关闭。
+- 当前 Pixel 前台仍是隔离 APK，实窗所选 Mac4g 的原文字接收器在线。既有 UNKNOWN 仍提示保留原投递。隔离的状态差量及主机回归已验证，正式 main 需要手机基础接入，候选 APK 已构建，未覆盖现有安装。真实 Codex 投递仍待通过。 [状态诊断、版本及回归](LOCAL-COMPUTER-STATUS-2026-12-05.zh-CN.md) · [Pixel 裁图](LOCAL-COMPUTER-STATUS-2026-12-05.png)
