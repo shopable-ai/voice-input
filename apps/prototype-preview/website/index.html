@@ -1,0 +1,2265 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#fafbf7" />
+    <meta
+      name="description"
+      content="在手机上说需求，留住原话，整理成可以发给 AI 的文字。体验语后输入法的手机口述、Mac 面板和三组口述示例。"
+    />
+    <title>语后输入法 · 把口述写成 AI 指令</title>
+    <style>
+      :root {
+        --ink: #122e26;
+        --green: #087652;
+        --deep: #075a42;
+        --muted: #52675e;
+        --paper: #fafbf7;
+        --line: #dae6dc;
+        --pale: #e8f4e9;
+        --lime: #c6f598;
+        --max: 1192px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+        scroll-padding-top: 24px;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--paper);
+        font:
+          16px/1.65 -apple-system,
+          BlinkMacSystemFont,
+          'PingFang SC',
+          'Microsoft YaHei',
+          'Noto Sans CJK SC',
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ul,
+      ol,
+      figure {
+        margin: 0;
+        padding: 0;
+      }
+      h1,
+      h2,
+      h3 {
+        line-height: 1.23;
+        letter-spacing: -0.035em;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      button {
+        font: inherit;
+        border: 0;
+        cursor: pointer;
+        color: inherit;
+        background: none;
+        padding: 0;
+      }
+      a,
+      button,
+      summary {
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+      }
+      button:focus-visible,
+      a:focus-visible,
+      summary:focus-visible,
+      #compare-title:focus-visible {
+        outline: 3px solid #12a576;
+        outline-offset: 5px;
+      }
+      button,
+      a {
+        transition:
+          background-color 0.2s,
+          color 0.2s,
+          transform 0.2s;
+      }
+      button:disabled {
+        cursor: default;
+      }
+      svg {
+        display: block;
+      }
+      .i {
+        width: 1.25em;
+        height: 1.25em;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+      .defs {
+        position: absolute;
+        width: 0;
+        height: 0;
+        overflow: hidden;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .wrap {
+        width: min(var(--max), 87%);
+        margin-inline: auto;
+      }
+      .top {
+        position: relative;
+        isolation: isolate;
+        background: linear-gradient(111deg, #fdfcf5 11%, #f6faef 47%, #deefe5 100%);
+        overflow: clip;
+      }
+      .land {
+        position: absolute;
+        inset: auto 0 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: -1;
+      }
+      header,
+      .nav,
+      .brand,
+      .actions,
+      .btn,
+      .nav-links,
+      .hero-kicker,
+      .mini,
+      .group,
+      .endlinks,
+      .footer-row,
+      .flow-label {
+        display: flex;
+        align-items: center;
+      }
+      header {
+        height: 92px;
+        justify-content: space-between;
+        position: relative;
+        z-index: 4;
+      }
+      .brand {
+        gap: 10px;
+        font-size: 22px;
+        font-weight: 750;
+        letter-spacing: -0.045em;
+        white-space: nowrap;
+      }
+      .mark {
+        width: 39px;
+        height: 39px;
+        color: var(--green);
+      }
+      .nav-links {
+        gap: clamp(26px, 3vw, 48px);
+        font-size: 15px;
+        font-weight: 500;
+      }
+      .nav-links a,
+      .endlinks a,
+      .endlinks button {
+        padding-block: 8px;
+      }
+      .nav-links a:hover,
+      .textlink:hover,
+      .endlinks :is(a, button):hover {
+        color: var(--green);
+      }
+      .nav {
+        gap: 24px;
+      }
+      .btn {
+        border-radius: 100px;
+        font-weight: 600;
+        gap: 10px;
+        justify-content: center;
+        white-space: nowrap;
+        line-height: 1;
+      }
+      .btn.primary {
+        background: var(--green);
+        color: white;
+        box-shadow: 0 5px 12px #045a3a12;
+      }
+      .btn.primary:hover,
+      .mic:hover {
+        background: var(--deep);
+        transform: translateY(-2px);
+      }
+      .btn.small {
+        font-size: 15px;
+        height: 44px;
+        padding: 0 21px;
+      }
+      .small .i {
+        width: 17px;
+        height: 17px;
+      }
+      .menu {
+        display: none;
+      }
+      .hero {
+        display: grid;
+        grid-template-columns: 43.4% 56.6%;
+        align-items: center;
+        padding: clamp(52px, 5.7vw, 85px) 0 clamp(108px, 10.4vw, 162px);
+      }
+      .pitch {
+        position: relative;
+        z-index: 2;
+        pointer-events: none;
+      }
+      .pitch > * {
+        pointer-events: auto;
+      }
+      .hero-kicker {
+        color: var(--green);
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 0.035em;
+        gap: 10px;
+        margin: 0 0 22px;
+      }
+      .hero-kicker .bars {
+        width: 33px;
+        height: 22px;
+      }
+      .hero h1 {
+        font-size: clamp(52px, 5.35vw, 78px);
+        font-weight: 750;
+        line-height: 1.18;
+        letter-spacing: -0.055em;
+        white-space: nowrap;
+      }
+      .hero h1 em {
+        font-style: normal;
+        position: relative;
+        color: var(--green);
+        display: inline-block;
+        letter-spacing: -0.05em;
+      }
+      .highlight {
+        position: absolute;
+        bottom: -0.11em;
+        left: -2%;
+        width: 104%;
+        height: 0.23em;
+        z-index: -1;
+      }
+      .intro {
+        max-width: 410px;
+        width: 92%;
+        font-size: clamp(16px, 1.3vw, 19px);
+        line-height: 1.85;
+        margin-top: 26px;
+        color: #435d51;
+        letter-spacing: 0.008em;
+        text-wrap: pretty;
+      }
+      .actions {
+        gap: 14px;
+        margin: 32px 0 0;
+      }
+      .actions .btn {
+        height: 56px;
+        padding: 0 27px;
+        font-size: 17px;
+      }
+      .actions .secondary {
+        border: 1px solid #adc4b5;
+        color: #1c4738;
+        background: #ffffff75;
+      }
+      .secondary:hover {
+        background: white;
+        border-color: #6e9482;
+      }
+      .mini {
+        gap: 6px;
+        color: var(--muted);
+        font-size: 13px;
+        margin-top: 15px;
+      }
+      .mini .i {
+        width: 15px;
+        height: 15px;
+      }
+      .hero .mini {
+        margin-left: 4px;
+      }
+      .actions .play-icon {
+        height: 20px;
+        width: 18px;
+        fill: currentColor;
+      }
+      /* The illustrated devices scale together, including their type and hit targets. */
+      .stage {
+        position: relative;
+        container-type: inline-size;
+        width: 100%;
+        aspect-ratio: 660/446;
+        isolation: isolate;
+      }
+      .devices {
+        font-size: 1cqw;
+        position: absolute;
+        inset: 0;
+      }
+      .window,
+      .handset {
+        position: absolute;
+        box-shadow:
+          0 5.4em 7em -3.4em #153e3470,
+          0 1.4em 2.9em -0.9em #0a3b2526;
+      }
+      .window {
+        width: 76em;
+        left: 1.3em;
+        top: 5.7em;
+        transform: rotate(-3deg);
+        border-radius: 3.2em;
+        background: #fffffffa;
+        border: 0.22em solid white;
+        overflow: hidden;
+        outline: 1px solid #2b634213;
+      }
+      .titlebar {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 7.3em;
+        background: #f5f7f5;
+        border-bottom: 1px solid #1839210d;
+        color: #41534a;
+      }
+      .titlebar b {
+        font-size: 2.15em;
+        font-weight: 550;
+        letter-spacing: 0.02em;
+      }
+      .traffic {
+        display: flex;
+        gap: 0.93em;
+        position: absolute;
+        left: 3.2em;
+      }
+      .traffic i {
+        width: 1.55em;
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: #ff7066;
+      }
+      .traffic i:nth-child(2) {
+        background: #ffbf47;
+      }
+      .traffic i:last-child {
+        background: #50ca72;
+      }
+      .paper {
+        padding: 4.5em 0 4.4em 5.4em;
+        width: 57em;
+        min-height: 47.6em;
+        display: flex;
+        flex-direction: column;
+      }
+      .sheet-name {
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+        margin-bottom: 3em;
+      }
+      .sheet-name h3 {
+        font-size: 3.6em;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+      .sheet-name .i {
+        width: 3.9em;
+        height: 3.9em;
+        color: var(--green);
+      }
+      .task-line {
+        display: flex;
+        align-items: baseline;
+        gap: 1.85em;
+        margin-bottom: 2.1em;
+      }
+      .task-line strong {
+        font-size: 2.02em;
+        background: #e8f5eb;
+        color: #137250;
+        white-space: nowrap;
+        border-radius: 0.46em;
+        padding: 0.15em 0.55em;
+        font-weight: 600;
+        line-height: 1.7;
+      }
+      .task-line span {
+        font-size: 2.47em;
+        line-height: 1.58;
+        color: #25392f;
+      }
+      .sheet-note {
+        display: flex;
+        align-items: center;
+        gap: 0.55em;
+        color: #648074;
+        font-size: 2em;
+        margin-top: auto;
+        padding-top: 1.35em;
+        border-top: 1px solid #e4ece5;
+      }
+      .sheet-note .i {
+        width: 1.22em;
+        height: 1.22em;
+        color: var(--green);
+      }
+      .sheet-note a {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 0.3em;
+        color: var(--green);
+        font-weight: 600;
+      }
+      /* The entire illustrated Mac panel is a target, even when its type scales down. */
+      .sheet-note a::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+      }
+      .window:has(a:focus-visible) {
+        outline: 3px solid var(--green);
+        outline-offset: 4px;
+      }
+      .sheet-note a:hover {
+        text-decoration: underline;
+        text-underline-offset: 0.3em;
+      }
+      .sheet-note span {
+        display: flex;
+        align-items: center;
+      }
+      .sheet-note span:after {
+        content: '';
+        display: inline-block;
+        width: 0.12em;
+        height: 1em;
+        background: #0d835c;
+        margin-left: 0.35em;
+        opacity: 0;
+      }
+      .playing .sheet-note span:after {
+        opacity: 1;
+        animation: blink 0.72s infinite alternate;
+      }
+      .playing .task-line,
+      .playing .sheet-name {
+        transition: opacity 0.3s;
+      }
+      .pending {
+        position: relative;
+      }
+      .pending > * {
+        visibility: hidden;
+      }
+      .pending::before {
+        content: '';
+        position: absolute;
+        top: 22%;
+        width: 84%;
+        height: 56%;
+        border-radius: 1em;
+        background: linear-gradient(90deg, #ebf3ec, #f7faf7, #ebf3ec);
+        background-size: 220% 100%;
+        animation: loading 1.5s linear infinite;
+      }
+      .sheet-name.pending::before {
+        width: 56%;
+      }
+      .pending:last-of-type::before {
+        width: 72%;
+      }
+      @keyframes loading {
+        to {
+          background-position: -220% 0;
+        }
+      }
+      .handset {
+        width: 31.6em;
+        height: 64.2em;
+        right: 1.8em;
+        top: 1em;
+        background: #131918;
+        border-radius: 5.9em;
+        transform: rotate(7deg);
+        padding: 1.32em;
+        border: 0.22em solid #252d29;
+        box-shadow:
+          inset 0 0 0 0.24em #c6ceca,
+          inset -0.25em -0.3em 0.45em 0.24em #4f5856,
+          1.9em 4.7em 6em -1.8em #16352478,
+          -0.9em 1.6em 2.6em -1em #18392338;
+      }
+      .handset:after,
+      .handset:before {
+        content: '';
+        position: absolute;
+        width: 0.55em;
+        height: 7.3em;
+        right: -0.52em;
+        top: 15.3em;
+        border-radius: 0 0.45em 0.45em 0;
+        background: linear-gradient(#202423, #89928f, #333a38);
+      }
+      .handset:after {
+        height: 4.8em;
+        top: 25em;
+      }
+      .screen {
+        position: relative;
+        overflow: hidden;
+        height: 100%;
+        border-radius: 4.51em;
+        background: linear-gradient(170deg, #fff 14%, #f8fcf6 54%, #d7f5d9 100%);
+        padding: 1em 2.25em 0;
+        display: flex;
+        align-items: center;
+        flex-direction: column;
+        color: #132c22;
+      }
+      .phone-status {
+        width: 100%;
+        padding: 0 1em;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 2.7em;
+      }
+      .phone-status span {
+        font-size: 1.57em;
+        font-weight: 670;
+      }
+      .phone-status i {
+        width: 1.48em;
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: radial-gradient(#303950 6%, #10111a 29%, #08090c 60%);
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+      .phone-status svg {
+        width: 5.6em;
+        height: 1.6em;
+      }
+      .device-target {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45em;
+        font-size: 1.9em;
+        margin-top: 1.45em;
+        color: #297658;
+        font-weight: 550;
+      }
+      .device-target:before,
+      .dot {
+        content: '';
+        width: 0.55em;
+        height: 0.55em;
+        border-radius: 50%;
+        background: #24a576;
+        display: block;
+      }
+      .spoken {
+        font-size: 2.51em;
+        font-weight: 510;
+        line-height: 1.62;
+        letter-spacing: 0.005em;
+        margin-top: 1.45em;
+        padding-inline: 0.15em;
+        align-self: stretch;
+      }
+      .wave {
+        position: absolute;
+        top: 32.8em;
+        width: 22.3em;
+        height: 8em;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .wave i {
+        width: 0.39em;
+        background: #109266;
+        border-radius: 10px;
+        height: var(--h);
+        transform-origin: center;
+      }
+      .playing .wave i {
+        animation: wave 0.52s ease-in-out infinite alternate;
+        animation-delay: var(--delay);
+      }
+      .mic {
+        position: absolute;
+        bottom: 7.6em;
+        width: 10em;
+        height: 10em;
+        border-radius: 50%;
+        display: grid;
+        place-content: center;
+        background: linear-gradient(142deg, #22aa75, #087852 75%);
+        color: white;
+        box-shadow:
+          0 0 0 0.95em #effcf2,
+          0 0 0 1.07em #aedac1,
+          0 0 0 2.04em #d1efda,
+          0 0.85em 2.2em #107d595c;
+      }
+      .mic .i {
+        width: 4.6em;
+        height: 4.6em;
+        stroke-width: 1.75;
+      }
+      .phone-hint {
+        position: absolute;
+        font-size: 1.8em;
+        font-weight: 550;
+        color: #406752;
+        bottom: 1.54em;
+      }
+      .home-line {
+        position: absolute;
+        width: 10.3em;
+        height: 0.56em;
+        border-radius: 8px;
+        bottom: 0.9em;
+        background: #18271f;
+      }
+      .playing .mic {
+        background: var(--deep);
+      }
+      @keyframes wave {
+        from {
+          transform: scaleY(0.2);
+        }
+        to {
+          transform: scaleY(1.14);
+        }
+      }
+      @keyframes blink {
+        to {
+          opacity: 0.2;
+        }
+      }
+      .features {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        padding-block: 45px;
+        gap: 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .fact {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        justify-content: center;
+      }
+      .fact + .fact {
+        border-left: 1px solid var(--line);
+      }
+      .fact .i {
+        height: 34px;
+        width: 34px;
+        stroke-width: 1.55;
+        color: var(--green);
+      }
+      .fact h3 {
+        font-size: 18px;
+        font-weight: 650;
+        margin-bottom: 5px;
+        letter-spacing: -0.015em;
+      }
+      .fact p {
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--muted);
+      }
+      section.block {
+        padding: 104px 0;
+      }
+      .eyebrow {
+        color: var(--green);
+        font-size: 14px;
+        font-weight: 650;
+        letter-spacing: 0.12em;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin-bottom: 13px;
+      }
+      .eyebrow:before {
+        content: '';
+        width: 22px;
+        height: 2px;
+        background: currentColor;
+      }
+      .block h2,
+      .closer h2 {
+        font-size: clamp(32px, 3vw, 46px);
+        font-weight: 670;
+        line-height: 1.3;
+      }
+      .group {
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .group button,
+      .copy {
+        border-radius: 30px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        font-size: 15px;
+        font-weight: 550;
+        min-height: 44px;
+        padding: 0 19px;
+        white-space: nowrap;
+      }
+      @media (hover: hover) {
+        .group button:hover,
+        .choices button[aria-pressed='false']:hover,
+        .guide-options button[aria-pressed='false']:hover {
+          background: var(--pale);
+        }
+      }
+      .group button[aria-pressed='true'] {
+        background: var(--ink);
+        color: white;
+      }
+      .block-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: end;
+        gap: 22px;
+        flex-wrap: wrap;
+      }
+      #compare-title {
+        scroll-margin-top: 34px;
+      }
+      .examples {
+        margin-top: 36px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        position: relative;
+        border: 1px solid var(--line);
+        border-radius: 28px;
+        overflow: hidden;
+        background: white;
+      }
+      .sample {
+        padding: 40px 48px;
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+      .sample.result {
+        background: #e9f5e9;
+      }
+      .flow-label {
+        font-size: 15px;
+        gap: 8px;
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .result .flow-label {
+        color: var(--green);
+      }
+      .original,
+      .rewritten {
+        font-size: clamp(18px, 1.48vw, 22px);
+        line-height: 1.9;
+        white-space: pre-line;
+        letter-spacing: 0.005em;
+      }
+      .original {
+        color: #465c50;
+      }
+      .rewritten {
+        font-weight: 550;
+      }
+      .sample mark {
+        color: var(--deep);
+        font-weight: 600;
+        white-space: nowrap;
+        background: linear-gradient(transparent 56%, #c6f598 56%);
+      }
+      .arrow-disc {
+        display: grid;
+        place-items: center;
+        width: 54px;
+        height: 54px;
+        color: var(--deep);
+        background: white;
+        border: 1px solid #d2e7d5;
+        border-radius: 50%;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+      }
+      .arrow-disc .i {
+        width: 24px;
+        height: 24px;
+      }
+      .sample-foot {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 14px;
+        margin-top: auto;
+        padding-top: 10px;
+      }
+      .sample-foot small {
+        font-size: 14px;
+        color: #597063;
+      }
+      .copy {
+        border: 1px solid #bad6c6;
+        font-size: 14px;
+        min-height: 41px;
+        padding: 0 16px;
+        color: var(--deep);
+        background: #fff9;
+      }
+      .copy:hover {
+        background: white;
+      }
+      .hint {
+        font-size: 14px;
+        color: var(--muted);
+        margin-top: 18px;
+      }
+      .textlink {
+        font: inherit;
+        white-space: nowrap;
+        color: var(--green);
+        text-decoration: underline;
+        text-underline-offset: 4px;
+        font-weight: 600;
+      }
+      .privacy {
+        background: #edf3eb;
+      }
+      .split {
+        display: grid;
+        grid-template-columns: 40% 55%;
+        justify-content: space-between;
+        align-items: start;
+      }
+      .split .intro {
+        font-size: 16px;
+        margin-top: 18px;
+        max-width: 360px;
+      }
+      .choices {
+        display: grid;
+        gap: 8px;
+      }
+      #model {
+        scroll-margin-top: min(28vh, 188px);
+      }
+      .choices button {
+        display: flex;
+        text-align: left;
+        align-items: center;
+        width: 100%;
+        gap: 16px;
+        border: 1px solid transparent;
+        border-radius: 17px;
+        padding: 14px 22px;
+      }
+      .choices button[aria-pressed='true'] {
+        background: #fff;
+        border-color: var(--line);
+        box-shadow: 0 8px 18px #244b3107;
+      }
+      .choices .i {
+        color: var(--green);
+        width: 25px;
+        height: 25px;
+      }
+      .choices b {
+        display: block;
+        font-weight: 650;
+        font-size: 18px;
+      }
+      .choices span {
+        flex: 1;
+      }
+      .choices small {
+        display: block;
+        font-size: 14px;
+        margin-top: 3px;
+        color: var(--muted);
+      }
+      .choices button:not([aria-pressed='true']) .i:last-child {
+        opacity: 0.3;
+      }
+      .privacy-copy {
+        scroll-margin-bottom: 24px;
+        padding: 19px 24px 0;
+        font-size: 16px;
+        color: #405b4c;
+        min-height: 126px;
+      }
+      .faq details {
+        border-bottom: 1px solid var(--line);
+      }
+      .faq details:first-child {
+        border-top: 1px solid var(--line);
+      }
+      summary {
+        position: relative;
+        display: flex;
+        list-style: none;
+        cursor: pointer;
+        align-items: center;
+        padding: 23px 40px 23px 0;
+        font-size: 18px;
+        font-weight: 550;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary:after,
+      summary:before {
+        position: absolute;
+        content: '';
+        right: 5px;
+        width: 16px;
+        height: 2px;
+        background: var(--green);
+        transition: transform 0.15s;
+      }
+      summary:after {
+        transform: rotate(90deg);
+      }
+      [open] summary:after {
+        transform: none;
+      }
+      .faq details p {
+        margin: -4px 26px 24px 0;
+        color: var(--muted);
+        line-height: 1.85;
+      }
+      .faq h2 + .textlink {
+        margin-top: 24px;
+      }
+      .closer {
+        background: #0c4839;
+        color: #fbfdf3;
+        text-align: center;
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        padding: 78px 22px;
+      }
+      .closer .btn {
+        margin: 28px auto 0;
+        background: var(--lime);
+        padding: 0 25px;
+        height: 52px;
+        color: #11392d;
+      }
+      .closer .btn:hover {
+        background: #defabb;
+        transform: translateY(-2px);
+      }
+      .closer svg.land {
+        opacity: 0.28;
+      }
+      .footer-row {
+        justify-content: space-between;
+        gap: 25px;
+        flex-wrap: wrap;
+        padding: 38px 0;
+      }
+      .endlinks {
+        gap: 28px;
+        flex-wrap: wrap;
+        font-size: 14px;
+      }
+      .footer-row small {
+        color: var(--muted);
+      }
+      body:has(dialog[open]) {
+        overflow: hidden;
+      }
+      dialog {
+        padding: 0;
+        border: 0;
+        border-radius: 26px;
+        width: min(530px, calc(100% - 32px));
+        max-height: 88dvh;
+        color: var(--ink);
+        background: white;
+        box-shadow: 0 20px 120px #001d1657;
+      }
+      dialog::backdrop {
+        background: #0e302868;
+        backdrop-filter: blur(6px);
+      }
+      .guide-head {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: white;
+        padding: 25px 30px 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .guide-head h2 {
+        font-size: 25px;
+      }
+      .close {
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        background: #f1f5ef;
+        display: grid;
+        place-items: center;
+      }
+      .close:hover {
+        background: var(--pale);
+      }
+      .guide-body {
+        padding: 4px 30px 30px;
+      }
+      .guide-options {
+        display: grid;
+        gap: 8px;
+      }
+      .guide-options button {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        text-align: left;
+        border: 1px solid var(--line);
+        border-radius: 15px;
+        padding: 12px 15px;
+        line-height: 1.5;
+      }
+      .guide-options button[aria-pressed='true'] {
+        border-color: var(--green);
+        color: var(--deep);
+        background: var(--pale);
+      }
+      .guide-options small {
+        display: block;
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .guide-options .i:last-child {
+        margin-left: auto;
+        color: var(--green);
+      }
+      .guide-options [aria-pressed='false'] .i:last-child {
+        visibility: hidden;
+      }
+      .guide-body ol {
+        list-style: none;
+        counter-reset: guide;
+        margin: 24px 0;
+      }
+      .guide-body li {
+        padding-left: 44px;
+        position: relative;
+        counter-increment: guide;
+        margin: 18px 0;
+        color: var(--muted);
+        font-size: 15px;
+      }
+      .guide-body strong {
+        display: block;
+        font-size: 17px;
+        color: var(--ink);
+        margin-bottom: 2px;
+      }
+      .guide-body li:before {
+        content: counter(guide);
+        position: absolute;
+        left: 0;
+        top: 1px;
+        display: grid;
+        place-items: center;
+        width: 31px;
+        height: 31px;
+        border-radius: 50%;
+        background: var(--pale);
+        color: var(--green);
+        font-weight: 650;
+      }
+      .guide-body .hint {
+        margin: 0 0 16px;
+      }
+      .guide-body .textlink {
+        display: block;
+        border-top: 1px solid var(--line);
+        padding-top: 16px;
+      }
+
+      @media (max-width: 1100px) {
+        .wrap {
+          width: 90%;
+        }
+        .hero {
+          padding-top: 50px;
+          padding-bottom: 96px;
+        }
+        .actions .btn {
+          padding: 0 20px;
+          font-size: 16px;
+          height: 52px;
+        }
+        .fact {
+          gap: 12px;
+        }
+        .fact p {
+          font-size: 13px;
+        }
+        .fact .i {
+          width: 30px;
+          height: 30px;
+        }
+        .sample {
+          padding: 34px 40px;
+        }
+      }
+      @media (max-width: 920px) {
+        .nav-links {
+          gap: 21px;
+          font-size: 14px;
+        }
+        .hero h1 {
+          font-size: 5.6vw;
+        }
+        .hero-kicker {
+          margin-bottom: 16px;
+        }
+        .actions {
+          gap: 9px;
+          margin-top: 25px;
+        }
+        .actions .btn {
+          font-size: 15px;
+          padding: 0 16px;
+          height: 48px;
+        }
+        .hero .intro {
+          margin-top: 20px;
+          width: 100%;
+          font-size: 15px;
+        }
+        .fact {
+          flex-direction: column;
+          text-align: center;
+        }
+        .fact h3 {
+          font-size: 16px;
+        }
+        .split {
+          grid-template-columns: 36% 60%;
+        }
+        .group button {
+          padding-inline: 15px;
+        }
+        .sample-foot {
+          flex-wrap: wrap;
+        }
+        .features {
+          padding-block: 36px;
+        }
+        .block-head {
+          align-items: start;
+        }
+      }
+      @media (max-width: 760px) {
+        .wrap {
+          width: 89%;
+        }
+        header {
+          height: 72px;
+        }
+        .brand {
+          gap: 7px;
+          font-size: 19px;
+        }
+        .mark {
+          width: 33px;
+          height: 33px;
+        }
+        .nav {
+          gap: 12px;
+        }
+        .nav-links {
+          display: none;
+          position: absolute;
+          left: 0;
+          right: 0;
+          top: 64px;
+          border: 1px solid var(--line);
+          box-shadow: 0 14px 48px #17341f26;
+          padding: 10px;
+          border-radius: 18px;
+          background: #fff;
+          gap: 0;
+        }
+        .nav-links.open {
+          display: grid;
+        }
+        .nav-links a {
+          padding: 13px 15px;
+          border-radius: 11px;
+          font-size: 16px;
+        }
+        .nav-links a:hover {
+          background: var(--pale);
+        }
+        .menu {
+          display: grid;
+          place-items: center;
+          height: 42px;
+          width: 36px;
+        }
+        .menu .i {
+          width: 24px;
+          height: 24px;
+        }
+        .btn.small {
+          font-size: 14px;
+          height: 39px;
+          padding: 0 15px;
+          gap: 6px;
+        }
+        .top {
+          background: linear-gradient(157deg, #fdfcf6 5%, #f0f7ec 63%, #c0deca 100%);
+        }
+        .top .land {
+          height: 63%;
+          width: 160%;
+          left: -60%;
+        }
+        .hero {
+          display: flex;
+          flex-direction: column;
+          gap: 34px;
+          padding: 38px 0 64px;
+        }
+        .pitch {
+          text-align: center;
+        }
+        .hero h1 {
+          font-size: clamp(44px, 11.7vw, 64px);
+          letter-spacing: -0.05em;
+        }
+        .hero-kicker {
+          font-size: 13px;
+          justify-content: center;
+          gap: 7px;
+        }
+        .hero .intro {
+          max-width: 22em;
+          font-size: 16px;
+          line-height: 1.75;
+          margin: 20px auto 0;
+        }
+        .actions,
+        .hero .mini {
+          justify-content: center;
+        }
+        .actions {
+          margin-top: 23px;
+          gap: 12px;
+        }
+        .actions .btn {
+          font-size: 15px;
+          height: 49px;
+          padding: 0 21px;
+        }
+        .hero .mini {
+          margin: 12px auto 0;
+          font-size: 12px;
+        }
+        .stage {
+          width: min(100%, 490px);
+        }
+        .mic:after {
+          content: '';
+          width: 46px;
+          height: 46px;
+          position: absolute;
+          left: 50%;
+          top: 50%;
+          transform: translate(-50%, -50%);
+        }
+        .features {
+          grid-template-columns: 1fr 1fr;
+          padding: 10px 0;
+          gap: 0;
+        }
+        .fact {
+          gap: 9px;
+          padding: 20px 2px;
+          border-left: 0 !important;
+        }
+        .fact:nth-child(odd) {
+          border-right: 1px solid var(--line) !important;
+        }
+        .fact:nth-child(-n + 2) {
+          border-bottom: 1px solid var(--line);
+        }
+        .fact p {
+          font-size: 12px;
+        }
+        .fact .i {
+          width: 28px;
+          height: 28px;
+        }
+        .features {
+          border: 0;
+        }
+        section.block {
+          padding: 60px 0;
+        }
+        .block-head {
+          gap: 20px;
+        }
+        .block h2,
+        .closer h2 {
+          font-size: 30px;
+        }
+        .examples {
+          grid-template-columns: 1fr;
+          margin-top: 22px;
+          border-radius: 21px;
+        }
+        .arrow-disc {
+          display: none;
+        }
+        .sample {
+          padding: 27px;
+          gap: 13px;
+        }
+        .sample-foot {
+          padding-top: 4px;
+        }
+        .sample-foot small {
+          font-size: 13px;
+        }
+        .sample.result {
+          border-top: 1px solid var(--line);
+        }
+        .group {
+          gap: 3px;
+        }
+        .group button {
+          padding: 0 13px;
+          font-size: 14px;
+        }
+        .original,
+        .rewritten {
+          font-size: 17px;
+          line-height: 1.8;
+        }
+        .split {
+          grid-template-columns: 1fr;
+          gap: 30px;
+        }
+        .split .intro {
+          max-width: none;
+          width: auto;
+          font-size: 15px;
+        }
+        .choices button {
+          padding: 10px 12px;
+          gap: 12px;
+        }
+        .choices small {
+          font-size: 13px;
+        }
+        .choices b {
+          font-size: 16px;
+        }
+        .privacy-copy {
+          font-size: 15px;
+          padding: 14px 15px 0;
+          min-height: auto;
+        }
+        .faq h2 + .textlink {
+          margin-top: 16px;
+        }
+        .faq summary {
+          font-size: 16px;
+          padding-block: 18px;
+        }
+        .faq details p {
+          font-size: 15px;
+          margin-right: 15px;
+        }
+        .closer {
+          padding: 54px 15px;
+        }
+        .footer-row {
+          flex-direction: column;
+          gap: 12px;
+          padding: 30px 0;
+        }
+        .endlinks {
+          gap: 18px;
+          justify-content: center;
+        }
+        .guide-head {
+          padding: 16px 20px 12px;
+        }
+        .guide-head h2 {
+          font-size: 22px;
+        }
+        .guide-body {
+          padding: 0 20px 22px;
+        }
+      }
+      @media (max-width: 400px) {
+        .nav {
+          gap: 5px;
+        }
+        .btn.small {
+          padding: 0 12px;
+          font-size: 13px;
+        }
+        .hero h1 {
+          font-size: 11.9vw;
+        }
+        .actions .btn {
+          padding: 0 15px;
+        }
+        .hero .intro {
+          font-size: 15px;
+        }
+        .group {
+          gap: 1px;
+        }
+        .group button {
+          padding-inline: 10px;
+          gap: 5px;
+        }
+        .sample {
+          padding: 18px;
+          gap: 10px;
+        }
+        .sample-foot {
+          gap: 7px;
+        }
+        .copy {
+          padding-inline: 12px;
+        }
+        .block h2,
+        .closer h2 {
+          font-size: 27px;
+        }
+        .guide-options button {
+          padding: 10px;
+          gap: 8px;
+        }
+        .guide-options small {
+          font-size: 13px;
+        }
+        .fact p {
+          font-size: 11.5px;
+        }
+        .brand {
+          font-size: 17px;
+        }
+        .mark {
+          width: 29px;
+          height: 29px;
+        }
+      }
+      @media (max-width: 355px) {
+        .original,
+        .rewritten {
+          font-size: 16px;
+          letter-spacing: 0;
+        }
+        #scenes {
+          width: 100%;
+        }
+        #scenes button {
+          flex: 1;
+        }
+        .group button {
+          font-size: 13px;
+          padding-inline: 8px;
+        }
+        .group button .i {
+          display: none;
+        }
+        .actions .btn {
+          font-size: 14px;
+          padding: 0 13px;
+          gap: 7px;
+        }
+        .btn.small .i {
+          display: none;
+        }
+        .hero {
+          padding-top: 22px;
+        }
+        .features .fact p {
+          font-size: 11px;
+        }
+        .menu {
+          width: 32px;
+        }
+        .block h2,
+        .closer h2 {
+          font-size: 25px;
+        }
+        .endlinks {
+          gap: 12px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        *,
+        *:before,
+        *:after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body id="home">
+    <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <symbol id="brand" viewBox="0 0 40 40">
+          <g stroke="currentColor" stroke-width="5.7" stroke-linecap="round" transform="translate(4 0) skewX(-10)">
+            <path d="M5 19v7M12.5 12v21M20 5v23M27.5 11v22M35 15v8" />
+          </g>
+        </symbol>
+        <symbol id="sound" viewBox="0 0 32 22">
+          <path
+            d="M1 10v2m4-5v8m4-12v16m4-13v10m4-15v20m4-17v14m4-11v8m4-6v4"
+            stroke="currentColor"
+            stroke-width="2.3"
+            stroke-linecap="round"
+          />
+        </symbol>
+        <symbol id="diagonal" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14" /></symbol>
+        <symbol id="down" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7" /></symbol>
+        <symbol id="next" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></symbol>
+        <symbol id="mic" viewBox="0 0 24 24">
+          <rect x="9" y="2" width="6" height="13" rx="3" />
+          <path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-3 0h6" />
+        </symbol>
+        <symbol id="sheet" viewBox="0 0 24 24">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6ZM14 2v6h6M8 12h8m-8 4h6" />
+        </symbol>
+        <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" /></symbol>
+        <symbol id="safe" viewBox="0 0 24 24">
+          <path d="M12 2c3 2 6 3 9 3v6c0 5-4 9-9 11-5-2-9-6-9-11V5c3 0 6-1 9-3Z" />
+          <path d="m8.5 11.5 2.5 2.4 4.8-5" />
+        </symbol>
+        <symbol id="devices" viewBox="0 0 24 24">
+          <rect x="1.5" y="7" width="7.8" height="15" rx="1.7" />
+          <path
+            d="M5 19h1M6 4.3v-.2A1.6 1.6 0 0 1 7.6 2.5h13.3a1.6 1.6 0 0 1 1.6 1.6v10.3a1.6 1.6 0 0 1-1.6 1.6h-8.4m3 0v4h-3 6"
+          />
+        </symbol>
+        <symbol id="edit" viewBox="0 0 24 24">
+          <path
+            d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7M10 14l1-4 8-8a2.1 2.1 0 0 1 3 3l-8 8-4 1ZM7 17h7"
+          />
+        </symbol>
+        <symbol id="phone" viewBox="0 0 24 24">
+          <rect x="5.5" y="1.8" width="13" height="20.4" rx="3" />
+          <path d="M10.5 18.5h3" />
+        </symbol>
+        <symbol id="cloud" viewBox="0 0 24 24">
+          <path d="M6 19a5 5 0 0 1-.9-9.9 7 7 0 0 1 13.8 1.1A4.5 4.5 0 0 1 18 19z" />
+        </symbol>
+        <symbol id="spark" viewBox="0 0 24 24">
+          <path
+            d="M9.5 4.5C11 11 12 12 18 13.5 12 15 11 16 9.5 22 8 16 7 15 1 13.5 7 12 8 11 9.5 4.5ZM18 1v7m-3.5-3.5h7M20 17v4m-2-2h4"
+          />
+        </symbol>
+        <symbol id="code" viewBox="0 0 24 24"><path d="M7 6 1 12l6 6m10 0 6-6-6-6m-3-3-4 18" /></symbol>
+        <symbol id="chat" viewBox="0 0 24 24">
+          <path d="M21 11.5A9 9 0 0 1 8.5 20L3 21.5 4 16a9 9 0 1 1 17-4.5ZM8 10h8m-8 4h5" />
+        </symbol>
+        <symbol id="bulb" viewBox="0 0 24 24">
+          <path d="M9 17c0-3-4-3.5-4-8a7 7 0 0 1 14 0c0 4.5-4 5-4 8H9Zm1 4h4" />
+        </symbol>
+        <symbol id="copy" viewBox="0 0 24 24">
+          <rect x="8" y="8" width="13" height="13" rx="2" />
+          <path d="M16 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1" />
+        </symbol>
+        <symbol id="menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18" /></symbol>
+        <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5" /></symbol>
+        <symbol id="play" viewBox="0 0 20 20">
+          <path
+            d="M4 3.7a1.6 1.6 0 0 1 2.44-1.35L17 8.65a1.58 1.58 0 0 1 0 2.7L6.44 17.65A1.6 1.6 0 0 1 4 16.3Z"
+          />
+        </symbol>
+        <symbol id="stop" viewBox="0 0 20 20">
+          <rect x="3" y="3" width="14" height="14" rx="2" fill="currentColor" stroke="none" />
+        </symbol>
+        <linearGradient id="distance" x2=".7" y2="1">
+          <stop stop-color="#a4d0b5" />
+          <stop offset="1" stop-color="#edf5cf" />
+        </linearGradient>
+        <linearGradient id="meadow" x2=".85" y2=".4">
+          <stop stop-color="#eef5cd" />
+          <stop offset=".53" stop-color="#b6d996" />
+          <stop offset="1" stop-color="#73be8e" />
+        </linearGradient>
+        <linearGradient id="forest" x2="1" y2=".1">
+          <stop stop-color="#bada9a" />
+          <stop offset=".45" stop-color="#56ae80" />
+          <stop offset="1" stop-color="#197c61" />
+        </linearGradient>
+        <linearGradient id="ground" x2="1" y2=".2">
+          <stop stop-color="#81c896" />
+          <stop offset=".6" stop-color="#238b69" />
+          <stop offset="1" stop-color="#045443" />
+        </linearGradient>
+        <radialGradient id="light">
+          <stop stop-color="#ffffdb" />
+          <stop offset="1" stop-color="#ffffdb" stop-opacity="0" />
+        </radialGradient>
+        <filter id="grain">
+          <feTurbulence type="fractalNoise" baseFrequency=".73" numOctaves="3" stitchTiles="stitch" />
+        </filter>
+        <g id="hills">
+          <ellipse cx="1080" cy="420" rx="597" ry="430" fill="url(#light)" opacity=".8" />
+          <path
+            d="M340 792C629 710 704 452 964 452S1321 320 1510 202V809H340Z"
+            fill="url(#distance)"
+            opacity=".66"
+          />
+          <path
+            d="M-20 654C230 642 287 809 634 635S974 370 1230 449Q1370 499 1472 472V810H-20Z"
+            fill="url(#meadow)"
+            opacity=".67"
+          />
+          <path
+            d="M-20 704C148 654 320 792 611 716 816 662 932 517 1125 505S1320 446 1470 394V810H-20Z"
+            fill="url(#meadow)"
+          />
+          <path
+            d="M-10 745C199 666 390 831 631 760 918 675 943 555 1150 541Q1346 532 1465 410V809H-10Z"
+            fill="url(#forest)"
+          />
+          <path d="M537 816C781 800 863 662 1117 628S1338 544 1465 493V810H537Z" fill="url(#ground)" />
+          <path d="M941 813C1084 672 1214 773 1468 593V811H941Z" fill="#064f43" opacity=".57" />
+          <g id="contours" stroke="#e0f7c3" fill="none" stroke-width="1.1" opacity=".42"></g>
+          <path d="M0 0h1440v800H0z" filter="url(#grain)" opacity=".095" style="mix-blend-mode: multiply" />
+        </g>
+      </defs>
+    </svg>
+    <main>
+      <div class="top">
+        <svg class="land" viewBox="0 0 1440 800" preserveAspectRatio="none" aria-hidden="true">
+          <use href="#hills" />
+        </svg>
+        <header class="wrap">
+          <a class="brand" href="#home"
+            ><svg class="mark" aria-hidden="true"><use href="#brand" /></svg>语后输入法</a
+          >
+          <nav class="nav-links" id="mainNav" aria-label="主导航">
+            <a href="#features">功能介绍</a><a href="#scenarios">使用场景</a><a href="#privacy">隐私与数据</a
+            ><a href="#faq">常见问题</a>
+          </nav>
+          <div class="nav">
+            <button class="btn primary small" data-guide="local">
+              上手指南<svg class="i" aria-hidden="true"><use href="#diagonal" /></svg></button
+            ><button class="menu" aria-controls="mainNav" aria-expanded="false" aria-label="打开导航">
+              <svg class="i" aria-hidden="true"><use href="#menu" /></svg>
+            </button>
+          </div>
+        </header>
+        <section class="wrap hero" aria-labelledby="headline">
+          <div class="pitch">
+            <div class="hero-kicker">
+              <svg class="bars" aria-hidden="true"><use href="#sound" /></svg>Android 测试版 · 暂未开放下载
+            </div>
+            <h1 id="headline">
+              说出想法，<br />写成
+              <em
+                >AI 指令<svg class="highlight" viewBox="0 0 260 24" preserveAspectRatio="none" aria-hidden="true">
+                  <path d="M4 14Q112 -5 253 8Q261 10 254 14Q146 9 9 23Q-1 23 4 14" fill="#9ee079" />
+                  <path d="M41 21Q160 6 247 14" stroke="#85d36c" stroke-width="2" fill="none" /></svg></em
+              >。
+            </h1>
+            <p class="intro">口述编程需求，分清目标、要求和约束。<br />留在手机，或送到 Mac 接收面板。</p>
+            <div class="actions">
+              <button class="btn primary" id="demo">
+                <svg class="play-icon" aria-hidden="true"><use href="#play" /></svg><span>播放演示</span></button
+              ><a class="btn secondary" href="#compare-title"
+                ><span>看口述对比</span><svg class="i" aria-hidden="true"><use href="#down" /></svg
+              ></a>
+            </div>
+            <p class="mini">
+              <svg class="i" aria-hidden="true"><use href="#safe" /></svg>预设示例，不会录音。应用默认原样输入。
+            </p>
+          </div>
+          <figure class="stage" aria-label="手机口述和 Mac 接收面板的模拟演示">
+            <div class="devices">
+              <div class="window">
+                <div class="titlebar">
+                  <span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span><b>语后 · 接收面板</b>
+                </div>
+                <div class="paper">
+                  <div class="sheet-name">
+                    <svg class="i" aria-hidden="true"><use href="#sheet" /></svg>
+                    <h3>登录页深色模式</h3>
+                  </div>
+                  <p class="task-line"><strong>目标</strong><span>为登录页添加深色模式。</span></p>
+                  <p class="task-line"><strong>要求</strong><span>跟随系统自动切换主题。</span></p>
+                  <p class="task-line"><strong>约束</strong><span>保留原有登录逻辑。</span></p>
+                  <div class="sheet-note">
+                    <svg class="i" aria-hidden="true"><use href="#spark" /></svg><span role="status">整理效果示例</span>
+                    <a href="#compare-title" aria-label="对照登录页需求的原话与成稿"
+                      >对照原话<svg class="i" aria-hidden="true"><use href="#next" /></svg
+                    ></a>
+                  </div>
+                </div>
+              </div>
+              <div class="handset">
+                <div class="screen">
+                  <div class="phone-status" aria-hidden="true">
+                    <span>9:41</span><i></i
+                    ><svg viewBox="0 0 44 12" fill="currentColor">
+                      <path
+                        d="M0 10h2V7H0zm4 0h2V5H4zm4 0h2V3H8zm4 0h2V1h-2zm4-6q6-6 12 0l-1.5 1.5q-4.5-4.5-9 0zm2.6 2.5q3.4-3.4 6.8 0L22 10Z"
+                      />
+                      <rect x="31" y="2" width="11" height="8" rx="1.5" />
+                      <path d="M43 4h1v4h-1z" />
+                    </svg>
+                  </div>
+                  <div class="device-target">面板文稿</div>
+                  <p class="spoken">登录页加个深色模式，嗯，跟着系统切换，别动登录逻辑。</p>
+                  <div class="wave" aria-hidden="true"></div>
+                  <button class="mic" aria-label="在手机模型上播放演示">
+                    <svg class="i" aria-hidden="true"><use href="#mic" /></svg>
+                  </button>
+                  <span class="phone-hint">点击体验</span><i class="home-line"></i>
+                </div>
+              </div>
+            </div>
+          </figure>
+        </section>
+      </div>
+      <section id="features" class="wrap features" aria-label="功能介绍">
+        <article class="fact">
+          <svg class="i" aria-hidden="true"><use href="#mic" /></svg>
+          <div>
+            <h3>按住说，松手成文</h3>
+            <p>不想保留就上滑取消</p>
+          </div>
+        </article>
+        <article class="fact">
+          <svg class="i" aria-hidden="true"><use href="#edit" /></svg>
+          <div>
+            <h3>边说边排版</h3>
+            <p>滑动选择标题、列表或正文</p>
+          </div>
+        </article>
+        <article class="fact">
+          <svg class="i" aria-hidden="true"><use href="#devices" /></svg>
+          <div>
+            <h3>手机说，电脑收</h3>
+            <p>选择在线可写的 Mac 面板</p>
+          </div>
+        </article>
+        <article class="fact">
+          <svg class="i" aria-hidden="true"><use href="#safe" /></svg>
+          <div>
+            <h3>本机普通话</h3>
+            <p>离线也能记录本地文稿</p>
+          </div>
+        </article>
+      </section>
+      <section id="scenarios" class="block wrap" aria-labelledby="compare-title">
+        <div class="block-head">
+          <div>
+            <p class="eyebrow">使用场景</p>
+            <h2 id="compare-title" tabindex="-1">看看口述前后有什么不同</h2>
+          </div>
+          <div class="group" role="group" aria-label="选择口述场景" id="scenes">
+            <button aria-pressed="true" data-scene="code">
+              <svg class="i" aria-hidden="true"><use href="#code" /></svg>AI 编程
+            </button>
+            <button aria-pressed="false" data-scene="message">
+              <svg class="i" aria-hidden="true"><use href="#chat" /></svg>工作消息
+            </button>
+            <button aria-pressed="false" data-scene="idea">
+              <svg class="i" aria-hidden="true"><use href="#bulb" /></svg>灵感速记
+            </button>
+          </div>
+        </div>
+        <div class="examples" aria-live="polite">
+          <div class="sample">
+            <p class="flow-label">
+              <svg class="i" aria-hidden="true"><use href="#sound" /></svg>原始口述
+            </p>
+            <p class="original"></p>
+            <div class="sample-foot"><small id="keep"></small></div>
+          </div>
+          <span class="arrow-disc" aria-hidden="true"
+            ><svg class="i"><use href="#next" /></svg
+          ></span>
+          <div class="sample result">
+            <p class="flow-label">
+              <svg class="i" aria-hidden="true"><use href="#spark" /></svg>整理示例
+            </p>
+            <p class="rewritten"></p>
+            <div class="sample-foot">
+              <small id="change"></small
+              ><button class="copy">
+                <svg class="i" aria-hidden="true"><use href="#copy" /></svg><span>复制示例</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <p class="hint">
+          示例为预设文字。语后默认保留原始转写，使用文本模型整理需另行配置和授权。<a
+            class="textlink"
+            href="#model"
+            >整理时会发送什么？</a
+          >
+        </p>
+      </section>
+      <section id="privacy" class="block privacy" aria-labelledby="privacy-title">
+        <div class="wrap split">
+          <div>
+            <p class="eyebrow">隐私与数据</p>
+            <h2 id="privacy-title">谁听到声音？<br />谁收到文字？</h2>
+            <p class="intro">语音识别、文字整理和电脑接收可以分别设置。选一个环节，看看哪些内容会离开手机。</p>
+          </div>
+          <div>
+            <div class="choices" role="group" aria-label="查看数据去向">
+              <button data-route="local" aria-pressed="true">
+                <svg class="i" aria-hidden="true"><use href="#phone" /></svg
+                ><span><b>本机普通话</b><small>录音留在 Android 手机上</small></span
+                ><svg class="i" aria-hidden="true"><use href="#next" /></svg>
+              </button>
+              <button data-route="cloud" aria-pressed="false">
+                <svg class="i" aria-hidden="true"><use href="#cloud" /></svg
+                ><span><b>在线识别</b><small>录音发给选定的语音服务</small></span
+                ><svg class="i" aria-hidden="true"><use href="#next" /></svg>
+              </button>
+              <button id="model" data-route="model" aria-pressed="false">
+                <svg class="i" aria-hidden="true"><use href="#spark" /></svg
+                ><span><b>模型整理</b><small>单独授权后发送文字</small></span
+                ><svg class="i" aria-hidden="true"><use href="#next" /></svg>
+              </button>
+              <button data-route="mac" aria-pressed="false">
+                <svg class="i" aria-hidden="true"><use href="#devices" /></svg
+                ><span><b>Mac 接收面板</b><small>把定稿送到已配对的电脑</small></span
+                ><svg class="i" aria-hidden="true"><use href="#next" /></svg>
+              </button>
+            </div>
+            <p class="privacy-copy" role="status"></p>
+          </div>
+        </div>
+      </section>
+      <section id="faq" class="block faq wrap split" aria-labelledby="faq-title">
+        <div>
+          <p class="eyebrow">常见问题</p>
+          <h2 id="faq-title">第一次用语后？</h2>
+          <button class="textlink" data-guide="local">查看上手指南 →</button>
+        </div>
+        <div>
+          <details>
+            <summary>支持哪些设备？在哪里下载？</summary>
+            <p>
+              暂未提供公开安装包。已安装 Android 测试版可在手机上记录本地文稿。连接 Mac 面板还需 Android 12
+              或更高版本、同一局域网和已开启的 Mac 接收器。iPhone 和 Windows 的配对暂未开放。
+            </p>
+          </details>
+          <details>
+            <summary>没有电脑、没有网络也能用吗？</summary>
+            <p>
+              可以。先选「本地文稿」，再到「设置 →
+              语音服务」选择已就绪的「本机普通话」。按住说话，松手后在手机上查看文字。在线服务和电脑投递需要相应的网络连接。
+            </p>
+          </details>
+          <details>
+            <summary>能直接写进电脑上任意应用的光标处吗？</summary>
+            <p>
+              当前介绍的是 Mac 上的 OpenDesk 接收面板。可以从面板复制到编辑器或 AI
+              对话框。通用光标直写、换行和撤销还在验证中。网页演示不会操作真实电脑或向 AI 提交内容。
+            </p>
+          </details>
+          <details>
+            <summary>手机显示已配对，电脑上却没有文字？</summary>
+            <p>
+              已配对只表示设备互认。检查「下一段文字去向」是否选中这台 Mac，首页是否显示「面板文稿」，再确认面板在线可写。若结果待查，从「更多操作 → 查看投递」查询原投递，核对面板正文。结果未确认时请勿重复发送。<button class="textlink" data-guide="mac">
+                查看连接步骤
+              </button>
+            </p>
+          </details>
+          <details>
+            <summary>为什么收到的文字没有整理成任务清单？</summary>
+            <p>
+              首页用预设示例展示怎样提取目标、要求和约束。语后默认原样输入，配对 Mac 不会开启自动整理。要用模型处理文字，请到「设置 → 文字整理」配置并单独授权。<a class="textlink" href="#model">查看发送范围</a>
+            </p>
+          </details>
+          <details>
+            <summary>为什么说话时还没看到文字？</summary>
+            <p>
+              有的识别方式会在松手后整段出字。想边说边看字幕，请先确认所选服务支持实时识别，在线服务还需要配置和授权。姓名、数字、否定词和标点建议对照原意检查。
+            </p>
+          </details>
+          <details>
+            <summary>说错了怎么取消？失败的录音在哪里？</summary>
+            <p>
+              按住说话时，上滑至取消位置再松手。已写入本地文稿的语音段可以撤销。部分 Android 流式识别失败后，手机可暂存原音 24 小时。若有可用录音，可在「设置 → 语音服务」重试或放弃。
+            </p>
+          </details>
+        </div>
+      </section>
+      <section class="closer">
+        <svg class="land" viewBox="0 355 1440 445" preserveAspectRatio="none" aria-hidden="true">
+          <use href="#hills" />
+        </svg>
+        <h2>下一段需求，试着说出来。</h2>
+        <button class="btn" data-guide="local">
+          查看上手指南<svg class="i" aria-hidden="true"><use href="#next" /></svg>
+        </button>
+      </section>
+    </main>
+    <footer class="wrap footer-row">
+      <a href="#home" class="brand"
+        ><svg class="mark" aria-hidden="true"><use href="#brand" /></svg>语后输入法</a
+      >
+      <div class="endlinks">
+        <button data-guide="mac">连接 Mac</button><a href="#privacy">隐私与数据</a><a href="#faq">常见问题</a
+        ><a href="#home">回到顶部 ↑</a>
+      </div>
+      <small>产品预览 · 暂未开放下载</small>
+    </footer>
+    <dialog id="guide" aria-labelledby="guide-title">
+      <div class="guide-head">
+        <h2 id="guide-title">上手指南</h2>
+        <button class="close" aria-label="关闭上手指南" autofocus>
+          <svg class="i" aria-hidden="true"><use href="#close" /></svg>
+        </button>
+      </div>
+      <div class="guide-body">
+        <p class="hint">Android 测试版暂未开放下载。已安装的用户可选择下方指南。</p>
+        <div class="guide-options" role="group" aria-label="选择使用方式查看步骤">
+          <button data-mode="local" aria-pressed="true" aria-controls="localGuide">
+            <svg class="i" aria-hidden="true"><use href="#phone" /></svg>
+            <span><b>仅用手机</b><small>允许麦克风权限，本机普通话模型已就绪</small></span>
+            <svg class="i" aria-hidden="true"><use href="#check" /></svg>
+          </button>
+          <button data-mode="mac" aria-pressed="false" aria-controls="macGuide">
+            <svg class="i" aria-hidden="true"><use href="#devices" /></svg>
+            <span><b>连接 Mac</b><small>Android 12 及以上，同一局域网，Mac 接收器已开启且面板可写</small></span>
+            <svg class="i" aria-hidden="true"><use href="#check" /></svg>
+          </button>
+        </div>
+        <ol id="localGuide">
+          <li><strong>选择本地文稿</strong>在「电脑连接 → 下一段文字去向」选「本地文稿」。无需配对电脑。</li>
+          <li>
+            <strong>开启本机普通话</strong>在「设置 → 语音服务」选「本机普通话」。首次使用如看到「仅在本机使用」，也可直接选择。允许使用麦克风，等待模型就绪。
+          </li>
+          <li>
+            <strong>说出第一句话</strong
+            >按住麦克风说「登录页加个深色模式，别动登录逻辑」，原地松手。检查文稿有没有保留「别动」。
+          </li>
+        </ol>
+        <ol id="macGuide" hidden>
+          <li>
+            <strong>打开电脑上的接收面板</strong>确保手机与 Mac 在局域网内能互相访问。打开 OpenDesk 语音输入接收器，确认「接收文字」面板可写。
+          </li>
+          <li>
+            <strong>输入六位配对码</strong>手机打开「电脑连接 → 查找电脑」，选中
+            Mac，输入电脑管理页上的六位码。找不到时可按管理页的「手动连接地址」添加。
+          </li>
+          <li>
+            <strong>选中这台 Mac，查看文字</strong
+            >在「下一段文字去向」选中这台 Mac，确认首页显示「面板文稿」。按住说话，松手后核对面板正文和写入结果。待确认时先查询原投递，请勿重复发送。
+          </li>
+        </ol>
+        <a class="textlink" href="#compare-title">先看口述与成稿对比 →</a>
+      </div>
+    </dialog>
+    <script>
+      const $ = (selector) => document.querySelector(selector);
+      const all = (selector) => [...document.querySelectorAll(selector)];
+      const useIcon = (element, id) => element.querySelector('use').setAttribute('href', '#' + id);
+      const choose = (selector, selected) =>
+        all(selector).forEach((item) => item.setAttribute('aria-pressed', String(item === selected)));
+      // Fine contour lines follow the hills. Both landscape instances share this path.
+      const curves = [];
+      for (let i = 0; i < 34; i++) {
+        curves.push(
+          'M-30 ' +
+            (657 + i * 5) +
+            ' C280 ' +
+            (625 + i * 4) +
+            ' 350 ' +
+            (872 + i * 2) +
+            ' 660 ' +
+            (668 + i * 4) +
+            ' S980 ' +
+            (540 + i * 4.5) +
+            ' 1160 ' +
+            (486 + i * 6) +
+            ' Q1340 ' +
+            (446 + i * 7) +
+            ' 1470 ' +
+            (294 + i * 9),
+        );
+      }
+      const lines = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      lines.setAttribute('d', curves.join(' '));
+      $('#contours').append(lines);
+      [
+        7, 12, 17, 24, 40, 21, 12, 26, 39, 63, 45, 24, 38, 74, 91, 54, 21, 14, 44, 68, 52, 24, 19, 38, 62, 72, 46,
+        22, 33, 18, 13, 8,
+      ].forEach((height, i) => {
+        const bar = document.createElement('i');
+        bar.style.setProperty('--h', height + '%');
+        bar.style.setProperty('--delay', -(i * 0.137) + 's');
+        $('.wave').append(bar);
+      });
+      const nav = $('#mainNav'),
+        menu = $('.menu');
+      function setNav(open) {
+        nav.classList.toggle('open', open);
+        menu.setAttribute('aria-expanded', String(open));
+        menu.setAttribute('aria-label', open ? '关闭导航' : '打开导航');
+        useIcon(menu, open ? 'close' : 'menu');
+      }
+      menu.onclick = () => {
+        setNav(!nav.classList.contains('open'));
+        if (nav.classList.contains('open')) nav.querySelector('a').focus({ preventScroll: true });
+      };
+      document.addEventListener('click', (e) => {
+        if (!menu.contains(e.target)) setNav(false);
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && nav.classList.contains('open')) {
+          setNav(false);
+          menu.focus();
+        }
+      });
+      const guide = $('#guide');
+      function switchGuide(mode) {
+        choose('[data-mode]', $('[data-mode="' + mode + '"]'));
+        $('#localGuide').hidden = mode !== 'local';
+        $('#macGuide').hidden = mode !== 'mac';
+        guide.scrollTop = 0;
+      }
+      all('[data-guide]').forEach(
+        (btn) =>
+          (btn.onclick = () => {
+            // WebKit does not focus a button on pointer activation. Give the dialog a return target.
+            btn.focus({ preventScroll: true });
+            guide.showModal();
+            // A closed dialog has no scroll box. Reset its position only after opening.
+            switchGuide(btn.dataset.guide);
+          }),
+      );
+      all('[data-mode]').forEach((btn) => (btn.onclick = () => switchGuide(btn.dataset.mode)));
+      $('.close').onclick = () => guide.close();
+      $('#guide a').onclick = () => guide.close();
+      guide.onclick = (e) => {
+        if (e.target === guide) guide.close();
+      };
+
+      // A scripted text comparison. Never access microphones, devices or speech services.
+      const stage = $('.stage'),
+        demo = $('#demo'),
+        mic = $('.mic'),
+        spoken = $('.spoken');
+      const transcript = spoken.textContent.trim();
+      const rows = all('.sheet-name,.task-line');
+      let timer = null;
+      function finishDemo() {
+        clearInterval(timer);
+        timer = null;
+        stage.classList.remove('playing');
+        rows.forEach((row) => row.classList.remove('pending'));
+        spoken.textContent = transcript;
+        $('.sheet-note span').textContent = '整理示例已展示';
+        $('#demo span').textContent = '重新演示';
+        $('.actions a span').textContent = '看完整对比';
+        $('.phone-hint').textContent = '再次体验';
+        mic.setAttribute('aria-label', '在手机模型上重新演示');
+        useIcon(mic, 'mic');
+        useIcon(demo, 'play');
+      }
+      function runDemo() {
+        if (timer !== null) {
+          finishDemo();
+          return;
+        }
+        let step = 0;
+        const pieces = transcript.match(/.{1,6}/gu);
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (stage.getBoundingClientRect().bottom > innerHeight || stage.getBoundingClientRect().top < 0)
+          stage.scrollIntoView({ block: 'center' });
+        stage.classList.add('playing');
+        rows.forEach((row) => row.classList.add('pending'));
+        spoken.textContent = pieces[0];
+        $('.sheet-note span').textContent = '模拟口述中…';
+        $('.phone-hint').textContent = '查看结果';
+        $('#demo span').textContent = '查看结果';
+        mic.setAttribute('aria-label', '直接查看整理示例');
+        useIcon(mic, 'stop');
+        useIcon(demo, 'stop');
+        timer = setInterval(
+          () => {
+            step++;
+            if (step < pieces.length) {
+              spoken.textContent += pieces[step];
+              return;
+            }
+            const index = step - pieces.length;
+            if (index < rows.length) {
+              $('.sheet-note span').textContent = '展示整理过程…';
+              rows[index].classList.remove('pending');
+            } else finishDemo();
+          },
+          reduced ? 190 : 485,
+        );
+      }
+      demo.onclick = mic.onclick = runDemo;
+      const scenes = {
+        code: {
+          raw: transcript,
+          keep: '只改界面，不改登录逻辑',
+          result: all('.task-line')
+            .map((row) => row.querySelector('strong').textContent + '　' + row.querySelector('span').textContent)
+            .join('\n'),
+          change: '删去「嗯」，分三行',
+          emphasis: ['别动登录逻辑', '保留原有登录逻辑'],
+        },
+        message: {
+          raw: '小林，那个评审挪到周四，哦不，周五下午三点吧，会议室还是原来那间，麻烦你跟大家说一下。',
+          keep: '以最后改口的「周五」为准',
+          result: '小林，评审改到周五下午三点，会议室不变。麻烦你通知一下大家，谢谢！',
+          change: '保留时间和地点',
+          emphasis: ['周五下午三点', '周五下午三点'],
+        },
+        idea: {
+          raw: '嗯，周末去海边拍照，记得带两块电池，还有三脚架。哦对，出门前先查一下潮汐时间。',
+          keep: '保留「两块」和「出门前」',
+          result: '周末海边拍摄清单\n1. 出门前查潮汐时间。\n2. 带两块电池。\n3. 带上三脚架。',
+          change: '把零散想法列成清单',
+          emphasis: ['两块电池', '两块电池'],
+        },
+      };
+      let copyTimer;
+      function resetCopy() {
+        clearTimeout(copyTimer);
+        $('.copy span').textContent = '复制示例';
+        useIcon($('.copy'), 'copy');
+      }
+      function emphasize(element, text, phrase) {
+        const index = text.indexOf(phrase);
+        if (index < 0) {
+          element.textContent = text;
+          return;
+        }
+        const mark = document.createElement('mark');
+        mark.textContent = phrase;
+        element.replaceChildren(text.slice(0, index), mark, text.slice(index + phrase.length));
+      }
+      function showScene(btn) {
+        choose('[data-scene]', btn);
+        const example = scenes[btn.dataset.scene];
+        emphasize($('.original'), example.raw, example.emphasis[0]);
+        $('#keep').textContent = example.keep;
+        emphasize($('.rewritten'), example.result, example.emphasis[1]);
+        $('#change').textContent = example.change;
+        resetCopy();
+      }
+      all('[data-scene]').forEach((btn) => (btn.onclick = () => showScene(btn)));
+      function compareDemo() {
+        if (timer !== null) finishDemo();
+        showScene($('[data-scene="code"]'));
+      }
+      all('a[href="#compare-title"]').forEach((link) => link.addEventListener('click', compareDemo));
+      compareDemo();
+      $('.copy').onclick = async () => {
+        const output = $('.rewritten'),
+          text = output.textContent;
+        resetCopy();
+        try {
+          await navigator.clipboard.writeText(text);
+          if (text !== output.textContent) return;
+          $('.copy span').textContent = '已复制';
+          useIcon($('.copy'), 'check');
+        } catch {
+          if (text !== output.textContent) return;
+          const range = document.createRange();
+          range.selectNodeContents(output);
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          $('.copy span').textContent = '请手动复制';
+        }
+        copyTimer = setTimeout(resetCopy, 2800);
+      };
+      const routes = {
+        local:
+          '本机普通话模型就绪后，录音由手机识别。想把文字也留在手机上，请选「本地文稿」，保持原样输入，就能离线记录。',
+        cloud:
+          '授权后，录音发给选定的语音服务，网关可能转交云端。若选择并授权「讯飞直连」，手机会把录音直接发给讯飞。撤回授权只能停止后续发送。',
+        model:
+          '原样输入和个人词库无需文本模型。使用模型整理时，先核验模型并单独授权。手机会将授权范围内的文字发给该模型。请在授权页核对接收方、文字范围和用途。',
+        mac: '选中已配对的 Mac 并确认面板在线可写，定稿文字会发往 OpenDesk「接收文字」面板。录音仍由所选语音服务处理。请核对写入结果和面板正文。',
+      };
+      function showRoute(btn) {
+        choose('[data-route]', btn);
+        $('.privacy-copy').textContent = routes[btn.dataset.route];
+      }
+      all('[data-route]').forEach((btn) => {
+        btn.onclick = () => {
+          showRoute(btn);
+          $('.privacy-copy').scrollIntoView({ block: 'nearest' });
+        };
+      });
+      all('a[href="#model"]').forEach((link) => (link.onclick = () => showRoute($('#model'))));
+      showRoute(location.hash === '#model' ? $('#model') : $('[data-route="local"]'));
+    </script>
+  </body>
+</html>
