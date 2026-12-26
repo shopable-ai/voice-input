@@ -13,3 +13,5 @@ From another terminal, check the running instance with `python3 test_service.py 
 For managed local HTTP, configure the desktop app with a model directory and select its local HTTP mode. It resolves this source directory in the checkout and `python-service/` beside the executable in a full release bundle.
 
 The desktop WebSocket client connects to a separate FunASR Runtime service. The HTTP server described here handles file uploads.
+
+For Huajiuxu route 08, see [内网 FunASR 二遍识别与本机测试夹具](two-pass.zh-CN.md). It runs on a separate loopback port and leaves the existing HTTP and online services unchanged.

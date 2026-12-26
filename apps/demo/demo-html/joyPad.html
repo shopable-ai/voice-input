@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>GameJoyPad - 语音+手势快速排版</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            color: #fff;
+            overflow-x: hidden;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 20px;
+        }
+
+        .left-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .center-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .right-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 24px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .info-panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            width: 350px;
+            min-width: 350px;
+            flex-shrink: 0;
+        }
+
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        .status {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+        }
+
+        .status-label {
+            font-weight: bold;
+            font-size: 12px;
+            opacity: 0.8;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .status-value {
+            font-size: 16px;
+            padding: 5px 10px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .joystick-zone {
+            width: 600px;
+            height: 600px;
+            min-width: 600px;
+            min-height: 600px;
+            aspect-ratio: 1;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .direction-hint {
+            position: absolute;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+            pointer-events: none;
+        }
+
+        .direction-hint.up { top: 20px; left: 50%; transform: translateX(-50%); }
+        .direction-hint.down { bottom: 20px; left: 50%; transform: translateX(-50%); }
+        .direction-hint.left { left: 20px; top: 50%; transform: translateY(-50%); }
+        .direction-hint.right { right: 20px; top: 50%; transform: translateY(-50%); }
+        .direction-hint.up-left { top: 20px; left: 20px; }
+        .direction-hint.up-right { top: 20px; right: 20px; }
+        .direction-hint.down-left { bottom: 20px; left: 20px; }
+        .direction-hint.down-right { bottom: 20px; right: 20px; }
+
+        .mic-icon {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 60px;
+            height: 60px;
+            z-index: 5;
+            pointer-events: none;
+            opacity: 0.7;
+            transition: all 0.3s ease;
+        }
+
+        .joystick-zone.active .mic-icon {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1.1);
+            filter: drop-shadow(0 0 10px rgba(79, 195, 247, 0.8));
+        }
+
+        .output-panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            height: 500px;
+            min-height: 500px;
+            max-height: 500px;
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+
+        .output-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        .markdown-output {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            flex: 1;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            min-height: 150px;
+        }
+
+        .action-log {
+            margin-top: 15px;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            font-size: 12px;
+            max-height: 120px;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        .action-item {
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .action-item:last-child {
+            border-bottom: none;
+        }
+
+        .active {
+            color: #4fc3f7;
+            font-weight: bold;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            border-radius: 8px;
+            color: #fff;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+
+        @media (max-width: 1024px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            
+            .status-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .info-panel {
+                width: 100%;
+                min-width: 0;
+            }
+            
+            .output-panel {
+                height: 400px;
+                min-height: 400px;
+                max-height: 400px;
+            }
+        }
+
+        /* NippleJS 样式覆盖 */
+        #joystick-zone .nipple {
+            background: rgba(79, 195, 247, 0.3) !important;
+        }
+
+        #joystick-zone .nipple .front {
+            background: rgba(2, 136, 209, 0.8) !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>提示词文档</h1>
+        
+        <div class="main-content">
+            <div class="left-panel">
+                <!-- 左列可以留空或放置其他内容 -->
+            </div>
+
+            <div class="center-panel">
+                <div class="info-panel">
+                    <div class="status-grid">
+                        <div class="status">
+                            <span class="status-label">状态</span>
+                            <span class="status-value" id="status">等待操作</span>
+                        </div>
+                        <div class="status">
+                            <span class="status-label">方向</span>
+                            <span class="status-value" id="direction">-</span>
+                        </div>
+                        <div class="status">
+                            <span class="status-label">角度</span>
+                            <span class="status-value" id="angle">-</span>
+                        </div>
+                        <div class="status">
+                            <span class="status-label">距离</span>
+                            <span class="status-value" id="distance">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="output-panel">
+                    <div class="output-title">📝 Markdown 输出:</div>
+                    <div class="markdown-output" id="markdown-output"></div>
+                    <div class="action-log" id="action-log"></div>
+                </div>
+
+                <div class="button-group">
+                    <button class="btn" onclick="clearOutput()">清空</button>
+                    <button class="btn" onclick="addTestText()">添加测试文字</button>
+                </div>
+            </div>
+
+            <div class="right-panel">
+                <div class="joystick-zone" id="joystick-zone">
+                    <!-- 麦克风图标 -->
+                    <svg class="mic-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12 1C10.34 1 9 2.34 9 4V12C9 13.66 10.34 15 12 15C13.66 15 15 13.66 15 12V4C15 2.34 13.66 1 12 1Z" fill="currentColor" stroke="currentColor" stroke-width="1.5"/>
+                        <path d="M19 10V12C19 15.87 15.87 19 12 19C8.13 19 5 15.87 5 12V10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        <line x1="12" y1="19" x2="12" y2="23" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        <line x1="8" y1="23" x2="16" y2="23" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                    <div class="direction-hint up">⬆️ 删除</div>
+                    <div class="direction-hint down">⬇️ 换行</div>
+                    <div class="direction-hint left">⬅️ ## 标题</div>
+                    <div class="direction-hint right">➡️ ### 标题</div>
+                    <div class="direction-hint up-left">↖️ - 列表</div>
+                    <div class="direction-hint up-right">↗️ - [ ] 待办</div>
+                    <div class="direction-hint down-left">↙️ > 引用</div>
+                    <div class="direction-hint down-right">↘️ **加粗**</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- NippleJS 库 -->
+    <script src="https://cdn.jsdelivr.net/npm/nipplejs@0.9.1/dist/nipplejs.min.js"></script>
+
+    <script>
+        // 状态管理
+        const state = {
+            markdown: '',
+            lastText: '',
+            currentDirection: null,
+            isActive: false,
+            lastAngle: null,
+            lastDistance: null
+        };
+
+        // 方向映射表（8个主要方向）
+        const directionMap = {
+            up: { name: 'upBtn', angle: 270, action: 'delete', label: '删除', markdown: '' },
+            down: { name: 'downBtn', angle: 90, action: 'newline', label: '换行', markdown: '\n' },
+            left: { name: 'leftBtn', angle: 180, action: 'h2', label: '二级标题', markdown: '\n## ' },
+            right: { name: 'rightBtn', angle: 0, action: 'h3', label: '三级标题', markdown: '\n### ' },
+            upLeft: { name: 'upLeftBtn', angle: 225, action: 'list', label: '无序列表', markdown: '\n- ' },
+            upRight: { name: 'upRightBtn', angle: 315, action: 'todo', label: '待办事项', markdown: '\n- [ ] ' },
+            downLeft: { name: 'downLeftBtn', angle: 135, action: 'quote', label: '引用', markdown: '\n> ' },
+            downRight: { name: 'downRightBtn', angle: 45, action: 'bold', label: '加粗', markdown: '**' }
+        };
+
+        // 根据角度判断方向
+        // NippleJS 角度系统：0度=右（东），90度=上（北），180度=左（西），270度=下（南）
+        // 逆时针方向增加
+        function getDirectionFromAngle(angle) {
+            // 将角度标准化到 0-360
+            const normalizedAngle = (angle + 360) % 360;
+            
+            console.log('角度判断:', { 
+                rawAngle: angle.toFixed(1), 
+                normalizedAngle: normalizedAngle.toFixed(1) 
+            });
+            
+            // 8个方向的判断（每个方向45度范围，中心偏移22.5度）
+            // 根据 NippleJS 角度系统：
+            // 上：45°-135° (90度为中心)
+            // 右：315°-45° (0度为中心，跨越0度)
+            // 下：225°-315° (270度为中心)
+            // 左：135°-225° (180度为中心)
+            if (normalizedAngle >= 337.5 || normalizedAngle < 22.5) {
+                return 'right';  // 0度方向（右）
+            } else if (normalizedAngle >= 22.5 && normalizedAngle < 67.5) {
+                return 'upRight';  // 45度方向（右上）
+            } else if (normalizedAngle >= 67.5 && normalizedAngle < 112.5) {
+                return 'up';  // 90度方向（上）
+            } else if (normalizedAngle >= 112.5 && normalizedAngle < 157.5) {
+                return 'upLeft';  // 135度方向（左上）
+            } else if (normalizedAngle >= 157.5 && normalizedAngle < 202.5) {
+                return 'left';  // 180度方向（左）
+            } else if (normalizedAngle >= 202.5 && normalizedAngle < 247.5) {
+                return 'downLeft';  // 225度方向（左下）
+            } else if (normalizedAngle >= 247.5 && normalizedAngle < 292.5) {
+                return 'down';  // 270度方向（下）
+            } else if (normalizedAngle >= 292.5 && normalizedAngle < 337.5) {
+                return 'downRight';  // 315度方向（右下）
+            }
+            return null;
+        }
+
+        // 预览方向（移动时只显示，不执行操作）
+        function previewDirection(direction, distance) {
+            const dir = directionMap[direction];
+            if (!dir) return;
+
+            // 距离判断（模拟原系统的距离阈值）
+            let label = dir.label;
+            
+            // 长距离操作显示增强标签
+            // 将 distance 标准化为 0-1 范围（如果大于1则除以100）
+            const normalizedDistance = distance > 1 ? distance / 100 : distance;
+            
+            console.log('预览方向:', { 
+                direction, 
+                distance, 
+                normalizedDistance: normalizedDistance.toFixed(2),
+                label 
+            });
+            
+            if (normalizedDistance > 0.7) {
+                if (direction === 'left') {
+                    label = '一级标题';
+                } else if (direction === 'right') {
+                    label = '四级标题';
+                } else if (direction === 'down') {
+                    label = '双换行';  // 下方向长距离 = 双换行
+                }
+                // 上方向（up）长距离时保持删除，不做改变
+            }
+
+            // 只更新UI显示，不执行操作
+            updateStatus('active', direction, label);
+        }
+
+        // 执行方向操作（释放时执行）
+        function executeDirection(direction, distance) {
+            const dir = directionMap[direction];
+            if (!dir) return;
+
+            // 距离判断（模拟原系统的距离阈值）
+            // 将 distance 标准化为 0-1 范围（如果大于1则除以100）
+            const normalizedDistance = distance > 1 ? distance / 100 : distance;
+            
+            let action = dir.action;
+            let markdown = dir.markdown;
+            let label = dir.label;
+            
+            // 长距离操作（类似原系统的 leftBtn2, rightBtn2, downBtn2）
+            // 下方向长距离 = 双换行，下方向短距离 = 单个换行
+            if (normalizedDistance > 0.7) {
+                if (direction === 'left') {
+                    action = 'h1';
+                    markdown = '\n# ';
+                    label = '一级标题';
+                } else if (direction === 'right') {
+                    action = 'h4';
+                    markdown = '\n#### ';
+                    label = '四级标题';
+                } else if (direction === 'down') {
+                    action = 'doubleNewline';
+                    markdown = '\n\n';
+                    label = '双换行';  // 下方向长距离 = 双换行
+                }
+            }
+
+            // 执行操作
+            applyMarkdownAction(action, markdown, label);
+            
+            // 格式化距离显示（使用上面已声明的 normalizedDistance）
+            const distanceDisplay = distance > 1 ? `${distance.toFixed(0)}px` : `${(normalizedDistance * 100).toFixed(0)}%`;
+            addActionLog(`${label} (${direction}, 距离: ${distanceDisplay})`);
+        }
+
+        // 应用 Markdown 操作
+        function applyMarkdownAction(action, markdown, label) {
+            switch (action) {
+                case 'delete':
+                    // 删除最后一个词/标点
+                    state.markdown = deleteLastWord(state.markdown);
+                    break;
+                case 'newline':
+                    state.markdown += '\n';
+                    break;
+                case 'doubleNewline':
+                    state.markdown += '\n\n';
+                    break;
+                case 'h1':
+                case 'h2':
+                case 'h3':
+                case 'h4':
+                case 'list':
+                case 'todo':
+                case 'quote':
+                    state.markdown += markdown;
+                    break;
+                case 'bold':
+                    // 加粗需要包装文字，这里先添加标记
+                    state.markdown += markdown;
+                    break;
+            }
+            updateMarkdownOutput();
+        }
+
+        // 删除最后一个词/标点
+        function deleteLastWord(text) {
+            if (!text) return '';
+            const str = text.substr(0, text.length - 1);
+            const punctuation = ['，', '。', '？', '！', ',', '.', '?', '!', '\n', '\r'];
+            let lastIndex = -1;
+            
+            punctuation.forEach(p => {
+                const index = str.lastIndexOf(p);
+                if (index > lastIndex) lastIndex = index;
+            });
+            
+            if (lastIndex < 0) return text.substring(0, text.length - 1);
+            return text.substring(0, lastIndex + 1);
+        }
+
+        // 更新状态显示
+        function updateStatus(status, direction, label) {
+            document.getElementById('status').textContent = status === 'active' ? '操作中' : '等待操作';
+            document.getElementById('status').className = status === 'active' ? 'status-value active' : 'status-value';
+            
+            if (direction) {
+                document.getElementById('direction').textContent = label || direction;
+                document.getElementById('direction').className = 'status-value active';
+            } else {
+                document.getElementById('direction').textContent = '-';
+                document.getElementById('direction').className = 'status-value';
+            }
+        }
+
+        // 更新角度和距离显示
+        function updateAngleDistance(angle, distance) {
+            document.getElementById('angle').textContent = angle !== null ? `${angle.toFixed(1)}°` : '-';
+            
+            // NippleJS 的 distance 可能是 0-100 的百分比，也可能是 0-1 的小数
+            // 也可能是像素值，需要根据实际情况处理
+            let distanceDisplay = '-';
+            if (distance !== null) {
+                // 如果 distance > 1，可能是像素值或已经是百分比
+                // 如果 distance <= 1，可能是 0-1 的小数，需要乘以 100
+                if (distance > 1) {
+                    // 可能是像素值，显示像素
+                    distanceDisplay = `${distance.toFixed(0)}px`;
+                } else {
+                    // 是 0-1 的小数，转换为百分比
+                    distanceDisplay = `${(distance * 100).toFixed(0)}%`;
+                }
+            }
+            document.getElementById('distance').textContent = distanceDisplay;
+        }
+
+        // 更新 Markdown 输出
+        function updateMarkdownOutput() {
+            document.getElementById('markdown-output').textContent = state.markdown || '(空)';
+        }
+
+        // 添加操作日志
+        function addActionLog(message) {
+            const log = document.getElementById('action-log');
+            const item = document.createElement('div');
+            item.className = 'action-item';
+            item.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            log.insertBefore(item, log.firstChild);
+            
+            // 限制日志数量
+            while (log.children.length > 10) {
+                log.removeChild(log.lastChild);
+            }
+        }
+
+        // 清空输出
+        function clearOutput() {
+            state.markdown = '';
+            state.lastText = '';
+            updateMarkdownOutput();
+            document.getElementById('action-log').innerHTML = '';
+            addActionLog('已清空输出');
+        }
+
+        // 添加测试文字
+        function addTestText() {
+            state.markdown += '这是一段测试文字，';
+            updateMarkdownOutput();
+            addActionLog('添加了测试文字');
+        }
+
+        // 初始化 NippleJS
+        let joystick = null;
+        
+        function initJoystick() {
+            const zone = document.getElementById('joystick-zone');
+            
+            joystick = nipplejs.create({
+                zone: zone,
+                color: '#0288d1',
+                size: 150,
+                threshold: 0.1,
+                fadeTime: 250,
+                multitouch: false,
+                mode: 'static',
+                position: { left: '50%', top: '50%' },
+                restOpacity: 0.5
+            });
+
+            // 摇杆开始
+            joystick.on('start', function(evt, data) {
+                console.log('摇杆开始:', data);
+                state.isActive = true;
+                state.currentDirection = null;
+                state.lastAngle = null;
+                state.lastDistance = null;
+                zone.classList.add('active');
+                updateStatus('active');
+                addActionLog('摇杆激活');
+            });
+
+            // 摇杆移动
+            joystick.on('move', function(evt, data) {
+                if (!state.isActive) return;
+
+                // 检查数据是否存在
+                if (!data || data.angle === undefined) {
+                    console.warn('摇杆移动数据无效:', data);
+                    return;
+                }
+
+                // NippleJS 的角度系统：0度=右，90度=下，180度=左，270度=上
+                const angle = data.angle.degree;
+                // NippleJS 的 distance 是相对于摇杆区域大小的百分比（0-100）
+                // 但实际返回可能是 0-1 的小数，需要检查
+                let distance = data.distance || 0;
+                
+                // 调试信息
+                console.log('摇杆移动:', { 
+                    angle: angle.toFixed(1), 
+                    distance: distance.toFixed(2),
+                    distanceType: distance > 1 ? '可能像素值' : '可能百分比'
+                });
+                
+                const direction = getDirectionFromAngle(angle);
+                console.log('判断方向:', direction);
+
+                // 保存最后的角度和距离，用于释放时执行操作
+                state.lastAngle = angle;
+                state.lastDistance = distance;
+
+                updateAngleDistance(angle, distance);
+
+                if (direction) {
+                    // 即使方向相同也更新预览，以便显示实时状态
+                    state.currentDirection = direction;
+                    // 只预览，不执行操作
+                    previewDirection(direction, distance);
+                }
+            });
+
+            // 摇杆结束
+            joystick.on('end', function(evt, data) {
+                // 释放时才执行 markdown 操作
+                // 计算标准化距离用于判断
+                const normalizedDistance = state.lastDistance !== null 
+                    ? (state.lastDistance > 1 ? state.lastDistance / 100 : state.lastDistance)
+                    : 0;
+                
+                // 只有当移动距离超过阈值（10%）时才执行操作，避免轻微移动触发
+                if (state.currentDirection && normalizedDistance > 0.1) {
+                    executeDirection(state.currentDirection, state.lastDistance);
+                } else if (state.currentDirection) {
+                    addActionLog('移动距离太短，取消操作');
+                }
+
+                state.isActive = false;
+                state.currentDirection = null;
+                state.lastAngle = null;
+                state.lastDistance = null;
+                zone.classList.remove('active');
+                updateStatus('waiting');
+                updateAngleDistance(null, null);
+                document.getElementById('direction').textContent = '-';
+                document.getElementById('direction').className = 'status-value';
+                addActionLog('摇杆释放');
+            });
+        }
+
+        // 页面加载完成后初始化
+        window.addEventListener('DOMContentLoaded', function() {
+            initJoystick();
+            updateMarkdownOutput();
+            addActionLog('系统已就绪');
+        });
+    </script>
+</body>
+</html>
+

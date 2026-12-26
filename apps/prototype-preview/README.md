@@ -1,4 +1,16 @@
-# 手机交互预览 · 当前状态
+# 话就绪 · 手机交互预览
+
+**[手机视觉方案与原图](../../docs/voice-input-visual-design/README.md)** · [12 月 2 日的 5 张玫瑰整图、极光晶耀及同期原稿](../../docs/voice-input-visual-design/2026-12-02/README.md)
+
+**[话就绪官网交互预览](website/index.html)** · [官网 PRD、入口和验收条件](../../docs/voice-input-website-prd.zh-CN.md) · [第四轮验收和原图](tests/evidence/website-2026-12-26-r4/README.md) · [竞品与设计依据](../../docs/research/voice-input/WEBSITE-AND-GROWTH.zh-CN.md)。单个 HTML 可离线打开。首屏循环播放口述任务、八向手势、多台电脑规划与灵感速记，支持暂停，手选后继续轮换。[和 AI 做产品](website/index.html?scene=product)与[陪孩子编游戏](website/index.html?scene=family)各有两轮口述对照。见[市场机会与付费验证](../../docs/research/voice-input/OPPORTUNITY-RADAR.zh-CN.md)和[轮播复验](tests/evidence/website-2026-12-26-market/README.md)。点击 [手势排版](website/index.html?scene=format)、[多台电脑](website/index.html?scene=devices) 或 [灵感速记](website/index.html?scene=idea) 可从不同主张和第一幕开始。原手机原型仍从 [voice-input.html](voice-input.html) 进入。
+
+**历史验收** · [第三轮](tests/evidence/website-2026-12-26-r3/README.md) · [第二轮](tests/evidence/website-2026-12-26-r2/README.md) · [首版](tests/evidence/website-2026-12-26/README.md)
+
+## 文字整理 · Android 版布局
+
+[交互预览](voice-input.html) 的「设置 → 文字整理」默认采用 2026 年 12 月 5 日 USB 真机版的页面顺序。 [版本记录与真机原图](versions/text-refinement-android-2026-12-05/README.md)
+
+「语音服务」的模型 ID 和识别语言用于转写。「去配置文字整理模型」直达独立文本模型配置，可查看 Mac96 千问预设，或填写自定义 HTTPS 接口和模型 ID，并选择无认证或 Bearer。预览支持示例令牌和本地试运行。 [文本模型配置门禁](../../docs/mobile-settings-overlay-acceptance.zh-CN.md#文本模型配置专项) · [本轮实测和复评](tests/evidence/text-model-settings-2026-12-05/acceptance.zh-CN.md)
 
 ## R2.3 用户体验验收否决（2026-12-02）
 
@@ -48,10 +60,10 @@ python3 -m playwright install chromium --only-shell
 | 任意触点、双环/十二种手势、固定背景移动手柄、声音和触觉 | 4、5、A07/A11 |
 | 电脑默认全屏自动发送，本地分屏/全屏 | 2、5、6.1、A01 |
 | 本地上下分隔拖动、记忆比例、编辑时复制、顶部图标 | 5、A16 |
-| 识别服务、本地/公司服务器与设置关闭 | 5.1、A15 |
+| 默认云端识别、自定义地址与设置关闭 | 5.1、A15 |
 | 错词库、非母语纠错、分阶段处理与单次 AI 请求 | 7、A12/A13 |
 | 电脑管理菜单、紧凑表单、扫描抽屉、只读 IP | 6.1、6.2.1、A14 |
-| 单行电脑列表、移除重复模拟在线文字 | 6.2.1、A17 |
+| 已配置电脑的连接状态图标、文字和编辑 | 6.2.1、A17 |
 | 历史扫描缓存、优先探测及安全自动重连 | 新增 F17、6.2.2、A18 |
 | 上方实时转写与底部手势提示分离 | 交互预览、TEST.md 增量验收 |
 

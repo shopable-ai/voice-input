@@ -135,8 +135,8 @@ module.exports = (function createRefinementEngine() {
   return freeze({location:service.location,contractId:service.contractId,modelId:service.modelId,endpoint:service.endpoint,auth:service.auth});
  }
  function profileBinding(profile){return JSON.stringify(normalizeProfile(profile))}
- function grantMatches(grant,service,profile){
-  return !!grant&&grant.purpose==='text-refinement-trial'&&grant.profileId===profile.id&&grant.profileVersion===profile.version&&grant.profileBinding===profileBinding(profile)&&['location','contractId','modelId','endpoint','auth'].every(k=>grant[k]===service[k])&&grant.approved===true;
+ function grantMatches(grant,service,profile,purpose){
+  return !!grant&&grant.purpose===purpose&&grant.profileId===profile.id&&grant.profileVersion===profile.version&&grant.profileBinding===profileBinding(profile)&&['location','contractId','modelId','endpoint','auth'].every(k=>grant[k]===service[k])&&grant.approved===true;
  }
  function compileRequest(id,profile,local,raw,service){
   const allowed=[];
@@ -147,8 +147,7 @@ module.exports = (function createRefinementEngine() {
    data:{rawText:raw,inputText:local,locale:id.locale,formatIntent:id.formatIntent,allowed,context:profile.context,userHint:profile.prompt,terms:profile.s3?profile.terms.filter(t=>applicable(t,id)).slice(0,100).map(t=>({aliases:t.aliases,standard:t.standard,hints:t.hints,language:t.language})):[]}});
  }
  const selfCorrection=(before,after)=>{const m=/^先把([^，。；！？\r\n]+?)放在([^，。；！？\r\n]+)，不对，放到([^，。；！？\r\n]+)(。?)$/u.exec(before);return !!m&&after==='把'+m[1]+'放到'+m[3]+m[4]&&sameProtected(before.replace('，不对，','，'),after)};
- // Recognition may suggest lexical corrections, not delete content or replace
- // sentences. Cross-script terms remain possible; all AI adoption is manual.
+ // Recognition may suggest lexical corrections, including cross-script terms.
  const lexical=(s)=>s===s.trim()&&Array.from(s).length<=48&&s.split(/\s+/u).length<=6&&/^[\p{L}\p{M}\p{Nd} +'’._#-]+$/u.test(s)&&/[\p{L}\p{M}]/u.test(s);
  const delimiter=(c)=>!c||/[\s，。！？；：、,.!?;:]/u.test(c);
  function isFiller(e,text){
@@ -233,7 +232,7 @@ module.exports = (function createRefinementEngine() {
   let service;
   if(!decide){
    try{service=validateService(options.service)}catch{status='blocked';error='service-unverified';return finish()}
-   if(!grantMatches(options.grant,service,profile)||typeof options.provider!=='function'){status='blocked';error='text-authorization-or-provider-missing';return finish()}
+   if(!grantMatches(options.grant,service,profile,options.purpose??'text-refinement-trial')||typeof options.provider!=='function'){status='blocked';error='text-authorization-or-provider-missing';return finish()}
   }
   // S2 ambiguous ranges are raw-relative. Do not allow AI to silently resolve them.
   if(local.uncertain.length){status='needs-review';error='local-uncertainty';return finish()}

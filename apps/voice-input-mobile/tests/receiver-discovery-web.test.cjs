@@ -1,0 +1,312 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { EventEmitter, once } = require('node:events');
+const http = require('node:http');
+const { PassThrough } = require('node:stream');
+const { test } = require('node:test');
+const { RECEIVER_DISCOVERY_PATH, createReceiverDiscoveryWeb } = require('../scripts/receiver-discovery-web.cjs');
+const { candidateAddress, discoverReceivers, isReceiverAddress, newReceiverCandidates, normalizeReceiverAddressInput,
+  receiverAddressForForm, receiverAddressForNative, visibleReceiverCandidates } = require('../src/receiverDiscovery.ts');
+
+test('manual address accepts an HTTPS clipboard value and common Chinese keyboard punctuation', () => {
+  for (const [input, expected] of [
+    ['https://192.168.1.101:8081', '192.168.1.101:8081'],
+    ['192。168。1。101：8081', '192.168.1.101:8081'],
+    ['［fd00::a］：8081', '[fd00::a]:8081'],
+  ]) {
+    assert.equal(normalizeReceiverAddressInput(input), expected);
+    assert.equal(isReceiverAddress(expected), true);
+  }
+  assert.equal(isReceiverAddress(normalizeReceiverAddressInput('https://receiver.local:8081/path')), false);
+});
+
+test('a discovered or saved scoped IPv6 address uses the original interface when sent to Android', () => {
+  for (const zone of ['4', '254', 'wlan0']) {
+    const host = 'fe80::1%' + zone;
+    const native = '[' + host + ']:8081';
+    const form = candidateAddress({ name: 'Mac', host, port: 8081 });
+    assert.equal(form, '[fe80::1%25' + zone + ']:8081');
+    assert.equal(form, receiverAddressForForm(native));
+    assert.equal(isReceiverAddress(form), true);
+    assert.equal(receiverAddressForNative(form), native);
+  }
+  for (const address of ['192.168.1.101:8081', 'receiver.local:8081', '[fd00::a]:8081']) {
+    assert.equal(receiverAddressForForm(address), address);
+    assert.equal(receiverAddressForNative(address), address);
+  }
+});
+
+const service = '_voice-input._tcp';
+const browse = ['-m', '-t', '2', '-B', service, 'local.'];
+const start = 'Browsing for ' + service + '.local.\n18:00:00.000  ...STARTING...\n';
+const row = (name, network = '4', action = 'Add') =>
+  '18:00:00.100  ' + action + '        2   ' + network + ' local.               ' + service + '.   ' + name + '\n';
+const resolution = (network, target = 'receiver.local.:8443') =>
+  '18:00:02.000  instance.' + service + '.local. can be reached at ' + target + ' (interface ' + network + ') Flags: 2\n';
+const addressRecord = (network, host, ip = '192.168.1.50', action = 'Add', ttl = 120) =>
+  '18:00:02.111  ' + action + '  40000003  ' + network + '  ' + host + '  ' + ip + '  ' + ttl + '\n';
+
+function stubDnsSd(reply) {
+  const calls = [];
+  let active = 0;
+  let peak = 0;
+  const spawnProcess = (file, args) => {
+    assert.equal(file, '/usr/bin/dns-sd');
+    const child = new EventEmitter();
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    active++;
+    peak = Math.max(peak, active);
+    const call = {
+      args,
+      write(stdout) { child.stdout.write(stdout); },
+      finish(stdout = '', code = 0) {
+        active--;
+        child.stdout.end(stdout);
+        child.stderr.end();
+        child.emit('close', code);
+      },
+    };
+    child.kill = signal => {
+      call.signal = signal;
+      queueMicrotask(() => call.finish('', null));
+    };
+    calls.push(call);
+    queueMicrotask(() => reply(call));
+    return child;
+  };
+  return { spawnProcess, calls, get peak() { return peak; }, get active() { return active; } };
+}
+
+async function openRoute(t, options) {
+  const discovery = createReceiverDiscoveryWeb({ platform: 'darwin', ...options });
+  const server = http.createServer(discovery.handle);
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(async () => {
+    await discovery.close();
+    await new Promise(resolve => server.close(resolve));
+  });
+  const port = server.address().port;
+  const request = options => new Promise((resolve, reject) => {
+    http.request({ host: '127.0.0.1', port, path: RECEIVER_DISCOVERY_PATH, ...options }, response => {
+      let body = '';
+      response.setEncoding('utf8');
+      response.on('data', chunk => { body += chunk; });
+      response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, body: JSON.parse(body) }));
+      response.on('error', reject);
+    }).on('error', reject).end();
+  });
+  return { request, port, server, close: discovery.close };
+}
+
+test('only resolves active local voice-input advertisements and returns their advertised addresses', async t => {
+  const name = ' Mac 文稿; & dev';
+  const rows = row(name) + row(name, '7') + row('Wrong host') + row('Wrong interface') + row('Wrong port') +
+    row('Removed') + row('Removed', '4', 'Rmv') + row('Invalid interface', '0') +
+    row('Other service').replace(service, '_voice-echo._tcp') + row('Other domain').replace('local.', 'test.');
+  const dns = stubDnsSd(call => {
+    if (call.args.includes('-B')) return call.finish(start + rows);
+    const network = call.args[1];
+    if (call.args.includes('-G')) {
+      const host = call.args.at(-1);
+      return call.finish(addressRecord('99', host, '192.168.1.98') + addressRecord(network, 'wrong.local.', '192.168.1.99') +
+        addressRecord(network, host, '8.8.8.8') + addressRecord(network, host, '192.168.1.51') +
+        addressRecord(network, host, '192.168.1.51', 'Rmv', 0) + addressRecord(network, host, 'fd00::50%<0>') +
+        addressRecord(network, host));
+    }
+    switch (call.args[6]) {
+      case 'Wrong host': return call.finish(resolution(network, 'example.org.:8443'));
+      case 'Wrong interface': return call.finish(resolution('99'));
+      case 'Wrong port': return call.finish(resolution(network, 'receiver.local.:65536'));
+      default: return call.finish(resolution(network, 'Receiver.LOCAL.:8443') + ' endpoint=https://decoy.example\n');
+    }
+  });
+  const route = await openRoute(t, dns);
+  const response = await route.request({ headers: { 'sec-fetch-site': 'same-origin' } });
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body, { version: 1, candidates: [{ name: name.trim(), host: '192.168.1.50', port: 8443 }] });
+  assert.equal(response.headers['cross-origin-resource-policy'], 'same-origin');
+  assert.equal(response.headers['cache-control'], 'no-store');
+  assert.equal(response.headers['access-control-allow-origin'], undefined);
+  assert.deepEqual(dns.calls.filter(call => !call.args.includes('-G')).map(call => call.args), [browse,
+    ...[[name, '4'], [name, '7'], ['Wrong host', '4'], ['Wrong interface', '4'], ['Wrong port', '4']]
+      .map(([label, network]) => ['-i', network, '-t', '1', '-m', '-L', label, service, 'local.']),
+  ]);
+  assert.deepEqual(dns.calls.filter(call => call.args.includes('-G')).map(call => call.args), ['4', '7'].map(network =>
+    ['-i', network, '-fmc', '-t', '1', '-G', 'v4v6', 'receiver.local.']));
+});
+
+test('bounds concurrent lookups, coalesces scans, and allows a fresh empty search', async t => {
+  let beginBrowse;
+  const started = new Promise(resolve => { beginBrowse = resolve; });
+  const dns = stubDnsSd(call => {
+    if (call === dns.calls[0]) return beginBrowse(call);
+    if (call.args.includes('-B')) return call.finish(start);
+    if (call.args.includes('-G')) return call.finish(addressRecord(call.args[1], call.args.at(-1)));
+    call.finish(resolution(call.args[1]));
+  });
+  const route = await openRoute(t, dns);
+  const first = route.request();
+  const pendingBrowse = await started;
+  const secondAccepted = once(route.server, 'request');
+  const second = route.request();
+  await secondAccepted;
+  pendingBrowse.finish(start + Array.from({ length: 25 }, (_, i) => row('Receiver ' + i)).join(''));
+  const [firstResponse, secondResponse] = await Promise.all([first, second]);
+  assert.equal(firstResponse.status, 200);
+  assert.equal(firstResponse.body.candidates.length, 16);
+  assert.deepEqual(firstResponse.body, secondResponse.body);
+  assert.equal(dns.calls.length, 33);
+  assert.equal(dns.peak, 4);
+  assert.deepEqual((await route.request()).body, { version: 1, candidates: [] });
+  assert.equal(dns.calls.length, 34);
+});
+
+test('accepts the space-padded hour emitted by macOS dns-sd before 10 AM', async t => {
+  const morning = output => output.replaceAll('18:00:', ' 2:00:');
+  const dns = stubDnsSd(call => {
+    const reply = call.args.includes('-B') ? start + row('Receiver') : call.args.includes('-G')
+      ? addressRecord(call.args[1], call.args.at(-1)) : resolution(call.args[1]);
+    call.finish(morning(reply));
+  });
+  const route = await openRoute(t, dns);
+  const response = await route.request();
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body.candidates, [{ name: 'Receiver', host: '192.168.1.50', port: 8443 }]);
+});
+
+test('legacy per-process announcements stay out of discovery while stable identities keep their display names', async t => {
+  const labels = ['Same Mac [1234567890ab4def]', 'Same Mac [fedcba0987654321]'];
+  const deviceId = '12345678-90ab-4def-8123-123456789abc';
+  const host = 'voice-input-' + deviceId.replaceAll('-', '') + '.local';
+  const dns = stubDnsSd(call => {
+    if (call.args.includes('-B')) return call.finish(start + labels.map(label => row(label)).join(''));
+    if (call.args.includes('-G')) return call.finish(addressRecord('4', host + '.', 'fe80:0:0:0:0:0:0:1%<4>'));
+    if (call.args[6] === labels[0]) return call.finish(resolution('4', host + '.:8443') + ' major=1 id=' + deviceId + '\n');
+    return call.finish(resolution('4', 'voice-input-fedcba0987654321.local.:8444') + ' major=1\n');
+  });
+  const route = await openRoute(t, dns);
+  const candidate = { name: 'Same Mac', host: 'fe80::1%4', port: 8443, deviceId };
+  assert.deepEqual((await route.request()).body, { version: 1, candidates: [candidate] });
+  assert.equal(candidateAddress(candidate), '[fe80::1%254]:8443');
+  assert.equal(isReceiverAddress(candidateAddress(candidate)), true);
+});
+
+test('one candidate per device and no second row for the current pairing, including across addresses', () => {
+  const a = { name: 'Same Mac', host: 'a.local', port: 8443, deviceId: '12345678-90ab-4def-8123-123456789abc' };
+  const b = { ...a, host: 'b.local', deviceId: 'fedcba98-7654-4321-8123-123456789abc' };
+  const moved = { ...a, host: 'new-a.local', port: 8444 };
+  assert.deepEqual(newReceiverCandidates([a, moved, b]), [a, b]);
+  assert.deepEqual(newReceiverCandidates([moved, b], { deviceId: a.deviceId, address: 'a.local:8443' }), [b]);
+  const legacy = { name: 'Other Mac', host: 'A.local', port: 8443 };
+  assert.deepEqual(newReceiverCandidates([legacy, b], { deviceId: a.deviceId, address: 'a.local:8443' }), [b]);
+  assert.deepEqual(newReceiverCandidates([legacy, a, moved, b]), [a, b]);
+  assert.deepEqual(newReceiverCandidates([a, legacy, b]), [a, b]);
+  const alternateId = { ...b, host: a.host };
+  assert.equal(newReceiverCandidates([alternateId, a]).length, 1);
+  const target = { deviceId: a.deviceId, address: 'a.local:8443' };
+  assert.deepEqual(newReceiverCandidates([alternateId, a, b], target), [b]);
+  assert.deepEqual(newReceiverCandidates([alternateId], target), [alternateId]);
+});
+
+test('shows one selectable receiver per IP after identity and address filtering', () => {
+  const first = { name: 'Mac', host: '192.168.1.50', port: 8443, deviceId: '12345678-90ab-4def-8123-123456789abc' };
+  const second = { ...first, port: 8444, deviceId: 'fedcba98-7654-4321-8123-123456789abc' };
+  const otherHost = { ...first, host: '192.168.1.51', deviceId: '871462bd-9e81-42cb-be1e-3a2912da4583' };
+  const duplicate = { ...first, port: 8445 };
+  assert.deepEqual(visibleReceiverCandidates([first, first, otherHost, duplicate, second]), [first, otherHost]);
+  assert.deepEqual(visibleReceiverCandidates([second, otherHost, first]), [first, otherHost]);
+  assert.equal(candidateAddress(visibleReceiverCandidates([second, first])[0]), '192.168.1.50:8443');
+  const target = { deviceId: first.deviceId, address: candidateAddress(first) };
+  assert.deepEqual(visibleReceiverCandidates([first, second, otherHost, duplicate], target), [second, otherHost]);
+  const scoped = { name: 'IPv6', host: 'fe80::1%en0', port: 8443 };
+  const scopedSecond = { ...scoped, host: 'FE80::1%en0', port: 8444 };
+  const otherScope = { ...scoped, host: 'fe80::1%en1' };
+  assert.deepEqual(visibleReceiverCandidates([scopedSecond, scoped, otherScope]), [scoped, otherScope]);
+  assert.equal(candidateAddress(scopedSecond), '[FE80::1%25en0]:8444');
+});
+
+test('rejects nonlocal browser origins and methods before launching discovery', async t => {
+  const dns = stubDnsSd(() => assert.fail('Unexpected discovery'));
+  const route = await openRoute(t, dns);
+  for (const headers of [
+    { origin: 'http://localhost:' + route.port },
+    { origin: 'null' },
+    { host: 'external.test:' + route.port },
+    { 'sec-fetch-site': 'cross-site' },
+    { 'sec-fetch-site': 'same-site' },
+  ]) {
+    assert.equal((await route.request({ headers })).status, 403);
+  }
+  const post = await route.request({ method: 'POST' });
+  assert.equal(post.status, 405);
+  assert.equal(post.headers.allow, 'GET');
+  assert.equal(dns.calls.length, 0);
+});
+
+test('distinguishes unavailable browsing and failed resolution from an empty result', async t => {
+  const unsupported = await openRoute(t, { platform: 'linux', spawnProcess: () => assert.fail('Unexpected discovery') });
+  assert.equal((await unsupported.request()).status, 503);
+  const browseFailure = await openRoute(t, stubDnsSd(call => call.finish('DNSService call failed\n')));
+  assert.equal((await browseFailure.request()).status, 503);
+  const resolveFailure = await openRoute(t, stubDnsSd(call =>
+    call.finish(call.args.includes('-B') ? start + row('Receiver') : 'Lookup timed out\n')));
+  assert.equal((await resolveFailure.request()).status, 503);
+  const missingIP = await openRoute(t, stubDnsSd(call => call.finish(call.args.includes('-B') ? start + row('Receiver') :
+    call.args.includes('-G') ? addressRecord('4', 'receiver.local.', '127.0.0.1') : resolution('4'))));
+  assert.equal((await missingIP.request()).status, 503);
+});
+
+test('bounds subprocess output and time and stops in-flight work on shutdown', async t => {
+  const oversized = stubDnsSd(call => call.write('x'.repeat(64 * 1024 + 1)));
+  const oversizedRoute = await openRoute(t, oversized);
+  assert.equal((await oversizedRoute.request()).status, 503);
+  assert.equal(oversized.calls[0].signal, 'SIGKILL');
+
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let beginBrowse;
+  const started = new Promise(resolve => { beginBrowse = resolve; });
+  const dns = stubDnsSd(beginBrowse);
+  const route = await openRoute(t, dns);
+  const hung = route.request();
+  const child = await started;
+  t.mock.timers.tick(2500);
+  assert.equal((await hung).status, 503);
+  assert.equal(child.signal, 'SIGKILL');
+
+  const secondAccepted = once(route.server, 'request');
+  const shutdown = route.request();
+  await secondAccepted;
+  await route.close();
+  assert.equal((await shutdown).status, 503);
+  assert.equal(dns.calls[1].signal, 'SIGKILL');
+  assert.equal(dns.active, 0);
+});
+
+test('web client requests only the same-origin route and rejects invalid, missing or unavailable results', async t => {
+  const candidate = { name: 'Main Mac', host: '192.168.1.50', port: 8443 };
+  let response;
+  const fetch = t.mock.method(globalThis, 'fetch', async () => response);
+  const { signal } = new AbortController();
+  response = Response.json({ version: 1, candidates: [candidate] });
+  assert.deepEqual(await discoverReceivers(signal), [candidate]);
+  assert.deepEqual(fetch.mock.calls[0].arguments, [RECEIVER_DISCOVERY_PATH,
+    { signal, cache: 'no-store', redirect: 'error', mode: 'same-origin', headers: { Accept: 'application/json' } },
+  ]);
+  response = Response.json({ version: 1, candidates: [] });
+  assert.deepEqual(await discoverReceivers(signal), []);
+  for (const invalid of [
+    new Response('<html>Metro fallback</html>'),
+    Response.json({ version: 1, candidates: [] }, { status: 503 }),
+    Response.json({ version: 2, candidates: [] }),
+    Response.json({ version: 1, candidates: [{ ...candidate, host: 'outside.example' }] }),
+    Response.json({ version: 1, candidates: [{ ...candidate, host: 'receiver.local' }] }),
+    Response.json({ version: 1, candidates: [{ ...candidate, name: '\u202efake' }] }),
+    Response.json({ version: 1, candidates: [{ ...candidate, port: 0 }] }),
+  ]) {
+    response = invalid;
+    await assert.rejects(discoverReceivers(signal));
+  }
+});

@@ -1,4 +1,4 @@
-"""Build a standalone, isolated Voice Input test lab from an existing HTML candidate.
+"""Build a standalone, isolated Huajiuxu test lab from an existing HTML candidate.
 No product file changes. All simulation controls and animation experiments live outside the phone.
 """
 import argparse, base64, hashlib
@@ -27,11 +27,15 @@ BRIDGE = r'''
  const baseFold=fold.onclick;fold.onclick=function(e){if(active)return;if(policy==='focus'&&held){held=false;collapsed=false;renderTabs();repaint();fold.focus({preventScroll:true});report();return;}baseFold?.call(this,e);repaint();report();};
  function setPolicy(v){if(!['current','restore','focus'].includes(v)||active)return;policy=v;held=false;renderTabs();repaint();}
  const raw=()=>({...r23.capture(),profile:'raw',stages:{rules:false,ai:false,clean:false},autoApply:false,cloudConsent:false,requireAsrConfirm:false,fail:false});
- const ai=auto=>({...r23.capture(),profile:'clean',stages:{rules:true,ai:true,clean:true},aiService:{mode:'local',url:'http://192.168.1.100:8001/refine',model:'demo-only',auth:'none'},cloudConsent:true,autoApply:auto,requireAsrConfirm:false,fail:false});
+ const ai=auto=>({...r23.capture(),profile:'clean',stages:{rules:true,ai:true,clean:true},aiService:{mode:'custom',url:'https://model.example.test/v1/chat/completions',model:'demo-only',auth:'none'},cloudConsent:true,autoApply:auto,requireAsrConfirm:false,fail:false});
  const utterance='嗯，我想，呃，先先把 React Native 的语音识别接上。';
- function closePanels(){if($('r23Dialog').open)$('r23Dialog').close();for(const [root,close] of [['manual','closeManual'],['scanDrawer','closeScan'],['deliverySheet','closeDelivery'],['deviceSettings','closeDevices'],['docMenu','closeDocMenu'],['serviceSheet','closeService'],['pipelineSheet','closePipeline'],['settings','closeSettings']]){const node=$(root);if(root==='manual'?node.open:!node.hidden)$(close).click();}closeMenu();}
+ function closePanels(){if($('r23Dialog').open)$('r23Dialog').close();for(const [root,close] of [['manual','closeManual'],['scanDrawer','closeScan'],['deliverySheet','closeDelivery'],['deviceSettings','closeDevices'],['docMenu','closeDocMenu'],['settings','closeSettings']]){const node=$(root);if(node&&(root==='manual'?node.open:!node.hidden))$(close).click();}closeMenu();}
  function targetLocal(){chooseTarget(-1)}
- function targetRemote(){const i=devices.findIndex(d=>d.online);if(i<0)throw Error('没有模拟在线设备，请重新开始');chooseTarget(i);return i;}
+ function targetRemote(){
+  if(!devices.length)devices=[{name:'Mac A',online:true},{name:'Mac B',online:true},{name:'Windows',online:false}].map(d=>({...d,id:uid()}));
+  const i=target>=0?target:Math.max(0,devices.findIndex(d=>d.online));
+  chooseTarget(i);return i;
+ }
  function runScenario(id){if(active)throw Error('请先松开手柄');closePanels();let s;
   switch(id){
    case 'one':targetLocal();r23.submit('plain','这是一次语音输入示例。',-1,raw());break;
@@ -55,7 +59,7 @@ BRIDGE = r'''
    default:throw Error('未知测试场景');
   }
  }
- function snapshot(){const states={};for(const s of r23.queue.rows)states[s.state]=(states[s.state]||0)+1;return {policy,hidden:tabs.hasAttribute('data-lab-hidden'),collapsed:!!collapsed,active:!!active,target:target<0?'本地文稿':devices[target]?.name,segments:r23.queue.rows.length,states,receipts:deliveries.filter(d=>d.status==='sent').length,error:lastError,feedback:feedbackEvents.slice(-20).map(({kind,segmentId,stage,evidenceLevel,soundStatus,hapticStatus})=>({kind,segmentId,stage,evidenceLevel,soundStatus,hapticStatus})),rows:r23.queue.rows.map(s=>({seq:s.seq,state:s.state,dest:s.dest.name,raw:s.rawText,suggestion:s.suggestionText,final:s.finalText,restored:!!s.restoration,reason:s.result?.reason,changes:[...(s.result?.changes||[]),...(s.result?.suggestedChanges||[])].map(c=>({from:c.from,to:c.to,reason:c.reason})),uncertain:s.result?.uncertainSpans||[]}))};}
+ function snapshot(){const states={};for(const s of r23.queue.rows)states[s.state]=(states[s.state]||0)+1;return {policy,hidden:tabs.hasAttribute('data-lab-hidden'),collapsed:!!collapsed,active:!!active,target:localSelected?'本地文稿':devices[target]?.name??'电脑直写 · 未配对',segments:r23.queue.rows.length,states,receipts:deliveries.filter(d=>d.status==='sent').length,error:lastError,feedback:feedbackEvents.slice(-20).map(({kind,segmentId,stage,evidenceLevel,soundStatus,hapticStatus})=>({kind,segmentId,stage,evidenceLevel,soundStatus,hapticStatus})),rows:r23.queue.rows.map(s=>({seq:s.seq,state:s.state,dest:s.dest.name,raw:s.rawText,suggestion:s.suggestionText,final:s.finalText,restored:!!s.restoration,reason:s.result?.reason,changes:[...(s.result?.changes||[]),...(s.result?.suggestedChanges||[])].map(c=>({from:c.from,to:c.to,reason:c.reason})),uncertain:s.result?.uncertainSpans||[]}))};}
  function report(){parent.postMessage({protocol,type:'state',data:snapshot()},'*');}
  addEventListener('message',e=>{if(e.source!==parent||!e.data||e.data.protocol!==protocol)return;try{lastError='';if(e.data.type==='policy')setPolicy(e.data.value);else if(e.data.type==='scenario')runScenario(e.data.value);else if(e.data.type==='review')r23.open();else if(e.data.type==='device'){if(active)throw Error('请先松开手柄');closePanels();targetRemote();}else return;}catch(err){lastError=String(err.message||err);}report();});
  setPolicy('current');report();setInterval(report,160);
@@ -80,7 +84,7 @@ def build(source: bytes) -> bytes:
     html=html.replace(observer,'changed:rows=>{save();globalThis.__VOICE_LAB_CHANGE__?.(rows);for(const s of rows)',1)
     csp="<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'\">"
     if html.count('<head>')!=1: raise ValueError('Product head changed')
-    html=html.replace('<head>','<head>'+csp+"<script>globalThis.__VOICE_LAB_STORAGE__=(()=>{const m=new Map([['voice-gesture-demo-r2',JSON.stringify({md:''})]]);return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)}})();</script>",1)
+    html=html.replace('<head>','<head>'+csp+"<script>globalThis.__VOICE_LAB_STORAGE__=(()=>{const m=new Map([['voice-gesture-demo-r2',JSON.stringify({md:'',asr:{url:'wss://asr.example.test/'},devices:[],deviceListInitialized:true})]]);return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)}})();</script>",1)
     return PAGE.replace('__PRODUCT_BASE64__',base64.b64encode(html.encode()).decode()).encode()
 
 if __name__=='__main__':

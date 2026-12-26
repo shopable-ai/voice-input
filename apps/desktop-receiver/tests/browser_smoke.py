@@ -78,11 +78,25 @@ def verify(binary, pair_sender, browser, width, height):
             if "ERR_BLOCKED_BY_ADMINISTRATOR" in str(error):
                 raise RuntimeError("browser administrator policy denied the loopback management page") from None
             raise RuntimeError("browser navigation failed; management capability redacted") from None
+        management = context.new_page()
+        try:
+            try:
+                management.goto(admin_url + "/manage#" + admin_token)
+            except Exception:
+                raise RuntimeError("management page navigation failed (capability redacted)") from None
+            expect(management).to_have_title("话就绪 · 桌面接收器")
+            expect(management.get_by_role("heading", name="话就绪 桌面接收器", exact=True)).to_be_visible()
+            expect(management.locator("#device")).to_contain_text("录入工作站 · Studio Mac")
+            assert management.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        finally:
+            management.close()
+        expect(page).to_have_title("话就绪 · 桌面接收器（旧版开发页）")
+        expect(page.locator(".mark")).to_have_text("话")
         expect(page.get_by_role("status").filter(has_text="接收已暂停")).to_be_visible()
         expect(page.get_by_role("textbox", name="接收文稿内容")).to_be_visible()
         assert not page.get_by_label("授权手机").is_visible()
         tree = page.locator("body").aria_snapshot()
-        assert 'heading "Voice Input 桌面接收器"' in tree
+        assert 'heading "话就绪 桌面接收器"' in tree
         assert 'textbox "接收文稿内容"' in tree
         assert min(contrast(id) for id in ['#device', '#pair-help', '#new-code', '#status', '#input-test']) >= 4.5
         stage("01-initial")
@@ -147,7 +161,7 @@ def verify(binary, pair_sender, browser, width, height):
         assert not call(health, token=token, epoch=epoch, ctx=ctx)["applyReady"]
         page.locator("#device-summary").click()
         expect(page.locator("#peer-name")).to_contain_text(PHONE)
-        assert 'combobox "授权手机"' in page.locator("body").aria_snapshot()
+        expect(page.get_by_role("combobox", name="授权手机")).to_be_hidden()
         stage("05-paired")
         page.locator("#device-summary").click()
 
@@ -163,7 +177,10 @@ def verify(binary, pair_sender, browser, width, height):
         assert local_state()["document"]["text"] == ""
         button("绑定本文稿").click()
         expect(page.locator("#binding")).to_have_text("已绑定文稿")
-        assert call(health, token=token, epoch=epoch, ctx=ctx)["applyReady"]
+        bound = call(health, token=token, epoch=epoch, ctx=ctx)
+        assert bound["applyReady"]
+        assert bound["target"]["kind"] == "controlled-editor"
+        assert bound["target"]["label"] == "Huajiuxu Receiver"
         expect(button("输入测试")).to_be_focused()
 
         # Drop the first acknowledgement after the real process commits the input test.
@@ -307,11 +324,13 @@ def run(binary, pair_sender):
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"), headless=True)
         print(f"Chromium {browser.version}", flush=True)
-        for width, height in [(1440, 900), (1024, 768)]:
-            verify(binary, pair_sender, browser, width, height)
-        if os.environ.get("RECEIVER_UI_REAL_EXPIRY") == "1":
-            verify_expiry(binary, pair_sender, browser)
-        browser.close()
+        try:
+            for width, height in [(1440, 900), (1024, 768)]:
+                verify(binary, pair_sender, browser, width, height)
+            if os.environ.get("RECEIVER_UI_REAL_EXPIRY") == "1":
+                verify_expiry(binary, pair_sender, browser)
+        finally:
+            browser.close()
 
 
 if __name__ == "__main__":

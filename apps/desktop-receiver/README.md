@@ -1,5 +1,5 @@
-# Voice Input · Desktop Receiver — 独立桌面接收应用
-独立 Go 接收器。当前用法见 [macOS 后台接收与首次设置](#macos-后台接收与首次设置)，执行入口见 [NEXT.md](NEXT.md)。以下 R2.1-A1/A2 是历史记录。
+# 话就绪 · 独立桌面接收应用
+独立 Go 接收器默认显示为 Huajiuxu Receiver。可用 `-name` 指定电脑名，已配对手机的名称按原记录显示。[产品需求与关键验收](PRD.zh-CN.md) 记录当前实现、正式交付范围及发布条件。当前用法见 [macOS 后台接收与首次设置](#macos-后台接收与首次设置)，执行入口见 [NEXT.md](NEXT.md)。以下 R2.1-A1/A2 是历史记录。
 
 ## 1. 原始目标与用户确认
 手机独立完成语音识别、手势 Markdown 与纠错，将最终文本可靠投递到已授权电脑；该电脑由独立接收应用完成设备发现、配对、可信接收与经本地授权的连续文字输入。保持旧产品的快速输入价值，不以收件箱/手工复制代替最终目标。用户明确现有桌面应用与新 Receiver 是独立应用，要求新目录；同仓库保留、目录命名 desktop-receiver、Go 为首选工程语言是本轮设计决定，不是新建仓库/指定 UI 框架的授权。
@@ -101,7 +101,7 @@ go build -trimpath -o desktop-receiver ./cmd/desktop-receiver
 # 另一终端，同目录，需安装 VS Code CLI
 code --extensionDevelopmentPath="$(pwd)/adapters/vscode"
 ~~~
-生产 Mac 须先验证 CGO_ENABLED=1、Keychain 和显式私有 LAN bind。外部候选默认关闭；启用后终端显示独立 adapter URL，与一般管理 URL 分离，禁止泄露。管理端先启用/批准手机或测试发送器。VS Code 打开本地 LF 文件，光标 EOF，命令 Voice Input: Bind Current Editor，输入 adapter URL、选已授权手机并确认；Voice Input: Unbind Editor 或状态栏解除绑定，Ctrl+C 退出。上述人工交互尚未验收。
+生产 Mac 须先验证 CGO_ENABLED=1、Keychain 和显式私有 LAN bind。外部候选默认关闭；启用后终端显示独立 adapter URL，与一般管理 URL 分离，禁止泄露。管理端先启用/批准手机或测试发送器。VS Code 打开本地 LF 文件，光标 EOF，命令 Huajiuxu: Bind Current Editor，输入 adapter URL、选已授权手机并确认；Huajiuxu: Unbind Editor 或状态栏解除绑定，Ctrl+C 退出。上述人工交互尚未验收。
 目前 CR/CRLF 外部拒绝并保留原文；不支持任意光标、ChatGPT、通用 AX、显式已应用修订或 UNKNOWN 完整恢复界面；手机仍缺原生工程和 TLS/secure store/SQLite/ASR 接入、发现及历史设备。以 NEXT.md 为唯一接续入口。
 
 ## macOS 后台接收与首次设置
@@ -118,10 +118,24 @@ receiver_pid=$!
 
 如果启动时传了 `-state-dir`，打开管理页时传同一个目录。`kill "$receiver_pid"` 停止该后台进程。管理页只在本机回环地址上提供，通过每次启动生成的本机凭据访问。生产日志只给出打开管理页的命令。
 
-1. **配对。** 让发送端和 Mac 连接同一个局域网。点击「显示匹配码」，用支持 v1 协议的发送端连接。匹配码为 6 位，有效期 2 分钟，只能成功使用一次。发送端可通过 Bonjour 查找 `_voice-input._tcp.local.`，或在桌面「手动连接地址」查看 HTTPS 端点。正式手机 App 的「电脑连接」还未接通发送，当前可用[测试发送端](tests/README.md)验证。关闭广播可加 `-no-bonjour`，Mac IP 变化时以原状态目录和新的 `-listen` 地址启动。
-2. **绑定。** 在 macOS「系统设置 → 隐私与安全性 → 辅助功能」中允许接收器。管理页启用接收后选择已配对设备，点击「绑定外部文本框」。在 5 秒内切到目标窗口，把光标放进要写入的文本框。回管理页核对应用和窗口并点击「确认绑定」，然后切回目标文本框。
-3. **发送。** 管理页可以关闭。发送时让已绑定的文本框保持焦点，选区保持折叠为光标。切到其他窗口、文本框或选中文字时，先把光标放回原目标，再用同一投递重试。关闭并重开目标窗口、暂停、解绑、撤销该设备或重启接收器后，需要重新绑定。重启后保留已配对设备授权。
+同一 macOS 登录用户只能启动一个发布 Bonjour 的新版接收器。更新或更换监听地址时沿用原来的状态目录和钥匙串身份。需要并行运行 QA 接收器时，为它准备独立状态目录并传入 `-no-bonjour`，再从手机手填地址和端口。新版手机发现列表隐藏使用随机实例名的旧公告。更新现有接收器后可继续使用已保存的配对。
 
-目标文本框须支持辅助功能（AX）的选区写入和文本读回，密码框无法绑定。读回确认才返回 `APPLIED`。目标已绑定但失焦或缺权限时，对该设备返回可重试的 `503 NOT_READY`。未绑定时仍按 v1 返回收件回执 `RECEIVED`，之后的绑定不会补写它。写入结果不确定时返回 `UNKNOWN` 并解除绑定，先核对原文本框再决定后续操作。macOS 通用文本框暂时只支持插入。可选 VS Code adapter 继续使用自己的文稿租约和条件撤销。
+1. **配对。** 让手机与 Mac 连接同一个局域网。在管理页点击「显示匹配码」，在手机 App 的「电脑连接」选择这台电脑并输入 6 位码。匹配码两分钟内有效，只能成功使用一次。也可以在管理页展开「手动连接地址」查看 HTTPS 端点。Mac IP 变化时，用原状态目录和新的监听地址重启可保留设备信任。退出进程可停止接收，撤销配对可移除一部手机的授权。
+2. **权限。** 按管理页提示，在 macOS「隐私与安全性」中授予接收器「辅助功能」权限。
+3. **直接输入。** 在 Mac 的目标文本框放置光标或选定要替换的文字，再从手机起录。接收器在开麦前核验并记录当前窗口、文本框和选区。松手或点「停止」后，有效终稿自动写入该字段。若原目标失去焦点、正文或选区变化，草稿留在手机上。换到其他应用以后，下一笔沿用同一配对。按原投递 ID 查询会得到原回执。
+
+Android 从「查找电脑」读取 Bonjour 公告里的实际端口。查找不到时，把本机管理页「手动连接地址」显示的 IP 和端口填入手机「手动添加」。EGO 和手机浏览器由 Expo 开发服务器代查，手机浏览器使用该服务器的可信 HTTPS 地址。 [发现、身份认证与首次配对](../../docs/voice-input-lan-pairing.zh-CN.md)
+
+目标须支持辅助功能选区写入和完整文本读回。密码、只读、无可编辑焦点和不兼容的控件会被拒绝。准确读回才返回 `APPLIED / PROVED`。若已提交写入但无法证明效果，返回 `UNKNOWN`，原投递可查询。单行框收到多行终稿时会拒绝。用于兼容旧版手机的固定 AX 绑定可通过 `-legacy-native-binding` 启用。OpenDesk 插件和 VS Code 适配器由各自的启动选项启用。
+
+### OpenDesk 发行签名与身份恢复
+
+从仓库根目录运行发布打包脚本。签名时使用发布团队的十位 Team ID 和 Developer ID Application 身份，或者用同一指定要求预签名的原生 helper。团队和 helper identifier 要跨升级保持一致。打包会验证签名链和实际指定要求。
+
+~~~sh
+OPENDESK_RECEIVER_TEAM_ID='<Team ID>' OPENDESK_RECEIVER_SIGN_IDENTITY='<Developer ID Application identity>' bash apps/desktop-receiver/scripts/package-opendesk.sh /path/to/output
+~~~
+
+隔离验证可用 `--allow-development-signing`。产物带有 `-development` 后缀，适合新测试目录和合成身份。正式安装使用现有私有状态目录、钥匙串身份与配对资料。遇到旧 ad hoc 构建首次迁移、钥匙串锁定或系统授权异常时，从 OpenDesk 的 Voice Input Receiver 面板点「恢复钥匙串访问」。独立运行接收器时，可在同一个图形登录会话用原状态目录和参数加 `-keychain-user-interaction` 执行本次恢复。 [Mac4g 实测和发布门禁](../../docs/mac4g-voice-input-test.zh-CN.md#2026-年-12-月-4-日--钥匙串复现与-0112-复验)
 
 `-dev-loopback` 的根页面保留隔离文稿和「输入测试」，同模式可通过 `/manage` 测正式管理页。Python 只用于验收驱动。复跑命令和实测范围见[验收](tests/README.md)。

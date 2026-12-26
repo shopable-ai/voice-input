@@ -1,0 +1,48 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.voiceoffline'
+version = '0.2.0'
+
+def runtime = new File(rootDir, '../../../.runtime/voice-mandarin')
+def library = new File(runtime, 'sherpa-onnx-1.12.20.aar')
+def model = 'sensevoice-2024-07-17'
+android {
+  namespace 'expo.modules.voiceoffline'
+  defaultConfig { consumerProguardFiles 'consumer-rules.pro' }
+}
+
+dependencies {
+  // The application packages the AAR and its JNI libraries.
+  compileOnly files(library)
+  testImplementation 'junit:junit:4.13.2'
+}
+
+def assetsDir = layout.buildDirectory.dir('generated/mandarin/assets').get().asFile
+def prepareMandarin = tasks.register('prepareMandarin', Sync) {
+  from(runtime) { include model + '/model.int8.onnx', model + '/tokens.txt', model + '/silero_vad.onnx' }
+  into assetsDir
+  inputs.file library
+  doFirst {
+    [ (library.name): 'e3905b1258b577d8d374db798618602ceaaff5805cbf9b356ab25267cd98144d',
+      (model + '/model.int8.onnx'): 'c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51',
+      (model + '/silero_vad.onnx'): '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6',
+      (model + '/tokens.txt'): 'f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc'
+    ].each { name, expected ->
+      def digest = java.security.MessageDigest.getInstance('SHA-256')
+      new File(runtime, name).withInputStream { stream ->
+        byte[] buffer = new byte[65536]
+        for (int n = stream.read(buffer); n != -1; n = stream.read(buffer)) digest.update(buffer, 0, n)
+      }
+      if (digest.digest().encodeHex().toString() != expected) throw new GradleException('Unexpected offline input: ' + name)
+    }
+  }
+}
+android.sourceSets.main.assets.srcDir(assetsDir)
+tasks.named('preBuild').configure { dependsOn prepareMandarin }
+tasks.withType(Test).configureEach {
+  dependsOn prepareMandarin
+  systemProperty 'voice.assets', assetsDir.absolutePath
+}

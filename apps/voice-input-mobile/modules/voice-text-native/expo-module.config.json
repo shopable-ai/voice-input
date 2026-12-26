@@ -5,7 +5,8 @@
   ],
   "android": {
     "modules": [
-      "expo.modules.voicetext.VoiceTextNativeModule"
+      "expo.modules.voicetext.VoiceTextNativeModule",
+      "expo.modules.voicetext.VoiceXfyunNativeModule"
     ]
   },
   "apple": {

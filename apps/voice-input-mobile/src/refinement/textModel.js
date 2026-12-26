@@ -1,5 +1,5 @@
 'use strict';
-// R2.2: a single-use, independently approved model request. No ASR, storage
+// A single-use request for either a trial or an authorized focused final. No ASR, storage
 // or delivery authority. The composition root must supply verified deployments,
 // a platform-proven no-redirect HTTPS transport, and a secure credential vault.
 const E=require('./engine');
@@ -35,19 +35,22 @@ function decode(reply,model){
  // spans and allowed kinds. Never unwrap prose, Markdown fences or tool calls.
  try{return JSON.parse(m.content)}catch{fail('response-json')}
 }
-function createTextModelRuntime({deployments=[],transport,credentials}={}){
+function createTextModelRuntime({deployments=[],transport,credentials,managedBearerTransport}={}){
  const registry=deployments.map(deployment);
  if(new Set(registry.map(d=>JSON.stringify(d.service))).size!==registry.length||new Set(registry.map(d=>d.id)).size!==registry.length)fail('duplicate-deployment');
- let active=null;
+ const active=new Set();
  const describe=service=>{
   const s=E.validateService(service),d=registry.find(x=>same(x.service,s));
-  if(!d||typeof transport?.request!=='function'||(s.auth==='bearer'&&typeof credentials?.read!=='function'))fail('deployment-unverified');
+  const validTransport=typeof transport?.request==='function'&&(s.auth!=='bearer'||typeof credentials?.read==='function');
+  const managed=s.auth==='bearer'&&typeof managedBearerTransport?.request==='function';
+  if(!d||(!validTransport&&!managed))fail('deployment-unverified');
   return d;
  };
- function revoke(){const old=active;active=null;if(old)old.abort.abort()}
- function authorize({service,profile:input,identity,rawText,approved,purpose}={}){
-  revoke();
-  if(approved!==true||purpose!=='text-refinement-trial')fail('text-authorization-required');
+ function retire(ticket){if(active.delete(ticket))ticket.abort.abort()}
+ function revoke(){for(const ticket of active)retire(ticket)}
+ function authorize({service,profile:input,identity,rawText,approved,purpose,independent=false}={}){
+  if(!independent)revoke();
+  if(approved!==true||(purpose!=='text-refinement-trial'&&purpose!=='focused-voice-refinement'))fail('text-authorization-required');
   const d=describe(service),profile=E.normalizeProfile(input);
   if(!profile.s3&&!profile.s4)fail('no-ai-stage');
   if(!str(rawText,12000)||!str(identity?.segmentId,160)||!str(identity?.attemptId,160)||identity.profileVersion!==profile.version||!['zh','en','ja','mixed','any'].includes(identity.locale))fail('request-mismatch');
@@ -58,9 +61,9 @@ function createTextModelRuntime({deployments=[],transport,credentials}={}){
   const abort=new AbortController(),ticket={abort,used:false};
   let diagnostics=Object.freeze({phase:'authorized',code:null,attempts:0});
   const record=(phase,code=null,attempts=diagnostics.attempts)=>{diagnostics=Object.freeze({phase,code,attempts})};
-  active=ticket;
+  active.add(ticket);
   const provider=async(request,signal)=>{
-   if(active!==ticket||ticket.used||abort.signal.aborted||signal?.aborted)fail('cancelled');
+   if(!active.has(ticket)||ticket.used||abort.signal.aborted||signal?.aborted)fail('cancelled');
    ticket.used=true;
    const stop=()=>abort.abort();
    signal?.addEventListener('abort',stop,{once:true});
@@ -74,7 +77,7 @@ function createTextModelRuntime({deployments=[],transport,credentials}={}){
     remove=()=>abort.signal.removeEventListener('abort',onAbort);
     timer=setTimeout(()=>{timedOut=true;abort.abort()},profile.timeoutMs);
    });
-   const check=()=>{if(active!==ticket||abort.signal.aborted||signal?.aborted)fail(timedOut?'timeout':'cancelled')};
+   const check=()=>{if(!active.has(ticket)||abort.signal.aborted||signal?.aborted)fail(timedOut?'timeout':'cancelled')};
    const run=async()=>{
     check();
     const data=request?.data;
@@ -83,7 +86,8 @@ function createTextModelRuntime({deployments=[],transport,credentials}={}){
     // Conservative UTF-8 upper bound, also enforced by transport.
     if(body.length*3>REQUEST_LIMIT)fail('request-limit');
     const headers={'Content-Type':'application/json','Accept':'application/json'};
-    if(d.service.auth==='bearer'){
+    const managed=d.service.auth==='bearer'&&managedBearerTransport;
+    if(d.service.auth==='bearer'&&!managed){
      let token;
      try{token=await credentials.read({deploymentId:d.id,deploymentRevision:d.revision,credentialRevision:d.credentialRevision,service:d.service},abort.signal)}catch{fail('credential-unavailable')}
      check();
@@ -93,7 +97,7 @@ function createTextModelRuntime({deployments=[],transport,credentials}={}){
     }
     check();
     record('requesting',null,1);
-    const reply=await transport.request({endpoint:d.service.endpoint,headers,body,signal:abort.signal,timeoutMs:profile.timeoutMs,maxResponseBytes:LIMIT});
+    const reply=await (managed||transport).request({endpoint:d.service.endpoint,purpose:grant.purpose,headers,body,signal:abort.signal,timeoutMs:profile.timeoutMs,maxResponseBytes:LIMIT});
     check();
     const value=decode(reply,d.service.modelId);
     // Never expose an echoed bearer credential in a review or its reasons.
@@ -108,9 +112,9 @@ function createTextModelRuntime({deployments=[],transport,credentials}={}){
    catch(e){
     const code=timedOut?'timeout':abort.signal.aborted||signal?.aborted?'cancelled':safeCodes.has(e?.message)?e.message:'network-failed';
     record('failed',code);throw Error(code);
-   }finally{clearTimeout(timer);remove();signal?.removeEventListener('abort',stop);if(active===ticket)active=null}
+   }finally{clearTimeout(timer);remove();signal?.removeEventListener('abort',stop);active.delete(ticket)}
   };
-  return Object.freeze({options:Object.freeze({service:d.service,grant,provider}),diagnostics:()=>diagnostics,cancel:()=>{if(active===ticket)revoke()}});
+  return Object.freeze({options:Object.freeze({service:d.service,grant,provider}),diagnostics:()=>diagnostics,cancel:()=>retire(ticket)});
  }
  return Object.freeze({describe,authorize,revoke});
 }

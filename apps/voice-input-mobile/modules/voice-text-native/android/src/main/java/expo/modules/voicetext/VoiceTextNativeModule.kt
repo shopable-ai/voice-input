@@ -1,8 +1,15 @@
 package expo.modules.voicetext
 
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
+import android.view.View
+import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityNodeInfo
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import okhttp3.*
@@ -12,6 +19,7 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.net.Proxy
 import java.net.URI
 import java.nio.ByteBuffer
@@ -31,8 +39,33 @@ class VoiceTextNativeModule : Module() {
   private val lock = Any()
   private val alias = "voice-input.text-trial.v1"
   private val aad = "voice-input.text-trial.record.v1".toByteArray(Charsets.UTF_8)
-  private var pending: String? = null
-  private var call: Call? = null
+  private class PendingRequest(val id: String, val epoch: Long, val focusedVoice: Boolean) {
+    var promise: Promise? = null
+    var call: Call? = null
+  }
+
+  private val requests = mutableMapOf<String, PendingRequest>()
+  // Keep retired IDs across epochs so a queued request cannot claim a later reservation.
+  private val reservedIds = mutableSetOf<String>()
+  private var epoch = 0L
+  private var foreground = true
+  private var destroyed = false
+  private val client by lazy {
+    OkHttpClient.Builder()
+      .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
+      .authenticator(Authenticator.NONE).proxyAuthenticator(Authenticator.NONE)
+      .proxy(Proxy.NO_PROXY).cookieJar(CookieJar.NO_COOKIES).cache(null)
+      .protocols(listOf(Protocol.HTTP_1_1)).connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
+      .addNetworkInterceptor { chain ->
+        val sent = chain.request().tag(AtomicBoolean::class.java)
+        // Even if OkHttp attempts a follow-up, allow only one exchange to send the body.
+        if (chain.call().isCanceled() || sent?.compareAndSet(false, true) != true) throw IOException("cancelled")
+        val response = chain.proceed(chain.request())
+        // Preserve the 503 for the caller without following Retry-After: 0.
+        if (response.code == 503) response.newBuilder().removeHeader("Retry-After").build() else response
+      }.build()
+  }
+
   private fun vaultFile() = AtomicFile(File(requireNotNull(appContext.reactContext).noBackupFilesDir, "voice-text-v1.enc"))
   private fun keyStore() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
   private fun key(create: Boolean): SecretKey {
@@ -90,96 +123,208 @@ class VoiceTextNativeModule : Module() {
       file.finishWrite(output)
     } catch (e: Exception) { file.failWrite(output); throw e }
   }
-  private fun clearLocked() { pending = null; call?.cancel(); call = null }
   private fun <T> vault(action: () -> T): T = try { synchronized(lock) { action() } } catch (_: Exception) { throw IllegalStateException("credential-unavailable") }
   private fun failed(code: String): Map<String, Any> = mapOf("error" to code)
-  private fun send(id: String, binding: String, endpoint: String, authorization: String, body: String, timeoutMs: Int, maxBytes: Int): Map<String, Any> {
-    val bytes = body.toByteArray(Charsets.UTF_8)
-    if (bytes.size > 256 * 1024 || maxBytes !in 1..131072 || timeoutMs !in 100..10000) return failed("request-limit")
-    val once = AtomicBoolean(false)
-    val client = OkHttpClient.Builder()
-      .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
-      .authenticator(Authenticator.NONE).proxyAuthenticator(Authenticator.NONE)
-      .proxy(Proxy.NO_PROXY).cookieJar(CookieJar.NO_COOKIES).cache(null)
-      .protocols(listOf(Protocol.HTTP_1_1)).connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
-      .callTimeout(timeoutMs.toLong(), TimeUnit.MILLISECONDS)
-      .addNetworkInterceptor { chain ->
-        // Even if the HTTP implementation attempts a follow-up (e.g. 503),
-        // never allow a second network exchange to write the request.
-        if (!once.compareAndSet(false, true) || chain.call().isCanceled()) throw IOException("cancelled")
-        val response = chain.proceed(chain.request())
-        // OkHttp follows 503 with Retry-After: 0 before returning the response.
-        // Preserve the HTTP status for the caller and suppress that follow-up.
-        if (response.code == 503) response.newBuilder().removeHeader("Retry-After").build() else response
-      }.build()
-    try {
-      val c = synchronized(lock) {
-        if (pending != id || call != null) return failed("cancelled")
-        val v = try { record() } catch (_: Exception) { null } ?: return failed("credential-unavailable")
-        if (v.descriptor != binding) return failed("credential-unavailable")
-        val s = service(binding)
-        val expected = if (s.getString("auth") == "bearer") "Bearer " + v.secret else ""
-        if (endpoint != s.getString("endpoint") || authorization != expected || !validSecret(s, v.secret)) return failed("request-mismatch")
-        val b = Request.Builder().url(endpoint).header("Accept", "application/json")
-          .header("Accept-Encoding", "identity").header("Connection", "close")
-          .post(bytes.toRequestBody("application/json".toMediaType()))
-        if (authorization.isNotEmpty()) b.header("Authorization", authorization)
-        client.newCall(b.build()).also { call = it }
-      }
-      c.execute().use { response ->
-        if (c.isCanceled()) return failed("cancelled")
-        val type = response.header("Content-Type") ?: ""
-        if (response.code != 200) return mapOf("status" to response.code, "contentType" to type, "body" to "")
-        if (response.header("Content-Encoding")?.lowercase()?.let { it != "identity" } == true) return failed("response-type")
-        val rb = response.body ?: return failed("response-json")
-        if (rb.contentLength() > maxBytes) return failed("response-limit")
-        val out = ByteArrayOutputStream()
-        val chunk = ByteArray(8192)
-        rb.byteStream().use { stream ->
-          while (true) {
-            if (c.isCanceled()) return failed("cancelled")
-            val n = stream.read(chunk)
-            if (n < 0) break
-            if (n > maxBytes - out.size()) return failed("response-limit")
-            out.write(chunk, 0, n)
-          }
-        }
-        val decoded = Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-          .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(out.toByteArray())).toString()
-        if (c.isCanceled()) return failed("cancelled")
-        return mapOf("status" to 200, "contentType" to type, "body" to decoded)
-      }
-    } catch (_: SSLException) { return failed("network-tls") }
-    catch (_: CharacterCodingException) { return failed("response-json") }
-    catch (_: java.io.InterruptedIOException) { return failed(if (synchronized(lock) { pending != id }) "cancelled" else "timeout") }
-    catch (_: Exception) { return failed(if (synchronized(lock) { pending != id }) "cancelled" else "network-failed") }
-    finally {
-      bytes.fill(0)
-      client.connectionPool.evictAll()
-      synchronized(lock) { if (pending == id) clearLocked() }
+
+  private fun finishLocked(pending: PendingRequest, result: Map<String, Any>) {
+    if (pending.epoch != epoch || requests[pending.id] !== pending) return
+    requests.remove(pending.id)
+    settleLocked(pending, result)
+  }
+
+  private fun cancelLocked(pending: PendingRequest) {
+    pending.call?.cancel()
+    settleLocked(pending, failed("cancelled"))
+  }
+
+  private fun settleLocked(pending: PendingRequest, result: Map<String, Any>) {
+    val promise = pending.promise
+    pending.promise = null
+    pending.call = null
+    promise?.resolve(result)
+  }
+
+  private fun revokeLocked() {
+    epoch++
+    val revoked = requests.values.toList()
+    requests.clear()
+    revoked.forEach(::cancelLocked)
+  }
+
+  private fun leaveForeground() = synchronized(lock) {
+    foreground = false
+    revokeLocked()
+  }
+
+  private fun reserve(id: String, focusedVoice: Boolean): Boolean = synchronized(lock) {
+    if (destroyed || !foreground || requests.size >= 2 || id.isBlank() || id.length > 100 || !reservedIds.add(id)) {
+      false
+    } else {
+      requests[id] = PendingRequest(id, epoch, focusedVoice)
+      true
     }
+  }
+
+  private fun startRequest(
+    id: String, binding: String, endpoint: String, authorization: String, body: String,
+    timeoutMs: Int, maxBytes: Int, promise: Promise
+  ) {
+    synchronized(lock) {
+      val pending = requests[id]
+      if (pending == null || pending.promise != null) {
+        promise.resolve(failed("cancelled"))
+        return
+      }
+      pending.promise = promise
+
+      val bytes = body.toByteArray(Charsets.UTF_8)
+      var enqueued = false
+      try {
+        val error = enqueueLocked(pending, binding, endpoint, authorization, bytes, timeoutMs, maxBytes)
+        if (error == null) enqueued = true else finishLocked(pending, failed(error))
+      } catch (_: Exception) {
+        pending.call?.cancel()
+        finishLocked(pending, failed("network-failed"))
+      } finally {
+        // Once queued, only the callback wipes the body, after OkHttp has finished with it.
+        if (!enqueued) bytes.fill(0)
+      }
+    }
+  }
+
+  private fun enqueueLocked(
+    pending: PendingRequest, binding: String, endpoint: String, authorization: String,
+    bytes: ByteArray, timeoutMs: Int, maxBytes: Int
+  ): String? {
+    if (bytes.size > 256 * 1024 || maxBytes !in 1..131072 || timeoutMs !in 100..10000) return "request-limit"
+    val v = try { record() } catch (_: Exception) { null } ?: return "credential-unavailable"
+    if (v.descriptor != binding) return "credential-unavailable"
+    val s = service(binding)
+    val expected = if (s.getString("auth") == "bearer") "Bearer " + v.secret else ""
+    if (endpoint != s.getString("endpoint") || authorization != expected || !validSecret(s, v.secret)) return "request-mismatch"
+    val request = buildTextModelPost(endpoint, authorization, bytes, pending.focusedVoice)
+    enqueue(pending, request, bytes, timeoutMs, maxBytes)
+    return null
+  }
+
+  private fun enqueue(pending: PendingRequest, request: Request, bytes: ByteArray, timeoutMs: Int, maxBytes: Int) {
+    val call = client.newBuilder().callTimeout(timeoutMs.toLong(), TimeUnit.MILLISECONDS)
+      .build().newCall(request)
+    pending.call = call
+    call.enqueue(object : Callback {
+      override fun onFailure(call: Call, e: IOException) = complete(failed(errorCode(e)))
+
+      override fun onResponse(call: Call, response: Response) {
+        val result = try {
+          response.use { readResponse(call, it, maxBytes) }
+        } catch (e: Exception) {
+          failed(errorCode(e))
+        }
+        complete(result)
+      }
+
+      private fun complete(result: Map<String, Any>) {
+        bytes.fill(0)
+        synchronized(lock) { finishLocked(pending, result) }
+      }
+    })
+  }
+
+  private fun errorCode(e: Exception): String = when (e) {
+    is SSLException -> "network-tls"
+    is CharacterCodingException -> "response-json"
+    is InterruptedIOException -> "timeout"
+    else -> "network-failed"
+  }
+
+  private fun readResponse(call: Call, response: Response, maxBytes: Int): Map<String, Any> {
+    if (call.isCanceled()) return failed("cancelled")
+    val type = response.header("Content-Type") ?: ""
+    if (response.code != 200) return mapOf("status" to response.code, "contentType" to type, "body" to "")
+    if (response.header("Content-Encoding")?.lowercase()?.let { it != "identity" } == true) return failed("response-type")
+    val rb = response.body ?: return failed("response-json")
+    if (rb.contentLength() > maxBytes) return failed("response-limit")
+    val out = ByteArrayOutputStream()
+    val chunk = ByteArray(8192)
+    rb.byteStream().use { stream ->
+      while (true) {
+        if (call.isCanceled()) return failed("cancelled")
+        val n = stream.read(chunk)
+        if (n < 0) break
+        if (n > maxBytes - out.size()) return failed("response-limit")
+        out.write(chunk, 0, n)
+      }
+    }
+    val decoded = Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+      .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(out.toByteArray())).toString()
+    if (call.isCanceled()) return failed("cancelled")
+    return mapOf("status" to 200, "contentType" to type, "body" to decoded)
   }
 
   override fun definition() = ModuleDefinition {
     Name("VoiceTextNative")
+    Function("focusControl") { reactTag: Int ->
+      val reactContext = appContext.reactContext ?: return@Function
+      val accessibility = reactContext.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
+      if (!accessibility.isTouchExplorationEnabled) return@Function
+      Handler(Looper.getMainLooper()).post {
+        val view = runCatching { appContext.findView<View>(reactTag) }.getOrNull()
+        if (view?.isShown == true && view.hasWindowFocus()) {
+          view.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+        }
+      }
+      Unit
+    }
     AsyncFunction("load") { vault { record()?.descriptor } }
     AsyncFunction("save") { descriptor: String, secret: String ->
-      vault { clearLocked(); write(descriptor, secret) }
+      vault {
+        revokeLocked()
+        write(descriptor, secret)
+      }
     }
     AsyncFunction("remove") {
-      vault { clearLocked(); val f = vaultFile(); f.delete(); require(!f.baseFile.exists() && !File(f.baseFile.path + ".bak").exists()); keyStore().deleteEntry(alias) }
+      vault {
+        revokeLocked()
+        val f = vaultFile()
+        f.delete()
+        require(!f.baseFile.exists() && !File(f.baseFile.path + ".bak").exists())
+        keyStore().deleteEntry(alias)
+      }
     }
     AsyncFunction("read") { binding: String ->
       vault { val v = requireNotNull(record()); require(v.descriptor == binding); v.secret }
     }
-    Function("reserve") { id: String ->
-      synchronized(lock) { if (pending != null || id.isBlank() || id.length > 100) false else { pending = id; true } }
+    Function("reserve") { id: String -> reserve(id, focusedVoice = false) }
+    Function("reserveFocusedVoice") { id: String -> reserve(id, focusedVoice = true) }
+    Function("cancel") { id: String ->
+      synchronized(lock) {
+        requests.remove(id)?.let(::cancelLocked)
+      }
+      Unit
     }
-    Function("cancel") { id: String -> synchronized(lock) { if (pending == id) clearLocked() } }
-    AsyncFunction("request") { id: String, binding: String, endpoint: String, authorization: String, body: String, timeoutMs: Int, maxBytes: Int ->
-      try { send(id, binding, endpoint, authorization, body, timeoutMs, maxBytes) }
-      finally { synchronized(lock) { if (pending == id) clearLocked() } }
+    Function("revoke") { synchronized(lock) { revokeLocked() } }
+    AsyncFunction("request") { id: String, binding: String, endpoint: String, authorization: String, body: String, timeoutMs: Int, maxBytes: Int, promise: Promise ->
+      startRequest(id, binding, endpoint, authorization, body, timeoutMs, maxBytes, promise)
     }
-    OnDestroy { synchronized(lock) { clearLocked() } }
+    OnActivityEntersForeground { synchronized(lock) { foreground = true } }
+    OnActivityEntersBackground { leaveForeground() }
+    OnActivityDestroys { leaveForeground() }
+    OnDestroy {
+      synchronized(lock) {
+        destroyed = true
+        revokeLocked()
+        reservedIds.clear()
+      }
+    }
   }
+}
+
+internal fun buildTextModelPost(endpoint: String, authorization: String, bytes: ByteArray, focusedVoice: Boolean): Request {
+  val request = Request.Builder().url(endpoint).header("Accept", "application/json")
+    .header("Accept-Encoding", "identity").header("Connection", "close")
+    .tag(AtomicBoolean::class.java, AtomicBoolean(false))
+    .post(bytes.toRequestBody("application/json".toMediaType()))
+  if (authorization.isNotEmpty()) request.header("Authorization", authorization)
+  if (focusedVoice) request.header("X-Voice-Refinement-Purpose", "focused-voice-refinement")
+  return request.build()
 }

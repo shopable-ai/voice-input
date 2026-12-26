@@ -42,7 +42,7 @@ function adapter(editor){
   }
 }
 async function stop(reason='已解除绑定'){
-  const b=binding;binding=null;if(timer){clearTimeout(timer);timer=null;}if(bar)bar.text='$(circle-slash) Voice Input: '+reason;
+  const b=binding;binding=null;if(timer){clearTimeout(timer);timer=null;}if(bar)bar.text='$(circle-slash) 话就绪 · '+reason;
   if(b){try{await request(b.connection,'/external/unbind',{session:b.session});}catch{}}
 }
 async function tick(b){
@@ -61,7 +61,7 @@ async function tick(b){
       if(binding!==b)return;
       if(result.state!=='APPLIED'||ack.state!==(operation==='undo'?'UNDONE':'APPLIED')||ack.deliveryId!==delivery.deliveryId){await stop('未证明应用');return;}
       b.expected={hash:result.hash,length:result.length,revision:result.revision};
-      if(bar)bar.text='$(check) Voice Input: '+(operation==='undo'?'已撤销':'已输入');
+      if(bar)bar.text='$(check) 话就绪 · '+(operation==='undo'?'已撤销':'已输入');
     }
   }catch{if(binding===b)await stop('连接或效果待确认');return;}
   if(binding===b)timer=setTimeout(()=>void tick(b),350);
@@ -87,13 +87,13 @@ async function bind(){
     const response=await request(connection,'/external/bind',{epoch:peer.peer.epoch,documentId:randomUUID(),allowUndo:true,...expected});
     if(!target.valid(before)){await request(connection,'/external/unbind',{session:response.session});return;}
     binding={connection,target,editor,epoch:peer.peer.epoch,sender:peer.peer.senderId,device:state.deviceId,session:response.session,expected};
-    if(bar)bar.text='$(radio-tower) Voice Input: 已绑定';
+    if(bar)bar.text='$(radio-tower) 话就绪 · 已绑定';
     void tick(binding);
-  }catch{vscode.window.showWarningMessage('Voice Input 未绑定：请检查本地接收器、授权及待确认效果。');}
+  }catch{vscode.window.showWarningMessage('话就绪未绑定：请检查本地接收器、授权及待确认效果。');}
   finally{bindingInProgress=false;}
 }
 function activate(context){
-  bar=vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right,50);bar.command='voiceInput.unbind';bar.text='$(circle-slash) Voice Input: 未绑定';bar.show();
+  bar=vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right,50);bar.command='voiceInput.unbind';bar.text='$(circle-slash) 话就绪 · 未绑定';bar.show();
   context.subscriptions.push(bar,vscode.commands.registerCommand('voiceInput.bind',bind),vscode.commands.registerCommand('voiceInput.unbind',()=>stop()),
     vscode.window.onDidChangeActiveTextEditor(e=>{if(binding&&binding.editor!==e)void stop('目标变化');}),
     vscode.window.onDidChangeWindowState(e=>{if(binding&&!e.focused)void stop('失去焦点');}),

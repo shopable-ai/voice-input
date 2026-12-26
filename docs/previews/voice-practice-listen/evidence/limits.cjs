@@ -1,0 +1,36 @@
+'use strict';
+// A counterexample to inferring pauses or semantic completeness from audio length.
+const check = require('node:assert/strict');
+const {execFileSync} = require('node:child_process');
+const {resolve} = require('node:path');
+const {runInNewContext} = require('node:vm');
+const {readFileSync} = require('node:fs');
+const old = name => resolve(__dirname,'../../voice-practice-long',name);
+const pcm = execFileSync('ffmpeg',['-v','error','-i',old('sample.flac'),'-f','s16le','pipe:1'],{maxBuffer:6e6});
+const cues = runInNewContext(readFileSync(old('fixture.js'),'utf8')+';cues');
+const bytes = 32000;
+const cut = (a,b) => pcm.subarray(a*bytes,b*bytes);
+const join = pieces => Buffer.concat(pieces);
+const noGap = join([cut(0,48),cut(48,101),cut(101,154)]);
+check.deepEqual(noGap,pcm);
+// There are no samples for the two releases. Timestamps come from a separate ledger.
+const sessions = [[0,0],[3,3],[8,20]].map(([g1,g2])=>({elapsed:154+g1+g2,raw:noGap.length/bytes}));
+check.deepEqual(sessions.map(s=>s.elapsed),[154,160,182]);
+console.log('Identical PCM; elapsed only from supplied ledger:',JSON.stringify(sessions));
+const shortened = join([cut(0,110),cut(114,154)]);
+check.equal(shortened.length,150*bytes);
+check.deepEqual(shortened.subarray(110*bytes,122*bytes),cut(114,126));
+const padded = join([cut(0,110),Buffer.alloc(4*bytes),cut(114,154)]);
+check.deepEqual(padded,pcm);
+console.log('Edited out [110,114): 150 s, request now [110,122). Zero-filled loss and original reserve have identical PCM.');
+const withoutCondition=join([cut(0,86),cut(101,154)]);
+check.equal(withoutCondition.length,139*bytes);
+check.deepEqual(withoutCondition.subarray(99*bytes,111*bytes),cut(114,126));
+console.log('Removed cue 8: 139 s, same request at [99,111). Other references to permissions remain.');
+const original = cues[7][2];
+const altered = original.replace('不能保证','能保证');
+check.notEqual(original,altered);
+check.equal([...original].length-[...altered].length,1);
+console.log('Injected transcript difference with identical audio and time range:');
+console.log(original); console.log(altered);
+console.log('PASS synthetic counterexamples only; no recognizer, inference or device recording.');

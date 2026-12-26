@@ -13,6 +13,7 @@ import numpy as np
 from funasr import AutoModel
 from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
+from websockets.protocol import State
 
 
 SAMPLE_RATE = 16000
@@ -104,6 +105,10 @@ class OnlineService:
                 }, ensure_ascii=False))
 
         async for message in socket:
+            # recv() may still yield buffered PCM and a stop after disconnect.
+            # Don't queue more work on the sole inference worker for a dead peer.
+            if socket.state is not State.OPEN:
+                return
             if isinstance(message, str):
                 if config(message).get("is_speaking") is not False:
                     raise ValueError("expected is_speaking:false to end the session")

@@ -2,7 +2,14 @@ package receiver
 
 import (
 	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"os"
 	"testing"
+	"time"
+
+	"github.com/shopable-ai/voice-input/apps/desktop-receiver/internal/pairingcode"
 )
 
 type fakeNativeField struct {
@@ -18,7 +25,7 @@ func (f *fakeNativeField) close()              { f.closed = true }
 func (f *fakeNativeField) insert(payload string) (insertResult, int) {
 	f.calls++
 	start := len(f.contents)
-	if f.result != insertRejected {
+	if f.result == insertProved || f.result == insertUncertain {
 		f.contents += payload
 	}
 	return f.result, start
@@ -29,6 +36,304 @@ type fakeNativeDesktop struct{}
 func (fakeNativeDesktop) permission() bool               { return true }
 func (fakeNativeDesktop) openSettings() error            { return nil }
 func (fakeNativeDesktop) capture() (nativeField, string) { return nil, "" }
+
+func (x *rig) pairForFocusedInput() {
+	x.t.Helper()
+	active, err := pairingcode.Pair(context.Background(), x.lan.URL, x.device, x.openCode(), x.sender, codePhone, func(p pairingcode.Pending) error {
+		x.token = p.Token
+		return nil
+	})
+	if err != nil || active.State != "ACTIVE" {
+		x.t.Fatalf("six-digit code pairing failed: %v", err)
+	}
+	x.epoch = active.Epoch
+}
+
+func (x *rig) captureInvocation(body any) string {
+	x.t.Helper()
+	v := object(x.t, x.remote("POST", focusedCapturePath, body, http.StatusOK))
+	target, ok := v["target"].(map[string]any)
+	id, _ := target["id"].(string)
+	if v["applyReady"] != true || !ok || target["label"] != "Editor" || target["kind"] != "macos_ax" ||
+		target["invocationId"] != id || !openDeskInvocationRE.MatchString(id) {
+		x.t.Fatalf("wrong capture response: %v", v)
+	}
+	return id
+}
+
+func TestFocusedInputSafetyBlockKeepsReceiptsQueryable(t *testing.T) {
+	x := newRigMode(t, false)
+	x.pairForFocusedInput()
+	field := &fakeNativeField{state: inputReady, result: insertProved}
+	first := x.delivery(1, "首笔")
+	first.InvocationID = x.captureLedgerField(field)
+	original := object(t, x.remote("POST", segmentPath, first, http.StatusAccepted))
+	if original["state"] != "APPLIED" {
+		t.Fatalf("expected an earlier applied delivery: %v", original)
+	}
+	second := x.delivery(2, "不应写入")
+	second.InvocationID = x.captureInvocation(nil)
+	x.s.mu.Lock()
+	x.s.focusedWriteBlocked = true
+	x.s.mu.Unlock()
+	health := object(t, x.remote("GET", "/v1/health", nil, http.StatusOK))
+	if health["receiveReady"] != true || health["applyReady"] != false || health["applyBlockReason"] != "unsafe-focused-target" {
+		t.Fatalf("incorrect write readiness: %v", health)
+	}
+	capture := object(t, x.remote("POST", focusedCapturePath, nil, http.StatusOK))
+	if capture["applyReady"] != false || capture["applyBlockReason"] != "UNSAFE_FOCUSED_TARGET" {
+		t.Fatalf("incorrect capture block: %v", capture)
+	}
+	blocked := object(t, x.remote("POST", segmentPath, second, http.StatusAccepted))
+	if blocked["state"] != "NOT_APPLIED" || blocked["reason"] != "UNSAFE_FOCUSED_TARGET" || field.contents != "首笔" {
+		t.Fatalf("blocked delivery changed the field or reported an invalid result: %v", blocked)
+	}
+	queried := object(t, x.remote("GET", segmentPath+"/"+first.ID, nil, http.StatusOK))
+	replayed := object(t, x.remote("POST", segmentPath, first, http.StatusOK))
+	if queried["receiptId"] != original["receiptId"] || replayed["receiptId"] != original["receiptId"] {
+		t.Fatalf("original receipt changed: %v / %v", queried, replayed)
+	}
+}
+
+func TestFocusedInputDefaultProtocol(t *testing.T) {
+	x := newRigMode(t, false)
+	x.pairForFocusedInput()
+	x.remote("POST", focusedCapturePath, map[string]any{}, http.StatusNotFound)
+	var active *fakeNativeField
+	var captures int
+	enable := func() {
+		x.s.mu.Lock()
+		defer x.s.mu.Unlock()
+		x.s.desktop = fakeNativeDesktop{}
+		x.s.enableFocusedInput(func() (nativeField, string, inputStatus) {
+			captures++
+			if active == nil {
+				return nil, "", inputUnavailable
+			}
+			return active, "Editor", inputReady
+		})
+	}
+	activate := func(field *fakeNativeField) {
+		x.s.mu.Lock()
+		defer x.s.mu.Unlock()
+		active = field
+	}
+	enable()
+	x.s.mu.Lock()
+	p := x.s.st.Peers[x.epoch]
+	p.OpenDeskDocument = UUID()
+	x.s.st.Peers[x.epoch] = p
+	x.s.mu.Unlock()
+
+	var h struct {
+		ApplyReady   bool
+		Capabilities map[string]bool
+		Target       json.RawMessage
+	}
+	if err := json.Unmarshal(x.remote("GET", "/v1/health", nil, 200), &h); err != nil {
+		t.Fatal(err)
+	}
+	if !h.ApplyReady || h.Target != nil || !h.Capabilities["directFocusedInput"] || !h.Capabilities["focusedInputCaptureV1"] || h.Capabilities["openDeskInvocation"] || captures != 0 {
+		t.Fatalf("health advertised the wrong protocol or acquired a target: %+v, captures = %d", h, captures)
+	}
+	if code, _, err := call(x.lan.Client(), "POST", x.lan.URL+focusedCapturePath, "", x.epoch, nil); err != nil || code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated capture returned %d: %v", code, err)
+	}
+	x.remote("POST", focusedCapturePath, map[string]any{"app": "Editor"}, http.StatusBadRequest)
+	if v := object(t, x.remote("POST", focusedCapturePath, map[string]any{}, http.StatusOK)); v["applyReady"] != false || v["target"] != nil || v["applyBlockReason"] != "NO_EDITABLE_FOCUS" {
+		t.Fatalf("no-focus capture response: %v", v)
+	}
+
+	reject := x.delivery(1, "held on phone")
+	x.remote("POST", segmentPath, reject, 400)
+	reject.InvocationID = UUID() // A legacy shortcut or an unknown invocation cannot acquire fresh focus.
+	rejected := x.remote("POST", segmentPath, reject, 202)
+	if rc := receipt(t, rejected); rc.State != "NOT_APPLIED" || rc.Apply != "REJECTED" || rc.Reason != "FOCUS_CHANGED" || rc.InvocationID != reject.InvocationID || rc.Anchor != nil {
+		t.Fatalf("uncaptured attempt was not rejected durably: %+v", rc)
+	}
+
+	first := &fakeNativeField{state: inputReady, result: insertProved, contents: "A-prefix"}
+	activate(first)
+	deliveryA := x.delivery(2, "甲 A 🎙️")
+	deliveryA.InvocationID = x.captureInvocation(map[string]any{})
+	proof := x.remote("POST", segmentPath, deliveryA, 202)
+	if rc := receipt(t, proof); rc.State != "APPLIED" || rc.Apply != "PROVED" || rc.InvocationID != deliveryA.InvocationID ||
+		rc.Anchor == nil || rc.Anchor.Document != rc.InvocationID || rc.Anchor.Target != "macos_ax" ||
+		rc.Anchor.Start != len("A-prefix") || rc.Anchor.End != len("A-prefix")+len(deliveryA.Payload) || !first.closed || first.calls != 1 {
+		t.Fatalf("first delivery was not proved exactly once: %+v", rc)
+	}
+
+	second := &fakeNativeField{state: inputReady, result: insertProved, contents: "B-prefix"}
+	activate(second)
+	x.restart()
+	enable()
+	deliveryB := x.delivery(3, "乙 B 🌊\n第二行")
+	deliveryB.InvocationID = x.captureInvocation(nil)
+	if got := x.remote("GET", segmentPath+"/"+deliveryA.ID, nil, 200); !bytes.Equal(got, proof) {
+		t.Fatal("query after restart lost the original proof")
+	}
+	if got := x.remote("POST", segmentPath, deliveryA, 200); !bytes.Equal(got, proof) || second.calls != 0 {
+		t.Fatal("retry of A must return the original proof while B is focused")
+	}
+	if got := x.remote("POST", segmentPath, reject, 200); !bytes.Equal(got, rejected) || second.calls != 0 {
+		t.Fatal("retry of a rejected delivery wrote into the current focus")
+	}
+	if rc := receipt(t, x.remote("POST", segmentPath, deliveryB, 202)); rc.State != "APPLIED" || second.calls != 1 {
+		t.Fatalf("new target could not receive on the same pairing: %+v", rc)
+	}
+	alias := x.delivery(4, "spent invocation")
+	alias.InvocationID = deliveryB.InvocationID
+	if rc := receipt(t, x.remote("POST", segmentPath, alias, 202)); rc.Reason != "FOCUS_CHANGED" || second.calls != 1 {
+		t.Fatalf("consumed invocation acquired another target: %+v", rc)
+	}
+
+	stale := &fakeNativeField{state: inputReady, result: insertProved}
+	activate(stale)
+	changed := x.delivery(5, "changed before write")
+	changed.InvocationID = x.captureInvocation(map[string]any{})
+	x.s.mu.Lock()
+	stale.state = inputFocus
+	x.s.mu.Unlock()
+	if rc := receipt(t, x.remote("POST", segmentPath, changed, 202)); rc.State != "NOT_APPLIED" || rc.Reason != "FOCUS_CHANGED" || stale.calls != 0 || !stale.closed {
+		t.Fatalf("changed focus reached the setter: %+v", rc)
+	}
+	// Simulate a state file last written by a paused direct-input receiver.
+	state, err := os.ReadFile(x.s.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var legacy map[string]json.RawMessage
+	if err := json.Unmarshal(state, &legacy); err != nil {
+		t.Fatal(err)
+	}
+	legacy["focusedPaused"] = json.RawMessage("true")
+	state, err = json.Marshal(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(x.s.path, state, 0600); err != nil {
+		t.Fatal(err)
+	}
+	x.restart()
+	enable()
+	if h := object(t, x.remote("GET", "/v1/health", nil, 200)); h["receiveReady"] != true || h["applyReady"] != true || h["applyBlockReason"] != nil {
+		t.Fatalf("legacy pause blocked the authenticated pairing after restart: %+v", h)
+	}
+	if got := x.remote("GET", segmentPath+"/"+deliveryA.ID, nil, 200); !bytes.Equal(got, proof) {
+		t.Fatal("upgrading the paused receiver changed an existing receipt")
+	}
+	upgraded := &fakeNativeField{state: inputReady, result: insertProved, contents: "AB"}
+	activate(upgraded)
+	delivery := x.delivery(6, " replay-free upgrade")
+	delivery.InvocationID = x.captureInvocation(nil)
+	if rc := receipt(t, x.remote("POST", segmentPath, delivery, 202)); rc.State != "APPLIED" || rc.Apply != "PROVED" || upgraded.calls != 1 {
+		t.Fatalf("could not write after upgrading a paused direct-input receiver: %+v", rc)
+	}
+}
+
+func TestFocusedCaptureLifecycle(t *testing.T) {
+	x := newRig(t)
+	x.pair()
+	var active *fakeNativeField
+	enable := func() {
+		x.s.mu.Lock()
+		defer x.s.mu.Unlock()
+		x.s.desktop = fakeNativeDesktop{}
+		x.s.enableFocusedInput(func() (nativeField, string, inputStatus) { return active, "Editor", inputReady })
+	}
+	enable()
+	newCapture := func(result insertResult) (*fakeNativeField, string) {
+		field := &fakeNativeField{state: inputReady, result: result, contents: "original"}
+		x.s.mu.Lock()
+		active = field
+		x.s.mu.Unlock()
+		return field, x.captureInvocation(map[string]any{})
+	}
+	checkRejected := func(sequence uint64, id, reason string) {
+		t.Helper()
+		d := x.delivery(sequence, "never written")
+		d.InvocationID = id
+		if r := receipt(t, x.remote("POST", segmentPath, d, 202)); r.State != "NOT_APPLIED" || r.Reason != reason || r.Anchor != nil {
+			t.Fatalf("capture was not safely rejected: %+v", r)
+		}
+	}
+	previous, previousID := newCapture(insertProved)
+	uncertain, currentID := newCapture(insertUncertain)
+	first := x.delivery(1, "first resolved segment")
+	first.InvocationID = previousID
+	if r := receipt(t, x.remote("POST", segmentPath, first, 202)); r.State != "APPLIED" || r.Apply != "PROVED" || previous.calls != 1 || uncertain.calls != 0 {
+		t.Fatalf("a newer capture invalidated or replaced the original invocation: %+v", r)
+	}
+	// The completed write response is deliberately discarded. Query and duplicate
+	// POST after reconnect must both return the original uncertainty.
+	d := x.delivery(2, "possibly applied")
+	d.InvocationID = currentID
+	result := x.remote("POST", segmentPath, d, 202)
+	if r := receipt(t, result); r.State != "UNKNOWN" || r.Apply != "UNCERTAIN" || r.Anchor != nil || !uncertain.closed || uncertain.calls != 1 {
+		t.Fatalf("uncertain readback was reported as proof or retried: %+v", r)
+	}
+	x.restart()
+	enable()
+	if got := x.remote("GET", segmentPath+"/"+d.ID, nil, 200); !bytes.Equal(result, got) {
+		t.Fatal("query after reconnect lost the original uncertainty")
+	}
+	if got := x.remote("POST", segmentPath, d, 200); !bytes.Equal(result, got) || uncertain.calls != 1 {
+		t.Fatal("replay after reconnect changed the receipt or invoked the setter")
+	}
+
+	expired, expiredID := newCapture(insertProved)
+	x.s.mu.Lock()
+	x.s.focusedCaptures[x.epoch][expiredID].deadline = time.Now().Add(-time.Second)
+	x.s.mu.Unlock()
+	checkRejected(3, expiredID, "FOCUS_CHANGED")
+	if !expired.closed || expired.calls != 0 {
+		t.Fatal("expired capture reached the native setter")
+	}
+
+	activeField, activeID := newCapture(insertProved)
+	x.adminCall("POST", "/pause", map[string]any{}, 404)
+	x.adminCall("POST", "/resume", map[string]any{}, 404)
+	afterAdmin := x.delivery(4, "appended once")
+	afterAdmin.InvocationID = activeID
+	if r := receipt(t, x.remote("POST", segmentPath, afterAdmin, 202)); r.State != "APPLIED" || r.Apply != "PROVED" || activeField.calls != 1 {
+		t.Fatalf("obsolete pause routes affected an active capture: %+v", r)
+	}
+
+	changed, changedID := newCapture(insertFocusChanged)
+	checkRejected(5, changedID, "FOCUS_CHANGED")
+	if !changed.closed || changed.calls != 1 || changed.contents != "original" {
+		t.Fatal("final native focus guard failed to preserve the original")
+	}
+}
+
+func TestFocusedCapturePairingIsolation(t *testing.T) {
+	x := newRigMode(t, false)
+	x.pairForFocusedInput()
+	originalSender, originalEpoch, originalToken := x.sender, x.epoch, x.token
+	x.sender = UUID()
+	x.pairForFocusedInput()
+	otherSender, otherEpoch, otherToken := x.sender, x.epoch, x.token
+
+	field := &fakeNativeField{state: inputReady, result: insertProved}
+	x.s.mu.Lock()
+	x.s.desktop = fakeNativeDesktop{}
+	x.s.enableFocusedInput(func() (nativeField, string, inputStatus) { return field, "Editor", inputReady })
+	x.s.mu.Unlock()
+	x.sender, x.epoch, x.token = originalSender, originalEpoch, originalToken
+	id := x.captureInvocation(nil)
+	x.sender, x.epoch, x.token = otherSender, otherEpoch, otherToken
+	foreign := x.delivery(1, "foreign capture")
+	foreign.InvocationID = id
+	if r := receipt(t, x.remote("POST", segmentPath, foreign, 202)); r.Reason != "FOCUS_CHANGED" || field.closed || field.calls != 0 {
+		t.Fatalf("another pairing could consume the capture: %+v", r)
+	}
+	x.sender, x.epoch, x.token = originalSender, originalEpoch, originalToken
+	x.adminCall("POST", "/revoke", map[string]any{"epoch": originalEpoch}, 200)
+	x.remote("POST", focusedCapturePath, nil, http.StatusForbidden)
+	if !field.closed || field.calls != 0 {
+		t.Fatal("revocation did not release the capture without writing")
+	}
+}
 
 func TestNativeFocusRetryAndDurableUncertainty(t *testing.T) {
 	x := newRig(t)

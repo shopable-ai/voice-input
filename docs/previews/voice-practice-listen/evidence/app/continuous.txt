@@ -1,0 +1,23 @@
+787fa20dd3c8 index.html
+9010917b9813 app.js
+b7850b23363e app.css
+87329112aa3f field/walk.js
+e9e50405495d field/walk.flac
+afd61793be85 field/again.flac
+97576d3ae6bd ../voice-practice-long/fixture.js
+cb8eb8101f9f ../voice-practice-long/sample.flac
+8cf968553fbe adjacent.flac
+chromium 159.0.8154.6 offline, audio muted
+walk active 1 s 00:01
+report active 1 s 00:01
+walk active 59 s 00:59
+report active 59 s 00:59
+walk active 60 s 01:00
+report active 60 s 01:00
+walk active 61 s 01:01
+report active 61 s 01:01
+walk active 94.8 s 01:34
+PASS walk 95.8 s @1x wall 96.689 s [["playing",0.002,1],["pause",95.8,1],["ended",95.8,1]] first+tail
+report active 153 s 02:33
+PASS report 154 s @1x wall 154.795 s [["playing",0.001,1],["pause",154,1],["ended",154,1]] first+tail
+PASS no mic calls, network, web storage writes detected. Browser closed. Images 2

@@ -1,5 +1,7 @@
 # R2.1-A1：独立接收核心实际验收与追踪
 
+当前 Mac 96 小应用验收见 [Voice Input Receiver 0.9.0 · QA-01 至 QA-07](../../voice-input-mobile/evidence/opendesk-receiver-2026-12-03/ACCEPTANCE.zh-CN.md)。
+
 2026-12-01；基线 `5204fbd86d76101906e1d41acb051183a769d6b5`。本轮交付可运行候选，不是阶段一发布通过。原正式 LF/LB/DR/ISO 定义保持不变。下列 L2 PASS 仅指明确的真实 Go/TCP/磁盘子场景；未实现 NOT_STARTED、已有部分证据 PARTIAL、缺真实设备/权限 BLOCKED。不把历史观察、测试发送器或 HTTP 200 算作手机/外部输入验收。
 
 ## 1. 实际执行记录

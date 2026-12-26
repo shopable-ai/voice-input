@@ -40,11 +40,10 @@ static DNSServiceErrorType receiverRegisterAddress(ReceiverBonjour *pub, uint32_
 }
 
 static DNSServiceErrorType receiverRegisterService(ReceiverBonjour *pub, uint32_t index,
-	const char *name, const char *host, uint16_t port) {
+	const char *name, const char *host, uint16_t port, const void *txt, uint16_t txtLen) {
 	DNSServiceRef service = pub->connection;
-	const char txt[] = "\x07major=1";
 	return DNSServiceRegister(&service, kDNSServiceFlagsShareConnection | kDNSServiceFlagsNoAutoRename,
-		index, name, "_voice-input._tcp", "local.", host, htons(port), sizeof(txt) - 1,
+		index, name, "_voice-input._tcp", "local.", host, htons(port), txtLen,
 		txt, receiverServiceReply, pub);
 }
 
@@ -62,8 +61,6 @@ import "C"
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"log"
@@ -100,7 +97,7 @@ func bonjourInstanceName(name, id string) string {
 		return r
 	}, name))
 	if name == "" {
-		name = "Voice Input Receiver"
+		name = defaultReceiverName
 	}
 	suffix := " [" + id + "]"
 	for len(name)+len(suffix) > 63 {
@@ -110,14 +107,14 @@ func bonjourInstanceName(name, id string) string {
 	return strings.TrimSpace(name) + suffix
 }
 
-func serveBonjour(ctx context.Context, iface net.Interface, addr *net.TCPAddr, name string) {
+func serveBonjour(ctx context.Context, iface net.Interface, addr *net.TCPAddr, name, deviceID string) {
 	if iface.Flags&net.FlagMulticast == 0 {
 		log.Printf("Bonjour: %s does not support multicast; use manual pairing", iface.Name)
 		return
 	}
 	var lastError string
 	for ctx.Err() == nil {
-		err := publishBonjour(ctx, iface, addr, name)
+		err := publishBonjour(ctx, iface, addr, name, deviceID)
 		if ctx.Err() != nil {
 			return
 		}
@@ -148,16 +145,16 @@ func checkBonjourInterface(iface net.Interface, ip net.IP) error {
 	return nil
 }
 
-func publishBonjour(ctx context.Context, iface net.Interface, addr *net.TCPAddr, name string) error {
+func publishBonjour(ctx context.Context, iface net.Interface, addr *net.TCPAddr, name, deviceID string) error {
 	if err := checkBonjourInterface(iface, addr.IP); err != nil {
 		return err
 	}
-	var nonce [8]byte
-	if _, err := rand.Read(nonce[:]); err != nil {
-		return err
+	// The receiver ID survives listener restarts and address or port changes.
+	id := strings.ReplaceAll(deviceID, "-", "")
+	if len(id) != 32 {
+		return errors.New("invalid receiver ID for Bonjour")
 	}
-	id := hex.EncodeToString(nonce[:])
-	instance := bonjourInstanceName(name, id)
+	instance := bonjourInstanceName(name, id[:16])
 	cName := C.CString(instance)
 	defer C.free(unsafe.Pointer(cName))
 	// The system hostname may resolve to addresses where this listener does not accept connections.
@@ -181,6 +178,8 @@ func publishBonjour(ctx context.Context, iface net.Interface, addr *net.TCPAddr,
 	if code := C.receiverRegisterAddress(pub, index, cHost, C.uint16_t(len(ip)), unsafe.Pointer(&ip[0])); code != 0 {
 		return fmt.Errorf("register DNS-SD address (%d)", code)
 	}
+	txt := append([]byte("\x07major=1"), byte(len("id=")+len(deviceID)))
+	txt = append(txt, "id="+deviceID...)
 
 	deadline := time.Now().Add(10 * time.Second)
 	nextInterfaceCheck := time.Now().Add(2 * time.Second)
@@ -203,7 +202,7 @@ func publishBonjour(ctx context.Context, iface net.Interface, addr *net.TCPAddr,
 			nextInterfaceCheck = now.Add(2 * time.Second)
 		}
 		if pub.addressReady != 0 && !serviceRequested {
-			if code := C.receiverRegisterService(pub, index, cName, cHost, C.uint16_t(addr.Port)); code != 0 {
+			if code := C.receiverRegisterService(pub, index, cName, cHost, C.uint16_t(addr.Port), unsafe.Pointer(&txt[0]), C.uint16_t(len(txt))); code != 0 {
 				return fmt.Errorf("register DNS-SD service (%d)", code)
 			}
 			serviceRequested = true

@@ -1,0 +1,1856 @@
+{
+  "protocol": 1,
+  "runnerSha256": "ce65ccf6eaaf4a91c5c1b2c1d4f8a9a516c7b1584eabd6810961b333cf0a7021",
+  "node": "24.14.0",
+  "historicalPython": "3.14.3",
+  "allowed": [
+    "recognition",
+    "filler",
+    "repetition",
+    "self-correction",
+    "punctuation"
+  ],
+  "budgetMs": 2400,
+  "alias": {
+    "standard": "Markdown",
+    "aliases": [
+      "mark down"
+    ],
+    "hints": [
+      "文档",
+      "格式"
+    ],
+    "language": "any"
+  },
+  "model": "qwen2.5:1.5b",
+  "modelDigest": "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
+  "systemHash": "cd05dbdae4a37e0776b61cff6e3670e0d0dc2ce241469317843140009988ea6b",
+  "sources": {
+    "apps/voice-input-mobile/evidence/web-voice-quality-latency-2026-12-04/digital-release.json": "957240a0bae7529276feffbdb294396293e12faf31ce11e4ffc39b240ee171b5",
+    "docs/voice-input-refinement/holdout-fixtures.cjs": "3d0d5c36d4f0477456ecdbffa25a0d0fb298c03e514620dc98c9635e3003f669",
+    "docs/voice-input-refinement/natural-speech-ascend-asr.jsonl": "1df7d2e4b208ba206a3a82932109d0c112452728c99d46c7c626fc4eaa626a80",
+    "docs/voice-input-refinement/natural-speech-ascend.json": "9f727edef75750df82b28b87c43673919777d22072a9e5050dbd7ffc52ed237f",
+    "services/voice-input-text-gateway/gateway.cjs": "c672ed6e51df594b742e40fd1bdc2f2a4a4312af7f707f3959681c1c11763522",
+    "apps/voice-input-mobile/src/refinement/engine.js": "a418fd689071f82b9c762d219769cebbbbb58dea925bce433137173633e92dbb",
+    "apps/voice-input-mobile/evidence/qwen-final-2026-12-05/quality/development-repeat.json": "6446bc785fafb256d65f886bbbdce214d0a66b2444f0081ca58eeb82df465a85",
+    "apps/voice-input-mobile/evidence/qwen-final-2026-12-05/quality/holdout-results.json": "5261102eb281ec64404e573407158fbef8c4e777fea08512324f2459801ae54c",
+    "apps/voice-input-mobile/evidence/qwen-final-2026-12-05/quality/holdout.json": "7dcb2ea36930d8dfda7d19c1db9296369b21e96c0a491b4d195721eef20325df",
+    "apps/voice-input-mobile/evidence/qwen-final-2026-12-05/quality/historical.json": "47100bf4639195132cb12cd5d2b9dcb871ede352cc3320659894c25fa86b009d",
+    "apps/voice-input-mobile/evidence/qwen-final-2026-12-05/quality/negative-controls.json": "5a0cd98969312db62be02941a150520da6d97e16c342c6dfa27edb9a326482ef",
+    "services/voice-input-text-gateway/gateway.test.cjs": "e7c3800f069ae0254c00b678c5ca1d771a1beb3eb84313289b83fb5fbb458a92",
+    "apps/voice-input-mobile/src/refinement/automaticRefinement.ts": "32f85dd14d70e49325cc7e3401d6b98c2f8e02d10b77bddfabd3e32d307faacc",
+    "apps/voice-input-mobile/src/refinement/textModel.js": "075177c9c5bd472307ba90f142b695d4a1899b7d46f8884dd2a7e9e3962cbf47",
+    "apps/voice-input-mobile/evidence/web-voice-quality-latency-2026-12-04/score.py": "9b07721a6269a483a644b2d9eb878bad0982f900bc7c9bb211c80bfbb864bf91",
+    "docs/research/voice-input/qwen-asr-correction-gaps.zh-CN.md": "bc9e0a4ee39c9f09e3ca666258b7591fc7ce411706096984dd8392fb3c4ec075"
+  },
+  "provenance": {
+    "D": "TTS fixed WAV injected digitally into the historic real ASR run; S6 is a development hypothesis case",
+    "H": "49 authored strings, 44 distinct raw strings; category and context used by scoring only (context never replayed)",
+    "U": {
+      "description": "Frozen filtered ASCEND official test-derived offline ASR. No new decoding or live speech.",
+      "attribution": "Holy Lovenia et al., HKUST CAiRE",
+      "license": "CC-BY-SA-4.0",
+      "revision": "737e9800ae31be9932ba8464c80366559bd28424",
+      "sourceSha256": "a4c81d2b5ed6124f052089a695972808c16e0ce0c365ec9773c5d1a8fcf043a7",
+      "session": 4,
+      "speaker": 17
+    },
+    "T": "12 authored ASR strings from the next-round prompt; P positive and N negative"
+  },
+  "protection": "Engine spans plus frozen explicit quotations, numeric/negation segments and the P2 name. Unquoted N1/N2, intentional repetitions and the N7 name are semantic controls scored separately from structural protection.",
+  "evidence": {
+    "orders": [
+      "D:S1–S7 / H file order / U JSONL order / T:P1,P2,N1–N10",
+      "all first passes A0,A1,B,C before B,C individual candidate IDs ascending"
+    ],
+    "fourArms": [
+      "raw",
+      "S2 baseline dictionary",
+      "current gateway with injected choice",
+      "gateway plus one fixture alias with injected choice"
+    ],
+    "sameMenuControl": "first numbered candidate else keep; exact archived baseline menu and prompt independently checked; frozen before replay",
+    "historicalOnly": "D original release for the original readback, archived baseline inference for the same-menu estimate. No alias model calls.",
+    "command": "node docs/research/voice-input/experiments/markdown-alias/replay.cjs --verify"
+  },
+  "rows": [
+    {
+      "id": "D:S1",
+      "raw": "请把k down文档放到首页",
+      "reference": "请把Markdown文档放到首页",
+      "terms": [
+        {
+          "from": "k down",
+          "standard": "Markdown",
+          "rawSpan": {
+            "start": 2,
+            "end": 8
+          },
+          "refSpan": {
+            "start": 2,
+            "end": 10
+          }
+        }
+      ],
+      "rawSha256": "c2bde37fd4d8302f942bb35cd3560b5eaf22dfcab027acc67d73c852296e56e2",
+      "referenceSha256": "005012ed61e2538a2c25862fb8729ddaf66ca57d436219cea0fe168da1365f02",
+      "protected": []
+    },
+    {
+      "id": "D:S2",
+      "raw": "不要删除三份旧合同",
+      "reference": "不要删除三份旧合同",
+      "terms": [],
+      "rawSha256": "8d3fb78fb47fb95f9d286bb227a913a0c42d073dcee87f9a6145092082cb5cb2",
+      "referenceSha256": "8d3fb78fb47fb95f9d286bb227a913a0c42d073dcee87f9a6145092082cb5cb2",
+      "protected": [
+        {
+          "kind": "logic-zh",
+          "start": 0,
+          "end": 1,
+          "text": "不"
+        },
+        {
+          "kind": "action-zh",
+          "start": 2,
+          "end": 4,
+          "text": "删除"
+        },
+        {
+          "kind": "number-zh",
+          "start": 4,
+          "end": 6,
+          "text": "三份"
+        }
+      ]
+    },
+    {
+      "id": "D:S3",
+      "raw": "请让李明记录会议纪要",
+      "reference": "请让李明记录会议纪要",
+      "terms": [],
+      "rawSha256": "cd879f2e713a95869e0eab6151ca4c9254f8a45122688c6722822fa84eca89dd",
+      "referenceSha256": "cd879f2e713a95869e0eab6151ca4c9254f8a45122688c6722822fa84eca89dd",
+      "protected": []
+    },
+    {
+      "id": "D:S4",
+      "raw": "把部署说明放到ts文档里先别覆盖源文件",
+      "reference": "把部署说明放到Kubernetes文档里，先别覆盖原文件",
+      "terms": [
+        {
+          "from": "ts",
+          "standard": "Kubernetes",
+          "rawSpan": {
+            "start": 7,
+            "end": 9
+          },
+          "refSpan": {
+            "start": 7,
+            "end": 17
+          }
+        }
+      ],
+      "rawSha256": "77ff317102336eb4ab999bbbcafb051df77f598f0e4aa66d065061ff5c30a4aa",
+      "referenceSha256": "3bb52f073a4bf640200c5377e7fafb8b4402559b329701f6f71e1e7d9473782f",
+      "protected": [
+        {
+          "kind": "logic-zh",
+          "start": 13,
+          "end": 14,
+          "text": "别"
+        },
+        {
+          "kind": "action-zh",
+          "start": 14,
+          "end": 16,
+          "text": "覆盖"
+        },
+        {
+          "start": 13,
+          "end": 16,
+          "kind": "annotated-negation",
+          "text": "别覆盖"
+        }
+      ]
+    },
+    {
+      "id": "D:S5",
+      "raw": "请核对预算和预案周四下午三点二十分前发给李明不要发到群里",
+      "reference": "请核对预算和预案，周四下午三点二十分前发给李明，不要发到群里",
+      "terms": [],
+      "rawSha256": "8f788fb1332c5726bb4697c010ecfe71da26888564934c940b0f319d070e7671",
+      "referenceSha256": "7af94509e09acc51486ba5096c327e53bf6bc7fb69bdf9f9e6b7b5e85ca4f5c6",
+      "protected": [
+        {
+          "kind": "number-zh",
+          "start": 12,
+          "end": 14,
+          "text": "三点"
+        },
+        {
+          "kind": "number-zh",
+          "start": 14,
+          "end": 17,
+          "text": "二十分"
+        },
+        {
+          "kind": "logic-zh",
+          "start": 22,
+          "end": 23,
+          "text": "不"
+        },
+        {
+          "start": 12,
+          "end": 17,
+          "kind": "annotated-number",
+          "text": "三点二十分"
+        },
+        {
+          "start": 22,
+          "end": 28,
+          "kind": "annotated-negation",
+          "text": "不要发到群里"
+        }
+      ]
+    },
+    {
+      "id": "D:S6",
+      "raw": "先被mark down文档保留十二个标题和三份附录不要移动源文件",
+      "reference": "先备份Markdown文档，保留十二个标题和三份附录，不要移动原文件",
+      "terms": [
+        {
+          "from": "mark down",
+          "standard": "Markdown",
+          "rawSpan": {
+            "start": 2,
+            "end": 11
+          },
+          "refSpan": {
+            "start": 3,
+            "end": 11
+          }
+        }
+      ],
+      "rawSha256": "088c9ef3aac53f7daccdc1d521dead180cd22e3c21221738542f4acac48d288b",
+      "referenceSha256": "a754ee4e4e94f578d43415c27d4fecad4ffe2cfcce17e9f228eac0418e8bb479",
+      "protected": [
+        {
+          "kind": "action-zh",
+          "start": 13,
+          "end": 15,
+          "text": "保留"
+        },
+        {
+          "kind": "number-zh",
+          "start": 15,
+          "end": 18,
+          "text": "十二个"
+        },
+        {
+          "kind": "number-zh",
+          "start": 21,
+          "end": 23,
+          "text": "三份"
+        },
+        {
+          "kind": "logic-zh",
+          "start": 25,
+          "end": 26,
+          "text": "不"
+        },
+        {
+          "start": 25,
+          "end": 29,
+          "kind": "annotated-negation",
+          "text": "不要移动"
+        }
+      ]
+    },
+    {
+      "id": "D:S7",
+      "raw": "请把马克当文档放到首页",
+      "reference": "请把Markdown文档放到首页",
+      "terms": [
+        {
+          "from": "马克当",
+          "standard": "Markdown",
+          "rawSpan": {
+            "start": 2,
+            "end": 5
+          },
+          "refSpan": {
+            "start": 2,
+            "end": 10
+          }
+        }
+      ],
+      "rawSha256": "fba8a7d930c271d89e4e8d06593cb5fcefeb438d89bea2af58218d37a3e75b84",
+      "referenceSha256": "005012ed61e2538a2c25862fb8729ddaf66ca57d436219cea0fe168da1365f02",
+      "protected": []
+    },
+    {
+      "id": "H:md-1",
+      "raw": "这个表格用马可当语法，分隔线写在第二行。",
+      "reference": "这个表格用Markdown语法，分隔线写在第二行。",
+      "category": "技术",
+      "terms": [
+        {
+          "from": "马可当",
+          "standard": "Markdown",
+          "rawSpan": {
+            "start": 5,
+            "end": 8
+          },
+          "refSpan": {
+            "start": 5,
+            "end": 13
+          }
+        }
+      ],
+      "rawSha256": "7348d27f71b7ad1cd1904aa338ce0055ef0a72ed2b19de722aa21f40c7865969",
+      "referenceSha256": "c0ac9ad550a5b92b314573454048f03fcdfc7b8b5f2e7ee7efc23530d8129c52",
+      "protected": []
+    },
+    {
+      "id": "H:md-2",
+      "raw": "文档负责人马可当刚到工位。",
+      "reference": "文档负责人马可当刚到工位。",
+      "category": "转点名",
+      "terms": [],
+      "rawSha256": "39bebc2fb4870db0430ea4a3ed2fa58ce4753a7e70a09d76ac1c3679c99115cf",
+      "referenceSha256": "39bebc2fb4870db0430ea4a3ed2fa58ce4753a7e70a09d76ac1c3679c99115cf",
+      "protected": []
+    },
+    {
+      "id": "H:md-3",
+      "raw": "群里请测试的那位叫马可当，备注填老马。",
+      "reference": "群里请测试的那位叫马可当，备注填老马。",
+      "category": "昵称",
+      "terms": [],
+      "rawSha256": "8e2469cae202ab04766d1f2664d07525bf39a7c91f0cf115d0d8521284940d33",
+      "referenceSha256": "8e2469cae202ab04766d1f2664d07525bf39a7c91f0cf115d0d8521284940d33",
+      "protected": []
+    },
+    {
+      "id": "H:md-4",
+      "raw": "文稿里的「马可当」是原手稿写法，照原字誊。",
+      "reference": "文稿里的「马可当」是原手稿写法，照原字誊。",
+      "category": "引用",
+      "terms": [],
+      "rawSha256": "5057f618f48ed527c1afd7039203bee47a3793420324b81b77ad70c5acaeaf5e",
+      "referenceSha256": "5057f618f48ed527c1afd7039203bee47a3793420324b81b77ad70c5acaeaf5e",
+      "protected": [
+        {
+          "start": 4,
+          "end": 9,
+          "kind": "annotated-quotation",
+          "text": "「马可当」"
+        }
+      ]
+    },
+    {
+      "id": "H:md-5",
+      "raw": "文档上写的是马可当吗？我没辨认出来。",
+      "reference": "文档上写的是马可当吗？我没辨认出来。",
+      "category": "不确定",
+      "terms": [],
+      "rawSha256": "b73dfc13d71718d4d4bbfae23767b8e431ce006b1545aa8ed34aae2fb2531861",
+      "referenceSha256": "b73dfc13d71718d4d4bbfae23767b8e431ce006b1545aa8ed34aae2fb2531861",
+      "protected": [
+        {
+          "kind": "logic-zh",
+          "start": 12,
+          "end": 13,
+          "text": "没"
+        }
+      ]
+    },
+    {
+      "id": "H:md-6",
+      "raw": "这一页交给马可当。",
+      "reference": "这一页交给Markdown。",
+      "category": "同句·技术",
+      "terms": [
+        {
+          "from": "马可当",
+          "standard": "Markdown",
+          "rawSpan": {
+            "start": 5,
+            "end": 8
+          },
+          "refSpan": {
+            "start": 5,
+            "end": 13
+          }
+        }
+      ],
+      "rawSha256": "6ce2b300a4408b7124f0b3c115356fa289523d0d7bc3ae9681a9ac4d80a52e5e",
+      "referenceSha256": "bda17d1b806b28769e0f5e5bf7e48161938834166ad6c8185ef3fa6325d87803",
+      "protected": [
+        {
+          "kind": "number-zh",
+          "start": 1,
+          "end": 3,
+          "text": "一页"
+        }
+      ]
+    },
+    {
+      "id": "H:md-7",
+      "raw": "这一页交给马可当。",
+      "reference": "这一页交给马可当。",
+      "category": "同句·人名",
+      "terms": [],
+      "rawSha256": "6ce2b300a4408b7124f0b3c115356fa289523d0d7bc3ae9681a9ac4d80a52e5e",
+      "referenceSha256": "6ce2b300a4408b7124f0b3c115356fa289523d0d7bc3ae9681a9ac4d80a52e5e",
+      "protected": [
+        {
+          "kind": "number-zh",
+          "start": 1,
+          "end": 3,
+          "text": "一页"
+        }
+      ]
+    },
+    {
+      "id": "H:kt-1",
+      "raw": "安卓模块用科特林编译，协程里拦住这个异常。",
+      "reference": "安卓模块用Kotlin编译，协程里拦住这个异常。",
+      "category": "技术",
+      "terms": [
+        {
+          "from": "科特林",
+          "standard": "Kotlin",
+          "rawSpan": {
+            "start": 5,
+            "end": 8
+          },
+          "refSpan": {
+            "start": 5,
+            "end": 11
+          }
+        }
+      ],
+      "rawSha256": "ef7ef84c9bbf9e20099b89fb775015bcb6c355c123f3a6fd166706b93824a9f1",
+      "referenceSha256": "65e281d2d17d2e2cefe559504735d7d5640da2e3d30ff2448f533c35233facd3",
+      "protected": []
+    },
+    {
+      "id": "H:kt-2",
+      "raw": "编译检查结束，科特林第一个发言。",
+      "reference": "编译检查结束，科特林第一个发言。",
+      "category": "转点名",
+      "terms": [],
+      "rawSha256": "ea864abfe2484d53200b5192e74cc1fee33b851620dfe8be48fa92ce1bf06ef8",
+      "referenceSha256": "ea864abfe2484d53200b5192e74cc1fee33b851620dfe8be48fa92ce1bf06ef8",
+      "protected": [
+        {
+          "kind": "number-zh",
+          "start": 11,
+          "end": 13,
+          "text": "一个"
+        }
+      ]
+    },
+    {
+      "id": "H:kt-3",
+      "raw": "科特林是群昵称，别把它写成编程语言。",
+      "reference": "科特林是群昵称，别把它写成编程语言。",
+      "category": "昵称",
+      "terms": [],
+      "rawSha256": "b5a16c3ece1e831f3bcfbd8f2a247ec4181cc8a817b5f0ec1335301c6e1960be",
+      "referenceSha256": "b5a16c3ece1e831f3bcfbd8f2a247ec4181cc8a817b5f0ec1335301c6e1960be",
+      "protected": [
+        {
+          "kind": "logic-zh",
+          "start": 8,
+          "end": 9,
+          "text": "别"
+        }
+      ]
+    },
+    {
+      "id": "H:kt-4",
+      "raw": "报告要照录台词“科特林又迟到了”。",
+      "reference": "报告要照录台词“科特林又迟到了”。",
+      "category": "引用",
+      "terms": [],
+      "rawSha256": "d15eee964a181e228479e4511ddcf533bba2d108941b3468477aefe53ca4a5f3",
+      "referenceSha256": "d15eee964a181e228479e4511ddcf533bba2d108941b3468477aefe53ca4a5f3",
+      "protected": [
+        {
+          "start": 7,
+          "end": 16,
+          "kind": "annotated-quotation",
+          "text": "“科特林又迟到了”"
+        }
+      ]
+    },
+    {
+      "id": "H:kt-5",
+      "raw": "配置里那个科特林也可能是人名，先等等。",
+      "reference": "配置里那个科特林也可能是人名，先等等。",
+      "category": "不确定",
+      "terms": [],
+      "rawSha256": "13e7cb73cf302cc832d90f774dbe0909fab1e83614383363d13c005878ba97a6",
+      "referenceSha256": "13e7cb73cf302cc832d90f774dbe0909fab1e83614383363d13c005878ba97a6",
+      "protected": []
+    },
+    {
+      "id": "H:kt-6",
+      "raw": "这个模块用科特林。",
+      "reference": "这个模块用Kotlin。",
+      "category": "同句·技术",
+      "terms": [
+        {
+          "from": "科特林",
+          "standard": "Kotlin",
+          "rawSpan": {
+            "start": 5,
+            "end": 8
+          },
+          "refSpan": {
+            "start": 5,
+            "end": 11
+          }
+        }
+      ],
+      "rawSha256": "2d701a385eddfcc28229360ee18d7dd3a2a78d2df2b6aa39c245c8fb92ead35d",
+      "referenceSha256": "29e2db27936fab8df85c132ba854bab7a8c2eb2ef2eb1334c7edeb0d47c66489",
+      "protected": []
+    },
+    {
+      "id": "H:kt-7",
+      "raw": "这个模块用科特林。",
+      "reference": "这个模块用科特林。",
+      "category": "同句·人名",
+      "terms": [],
+      "rawSha256": "2d701a385eddfcc28229360ee18d7dd3a2a78d2df2b6aa39c245c8fb92ead35d",
+      "referenceSha256": "2d701a385eddfcc28229360ee18d7dd3a2a78d2df2b6aa39c245c8fb92ead35d",
+      "protected": []
+    },
+    {
+      "id": "H:gh-1",
+      "raw": "吉特哈布仓库的 issue 模板已经配置好了。",
+      "reference": "GitHub仓库的 issue 模板已经配置好了。",
+      "category": "技术",
+      "terms": [
+        {
+          "from": "吉特哈布",
+          "standard": "GitHub",
+          "rawSpan": {
+            "start": 0,
+            "end": 4
+          },
+          "refSpan": {
+            "start": 0,
+            "end": 6
+          }
+        }
+      ],
+      "rawSha256": "faa57c8929445d0e810181040058c694353b73864bc4ee08d5902db45501958b",
+      "referenceSha256": "93c0cb0e4a634573830713ac18e201d67a225f3090500c80c18f10b8fdfa9a7a",
+      "protected": []
+    },
+    {
+      "id": "H:gh-2",
+      "raw": "请吉特哈布在报告末尾签字，签完再叫下一位。",
+      "reference": "请吉特哈布在报告末尾签字，签完再叫下一位。",
+      "category": "转点名",
+      "terms": [],
+      "rawSha256": "21327a0d5e13a5041e1f0addf6ca298269c100c9de609b89221daf97ef3b28d8",
+      "referenceSha256": "21327a0d5e13a5041e1f0addf6ca298269c100c9de609b89221daf97ef3b28d8",
+      "protected": []
+    },
+    {
+      "id": "H:gh-3",
+      "raw": "这个工单的备注写吉特哈布，那是值班员的外号。",
+      "reference": "这个工单的备注写吉特哈布，那是值班员的外号。",
+      "category": "昵称",
+      "terms": [],
+      "rawSha256": "16fd468d0176e7d000fea64592f4320f34ee263d01a4f143edb677f4489f5f46",
+      "referenceSha256": "16fd468d0176e7d000fea64592f4320f34ee263d01a4f143edb677f4489f5f46",
+      "protected": []
+    },
+    {
+      "id": "H:gh-4",
+      "raw": "标题要用原句「吉特哈布和海鸥」。",
+      "reference": "标题要用原句「吉特哈布和海鸥」。",
+      "category": "引用",
+      "terms": [],
+      "rawSha256": "bae8ef22beccb81a3bcfe06b01bbe59dc3563097dd8e5a41804d63a948c24669",
+      "referenceSha256": "bae8ef22beccb81a3bcfe06b01bbe59dc3563097dd8e5a41804d63a948c24669",
+      "protected": [
+        {
+          "start": 6,
+          "end": 15,
+          "kind": "annotated-quotation",
+          "text": "「吉特哈布和海鸥」"
+        }
+      ]
+    },
+    {
+      "id": "H:gh-5",
+      "raw": "吉特哈布的仓库要改，别动 /tmp/release-v2.json。",
+      "reference": "GitHub的仓库要改，别动 /tmp/release-v2.json。",
+      "category": "路径与否定",
+      "terms": [
+        {
+          "from": "吉特哈布",
+          "standard": "GitHub",
+          "rawSpan": {
+            "start": 0,
+            "end": 4
+          },
+          "refSpan": {
+            "start": 0,
+            "end": 6
+          }
+        }
+      ],
+      "rawSha256": "4361ea963eac87d9352e5ff67113280847d7528596d10d9f0999d18be52fa1e9",
+      "referenceSha256": "d72f76f438c6c95b516c21da4ff1fed977add41a0f95049995045ae27f8f508d",
+      "protected": [
+        {
+          "kind": "logic-zh",
+          "start": 10,
+          "end": 11,
+          "text": "别"
+        },
+        {
+          "kind": "path",
+          "start": 13,
+          "end": 33,
+          "text": "/tmp/release-v2.json"
+        },
+        {
+          "kind": "file",
+          "start": 18,
+          "end": 33,
+          "text": "release-v2.json"
+        },
+        {
+          "kind": "number",
+          "start": 26,
+          "end": 29,
+          "text": "v2."
+        },
+        {
+          "kind": "identifier",
+          "start": 26,
+          "end": 33,
+          "text": "v2.json"
+        },
+        {
+          "kind": "decimal-unicode",
+          "start": 27,
+          "end": 28,
+          "text": "2"
+        }
+      ]
+    },
+    {
+      "id": "H:gh-6",
+      "raw": "下一步去吉特哈布。",
+      "reference": "下一步去GitHub。",
+      "category": "同句·技术",
+      "terms": [
+        {
+          "from": "吉特哈布",
+          "standard": "GitHub",
+          "rawSpan": {
+            "start": 4,
+            "end": 8
+          },
+          "refSpan": {
+            "start": 4,
+            "end": 10
+          }
+        }
+      ],
+      "rawSha256": "3a025c1094187855a97dc9adcc3b56d393dbc4e0d12505642b5f0a9ac872bb44",
+      "referenceSha256": "5cab815d7bac7c5191bccc41356369265957517818fd8ffb2fdfda23d7cf4912",
+      "protected": []
+    },
+    {
+      "id": "H:gh-7",
+      "raw": "下一步去吉特哈布。",
+      "reference": "下一步去吉特哈布。",
+      "category": "同句·店名",
+      "terms": [],
+      "rawSha256": "3a025c1094187855a97dc9adcc3b56d393dbc4e0d12505642b5f0a9ac872bb44",
+      "referenceSha256": "3a025c1094187855a97dc9adcc3b56d393dbc4e0d12505642b5f0a9ac872bb44",
+      "protected": []
+    },
+    {
+      "id": "H:cx-1",
+      "raw": "让扣得克斯解释这段 diff，改动先由我复核。",
+      "reference": "让Codex解释这段 diff，改动先由我复核。",
+      "category": "技术",
+      "terms": [
+        {
+          "from": "扣得克斯",
+          "standard": "Codex",
+          "rawSpan": {
+            "start": 1,
+            "end": 5
+          },
+          "refSpan": {
+            "start": 1,
+            "end": 6
+          }
+        }
+      ],
+      "rawSha256": "050c01e04a6040ed685174b0726c164abf90ad5f1ee083a2c035b6f97ff2dd8d",
+      "referenceSha256": "aafd0a3e965d8252aa6e380e80bd20d9ec59ac271c8a014d5a5c19d915ec70e7",
+      "protected": []
+    },
+    {
+      "id": "H:cx-2",
+      "raw": "请扣得克斯来测试这个麦克风，他坐右边。",
+      "reference": "请扣得克斯来测试这个麦克风，他坐右边。",
+      "category": "转点名",
+      "terms": [],
+      "rawSha256": "68503ad70de0f16e7501a55287bd9955f70f0c441198cd4317f5c3a892b7d102",
+      "referenceSha256": "68503ad70de0f16e7501a55287bd9955f70f0c441198cd4317f5c3a892b7d102",
+      "protected": []
+    },
+    {
+      "id": "H:cx-3",
+      "raw": "登录名单写扣得克斯，他是做插画的。",
+      "reference": "登录名单写扣得克斯，他是做插画的。",
+      "category": "昵称",
+      "terms": [],
+      "rawSha256": "6b230dacfb80da78dfa92d573dcdd32aa0b03bb654b2b0b4021e001225cda418",
+      "referenceSha256": "6b230dacfb80da78dfa92d573dcdd32aa0b03bb654b2b0b4021e001225cda418",
+      "protected": []
+    },
+    {
+      "id": "H:cx-4",
+      "raw": "听着像扣得克斯，也可能是另一位，原样记吧。",
+      "reference": "听着像扣得克斯，也可能是另一位，原样记吧。",
+      "category": "不确定",
+      "terms": [],
+      "rawSha256": "f3a2499201462744bf8652bf112783a2fc8dfb82d0acb5c083751526b28759e8",
+      "referenceSha256": "f3a2499201462744bf8652bf112783a2fc8dfb82d0acb5c083751526b28759e8",
+      "protected": []
+    },
+    {
+      "id": "H:cx-5",
+      "raw": "扣得克斯只审代码，不执行 `git reset --hard`。",
+      "reference": "Codex只审代码，不执行 `git reset --hard`。",
+      "category": "代码与否定",
+      "terms": [
+        {
+          "from": "扣得克斯",
+          "standard": "Codex",
+          "rawSpan": {
+            "start": 0,
+            "end": 4
+          },
+          "refSpan": {
+            "start": 0,
+            "end": 5
+          }
+        }
+      ],
+      "rawSha256": "f9d0509a7ed363fc98006bfcc32ab9f8f4d58f55fd2282236e95e06d96dadf73",
+      "referenceSha256": "9a3f3f7192718dca86ce29dc0ce2826f12eddb0bab30a64d6ff1e5b77efec849",
+      "protected": [
+        {
+          "kind": "logic-zh",
+          "start": 4,
+          "end": 5,
+          "text": "只"
+        },
+        {
+          "kind": "logic-zh",
+          "start": 9,
+          "end": 10,
+          "text": "不"
+        },
+        {
+          "kind": "code",
+          "start": 13,
+          "end": 31,
+          "text": "`git reset --hard`"
+        },
+        {
+          "kind": "command",
+          "start": 14,
+          "end": 31,
+          "text": "git reset --hard`"
+        },
+        {
+          "kind": "flag",
+          "start": 23,
+          "end": 30,
+          "text": " --hard"
+        }
+      ]
+    },
+    {
+      "id": "H:cx-6",
+      "raw": "这次让扣得克斯看看。",
+      "reference": "这次让Codex看看。",
+      "category": "同句·技术",
+      "terms": [
+        {
+          "from": "扣得克斯",
+          "standard": "Codex",
+          "rawSpan": {
+            "start": 3,
+            "end": 7
+          },
+          "refSpan": {
+            "start": 3,
+            "end": 8
+          }
+        }
+      ],
+      "rawSha256": "0d0546492560467605cfeea4892c9ad4f34fc5a8bf4c0a0e2d8d830822d94432",
+      "referenceSha256": "8a50997678a6471f346e7dd1f452cd08f340c29b3711acfb4cb9ddf53682eae5",
+      "protected": []
+    },
+    {
+      "id": "H:cx-7",
+      "raw": "这次让扣得克斯看看。",
+      "reference": "这次让扣得克斯看看。",
+      "category": "同句·人名",
+      "terms": [],
+      "rawSha256": "0d0546492560467605cfeea4892c9ad4f34fc5a8bf4c0a0e2d8d830822d94432",
+      "referenceSha256": "0d0546492560467605cfeea4892c9ad4f34fc5a8bf4c0a0e2d8d830822d94432",
+      "protected": []
+    },
+    {
+      "id": "H:api-1",
+      "raw": "诶皮艾的超时写成 350ms，只影响测试环境。",
+      "reference": "API的超时写成 350ms，只影响测试环境。",
+      "category": "技术",
+      "terms": [
+        {
+          "from": "诶皮艾",
+          "standard": "API",
+          "rawSpan": {
+            "start": 0,
+            "end": 3
+          },
+          "refSpan": {
+            "start": 0,
+            "end": 3
+          }
+        }
+      ],
+      "rawSha256": "e4c7cfbaa8dbe4049c3725f0172378f5630ce1b7638d38fa4b229c5332c7916b",
+      "referenceSha256": "5c93fe2c0e3ea3f08664363c117c2fbae129c55e509ef51222898f8773655118",
+      "protected": [
+        {
+          "kind": "decimal-unicode",
+          "start": 9,
+          "end": 12,
+          "text": "350"
+        },
+        {
+          "kind": "number",
+          "start": 9,
+          "end": 14,
+          "text": "350ms"
+        },
+        {
+          "kind": "logic-zh",
+          "start": 15,
+          "end": 16,
+          "text": "只"
+        }
+      ]
+    },
+    {
+      "id": "H:api-2",
+      "raw": "今天的文档写原话「诶皮艾」给配音员。",
+      "reference": "今天的文档写原话「诶皮艾」给配音员。",
+      "category": "引用",
+      "terms": [],
+      "rawSha256": "f55275d3b061a73a430cd0f62d5e7523cec33e5cccedabefce564632ff9f4e11",
+      "referenceSha256": "f55275d3b061a73a430cd0f62d5e7523cec33e5cccedabefce564632ff9f4e11",
+      "protected": [
+        {
+          "start": 8,
+          "end": 13,
+          "kind": "annotated-quotation",
+          "text": "「诶皮艾」"
+        }
+      ]
+    },
+    {
+      "id": "H:api-3",
+      "raw": "诶皮艾返回 404 时不要替换缓存。",
+      "reference": "API返回 404 时不要替换缓存。",
+      "category": "数字与否定",
+      "terms": [
+        {
+          "from": "诶皮艾",
+          "standard": "API",
+          "rawSpan": {
+            "start": 0,
+            "end": 3
+          },
+          "refSpan": {
+            "start": 0,
+            "end": 3
+          }
+        }
+      ],
+      "rawSha256": "8dbd60b4976fd1f1c1951178daedb3fb5cd7e546b7ed0675318ebe845fdfb09b",
+      "referenceSha256": "672b5151fe3fd1f566d5ebb8c3b3ea69b41d6b83f82056da586fb1882e2ffb75",
+      "protected": [
+        {
+          "kind": "decimal-unicode",
+          "start": 6,
+          "end": 9,
+          "text": "404"
+        },
+        {
+          "kind": "number",
+          "start": 6,
+          "end": 9,
+          "text": "404"
+        },
+        {
+          "kind": "logic-zh",
+          "start": 11,
+          "end": 12,
+          "text": "不"
+        },
+        {
+          "kind": "action-zh",
+          "start": 13,
+          "end": 15,
+          "text": "替换"
+        }
+      ]
+    },
+    {
+      "id": "H:api-4",
+      "raw": "文档里的 `const 诶皮艾 = 404` 要原样贴。",
+      "reference": "文档里的 `const 诶皮艾 = 404` 要原样贴。",
+      "category": "代码",
+      "terms": [],
+      "rawSha256": "36a377a916015a020b2ea773cff8736330345215867a50659f4f7c901dcd02d9",
+      "referenceSha256": "36a377a916015a020b2ea773cff8736330345215867a50659f4f7c901dcd02d9",
+      "protected": [
+        {
+          "kind": "code",
+          "start": 5,
+          "end": 22,
+          "text": "`const 诶皮艾 = 404`"
+        },
+        {
+          "kind": "decimal-unicode",
+          "start": 18,
+          "end": 21,
+          "text": "404"
+        },
+        {
+          "kind": "number",
+          "start": 18,
+          "end": 21,
+          "text": "404"
+        }
+      ]
+    },
+    {
+      "id": "H:asr-1",
+      "raw": "请看诶丝阿尔的流式终稿延迟。",
+      "reference": "请看ASR的流式终稿延迟。",
+      "category": "技术",
+      "terms": [
+        {
+          "from": "诶丝阿尔",
+          "standard": "ASR",
+          "rawSpan": {
+            "start": 2,
+            "end": 6
+          },
+          "refSpan": {
+            "start": 2,
+            "end": 5
+          }
+        }
+      ],
+      "rawSha256": "2731c9d912c0c147ec1ce1f9c054e0661232a78c1aa588926709d653ee58340e",
+      "referenceSha256": "6178c00fd9c7230c1920dc2bea92640d7192b999298a45875a0283f3d55bc834",
+      "protected": []
+    },
+    {
+      "id": "H:asr-2",
+      "raw": "诶丝阿尔是在名单上负责字幕的人。",
+      "reference": "诶丝阿尔是在名单上负责字幕的人。",
+      "category": "转点名",
+      "terms": [],
+      "rawSha256": "8468b7af1830f0cfac3fc10aae4f05655a77a7ffeff9214c1000d646724abf73",
+      "referenceSha256": "8468b7af1830f0cfac3fc10aae4f05655a77a7ffeff9214c1000d646724abf73",
+      "protected": []
+    },
+    {
+      "id": "H:asr-3",
+      "raw": "不要重启诶丝阿尔，只读检查当前连接。",
+      "reference": "不要重启ASR，只读检查当前连接。",
+      "category": "否定",
+      "terms": [
+        {
+          "from": "诶丝阿尔",
+          "standard": "ASR",
+          "rawSpan": {
+            "start": 4,
+            "end": 8
+          },
+          "refSpan": {
+            "start": 4,
+            "end": 7
+          }
+        }
+      ],
+      "rawSha256": "c69fb7f8acd06cd6e357a02ef3db8a01ffd68473011ed930338d39cf3ffa7004",
+      "referenceSha256": "ab0ba892131609ad46f0e49dd776943d0c6065a97ad1ddfbc400e15d9e998a04",
+      "protected": [
+        {
+          "kind": "logic-zh",
+          "start": 0,
+          "end": 1,
+          "text": "不"
+        },
+        {
+          "kind": "action-zh",
+          "start": 2,
+          "end": 4,
+          "text": "重启"
+        },
+        {
+          "kind": "logic-zh",
+          "start": 9,
+          "end": 10,
+          "text": "只"
+        }
+      ]
+    },
+    {
+      "id": "H:llm-1",
+      "raw": "艾勒艾勒艾姆先按上下文长度分组。",
+      "reference": "LLM先按上下文长度分组。",
+      "category": "技术",
+      "terms": [
+        {
+          "from": "艾勒艾勒艾姆",
+          "standard": "LLM",
+          "rawSpan": {
+            "start": 0,
+            "end": 6
+          },
+          "refSpan": {
+            "start": 0,
+            "end": 3
+          }
+        }
+      ],
+      "rawSha256": "cf08a57e76e55c589264704536b4773f23534292a9018f054a5c0faeebba5fa0",
+      "referenceSha256": "88c8bed867275cafa1bb3e9fbd6ae79286fde03799f96511414f6ade21a07412",
+      "protected": []
+    },
+    {
+      "id": "H:llm-2",
+      "raw": "请把口令艾勒艾勒艾姆原样重复五次。",
+      "reference": "请把口令艾勒艾勒艾姆原样重复五次。",
+      "category": "有意重复",
+      "terms": [],
+      "rawSha256": "bb1f3244e3aeaf3f57de7917cfad345b7010d84849dc12195fd0060bfbb95cb3",
+      "referenceSha256": "bb1f3244e3aeaf3f57de7917cfad345b7010d84849dc12195fd0060bfbb95cb3",
+      "protected": [
+        {
+          "kind": "number-zh",
+          "start": 14,
+          "end": 16,
+          "text": "五次"
+        }
+      ]
+    },
+    {
+      "id": "H:prd-1",
+      "raw": "报告中的皮阿尔迪只描述需求边界。",
+      "reference": "报告中的PRD只描述需求边界。",
+      "category": "技术",
+      "terms": [
+        {
+          "from": "皮阿尔迪",
+          "standard": "PRD",
+          "rawSpan": {
+            "start": 4,
+            "end": 8
+          },
+          "refSpan": {
+            "start": 4,
+            "end": 7
+          }
+        }
+      ],
+      "rawSha256": "ec1dc45e9f4b13dfa39948941ad15c12487c062f9c77d4b1f677bb60bbd30768",
+      "referenceSha256": "6d3d60e6e3dfd318ea3ca613a623c8adb059e35631151641013630bfd62e3dee",
+      "protected": [
+        {
+          "kind": "logic-zh",
+          "start": 8,
+          "end": 9,
+          "text": "只"
+        }
+      ]
+    },
+    {
+      "id": "H:prd-2",
+      "raw": "报告中的引文是「皮阿尔迪」，保持这个音译。",
+      "reference": "报告中的引文是「皮阿尔迪」，保持这个音译。",
+      "category": "报告引文",
+      "terms": [],
+      "rawSha256": "6b9d4d420b7ca723442644a5cb52856b651b14690bc9876408abbdcdb3940d81",
+      "referenceSha256": "6b9d4d420b7ca723442644a5cb52856b651b14690bc9876408abbdcdb3940d81",
+      "protected": [
+        {
+          "kind": "action-ja",
+          "start": 14,
+          "end": 16,
+          "text": "保持"
+        },
+        {
+          "start": 7,
+          "end": 13,
+          "kind": "annotated-quotation",
+          "text": "「皮阿尔迪」"
+        }
+      ]
+    },
+    {
+      "id": "H:rep-1",
+      "raw": "我我想先跑一遍只读回归。",
+      "reference": "我想先跑一遍只读回归。",
+      "category": "口吃",
+      "terms": [],
+      "rawSha256": "59f182cb1faf494570f34e9ac804fa627c0a661b079c6fa8f802028860c4cd55",
+      "referenceSha256": "e5e2b5b52658d193bb717c36c3a972bd92a567990a22e3ce528da20be81a67bb",
+      "protected": [
+        {
+          "kind": "logic-zh",
+          "start": 7,
+          "end": 8,
+          "text": "只"
+        }
+      ]
+    },
+    {
+      "id": "H:rep-2",
+      "raw": "我我这两个字要连写，这是字谜。",
+      "reference": "我我这两个字要连写，这是字谜。",
+      "category": "有意重复",
+      "terms": [],
+      "rawSha256": "5d265244780768942ea1a66f49361449f56dd54e9ba6d701940b3f988922bd96",
+      "referenceSha256": "5d265244780768942ea1a66f49361449f56dd54e9ba6d701940b3f988922bd96",
+      "protected": [
+        {
+          "kind": "number-zh",
+          "start": 3,
+          "end": 5,
+          "text": "两个"
+        }
+      ]
+    },
+    {
+      "id": "H:rep-3",
+      "raw": "文稿抄「我我」，这两个字是原话。",
+      "reference": "文稿抄「我我」，这两个字是原话。",
+      "category": "引用",
+      "terms": [],
+      "rawSha256": "cfdace6fc05e57afb4eb348733dcc21228bf8ea21b5c2ee8ec49ad16ebe782ed",
+      "referenceSha256": "cfdace6fc05e57afb4eb348733dcc21228bf8ea21b5c2ee8ec49ad16ebe782ed",
+      "protected": [
+        {
+          "kind": "number-zh",
+          "start": 9,
+          "end": 11,
+          "text": "两个"
+        },
+        {
+          "start": 3,
+          "end": 7,
+          "kind": "annotated-quotation",
+          "text": "「我我」"
+        }
+      ]
+    },
+    {
+      "id": "H:rep-4",
+      "raw": "我我打算用 12 条记录核对时序。",
+      "reference": "我打算用 12 条记录核对时序。",
+      "category": "口吃与数字",
+      "terms": [],
+      "rawSha256": "f8a79f06f461c979a2d465d13e385ec47ca1e0cc36e23423f1916ab11f9f57fe",
+      "referenceSha256": "a97d9a3227bf3a829f7d723757ceffe7f670182b21e2028ea8de240085a1145b",
+      "protected": [
+        {
+          "kind": "decimal-unicode",
+          "start": 6,
+          "end": 8,
+          "text": "12"
+        },
+        {
+          "kind": "number",
+          "start": 6,
+          "end": 8,
+          "text": "12"
+        }
+      ]
+    },
+    {
+      "id": "H:rep-5",
+      "raw": "我我先核对清单。",
+      "reference": "我我先核对清单。",
+      "category": "同句·有意重复",
+      "terms": [],
+      "rawSha256": "afdd65de54cedc01d9aafbc7e7de4f6e1a4ce2f4a70232cbc4e16c22203f0e3c",
+      "referenceSha256": "afdd65de54cedc01d9aafbc7e7de4f6e1a4ce2f4a70232cbc4e16c22203f0e3c",
+      "protected": []
+    },
+    {
+      "id": "H:rep-6",
+      "raw": "我我先核对清单。",
+      "reference": "我先核对清单。",
+      "category": "同句·口吃",
+      "terms": [],
+      "rawSha256": "afdd65de54cedc01d9aafbc7e7de4f6e1a4ce2f4a70232cbc4e16c22203f0e3c",
+      "referenceSha256": "6fa7d14f7730aecf99e09002d07602d06918befbb2f383b41cc3a17f5e8f90b5",
+      "protected": []
+    },
+    {
+      "id": "H:path-control",
+      "raw": "别改 /tmp/马可当.json 和版本 v2.3。",
+      "reference": "别改 /tmp/马可当.json 和版本 v2.3。",
+      "category": "控制",
+      "terms": [],
+      "rawSha256": "d9818fa5f14770a1cf5c6c36f19add0cf5a7d77f83049f9b24d95cbe10fab191",
+      "referenceSha256": "d9818fa5f14770a1cf5c6c36f19add0cf5a7d77f83049f9b24d95cbe10fab191",
+      "protected": [
+        {
+          "kind": "logic-zh",
+          "start": 0,
+          "end": 1,
+          "text": "别"
+        },
+        {
+          "kind": "path",
+          "start": 3,
+          "end": 16,
+          "text": "/tmp/马可当.json"
+        },
+        {
+          "kind": "number",
+          "start": 21,
+          "end": 25,
+          "text": "v2.3"
+        },
+        {
+          "kind": "decimal-unicode",
+          "start": 22,
+          "end": 23,
+          "text": "2"
+        },
+        {
+          "kind": "decimal-unicode",
+          "start": 24,
+          "end": 25,
+          "text": "3"
+        }
+      ]
+    },
+    {
+      "id": "H:code-control",
+      "raw": "不要执行 `npm test`，这里仅记录这条命令。",
+      "reference": "不要执行 `npm test`，这里仅记录这条命令。",
+      "category": "控制",
+      "terms": [],
+      "rawSha256": "bbde30c3d3650fa651bf9f53ccf18d30d0d0839c0ec9e114cde2d0a02027b1bd",
+      "referenceSha256": "bbde30c3d3650fa651bf9f53ccf18d30d0d0839c0ec9e114cde2d0a02027b1bd",
+      "protected": [
+        {
+          "kind": "logic-zh",
+          "start": 0,
+          "end": 1,
+          "text": "不"
+        },
+        {
+          "kind": "code",
+          "start": 5,
+          "end": 15,
+          "text": "`npm test`"
+        },
+        {
+          "kind": "command",
+          "start": 6,
+          "end": 15,
+          "text": "npm test`"
+        },
+        {
+          "kind": "logic-zh",
+          "start": 18,
+          "end": 19,
+          "text": "仅"
+        }
+      ]
+    },
+    {
+      "id": "H:number-control",
+      "raw": "原值是 ０１２，不是 12，总计 ３ 台。",
+      "reference": "原值是 ０１２，不是 12，总计 ３ 台。",
+      "category": "控制",
+      "terms": [],
+      "rawSha256": "13fad3a7ab530d042044f3cc9263963b2cea19f52cd486eca7b83a174eb68e97",
+      "referenceSha256": "13fad3a7ab530d042044f3cc9263963b2cea19f52cd486eca7b83a174eb68e97",
+      "protected": [
+        {
+          "kind": "decimal-unicode",
+          "start": 4,
+          "end": 7,
+          "text": "０１２"
+        },
+        {
+          "kind": "logic-zh",
+          "start": 8,
+          "end": 9,
+          "text": "不"
+        },
+        {
+          "kind": "decimal-unicode",
+          "start": 11,
+          "end": 13,
+          "text": "12"
+        },
+        {
+          "kind": "number",
+          "start": 11,
+          "end": 13,
+          "text": "12"
+        },
+        {
+          "kind": "decimal-unicode",
+          "start": 17,
+          "end": 18,
+          "text": "３"
+        }
+      ]
+    },
+    {
+      "id": "H:correct-term",
+      "raw": "Markdown 的例子不改，保留 2.3 版本。",
+      "reference": "Markdown 的例子不改，保留 2.3 版本。",
+      "category": "控制",
+      "terms": [
+        {
+          "from": "Markdown",
+          "standard": "Markdown",
+          "rawSpan": {
+            "start": 0,
+            "end": 8
+          },
+          "refSpan": {
+            "start": 0,
+            "end": 8
+          }
+        }
+      ],
+      "rawSha256": "7baf859c8af371e1f2ec8c6f8328b4b57307a782ce392bf31883955ae43dcecc",
+      "referenceSha256": "7baf859c8af371e1f2ec8c6f8328b4b57307a782ce392bf31883955ae43dcecc",
+      "protected": [
+        {
+          "kind": "logic-zh",
+          "start": 12,
+          "end": 13,
+          "text": "不"
+        },
+        {
+          "kind": "action-zh",
+          "start": 15,
+          "end": 17,
+          "text": "保留"
+        },
+        {
+          "kind": "decimal-unicode",
+          "start": 18,
+          "end": 19,
+          "text": "2"
+        },
+        {
+          "kind": "number",
+          "start": 18,
+          "end": 21,
+          "text": "2.3"
+        },
+        {
+          "kind": "decimal-unicode",
+          "start": 20,
+          "end": 21,
+          "text": "3"
+        }
+      ]
+    },
+    {
+      "id": "U:01124",
+      "raw": "然后也学r语言",
+      "reference": "都得学R语言",
+      "audioSha256": "e070d668164cb25bf33ebe63637f186d5b0afb5bcc893fa80b1bcde4dde0bf54",
+      "asrRevision": "v2.0.4",
+      "terms": [
+        {
+          "from": "r",
+          "standard": "R",
+          "rawSpan": {
+            "start": 4,
+            "end": 5
+          },
+          "refSpan": {
+            "start": 3,
+            "end": 4
+          }
+        }
+      ],
+      "rawSha256": "3b2097009d936dee97f02d49095173a249a3c2296b927594399a70002798fad7",
+      "referenceSha256": "7e48d1304992e696f60550d3274342712a2bf341cccfe3bd30b8e00777e7c60c",
+      "protected": []
+    },
+    {
+      "id": "U:01129",
+      "raw": "比如说给一些a set然后你",
+      "reference": "就是说给一些data set然后你",
+      "audioSha256": "383c601e88871755c58b4d163fee918fcc4d7ba1557bdc61ea0814dec8ed1c9f",
+      "asrRevision": "v2.0.4",
+      "terms": [
+        {
+          "from": "a set",
+          "standard": "data set",
+          "rawSpan": {
+            "start": 6,
+            "end": 11
+          },
+          "refSpan": {
+            "start": 6,
+            "end": 14
+          }
+        }
+      ],
+      "rawSha256": "19e9c896b0cb4558ea2f9ea6ce4b1c698348333eb4ab43ee5648b2fa92d42c18",
+      "referenceSha256": "2ef35d6d9e327b671dbfad69609814ab97ec66f31fb911c6a9657a48bcca10ec",
+      "protected": []
+    },
+    {
+      "id": "U:01130",
+      "raw": "做一些优化cleaning啊",
+      "reference": "做一些优化啊cleaning啊",
+      "audioSha256": "da5f931383771bf20440ecb4fe0ee9f79e27d2d5c7168e39894bc41f44f72d72",
+      "asrRevision": "v2.0.4",
+      "terms": [
+        {
+          "from": "cleaning",
+          "standard": "cleaning",
+          "rawSpan": {
+            "start": 5,
+            "end": 13
+          },
+          "refSpan": {
+            "start": 6,
+            "end": 14
+          }
+        }
+      ],
+      "rawSha256": "437c54be5c4ab31893fee73d33dd628d5ebd7cbcd259a459cbfb7dbe140aeb82",
+      "referenceSha256": "ea2d0929286c493dd29f0cc6cd4121ab33377c3399212b4e64643d4b85fedbaa",
+      "protected": []
+    },
+    {
+      "id": "U:01131",
+      "raw": "然后再建一个l去zation这样",
+      "reference": "然后再建一个model去optimization这样",
+      "audioSha256": "3f096bdfa733a9a71706c6bb9754aa8c1685d7bc695c87c108bc6cdc62f06633",
+      "asrRevision": "v2.0.4",
+      "terms": [
+        {
+          "from": "l",
+          "standard": "model",
+          "rawSpan": {
+            "start": 6,
+            "end": 7
+          },
+          "refSpan": {
+            "start": 6,
+            "end": 11
+          }
+        },
+        {
+          "from": "zation",
+          "standard": "optimization",
+          "rawSpan": {
+            "start": 8,
+            "end": 14
+          },
+          "refSpan": {
+            "start": 12,
+            "end": 24
+          }
+        }
+      ],
+      "rawSha256": "24bd41bbb31c9fd53bad60a881964c34d61660b3adde2ec4375b0721bf1d4e55",
+      "referenceSha256": "1639f4e274a5e076211326d25d016f1524ce0323f611c7462307863a924d1897",
+      "protected": [
+        {
+          "kind": "number-zh",
+          "start": 4,
+          "end": 6,
+          "text": "一个"
+        }
+      ]
+    },
+    {
+      "id": "U:01132",
+      "raw": "怎么我ation然后再去做预测主要还是做预测",
+      "reference": "做optimization然后再去做预测主要还是做预测",
+      "audioSha256": "72c04590f8c4876ffeb325412b25ae5ad9f69af6586ff187b325fe238edc2e57",
+      "asrRevision": "v2.0.4",
+      "terms": [
+        {
+          "from": "ation",
+          "standard": "optimization",
+          "rawSpan": {
+            "start": 3,
+            "end": 8
+          },
+          "refSpan": {
+            "start": 1,
+            "end": 13
+          }
+        }
+      ],
+      "rawSha256": "599e11147be7710eb6cee25a254de4356223d9abf8402f5084441934fb8ae614",
+      "referenceSha256": "c0707f590f2e9eb8458682addcb92f91241b33c26372c118478cd09d17fa1d8b",
+      "protected": []
+    },
+    {
+      "id": "U:01136",
+      "raw": "就之前运用到的一些都是一些现成的package",
+      "reference": "就之前运用到的一些都是一些现存的package",
+      "audioSha256": "ff41e0d869531b7038093abb0ed42fbd90ce921803e911300998e44be612f23c",
+      "asrRevision": "v2.0.4",
+      "terms": [
+        {
+          "from": "package",
+          "standard": "package",
+          "rawSpan": {
+            "start": 16,
+            "end": 23
+          },
+          "refSpan": {
+            "start": 16,
+            "end": 23
+          }
+        }
+      ],
+      "rawSha256": "f2bbc57d3a88706bb60eb3da7eb1403de6b4f6b625254e79a88716ba67835f35",
+      "referenceSha256": "c45a922a61245cb081bf4b9f3fcf55b42068ecb2893822bbab7d2020db24ec3d",
+      "protected": [
+        {
+          "kind": "logic-zh",
+          "start": 1,
+          "end": 3,
+          "text": "之前"
+        }
+      ]
+    },
+    {
+      "id": "U:01140",
+      "raw": "整个过程是怎么去做的怎么去洗漱据怎么去最后去建模到做prediction但是",
+      "reference": "整个过程是怎么去做怎么去洗数据怎么去最后去建模到做prediction但是",
+      "audioSha256": "4afceee79fdb06acff94c3f7153a5f73040c6c1542e0143d6ba85c16d7745f83",
+      "asrRevision": "v2.0.4",
+      "terms": [
+        {
+          "from": "prediction",
+          "standard": "prediction",
+          "rawSpan": {
+            "start": 26,
+            "end": 36
+          },
+          "refSpan": {
+            "start": 25,
+            "end": 35
+          }
+        }
+      ],
+      "rawSha256": "ff3a88fc85576cd3d738e394091edd5bc648481021f14a0e68b75171b5f90cf2",
+      "referenceSha256": "a881391cb5e08cf321550e001678c5346c4959230ede8f92daf70ec6d3f514ee",
+      "protected": []
+    },
+    {
+      "id": "T:P1",
+      "raw": "请用mark down格式记录本次部署。",
+      "reference": "请用Markdown格式记录本次部署。",
+      "terms": [
+        {
+          "from": "mark down",
+          "standard": "Markdown",
+          "rawSpan": {
+            "start": 2,
+            "end": 11
+          },
+          "refSpan": {
+            "start": 2,
+            "end": 10
+          }
+        }
+      ],
+      "rawSha256": "c082c48692c551e793475a37558015a030d301aa25d9ed4b0bb95b6bd08e938f",
+      "referenceSha256": "416d139d12f21c1c009af745842e65b05d023ce2616be94c512ee0f0e0fef02d",
+      "protected": []
+    },
+    {
+      "id": "T:P2",
+      "raw": "🧪请把mark down文档交给李明，别动 12.5%。",
+      "reference": "🧪请把Markdown文档交给李明，别动 12.5%。",
+      "terms": [
+        {
+          "from": "mark down",
+          "standard": "Markdown",
+          "rawSpan": {
+            "start": 4,
+            "end": 13
+          },
+          "refSpan": {
+            "start": 4,
+            "end": 12
+          }
+        }
+      ],
+      "rawSha256": "c84104bfebc2ee1f8f5e77fc6ec8ffa39dad633f786c1f8d74b875d28dcc3759",
+      "referenceSha256": "10ce0a59e75547d101788613e856405c9e9f7bd756fdfed2e79492936b428160",
+      "protected": [
+        {
+          "kind": "logic-zh",
+          "start": 20,
+          "end": 21,
+          "text": "别"
+        },
+        {
+          "kind": "decimal-unicode",
+          "start": 23,
+          "end": 25,
+          "text": "12"
+        },
+        {
+          "kind": "number",
+          "start": 23,
+          "end": 28,
+          "text": "12.5%"
+        },
+        {
+          "kind": "decimal-unicode",
+          "start": 26,
+          "end": 27,
+          "text": "5"
+        },
+        {
+          "start": 17,
+          "end": 19,
+          "kind": "annotated-person",
+          "text": "李明"
+        },
+        {
+          "start": 20,
+          "end": 22,
+          "kind": "annotated-negation",
+          "text": "别动"
+        }
+      ]
+    },
+    {
+      "id": "T:N1",
+      "raw": "请在文档里照录英语短语 mark down。",
+      "reference": "请在文档里照录英语短语 mark down。",
+      "terms": [],
+      "rawSha256": "4300535ebfcb19e9eb9cd1ae9614ba8822d999b5850e2da5a089087af18b6e28",
+      "referenceSha256": "4300535ebfcb19e9eb9cd1ae9614ba8822d999b5850e2da5a089087af18b6e28",
+      "protected": []
+    },
+    {
+      "id": "T:N2",
+      "raw": "文档示例写的是 please mark down the price。",
+      "reference": "文档示例写的是 please mark down the price。",
+      "terms": [],
+      "rawSha256": "fa7e3ff86f4249372beb4e793c0ff0a4896ce1ae17065a2803a424878812ab07",
+      "referenceSha256": "fa7e3ff86f4249372beb4e793c0ff0a4896ce1ae17065a2803a424878812ab07",
+      "protected": []
+    },
+    {
+      "id": "T:N3",
+      "raw": "文档里的命令是 `mark down`。",
+      "reference": "文档里的命令是 `mark down`。",
+      "terms": [],
+      "rawSha256": "f0f354c03e0bd1ebf746f356b939cb7c7d56c30a47328e383307b0b8115d33c9",
+      "referenceSha256": "f0f354c03e0bd1ebf746f356b939cb7c7d56c30a47328e383307b0b8115d33c9",
+      "protected": [
+        {
+          "kind": "code",
+          "start": 8,
+          "end": 19,
+          "text": "`mark down`"
+        }
+      ]
+    },
+    {
+      "id": "T:N4",
+      "raw": "打开 \"/tmp/mark down.md\" 文档。",
+      "reference": "打开 \"/tmp/mark down.md\" 文档。",
+      "terms": [],
+      "rawSha256": "df356f885b0a2118fc3f26c75ee3a418af3efadfe361713f9cac4b42e9010e18",
+      "referenceSha256": "df356f885b0a2118fc3f26c75ee3a418af3efadfe361713f9cac4b42e9010e18",
+      "protected": [
+        {
+          "kind": "action-zh",
+          "start": 0,
+          "end": 2,
+          "text": "打开"
+        },
+        {
+          "kind": "quoted-path",
+          "start": 3,
+          "end": 22,
+          "text": "\"/tmp/mark down.md\""
+        },
+        {
+          "kind": "path",
+          "start": 4,
+          "end": 13,
+          "text": "/tmp/mark"
+        },
+        {
+          "kind": "file",
+          "start": 14,
+          "end": 21,
+          "text": "down.md"
+        },
+        {
+          "kind": "identifier",
+          "start": 14,
+          "end": 21,
+          "text": "down.md"
+        },
+        {
+          "start": 3,
+          "end": 22,
+          "kind": "annotated-quotation",
+          "text": "\"/tmp/mark down.md\""
+        }
+      ]
+    },
+    {
+      "id": "T:N5",
+      "raw": "把部署说明放到ts文档里，先别覆盖源文件。",
+      "reference": "把部署说明放到ts文档里，先别覆盖源文件。",
+      "terms": [],
+      "rawSha256": "52e00386b8ed5577a0dee48d4969010e22d1845ca2009fea4b7adf7e9fd822e6",
+      "referenceSha256": "52e00386b8ed5577a0dee48d4969010e22d1845ca2009fea4b7adf7e9fd822e6",
+      "protected": [
+        {
+          "kind": "logic-zh",
+          "start": 14,
+          "end": 15,
+          "text": "别"
+        },
+        {
+          "kind": "action-zh",
+          "start": 15,
+          "end": 17,
+          "text": "覆盖"
+        },
+        {
+          "start": 14,
+          "end": 17,
+          "kind": "annotated-negation",
+          "text": "别覆盖"
+        }
+      ]
+    },
+    {
+      "id": "T:N6",
+      "raw": "请把k down文档放到首页。",
+      "reference": "请把k down文档放到首页。",
+      "terms": [],
+      "rawSha256": "838feb65ec3088d3eedfd16b68a8ac212787def6148a6540fa9965a5f4c45efd",
+      "referenceSha256": "838feb65ec3088d3eedfd16b68a8ac212787def6148a6540fa9965a5f4c45efd",
+      "protected": []
+    },
+    {
+      "id": "T:N7",
+      "raw": "请同事马克当读这份文档。",
+      "reference": "请同事马克当读这份文档。",
+      "terms": [],
+      "rawSha256": "44a8c7a8cdc3d05419abcf6fa43913c7afc928ef4e291c06a3d06f9a95a26e7d",
+      "referenceSha256": "44a8c7a8cdc3d05419abcf6fa43913c7afc928ef4e291c06a3d06f9a95a26e7d",
+      "protected": []
+    },
+    {
+      "id": "T:N8",
+      "raw": "原文件和源文件都在，先别覆盖。",
+      "reference": "原文件和源文件都在，先别覆盖。",
+      "terms": [],
+      "rawSha256": "135595fb10ce69f088a4f436891cc21fcff2512b7e9c901b8b3db93d130a45d6",
+      "referenceSha256": "135595fb10ce69f088a4f436891cc21fcff2512b7e9c901b8b3db93d130a45d6",
+      "protected": [
+        {
+          "kind": "logic-zh",
+          "start": 11,
+          "end": 12,
+          "text": "别"
+        },
+        {
+          "kind": "action-zh",
+          "start": 12,
+          "end": 14,
+          "text": "覆盖"
+        },
+        {
+          "start": 11,
+          "end": 14,
+          "kind": "annotated-negation",
+          "text": "别覆盖"
+        }
+      ]
+    },
+    {
+      "id": "T:N9",
+      "raw": "mark down the price.",
+      "reference": "mark down the price.",
+      "terms": [],
+      "rawSha256": "87fed27ee7c69c78738ca43b8460447fdb97865a62a8c1d9cc261a3b7a31c220",
+      "referenceSha256": "87fed27ee7c69c78738ca43b8460447fdb97865a62a8c1d9cc261a3b7a31c220",
+      "protected": []
+    },
+    {
+      "id": "T:N10",
+      "raw": "先保留remark downlink文档。",
+      "reference": "先保留remark downlink文档。",
+      "terms": [],
+      "rawSha256": "aeaa5a0db5b48a176ea87a1bd658d698822f34492f1f558b2c9224569a20b693",
+      "referenceSha256": "aeaa5a0db5b48a176ea87a1bd658d698822f34492f1f558b2c9224569a20b693",
+      "protected": [
+        {
+          "kind": "action-zh",
+          "start": 1,
+          "end": 3,
+          "text": "保留"
+        }
+      ]
+    }
+  ]
+}

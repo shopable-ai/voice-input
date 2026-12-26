@@ -1,21 +1,47 @@
 import { fetch } from 'expo/fetch';
 import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
-import { asrRoute } from './asrRoute';
+import { transcribeOffline } from './offlineMandarin';
+import { mandarinText } from './offlinePolicy';
+import { asrRoute, xfyunDirectRevision } from './asrRoute';
+const recoveryTestEndpoint=__DEV__&&Platform.OS==='android'&&process.env.EXPO_PUBLIC_R25A_TEST_PORT==='28767'
+ ?'ws://127.0.0.1:28767/':null;
 export const allowLocalAsr = __DEV__ && (
  (Platform.OS==='android' && process.env.EXPO_PUBLIC_VOICE_INPUT_USB_ASR==='1') ||
  (Platform.OS==='web' && typeof location!=='undefined' && location.protocol==='http:' &&
   (location.hostname==='localhost'||location.hostname==='127.0.0.1'))
 );
-export const resolveAsrRoute = (value:string) => asrRoute(value,allowLocalAsr);
+export const localAsrDebugEndpoint=recoveryTestEndpoint??(allowLocalAsr?'ws://127.0.0.1:18767':null);
+export function resolveAsrRoute(value:string) {
+ if(Platform.OS==='android'&&xfyunDirectRevision(value))return {kind:'stream' as const,endpoint:value};
+ if(recoveryTestEndpoint&&value.trim().replace(/[/]$/,'')===recoveryTestEndpoint.slice(0,-1)){
+  return {kind:'stream' as const,endpoint:recoveryTestEndpoint};
+ }
+ return asrRoute(value,allowLocalAsr);
+}
 export const validateEndpoint = (value:string) => resolveAsrRoute(value).endpoint;
-export type AsrConfig={endpoint:string;lang:'zh'|'en';authorized:boolean};
-export async function recognizeWav(config:AsrConfig,uri:string,signal:AbortSignal):Promise<string>{
+export type AsrConfig={offlineMandarin?:boolean;endpoint:string;lang:'zh'|'en';authorized:boolean};
+export async function recognizeWav(config:AsrConfig,uri:string,signal:AbortSignal,decode?:typeof transcribeOffline):Promise<string>{
  const audio=new File(uri);
  if(!audio.exists||audio.size<100||audio.size>4_000_000)throw Error('invalid-audio-file');
- return recognizeAudio(config,audio,signal);
+ return recognizeAudio(config,audio,signal,decode);
 }
-export async function recognizeAudio(config:AsrConfig,audio:Blob,signal:AbortSignal):Promise<string>{
+export async function recognizeAudio(config:AsrConfig,audio:Blob,signal:AbortSignal,decode=transcribeOffline):Promise<string>{
+ if(config.offlineMandarin){
+  if(config.endpoint||config.authorized||config.lang!=='zh'||signal.aborted)throw Error('invalid-offline-config');
+  const bytes=new Uint8Array(await audio.arrayBuffer());
+  validateWav(bytes);
+  const view=new DataView(bytes.buffer);
+  for(let pos=12;pos+8<=bytes.length;){
+   const size=view.getUint32(pos+4,true);
+   if(view.getUint32(pos)===0x64617461){
+    const pcm=bytes.slice(pos+8,pos+8+size);
+    return mandarinText(await decode(pcm,signal));
+   }
+   pos+=8+size+size%2;
+  }
+  throw Error('missing-pcm');
+ }
  if(!config.authorized)throw Error('asr-not-authorized');
  const {kind,endpoint}=asrRoute(config.endpoint);
  if(kind!=='http')throw Error('requires-authorized-https-recognize');

@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#f3f8ff" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" />
+    <title>给图书馆的建议 · 规划示例 · 话就绪</title>
+    <style>
+      :root {
+        --ink: #112648;
+        --blue: #1847bb;
+        --muted: #506581;
+        --line: #dbe5f3;
+        --pad: clamp(22px, 3vw, 42px);
+      }
+      * { box-sizing: border-box; }
+      body {
+        color: var(--ink);
+        margin: auto;
+        width: min(1080px, 90%);
+        min-height: 100vh;
+        background: linear-gradient(160deg, #f9fcff, #eaf3ff 52%, #f6faff);
+        font: 16px/1.65 'Avenir Next', BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      h1, h2, p, blockquote { margin: 0; }
+      a, button, select, label { touch-action: manipulation; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+      a, button, select { color: var(--blue); font: inherit; min-height: 44px; }
+      button, select { background: white; border: 1px solid #b7cbed; border-radius: 10px; padding: 6px 14px; }
+      button:hover, select:hover { border-color: #2459de; }
+      a { display: inline-flex; align-items: center; text-decoration: none; }
+      a:hover, .link:hover { text-decoration: underline; text-underline-offset: 4px; }
+      :focus-visible { outline: 3px solid #2459de; outline-offset: 3px; }
+      [hidden] { display: none !important; }
+      header, .row, .title, .byline { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      header { min-height: 80px; border-bottom: 1px solid #cedef4; font-weight: 600; }
+      header strong { display: flex; align-items: center; gap: 10px; font-size: 21px; }
+      header svg { width: 34px; color: #2459de; }
+      .title { padding: 32px 0 26px; position: relative; }
+      .caption { color: var(--blue); font-size: 14px; font-weight: 650; letter-spacing: .06em; }
+      h1 { font-size: clamp(32px, 4vw, 49px); line-height: 1.3; letter-spacing: -.035em; margin: 8px 0; }
+      .muted, footer { color: var(--muted); }
+      .title svg { position: absolute; bottom: 0; right: 0; width: min(34%, 326px); }
+      .roles { display: flex; gap: 4px; width: fit-content; border-radius: 14px; padding: 4px; background: #dfeafc; }
+      .roles button { background: none; font-weight: 600; color: #435a7b; border-color: transparent; padding-inline: 24px; }
+      .roles button:hover { color: var(--blue); }
+      .roles button[aria-pressed=true] { background: white; color: var(--blue); box-shadow: 0 2px 6px #2a549721; }
+      .sheet {
+        background: white;
+        margin-top: 20px;
+        border-radius: 24px;
+        border: 1px solid #d7e4f5;
+        box-shadow: 0 12px 36px #3858970a;
+        overflow: clip;
+      }
+      .start { display: grid; grid-template-columns: 55% 45%; border-bottom: 1px solid var(--line); }
+      .start > div, .edit, #teacher { padding: var(--pad); }
+      .byline { justify-content: flex-start; gap: 10px; font-size: 15px; font-weight: 600; color: var(--muted); }
+      .byline svg { width: 23px; height: 23px; stroke: currentColor; stroke-width: 1.7; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+      blockquote { font-size: clamp(20px, 2vw, 25px); line-height: 1.68; font-weight: 550; margin-top: 12px; text-wrap: pretty; }
+      mark { color: inherit; background: linear-gradient(transparent 62%, #ffe5a0 62%); }
+      #first span, #first mark, #draft:lang(zh-CN) mark { white-space: nowrap; }
+      .advice { background: #f0f6ff; }
+      .advice .byline { color: var(--blue); }
+      h2 { font-size: clamp(20px, 1.9vw, 24px); line-height: 1.4; letter-spacing: -.01em; text-wrap: pretty; }
+      .advice h2 { margin: 14px 0 8px; }
+      .row { flex-wrap: wrap; }
+      .edit { padding-top: calc(var(--pad) * .66); }
+      .link { padding: 4px 0; border: none; background: none; font-size: 15px; }
+      .choices { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 22px; }
+      .choices button { border-radius: 24px; font-weight: 600; }
+      .choices button::before { content: '+'; margin-right: 7px; }
+      .choices button[aria-pressed=true] { background: #2459de; border-color: #2459de; color: white; }
+      .choices button[aria-pressed=true]::before { content: '✓'; }
+      .result { padding-left: 20px; border-left: 3px solid #86aeff; }
+      #draft { color: var(--ink); margin: 0 0 6px; }
+      #draft mark { color: var(--blue); background: linear-gradient(transparent 62%, #bceff5 62%); }
+      #draft:empty { display: none; }
+      #teacher { border-top: 1px solid var(--line); }
+      label { display: inline-flex; gap: 8px; min-height: 44px; align-items: center; }
+      select { appearance: none; color: var(--ink); padding-right: 36px; }
+      .material { position: relative; }
+      .material::after {
+        content: '';
+        position: absolute;
+        right: 15px;
+        width: 7px;
+        height: 7px;
+        border: solid var(--blue);
+        border-width: 0 2px 2px 0;
+        transform: translateY(-2px) rotate(45deg);
+        pointer-events: none;
+      }
+      #verdict, #hold { margin-top: 14px; }
+      #scores { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      #scores section { background: #f3f7fe; border-radius: 14px; padding: 18px 22px; }
+      #scores b { color: var(--blue); font-size: 19px; }
+      #scores p { margin-top: 6px; }
+      #scale, .scope, footer { font-size: 14px; color: var(--muted); margin-top: 12px; }
+      #goal { margin-top: 14px; font-weight: 550; }
+      details { margin-top: 20px; border-top: 1px solid var(--line); }
+      summary { min-height: 44px; padding: 16px 0 6px; cursor: pointer; color: var(--blue); font-weight: 600; }
+      .versions { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0; }
+      input { width: 19px; height: 19px; margin: 0; accent-color: var(--blue); }
+      #book { border-left: 3px solid #86aeff; padding-left: 18px; margin: 12px 0 0; }
+      #book p { margin-top: 8px; }
+      footer { padding: 10px 0 32px; }
+      @media (max-width: 760px) {
+        body { width: min(94%, 580px); }
+        header { min-height: 60px; font-size: 15px; }
+        header strong { font-size: 18px; gap: 6px; }
+        header svg { width: 28px; }
+        .title { padding: 22px 4px 18px; }
+        .title svg { width: 22%; top: 8px; }
+        .title .muted { font-size: 14px; }
+        h1 { font-size: 28px; margin: 6px 0; }
+        .roles { width: 100%; gap: 2px; }
+        .roles button { flex: 1; padding: 4px 0; font-size: 15px; }
+        .sheet { border-radius: 18px; margin-top: 14px; }
+        .start, #scores { grid-template-columns: 1fr; }
+        .start > div, .edit, #teacher { padding: 18px; }
+        .edit { padding-top: 10px; }
+        blockquote { margin-top: 6px; font-size: 19px; }
+        .advice h2 { margin: 6px 0; }
+        .choices { gap: 6px; margin: 6px 0 16px; }
+        .choices button { flex: 1 0 auto; padding: 4px 8px; font-size: 15px; }
+        .choices button::before { margin-right: 3px; }
+        .result { padding-left: 12px; }
+        #scores { gap: 10px; }
+        #scores section { padding: 14px; }
+      }
+      @media (max-width: 370px) {
+        .title svg { display: none; }
+        .choices button { font-size: 14px; padding-inline: 4px; }
+        .edit h2 { font-size: 18px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>
+        <svg viewBox="0 0 40 40" aria-hidden="true">
+          <path stroke="currentColor" stroke-width="5.7" stroke-linecap="round" transform="translate(4 0) skewX(-10)" d="M5 19v7M12.5 12v21M20 5v23M27.5 11v22M35 15v8" />
+        </svg>话就绪
+      </strong>
+      <a id="back" href="index.html#practice">← 返回官网</a>
+    </header>
+    <main>
+      <div class="title">
+        <div>
+          <p class="caption">规划示例 · 尚未上线</p>
+          <h1>给图书馆的建议</h1>
+          <p class="muted">成人模拟 · 预设文字，不录音、不提交。</p>
+        </div>
+        <svg viewBox="0 0 360 168" aria-hidden="true">
+          <circle cx="264" cy="61" r="43" fill="#ffe4a2" />
+          <g stroke-linejoin="round" stroke-linecap="round" stroke="#5282db" stroke-width="2.2" fill="#f6fbff">
+            <path d="M51 84c-26 24-20 49 0 49s26-25 0-49ZM312 67c-29 35-26 65 0 65s29-30 0-65Z" fill="#bce6e5" />
+            <path d="M51 114v36m261-46v46M20 150h322M31 156h42m219 0h32" />
+            <path d="M77 78h209v66H77z" fill="#cedfff" />
+            <path d="M70 77 182 25l111 52v6H70z" />
+            <path d="m99 70 83-37 82 37z" fill="#b9d6ff" />
+            <circle cx="182" cy="55" r="13" /><path d="M182 46v9l6 4" />
+            <path d="M88 83h17v56H88zm42 0h17v56h-17zm86 0h17v56h-17zm42 0h17v56h-17zM77 139h209v5H77zm-8 5h225v6H69z" />
+            <path d="M163 139v-25a19 19 0 1 1 38 0v25zm19 0V95m-19 20h38" fill="#8cb8fc" />
+            <path d="M44 53q7-2 12 4 1-9 10-11m8-17q7-1 10 5 3-8 12-9" fill="none" />
+          </g>
+        </svg>
+      </div>
+      <div class="roles" role="group" aria-label="换一种练法">
+        <button data-role="speech" aria-pressed="true">母语演讲</button>
+        <button data-role="english" aria-pressed="false">英语请求</button>
+        <button data-role="writing" aria-pressed="false">作文讲评</button>
+      </div>
+      <article class="sheet" aria-label="改一句请求">
+        <div class="start" aria-live="polite">
+          <div>
+            <p class="byline">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4m4-8v12m4-16v20m4-16v11m4-8v6m4-5v3" /></svg>
+              <span id="source"></span>
+            </p>
+            <blockquote id="first"></blockquote>
+          </div>
+          <div class="advice">
+            <p class="byline">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a9 9 0 0 1-12 8l-6 2 1.6-5A9 9 0 1 1 21 11ZM8 10h8m-8 4h5" /></svg>
+              <span id="role"></span>
+            </p>
+            <h2 id="question"></h2>
+            <p class="muted" id="why"></p>
+          </div>
+        </div>
+        <section class="edit" aria-labelledby="edit-title">
+          <div class="row">
+            <h2 id="edit-title">第二遍，你来补</h2>
+            <button class="link" id="reset">回到首稿</button>
+          </div>
+          <div class="choices" role="group" aria-label="选择自己要补充的条件，再点可取消">
+            <button id="day" aria-pressed="false">周三</button>
+            <button id="duration" aria-pressed="false">延长半小时</button>
+            <button id="trial" aria-pressed="false">先试两周</button>
+          </div>
+          <div class="result" aria-live="polite" aria-atomic="true">
+            <blockquote id="draft"></blockquote>
+            <p class="muted" id="response"></p>
+          </div>
+        </section>
+        <section id="teacher" aria-labelledby="criterion" hidden>
+          <div class="row">
+            <h2 id="criterion">只评一项 · 请求是否具体</h2>
+            <label class="material">模拟材料
+              <select id="evidence" autocomplete="off">
+                <option value="clear">文字已核对</option>
+                <option value="missing">缺少稿件</option>
+                <option value="uncertain">转写存疑</option>
+              </select>
+            </label>
+          </div>
+          <p id="hold" role="status" hidden></p>
+          <div id="verdict">
+            <div id="scores" aria-live="polite">
+              <section>
+                <b>首稿 · 1 分</b>
+                <p>「能不能晚点关？」提出了请求，没说哪一天、延长多久。</p>
+              </section>
+              <section>
+                <b id="score"></b>
+                <p id="basis"><span id="quote"></span><span id="reason"></span></p>
+              </section>
+            </div>
+            <p id="scale">自拟量表 v1　0 分没有请求，1 分缺日期或时长，2 分两者都说清。试行期不加分。本题不计入学校成绩。</p>
+            <p id="goal">下一步，问一位同学上次几点到馆。征得同意后再引用。</p>
+            <details id="notebook">
+              <summary>预览成长作业本</summary>
+              <p>勾选想给老师看的版本。改写请求或刷新页面会清空选择。</p>
+              <div class="versions">
+                <label><input id="one" type="checkbox" autocomplete="off" />首稿</label>
+                <label><input id="two" type="checkbox" autocomplete="off" />二稿</label>
+                <button id="review" hidden>模拟教师改判</button>
+              </div>
+              <div id="book" aria-live="polite"></div>
+              <p class="scope">示例地区 A · 中文 · 六年级 · 图书馆建议书 · 自拟量表 v1。按地区、语言、年级、任务和量表版本分别记录，不跨体系排名。</p>
+            </details>
+          </div>
+        </section>
+      </article>
+    </main>
+    <footer>离线规划示例 · 全部文字与点评均为自拟。没有原音，不评发音。没有真实学生、作业提交或自动评分。</footer>
+    <script>
+      const byId = id => document.getElementById(id);
+      const scenes = new URLSearchParams(location.search).getAll('scene');
+      if (scenes.length === 1 && ['code', 'product', 'family', 'format', 'devices', 'idea'].includes(scenes[0])) {
+        byId('back').href = 'index.html?scene=' + scenes[0] + '#practice';
+      }
+      const modes = {
+        speech: ['第一遍 · 说给馆长听', '演讲教练', '哪一天，延长多久？',
+          '馆长知道你白跑了一趟。只听到「晚点」，还没法安排值班。'],
+        english: ['同一个请求 · 学习者用英语说', '第二语言教练', '保留 Could，怎么说清时间？',
+          'Could 让请求更客气，但 “a little longer” 没说多久。用 for 接时长，on 接星期。只有文字，不评发音。'],
+        writing: ['口述首稿 · 致馆长的建议书', '作文老师', '还有谁也遇到过这个困难？',
+          '「我赶到」写出了个人经历。要说明更多人需要晚关门，还缺别人的到馆记录。'],
+      };
+      const experience = '昨天放学，我赶到图书馆时它已经关门了。';
+      let mode = 'speech';
+      const roles = document.querySelectorAll('[data-role]');
+      const choices = document.querySelectorAll('.choices button');
+      const first = byId('first'), draft = byId('draft');
+      const one = byId('one'), two = byId('two'), evidence = byId('evidence');
+      const review = byId('review');
+      let revised = false;
+      function mark(text) {
+        const node = document.createElement('mark');
+        node.textContent = text;
+        return node;
+      }
+      function changeMode(next) {
+        mode = next;
+        roles.forEach(button => button.setAttribute('aria-pressed', button.dataset.role === mode));
+        const english = mode === 'english';
+        first.lang = draft.lang = english ? 'en' : 'zh-CN';
+        if (english) first.replaceChildren('Could the library stay open ', mark('a little longer'), '?');
+        else {
+          const request = document.createElement('span');
+          request.append('能不能', mark('晚点'), '关？');
+          first.replaceChildren(experience, request);
+        }
+        byId('teacher').hidden = mode !== 'writing';
+        byId('trial').hidden = english;
+        byId('day').textContent = english ? '每周三' : '周三';
+        byId('edit-title').textContent = mode === 'writing' ? '二稿，你来补' : '第二遍，你来补';
+        updateDraft();
+      }
+      function updateDraft() {
+        const unavailable = mode === 'writing' && evidence.value !== 'clear';
+        const copy = unavailable ? ['本人草稿 · 仅供本人核对', '作文老师', '暂不能判断',
+          evidence.value === 'missing' ? '老师没有收到稿件。请先核对所选版本。' : '转写存疑。请先核对日期和时长。'] : modes[mode];
+        ['source', 'role', 'question', 'why'].forEach((id, i) => {
+          if (byId(id).textContent !== copy[i]) byId(id).textContent = copy[i];
+        });
+        const [day, duration, trial] = Array.from(choices, button => !button.hidden && button.getAttribute('aria-pressed') === 'true');
+        draft.replaceChildren();
+        if (day || duration || trial) {
+          if (mode === 'english') {
+            draft.append('Could the library stay open ', duration ? mark('for an extra half hour') : 'a little longer');
+            if (day) draft.append(' ', mark('on Wednesdays'));
+            draft.append('?');
+          } else {
+            draft.append('能不能');
+            if (day) draft.append(mark('周三'));
+            draft.append(duration ? mark('延长半小时') : '晚点关');
+            if (trial) draft.append('，', mark('先试两周'));
+            draft.append('？');
+          }
+        }
+        let feedback;
+        if (!draft.textContent) feedback = '点选上方条件，改写最后一句。再点一次可以去掉。';
+        else if (!day && !duration) feedback = '两周是试行期。哪一天，每次延长多久？';
+        else if (!day) feedback = '延长半小时，选哪一天呢？';
+        else if (!duration) feedback = '有了星期三，还要说清每次延长多久。';
+        else if (mode === 'english') feedback = '保留了礼貌的开头。试着不看提示，再说一遍。';
+        else if (mode === 'writing') feedback = '日期和时长都齐了。请求更具体了，支持理由还得补。';
+        else feedback = '请听众复述一下，能说出周三和半小时吗？';
+        if (trial && (day || duration)) feedback += ' 试行两周是你新加的提议。';
+        byId('response').textContent = unavailable ? '仍可试改本人的草稿。材料核对前不作评价。' : feedback;
+        if (mode === 'writing') assess(day, duration, unavailable);
+      }
+      function assess(day, duration, missing) {
+        byId('verdict').hidden = missing;
+        byId('hold').hidden = !missing;
+        if (missing) {
+          byId('hold').textContent = '暂不能判断。' + byId('why').textContent;
+          return;
+        }
+        const complete = day && duration;
+        const reason = complete ? '说清了周三和半小时。' : !day && !duration ? '试行期不能代替日期和时长。' : day ? '缺延长时长。' : '缺日期。';
+        byId('score').textContent = draft.textContent ? '二稿 · ' + (complete ? 2 : 1) + ' 分' : '二稿 · 待补充';
+        byId('quote').textContent = draft.textContent ? '「' + draft.textContent + '」' : '';
+        byId('reason').textContent = draft.textContent ? reason : '在上面补一句，再和首稿对照。';
+        two.disabled = !draft.textContent;
+        showBook();
+      }
+      function showBook() {
+        const book = byId('book');
+        book.replaceChildren();
+        review.hidden = !one.checked && !two.checked;
+        if (review.hidden) {
+          book.textContent = '还未选择版本。';
+          return;
+        }
+        const line = text => {
+          const p = document.createElement('p');
+          p.textContent = text;
+          book.append(p);
+        };
+        if (one.checked) line('12 月 25 日 · 首稿 · 1 分　' + first.textContent + ' 日期和时长都要补。');
+        if (two.checked) line('12 月 26 日 · ' + byId('score').textContent + '　' + experience + draft.textContent + ' ' + byId('reason').textContent);
+        line('论据初评 · 若想代表更多同学，一次亲历还不够。下次补一条经同意的到馆记录。');
+        if (revised) line('教师改判 · 文中只说「我」，亲身经历可作依据。下次写清自己到馆的时间即可。');
+        review.textContent = revised ? '撤回改判' : '模拟教师改判';
+      }
+      function clearSelection() {
+        one.checked = two.checked = revised = false;
+        byId('book').replaceChildren();
+      }
+      roles.forEach(button => button.onclick = () => changeMode(button.dataset.role));
+      choices.forEach(button => button.onclick = () => {
+        button.setAttribute('aria-pressed', button.getAttribute('aria-pressed') !== 'true');
+        clearSelection();
+        updateDraft();
+        byId('response').scrollIntoView({block: 'nearest'});
+      });
+      evidence.onchange = () => { clearSelection(); updateDraft(); };
+      one.onchange = two.onchange = () => { revised = false; showBook(); };
+      review.onclick = () => { revised = !revised; showBook(); };
+      function reset() {
+        choices.forEach(button => button.setAttribute('aria-pressed', 'false'));
+        evidence.value = 'clear';
+        byId('notebook').open = false;
+        clearSelection();
+        updateDraft();
+      }
+      byId('reset').onclick = reset;
+      changeMode('speech');
+    </script>
+  </body>
+</html>

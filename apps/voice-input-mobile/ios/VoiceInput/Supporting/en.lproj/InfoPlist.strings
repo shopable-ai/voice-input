@@ -1,2 +1,3 @@
-"NSMicrophoneUsageDescription" = "Voice Input uses the microphone only when you start voice input.";
-"NSLocalNetworkUsageDescription" = "Voice Input uses the local network to connect to speech recognition services and computers you authorize.";
+"CFBundleDisplayName" = "Huajiuxu";
+"NSMicrophoneUsageDescription" = "Huajiuxu uses the microphone only when you start voice input.";
+"NSLocalNetworkUsageDescription" = "Huajiuxu uses the local network to connect to speech recognition services and computers you authorize.";

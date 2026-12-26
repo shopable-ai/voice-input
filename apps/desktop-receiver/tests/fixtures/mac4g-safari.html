@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mac 4G · Safari 接收测试</title>
+<style>
+  body { max-width: 42rem; margin: 2rem auto; padding: 0 1rem; font: 18px system-ui; }
+  label { display: grid; gap: .4rem; margin: 1rem 0; }
+  input, textarea, button, pre { font: inherit; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+<h1>Safari 接收测试</h1>
+<label>多行目标 <textarea id="multiline" rows="4">B-prefix [REPLACE] B-suffix</textarea></label>
+<form id="singleline-form">
+  <label>单行目标 <input id="singleline" value="B1-prefix  B1-suffix"></label>
+</form>
+<label>可编辑对照 <input id="control" value="B-control-pristine"></label>
+<label>只读对照 <input id="readonly" value="B-readonly-pristine" readonly></label>
+<label>密码对照 <input id="password" type="password" autocomplete="off" value="fixture-only"></label>
+<button id="readback" type="button">读取合成表单全文</button>
+<pre id="result" aria-live="polite"></pre>
+<script>
+  const byId = id => document.getElementById(id);
+  let enterCount = 0;
+  let submitCount = 0;
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && event.target === byId('singleline')) enterCount++;
+  });
+
+  byId('singleline-form').addEventListener('submit', event => {
+    event.preventDefault();
+    submitCount++;
+  });
+
+  byId('readback').addEventListener('click', () => {
+    const ids = ['multiline', 'singleline', 'control', 'readonly'];
+    const values = Object.fromEntries(ids.map(id => [id, byId(id).value]));
+    byId('result').textContent = JSON.stringify({
+      ...values,
+      passwordUnchanged: byId('password').value === byId('password').defaultValue,
+      enterCount,
+      submitCount,
+    }, null, 2);
+  });
+</script>

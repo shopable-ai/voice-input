@@ -7,7 +7,12 @@ type PointerActions = {
   release(x: number, y: number): void;
   cancel(): void;
   key?(key: string): boolean;
+  activate?(): void;
 };
+
+// A second device can also report isPrimary. Its down event cancels the old
+// gesture during capture and must not start another one as it bubbles.
+const interruptingPointers = new WeakSet<PointerEvent>();
 
 export function useWebPointer(actions: PointerActions, cursor: string) {
   const [target, ref] = useState<ComponentRef<typeof View> | null>(null);
@@ -32,7 +37,7 @@ export function useWebPointer(actions: PointerActions, cursor: string) {
       latest.current.cancel();
     }
     function start(e: PointerEvent) {
-      if (pointer !== null || !e.isPrimary || e.button !== 0) return;
+      if (pointer !== null || !e.isPrimary || e.button !== 0 || interruptingPointers.has(e)) return;
       if (!latest.current.start(e.clientX, e.clientY)) return;
       pointer = e.pointerId;
       try { node.setPointerCapture(e.pointerId); } catch { cancel(); }
@@ -51,12 +56,24 @@ export function useWebPointer(actions: PointerActions, cursor: string) {
       latest.current.release(e.clientX, e.clientY);
     }
     function lost(e: PointerEvent) { if (e.pointerId === pointer) cancel(); }
-    function additionalPointer(e: PointerEvent) { if (pointer !== null && e.pointerId !== pointer) cancel(); }
+    function additionalPointer(e: PointerEvent) {
+      if (pointer === null || e.pointerId === pointer) return;
+      interruptingPointers.add(e);
+      cancel();
+    }
     function visibility() { if (document.hidden) cancel(); }
+    function click(e: MouseEvent) {
+      // Assistive technology can activate the button without a pointer gesture.
+      if (e.detail !== 0 || ('pointerType' in e && e.pointerType)) return;
+      latest.current.activate?.();
+    }
     function key(e: KeyboardEvent) {
       if (e.key === 'Escape' && pointer !== null) {
         cancel();
         e.preventDefault();
+      } else if (e.target === node && latest.current.activate && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        if (!e.repeat) latest.current.activate();
       } else if (e.target === node && !e.repeat && latest.current.key?.(e.key)) {
         e.preventDefault();
       }
@@ -66,6 +83,7 @@ export function useWebPointer(actions: PointerActions, cursor: string) {
     node.addEventListener('pointerup', release);
     node.addEventListener('pointercancel', lost);
     node.addEventListener('lostpointercapture', lost);
+    node.addEventListener('click', click);
     document.addEventListener('pointerdown', additionalPointer, true);
     document.addEventListener('keydown', key);
     document.addEventListener('visibilitychange', visibility);
@@ -78,6 +96,7 @@ export function useWebPointer(actions: PointerActions, cursor: string) {
       node.removeEventListener('pointerup', release);
       node.removeEventListener('pointercancel', lost);
       node.removeEventListener('lostpointercapture', lost);
+      node.removeEventListener('click', click);
       document.removeEventListener('pointerdown', additionalPointer, true);
       document.removeEventListener('keydown', key);
       document.removeEventListener('visibilitychange', visibility);

@@ -33,7 +33,7 @@ class LocalDraftJournal {
   }
   // Reserve the durable sequence and the undo anchor at capture start. A caller
   // supplies globally unique ids and a hash of the immutable segment identity.
-  reserve(docId,operationId,identityHash) {
+  reserve(docId,operationId,identityHash,initialize) {
     if(!validId(docId)||!validId(operationId)||!validHash(identityHash))fail('invalid-reservation');
     return this.tx(()=>{
       const d=this.document(docId),old=this.operation(operationId);
@@ -41,7 +41,9 @@ class LocalDraftJournal {
       if(d.next_seq-d.resolved_seq>32)fail('pending-capacity');
       this.run('INSERT INTO vi_operation (id,doc_id,generation,seq,identity_hash,status,anchor_op,anchor_revision) VALUES (?,?,?,?,?,\'PENDING\',?,?)',operationId,docId,d.generation,d.next_seq,identityHash,d.last_voice_op,d.revision);
       this.run('UPDATE vi_document SET next_seq=next_seq+1 WHERE id=? AND generation=? AND next_seq=?',docId,d.generation,d.next_seq);
-      return this.operation(operationId);
+      const row=this.operation(operationId);
+      initialize?.(row);
+      return row;
     });
   }
   checked(input) {

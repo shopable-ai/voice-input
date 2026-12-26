@@ -2,12 +2,18 @@
 let condition='normal', conditionIndex=0, captureIndex=0, prepared=null, captureId=null;
 const epoch=performance.now(), elapsed=()=>Math.round(performance.now()-epoch);
 const traces=new Map(), fixtureByCapture=new Map();
+// Keep feedback events and queueing in the preview, with no physical output in the lab.
+feedbackAudioContext=function(){throw Error('实验台只模拟提示音');};
+playFeedbackSound=function(event){
+ event.soundStatus='simulated';renderPreviewFeedback(event);drainFeedback('sound');
+};
+playFeedbackVibration=function(event){event.hapticStatus='simulated';};
 const utterances=['嗯，我想，呃，先先把马克当文档写好。','呃，再再检查语音输入。','最后确认电脑收到文字。'];
-const aiConditions=new Set(['aiFail','uncertain','protected']), remoteConditions=new Set(['deliveryFail','unknown','offline']);
-const validConditions=['normal','stagger','late','asrFail','timeout','empty','aiFail','uncertain','protected','localFail','deliveryFail','unknown','offline'];
+const aiConditions=new Set(['aiFail','uncertain','protected']), remoteConditions=new Set(['deliveryFail','unknown','offline','focusLost']);
+const validConditions=['normal','stagger','late','asrFail','timeout','empty','aiFail','uncertain','protected','localFail','deliveryFail','unknown','offline','focusLost'];
 function pipeline(){return (processing.stages.ai||processing.stages.clean)?processing.cloudConsent&&processing.autoApply?'auto':'review':'raw'}
 function sampleFor(c){return c==='empty'?'':c==='uncertain'?'识别出来的是三峡，但我不确定这里指的是哪个专业术语。':c==='protected'?'不要改 API v2 的 timeout=30s，路径 /apps/voice-input-mobile/src/App.tsx。':utterances[captureIndex%utterances.length]}
-function validFor(c){return !(aiConditions.has(c)&&pipeline()==='raw'||remoteConditions.has(c)&&target<0||c==='localFail'&&target>=0)}
+function validFor(c){return !(aiConditions.has(c)&&pipeline()==='raw'||remoteConditions.has(c)&&target<0||c==='localFail'&&!localSelected)}
 function fixtureFor(c){
  const f={asr:180,repair:650,send:450};
  if(c==='stagger'){const i=conditionIndex%3;Object.assign(f,pipeline()==='raw'?{asr:[3800,180,700][i]}:{asr:[250,120,350][i],repair:[3800,250,900][i]});}
@@ -21,6 +27,7 @@ function fixtureFor(c){
  if(c==='deliveryFail')f.deliveryFail=true;
  if(c==='unknown')f.deliveryUnknown=true;
  if(c==='offline')f.labOffline=true;
+ if(c==='focusLost')f.labFocusLost=true;
  return f;
 }
 function recordState(row){
@@ -46,16 +53,31 @@ function captureSync(){
   captureId=null;
  }
 }
-toucharea.addEventListener('pointerdown',e=>{
- if(active||splitDrag||editing||document.hidden||e.button!==0||!e.isPrimary)return;
+const realBeginGesture=beginGesture;
+beginGesture=function(press){
+ if(active||splitDrag||editing||document.hidden||voiceTargetProblem())return realBeginGesture(press);
  const c=validFor(condition)?condition:'normal';
  prepared={condition:c,fixture:fixtureFor(c)};sample=sampleFor(c);nextSilent=c==='empty';
-},true);
+
+ // The normal preview strips simulated AI from real gestures. In the lab, freeze
+ // the selected simulated stages at gesture start while keeping the actual input path.
+ const capture=r23.capture;
+ r23.capture=()=>({...capture(),stages:stageConfig(processing)});
+ try{return realBeginGesture(press);}
+ finally{
+  r23.capture=capture;
+  prepared=null;
+ }
+};
 const realCommit=commit;
 commit=function(f,t,destination,plan,dest){
  const id=plan?.captureId, fx=fixtureByCapture.get(id);
  if(!fx)return realCommit(f,t,destination,plan,dest);
- if(fx.labOffline&&f!=='cancel'){const d=devices.find(d=>d.id===dest?.id);if(d){d.online=false;renderTabs();updateSend();}}
+ const device=devices.find(d=>d.id===dest?.id);
+ if(device&&f!=='cancel'){
+  if(fx.labOffline)setDeviceAvailability(device,{online:false});
+  if(fx.labFocusLost)setDeviceAvailability(device,{focusEditable:false});
+ }
  r23.setNext(fx);
  try{return realCommit(f,t,destination,plan,dest);}
  finally{r23.setNext({});fixtureByCapture.delete(id);}
@@ -72,21 +94,25 @@ function normalizeCondition(){if(!validFor(condition)){condition='normal';condit
 function labEnvironment(v){
  closePanels();
  if(v==='local')chooseTarget(-1);
- else if(v==='paired')targetRemote();
- else if(v==='first'){
+ else if(['paired','offline','focus'].includes(v)){
+  const i=targetRemote();
+  setDeviceAvailability(devices[i],{online:v!=='offline',focusEditable:v!=='focus'});
+ }
+ else if(v==='unpaired'||v==='first'){
   if(traces.size||r23.queue.rows.length)throw Error('首次配置请先重新开始，避免删除历史实验目标');
-  chooseTarget(-1);devices=[];save();renderTabs();updateSend();openDevices();
+  devices=[];chooseTarget(-1,false);save();renderTabs();updateSend();
+  if(v==='first')openDevices();
  }else throw Error('未知实验环境');
  normalizeCondition();
 }
 function labSnapshot(){
  captureSync();r23.queue.rows.forEach(recordState);
- const events=feedbackEvents.map(e=>({kind:e.kind,segmentId:e.segmentId,targetId:e.targetId,stage:e.stage,evidenceLevel:e.evidenceLevel,soundStatus:e.soundStatus,hapticStatus:e.hapticStatus,eventId:e.eventId,timestamp:e.timestamp}));
+ const events=feedbackEvents.map(e=>({kind:e.kind,segmentId:e.segmentId,targetId:e.targetId,stage:e.stage,reasonCode:e.reasonCode,evidenceLevel:e.evidenceLevel,soundStatus:e.soundStatus,hapticStatus:e.hapticStatus,eventId:e.eventId,timestamp:e.timestamp}));
  for(const t of traces.values())if(t.end!==null&&!t.events.length){
   const e=events.find(e=>e.segmentId===t.id&&['captureCancelled','captureInterrupted'].includes(e.stage));
   if(e){t.state='cancelled';t.events.push({state:'cancelled',at:Math.max(t.end,Math.round(e.timestamp-epoch))});fixtureByCapture.delete(t.id);}
  }
- return {clock:elapsed(),condition,pipeline:pipeline(),nextSample:sampleFor(validFor(condition)?condition:'normal'),targetId:target<0?'local':devices[target]?.id,deviceCount:devices.length,traces:[...traces.values()],feedback:events,
+ return {clock:elapsed(),condition,pipeline:pipeline(),nextSample:voiceTargetProblem()?null:sampleFor(validFor(condition)?condition:'normal'),targetId:localSelected?'local':devices[target]?.id??null,targetProblem:voiceTargetProblem(),deviceCount:devices.length,traces:[...traces.values()],feedback:events,
  rows:r23.queue.rows.map(s=>({id:s.id,seq:s.seq,state:s.state,dest:s.dest.name,destId:s.dest.id,format:s.format,raw:s.rawText,local:s.localText,suggestion:s.suggestionText,final:s.finalText,markdown:s.renderedText,error:s.error??null,logicalCalls:s.result?.logicalModelCalls??0,actualCalls:s.result?.actualModelCalls??0,attempt:s.deliveryAttempt??s.localAttempt??0,safe:s.suggestionText!==null?r23.queue.safe(s):null,restored:!!s.restoration})),
  applied:deliveries.filter(d=>d.status==='sent').map(d=>({id:d.id,destId:d.deviceId,dest:d.name,markdown:d.text,evidence:'SIMULATED'})),local:md};
 }

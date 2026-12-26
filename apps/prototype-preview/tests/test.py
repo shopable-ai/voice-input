@@ -47,7 +47,7 @@ with sync_playwright() as p:
  page.set_viewport_size({'width':390,'height':844});tab(2)
  print('200% text wraps the offline release action without moving the gesture area PASS',flush=True)
  # Make Windows mock online without changing the selected input target.
- page.click('#more');page.click('#openDevices');page.locator('#deviceList .device-row button').nth(2).click();page.fill('#deviceAddr','192.168.1.120:8088');page.locator('#demoOnline').evaluate('e=>e.checked=true');page.click('#saveDevice');page.click('#closeDevices');assert state()['target']==1;page.click('#more');page.click('#send');page.click('.delivery-row.pending button');a=state();assert len(a['deliveries'])==n and a['deliveries'][-1]['id']==rid and a['deliveries'][-1]['status']=='sent';page.click('#closeDelivery');print('retry same ID same target PASS',flush=True)
+ page.click('#more');page.click('#openDevices');page.locator('#deviceList .device-edit').nth(2).click();page.fill('#deviceAddr','192.168.1.120:8088');page.locator('#demoOnline').evaluate('e=>e.checked=true');page.click('#saveDevice');page.click('#closeDevices');assert state()['target']==1;page.click('#more');page.click('#send');page.click('.delivery-row.pending button');a=state();assert len(a['deliveries'])==n and a['deliveries'][-1]['id']==rid and a['deliveries'][-1]['status']=='sent';page.click('#closeDelivery');print('retry same ID same target PASS',flush=True)
  # Explicit send whole local document, no change to current selection.
  page.click('#more');page.click('#openDocMenu');page.click('#openDraftSend');page.select_option('#draftTarget',state()['devices'][0]['id']);page.click('#confirmDraftSend');a=state();assert a['deliveries'][-1]['kind']=='draft' and a['deliveries'][-1]['text']==a['md'] and a['target']==1;page.click('#closeDelivery');print('explicit full draft send PASS',flush=True)
  for w,h in [(390,844),(360,640),(320,568),(844,390)]:
@@ -89,18 +89,18 @@ with sync_playwright() as p:
   assert action['y']+action['height']<=toast_box['y']+toast_box['height']<=h-8, (w,h,action,toast_box)
   page.keyboard.press('Escape');page.mouse.up()
   page.evaluate("document.documentElement.style.fontSize=''")
- page.set_viewport_size({'width':390,'height':844});tab(1);page.click('#foldTop');assert page.locator('#tabs .tab:visible').count()==0;page.click('#foldTop');assert page.locator('#layout').count()==0;verify('remote',True);print('collapse/fixed vertical layout PASS',flush=True)
+ page.set_viewport_size({'width':390,'height':844});tab(1);page.click('#foldTop');page.locator('#tabs').wait_for(state='hidden');page.click('#foldTop');assert page.locator('#layout').count()==0;verify('remote',True);print('collapse/fixed vertical layout PASS',flush=True)
  # Remove all mock devices using visible settings, including final one. 
  page.click('#more');page.click('#openDevices');
- for _ in range(3):page.locator('#deviceList .device-row button').first.click();page.click('#deleteDevice')
+ for _ in range(3):page.locator('#deviceList .device-edit').first.click();page.click('#deleteDevice')
  page.click('#closeDevices');a=state();assert len(a['devices'])==0 and a['target']==-1;verify('local',False);page.click('#full');verify('local',True);gesture();assert state()['md']!='我的本地文稿';print('zero paired devices, local full gesture PASS',flush=True)
  # Actual joystick pointer tracking and cancel without insertion.
  r=page.locator('#toucharea').bounding_box();x=r['x']+r['width']*.35;y=r['y']+r['height']*.45;before=state()['md'];page.mouse.move(x,y);page.mouse.down();assert page.locator('#tracking').is_hidden();origin=page.locator('#thumb').get_attribute('transform');page.mouse.move(x+55,y+12);after=page.locator('#thumb').get_attribute('transform');assert origin!=after;assert page.locator('.guide').evaluate('(e)=>getComputedStyle(e).visibility')=='visible';assert page.locator('.guide').evaluate('(e)=>getComputedStyle(e).opacity')=='1';page.keyboard.press('Escape');page.mouse.up();assert state()['md']==before and page.locator('#tracking').is_hidden();print('physical joystick moves with real pointer, cancels safely PASS',flush=True)
- # Original direction map, near/far feedback, manual format
+ # Original direction map, near/far feedback
  for dx,dy,f in [(0,0,'plain'),(45,0,'h3'),(90,0,'h4'),(-45,0,'h2'),(-90,0,'h1'),(0,-45,'cancel'),(-40,-40,'list'),(40,-40,'todo'),(-40,40,'quote'),(40,40,'bold'),(0,50,'nl'),(0,110,'nn')]:assert page.evaluate('([x,y])=>__voiceDemo.classify(x,y)',[dx,dy])==f
  assert page.evaluate("__voiceDemo.classify(70,0,'h4')")=='h4' and page.evaluate("__voiceDemo.classify(65,0,'h4')")=='h3'
  assert page.locator('.stick-knob').is_visible() and page.locator('#svg text').count()==11 and page.locator('#candidate').is_hidden()
- page.click('#openFormats');page.locator('#manualFormat-h2').check();page.click('#apply');assert '## ' in state()['md'];print('12 gesture directions, hysteresis, manual format PASS',flush=True)
+ print('12 gesture directions and hysteresis PASS',flush=True)
  # Holding or cancelling while reading a long draft preserves the current reading position.
  page.click('#full');page.click('#edit')
  long_draft='\n'.join(f'测试段落 {i}' for i in range(70));page.fill('#editor',long_draft);page.click('#edit')

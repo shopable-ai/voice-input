@@ -10,7 +10,7 @@ const nonempty=(v,n)=>typeof v==='string'&&v.trim().length>0&&v.length<=n;
 // The native bridge stores one descriptor + credential atomically. Neither
 // metadata nor a successful save is consent to transfer any transcript.
 function createNativeModelManager(native,newId){
- let current=null,busy=false;
+ let current=null,busy=false,loading=null;
  const revoke=()=>current?.runtime.revoke();
  const retire=()=>{revoke();current=null};
  function entry(binding){
@@ -23,7 +23,10 @@ function createNativeModelManager(native,newId){
    check(input.signal);
    if(input.endpoint!==service.endpoint)fail('request-mismatch');
    const id=newId();
-   if(!native.reserve(id))fail('network-failed');
+   // Existing native binaries only expose the unmarked request reservation.
+   const reserved=input.purpose==='focused-voice-refinement' && typeof native.reserveFocusedVoice==='function'
+    ? native.reserveFocusedVoice(id) : native.reserve(id);
+   if(!reserved)fail('network-failed');
    const cancel=()=>{try{native.cancel(id)}catch{}};
    input.signal.addEventListener('abort',cancel,{once:true});
    try{
@@ -57,11 +60,16 @@ function createNativeModelManager(native,newId){
  }
  return Object.freeze({
   revoke,
-  async load(){return operation(async()=>{
+  async load(){
+   if(loading)return loading;
+   if(current&&!busy)return current.registration;
+   loading=operation(async()=>{
    const binding=await native.load();
    if(binding===null||binding===undefined)return null;
    const e=entry(binding);current=e;return e.registration;
-  })},
+   });
+   try{return await loading}finally{loading=null}
+  },
   async save({service:input,evidenceRef,dataPolicy,secret,attested}){
    if(attested!==true)fail('deployment-unverified');
    const service=validateService(input);

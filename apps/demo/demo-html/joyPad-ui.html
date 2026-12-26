@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>GameJoyPad - 语音+手势快速排版 (美化版)</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            color: #fff;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* 背景装饰粒子 */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 40% 20%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 20px;
+        }
+
+        .left-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .center-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .right-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 28px;
+            text-shadow: 2px 2px 8px rgba(0,0,0,0.4);
+            background: linear-gradient(135deg, #fff 0%, #e0e0e0 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .info-panel {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(15px);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.3);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            width: 350px;
+            min-width: 350px;
+            flex-shrink: 0;
+        }
+
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        .status {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+
+        .status:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateY(-2px);
+        }
+
+        .status-label {
+            font-weight: bold;
+            font-size: 12px;
+            opacity: 0.9;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .status-value {
+            font-size: 16px;
+            padding: 8px 12px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            text-align: center;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .joystick-zone {
+            width: 600px;
+            height: 600px;
+            min-width: 600px;
+            min-height: 600px;
+            aspect-ratio: 1;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 30px;
+            overflow: hidden;
+            box-shadow: 
+                0 20px 60px rgba(0,0,0,0.4),
+                inset 0 1px 0 rgba(255,255,255,0.2),
+                0 0 0 4px rgba(79, 195, 247, 0.2),
+                inset 0 0 100px rgba(79, 195, 247, 0.1);
+            border: 3px solid rgba(255, 255, 255, 0.4);
+            /* 游戏风格边框效果 */
+            background: 
+                linear-gradient(135deg, rgba(79, 195, 247, 0.1) 0%, rgba(102, 126, 234, 0.1) 100%);
+        }
+
+        /* 背景图片层 - 精美抽象科技风格 */
+        .joystick-zone::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80'),
+                url('https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=800&q=80');
+            background-size: cover, cover;
+            background-position: center, center;
+            background-blend-mode: overlay, screen;
+            opacity: 0.4;
+            filter: blur(1px) brightness(0.8) saturate(1.2);
+            z-index: 0;
+            transition: opacity 0.3s ease, filter 0.3s ease;
+        }
+
+        /* 渐变遮罩层 */
+        .joystick-zone::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(circle at center, transparent 0%, rgba(102, 126, 234, 0.6) 100%),
+                linear-gradient(135deg, rgba(118, 75, 162, 0.4) 0%, rgba(102, 126, 234, 0.4) 100%);
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* 激活时的光晕效果 */
+        .joystick-zone.active::before {
+            opacity: 0.7;
+            filter: blur(0px) brightness(1.1) saturate(1.6) contrast(1.2);
+            animation: gameGlow 2s ease-in-out infinite;
+        }
+
+        @keyframes gameGlow {
+            0%, 100% {
+                filter: blur(0px) brightness(1.1) saturate(1.6) contrast(1.2);
+            }
+            50% {
+                filter: blur(0px) brightness(1.2) saturate(1.8) contrast(1.3);
+            }
+        }
+
+        .joystick-zone.active::after {
+            background: 
+                radial-gradient(circle at center, rgba(79, 195, 247, 0.3) 0%, rgba(102, 126, 234, 0.7) 100%),
+                linear-gradient(135deg, rgba(118, 75, 162, 0.5) 0%, rgba(102, 126, 234, 0.5) 100%);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.8;
+            }
+        }
+
+        /* 方向提示样式增强 */
+        .direction-hint {
+            position: absolute;
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.9);
+            pointer-events: none;
+            z-index: 10;
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+            padding: 8px 12px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            transition: all 0.3s ease;
+            font-weight: 500;
+            white-space: nowrap;
+        }
+
+        .direction-hint:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: scale(1.1);
+        }
+
+        .direction-hint.up { 
+            top: 30px; 
+            left: 50%; 
+            transform: translateX(-50%); 
+        }
+        .direction-hint.down { 
+            bottom: 30px; 
+            left: 50%; 
+            transform: translateX(-50%); 
+        }
+        .direction-hint.left { 
+            left: 30px; 
+            top: 50%; 
+            transform: translateY(-50%); 
+        }
+        .direction-hint.right { 
+            right: 30px; 
+            top: 50%; 
+            transform: translateY(-50%); 
+        }
+        .direction-hint.up-left { 
+            top: 30px; 
+            left: 30px; 
+        }
+        .direction-hint.up-right { 
+            top: 30px; 
+            right: 30px; 
+        }
+        .direction-hint.down-left { 
+            bottom: 30px; 
+            left: 30px; 
+        }
+        .direction-hint.down-right { 
+            bottom: 30px; 
+            right: 30px; 
+        }
+
+        /* 麦克风图标 - 使用独立的 SVG 作为备用（如果伪元素不支持时显示） */
+        .mic-icon {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            z-index: 101;
+            pointer-events: none;
+            opacity: 0;
+            /* 隐藏独立图标，使用 .front::after 伪元素 */
+        }
+
+        /* 中心装饰圆环 - 游戏摇杆底座风格 */
+        .joystick-zone .center-ring {
+            position: absolute;
+            width: 220px;
+            height: 220px;
+            border: 4px solid rgba(255, 255, 255, 0.4);
+            border-radius: 50%;
+            z-index: 2;
+            pointer-events: none;
+            animation: rotate 25s linear infinite;
+            box-shadow: 
+                inset 0 0 30px rgba(79, 195, 247, 0.3),
+                0 0 40px rgba(79, 195, 247, 0.2);
+            background: radial-gradient(circle, rgba(79, 195, 247, 0.1) 0%, transparent 70%);
+        }
+
+        .joystick-zone .center-ring::before {
+            content: '';
+            position: absolute;
+            top: -8px;
+            left: 50%;
+            width: 16px;
+            height: 16px;
+            background: linear-gradient(135deg, rgba(79, 195, 247, 1) 0%, rgba(2, 136, 209, 1) 100%);
+            border-radius: 50%;
+            transform: translateX(-50%);
+            box-shadow: 
+                0 0 25px rgba(79, 195, 247, 0.8),
+                0 0 50px rgba(79, 195, 247, 0.4),
+                inset 0 2px 5px rgba(255, 255, 255, 0.3);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+        }
+
+        .joystick-zone .center-ring::after {
+            content: '';
+            position: absolute;
+            width: 180px;
+            height: 180px;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            border: 2px dashed rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            animation: rotate 15s linear infinite reverse;
+        }
+
+        /* 添加游戏风格的四个角落装饰 */
+        .joystick-zone .corner-decoration {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        .joystick-zone .corner-decoration.top-left {
+            top: 15px;
+            left: 15px;
+            border-top: 3px solid rgba(79, 195, 247, 0.6);
+            border-left: 3px solid rgba(79, 195, 247, 0.6);
+            border-top-left-radius: 10px;
+        }
+
+        .joystick-zone .corner-decoration.top-right {
+            top: 15px;
+            right: 15px;
+            border-top: 3px solid rgba(79, 195, 247, 0.6);
+            border-right: 3px solid rgba(79, 195, 247, 0.6);
+            border-top-right-radius: 10px;
+        }
+
+        .joystick-zone .corner-decoration.bottom-left {
+            bottom: 15px;
+            left: 15px;
+            border-bottom: 3px solid rgba(79, 195, 247, 0.6);
+            border-left: 3px solid rgba(79, 195, 247, 0.6);
+            border-bottom-left-radius: 10px;
+        }
+
+        .joystick-zone .corner-decoration.bottom-right {
+            bottom: 15px;
+            right: 15px;
+            border-bottom: 3px solid rgba(79, 195, 247, 0.6);
+            border-right: 3px solid rgba(79, 195, 247, 0.6);
+            border-bottom-right-radius: 10px;
+        }
+
+        .joystick-zone.active .corner-decoration {
+            border-color: rgba(79, 195, 247, 1);
+            box-shadow: 0 0 15px rgba(79, 195, 247, 0.8);
+            animation: cornerPulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes cornerPulse {
+            0%, 100% {
+                opacity: 1;
+                box-shadow: 0 0 15px rgba(79, 195, 247, 0.8);
+            }
+            50% {
+                opacity: 0.7;
+                box-shadow: 0 0 25px rgba(79, 195, 247, 1);
+            }
+        }
+
+        @keyframes rotate {
+            from {
+                transform: rotate(0deg);
+            }
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .output-panel {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(15px);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.3);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            height: 500px;
+            min-height: 500px;
+            max-height: 500px;
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+
+        .output-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            opacity: 0.9;
+        }
+
+        .markdown-output {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 12px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            flex: 1;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            min-height: 150px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: inset 0 2px 8px rgba(0,0,0,0.2);
+        }
+
+        .markdown-output::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .markdown-output::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 3px;
+        }
+
+        .markdown-output::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 3px;
+        }
+
+        .markdown-output::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.5);
+        }
+
+        .action-log {
+            margin-top: 15px;
+            padding: 12px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            font-size: 12px;
+            max-height: 120px;
+            overflow-y: auto;
+            flex-shrink: 0;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .action-log::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .action-log::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        .action-log::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+        }
+
+        .action-item {
+            padding: 6px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.2s ease;
+        }
+
+        .action-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+            padding-left: 5px;
+        }
+
+        .action-item:last-child {
+            border-bottom: none;
+        }
+
+        .active {
+            color: #4fc3f7;
+            font-weight: bold;
+            text-shadow: 0 0 10px rgba(79, 195, 247, 0.5);
+        }
+
+        .btn {
+            padding: 12px 24px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 12px;
+            color: #fff;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            font-weight: 500;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(0,0,0,0.3);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+
+        @media (max-width: 1024px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            
+            .status-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .info-panel {
+                width: 100%;
+                min-width: 0;
+            }
+
+            .output-panel {
+                height: 400px;
+                min-height: 400px;
+                max-height: 400px;
+            }
+
+            .joystick-zone {
+                width: 100%;
+                min-width: auto;
+                height: auto;
+                min-height: 400px;
+                aspect-ratio: 1;
+            }
+        }
+
+        /* NippleJS 样式覆盖 - 游戏摇杆风格 */
+        #joystick-zone .nipple {
+            background: 
+                radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.3) 0%, rgba(79, 195, 247, 0.5) 50%, rgba(2, 136, 209, 0.6) 100%) !important;
+            box-shadow: 
+                0 0 30px rgba(79, 195, 247, 0.7),
+                inset 0 0 30px rgba(255, 255, 255, 0.2),
+                0 4px 15px rgba(0, 0, 0, 0.3) !important;
+            border: 3px solid rgba(255, 255, 255, 0.6) !important;
+            z-index: 100 !important;
+            /* 游戏摇杆底座纹理 */
+            background-image: 
+                radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.4) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(0, 0, 0, 0.2) 0%, transparent 50%) !important;
+        }
+
+        #joystick-zone .nipple .front {
+            background: 
+                linear-gradient(135deg, rgba(2, 136, 209, 1) 0%, rgba(79, 195, 247, 1) 50%, rgba(144, 202, 249, 1) 100%) !important;
+            box-shadow: 
+                0 0 20px rgba(79, 195, 247, 0.9),
+                0 4px 20px rgba(0, 0, 0, 0.4),
+                inset 0 2px 15px rgba(255, 255, 255, 0.4),
+                inset 0 -2px 10px rgba(0, 0, 0, 0.2) !important;
+            border: 2px solid rgba(255, 255, 255, 0.7) !important;
+            /* 游戏摇杆顶部高光 */
+            background-image: 
+                radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.5) 0%, transparent 60%) !important;
+            position: relative !important;
+        }
+
+        /* 在摇杆 .front 中心添加麦克风图标 */
+        #joystick-zone .nipple .front::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M12 1C10.34 1 9 2.34 9 4V12C9 13.66 10.34 15 12 15C13.66 15 15 13.66 15 12V4C15 2.34 13.66 1 12 1Z' fill='rgba(255,255,255,0.95)' stroke='rgba(255,255,255,0.95)' stroke-width='1.5'/%3E%3Cpath d='M19 10V12C19 15.87 15.87 19 12 19C8.13 19 5 15.87 5 12V10' stroke='rgba(255,255,255,0.95)' stroke-width='2' stroke-linecap='round'/%3E%3Cline x1='12' y1='19' x2='12' y2='23' stroke='rgba(255,255,255,0.95)' stroke-width='2' stroke-linecap='round'/%3E%3Cline x1='8' y1='23' x2='16' y2='23' stroke='rgba(255,255,255,0.95)' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            opacity: 0.9;
+            transition: all 0.3s ease;
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+            z-index: 1;
+        }
+
+        #joystick-zone.active .nipple .front::after {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1.1);
+            filter: drop-shadow(0 0 12px rgba(79, 195, 247, 0.9)) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.4));
+            animation: micPulseInFront 1.5s ease-in-out infinite;
+        }
+
+        @keyframes micPulseInFront {
+            0%, 100% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1.1);
+            }
+            50% {
+                opacity: 0.95;
+                transform: translate(-50%, -50%) scale(1.15);
+            }
+        }
+
+        #joystick-zone.active .nipple {
+            animation: joystickGlow 1.5s ease-in-out infinite !important;
+        }
+
+        #joystick-zone.active .nipple .front {
+            animation: joystickTopGlow 1.5s ease-in-out infinite !important;
+        }
+
+        @keyframes joystickGlow {
+            0%, 100% {
+                box-shadow: 
+                    0 0 30px rgba(79, 195, 247, 0.7),
+                    inset 0 0 30px rgba(255, 255, 255, 0.2),
+                    0 4px 15px rgba(0, 0, 0, 0.3) !important;
+            }
+            50% {
+                box-shadow: 
+                    0 0 40px rgba(79, 195, 247, 1),
+                    inset 0 0 35px rgba(255, 255, 255, 0.3),
+                    0 6px 20px rgba(0, 0, 0, 0.4) !important;
+            }
+        }
+
+        @keyframes joystickTopGlow {
+            0%, 100% {
+                box-shadow: 
+                    0 0 20px rgba(79, 195, 247, 0.9),
+                    0 4px 20px rgba(0, 0, 0, 0.4),
+                    inset 0 2px 15px rgba(255, 255, 255, 0.4),
+                    inset 0 -2px 10px rgba(0, 0, 0, 0.2) !important;
+            }
+            50% {
+                box-shadow: 
+                    0 0 30px rgba(79, 195, 247, 1),
+                    0 6px 25px rgba(0, 0, 0, 0.5),
+                    inset 0 3px 20px rgba(255, 255, 255, 0.5),
+                    inset 0 -3px 15px rgba(0, 0, 0, 0.3) !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>提示词文档</h1>
+        
+        <div class="main-content">
+            <div class="left-panel">
+                <!-- 左列可以留空或放置其他内容 -->
+            </div>
+
+            <div class="center-panel">
+                <div class="info-panel">
+                    <div class="status-grid">
+                        <div class="status">
+                            <span class="status-label">状态</span>
+                            <span class="status-value" id="status">等待操作</span>
+                        </div>
+                        <div class="status">
+                            <span class="status-label">方向</span>
+                            <span class="status-value" id="direction">-</span>
+                        </div>
+                        <div class="status">
+                            <span class="status-label">角度</span>
+                            <span class="status-value" id="angle">-</span>
+                        </div>
+                        <div class="status">
+                            <span class="status-label">距离</span>
+                            <span class="status-value" id="distance">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="output-panel">
+                    <div class="output-title">📝 Markdown 输出:</div>
+                    <div class="markdown-output" id="markdown-output"></div>
+                    <div class="action-log" id="action-log"></div>
+                </div>
+
+                <div class="button-group">
+                    <button class="btn" onclick="clearOutput()">清空</button>
+                    <button class="btn" onclick="addTestText()">添加测试文字</button>
+                </div>
+            </div>
+
+            <div class="right-panel">
+                <div class="joystick-zone" id="joystick-zone">
+                    <!-- 游戏风格装饰角 -->
+                    <div class="corner-decoration top-left"></div>
+                    <div class="corner-decoration top-right"></div>
+                    <div class="corner-decoration bottom-left"></div>
+                    <div class="corner-decoration bottom-right"></div>
+                    <!-- 中心装饰圆环 -->
+                    <div class="center-ring"></div>
+                    <!-- 麦克风图标 -->
+                    <svg class="mic-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12 1C10.34 1 9 2.34 9 4V12C9 13.66 10.34 15 12 15C13.66 15 15 13.66 15 12V4C15 2.34 13.66 1 12 1Z" fill="currentColor" stroke="currentColor" stroke-width="1.5"/>
+                        <path d="M19 10V12C19 15.87 15.87 19 12 19C8.13 19 5 15.87 5 12V10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        <line x1="12" y1="19" x2="12" y2="23" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        <line x1="8" y1="23" x2="16" y2="23" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                    <!-- 方向提示 -->
+                    <div class="direction-hint up">⬆️ 删除</div>
+                    <div class="direction-hint down">⬇️ 换行</div>
+                    <div class="direction-hint left">⬅️ ## 标题</div>
+                    <div class="direction-hint right">➡️ ### 标题</div>
+                    <div class="direction-hint up-left">↖️ - 列表</div>
+                    <div class="direction-hint up-right">↗️ - [ ] 待办</div>
+                    <div class="direction-hint down-left">↙️ > 引用</div>
+                    <div class="direction-hint down-right">↘️ **加粗**</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- NippleJS 库 -->
+    <script src="https://cdn.jsdelivr.net/npm/nipplejs@0.9.1/dist/nipplejs.min.js"></script>
+
+    <script>
+        // 状态管理
+        const state = {
+            markdown: '',
+            lastText: '',
+            currentDirection: null,
+            isActive: false,
+            lastAngle: null,
+            lastDistance: null
+        };
+
+        // 方向映射表（8个主要方向）
+        const directionMap = {
+            up: { name: 'upBtn', angle: 270, action: 'delete', label: '删除', markdown: '' },
+            down: { name: 'downBtn', angle: 90, action: 'newline', label: '换行', markdown: '\n' },
+            left: { name: 'leftBtn', angle: 180, action: 'h2', label: '二级标题', markdown: '\n## ' },
+            right: { name: 'rightBtn', angle: 0, action: 'h3', label: '三级标题', markdown: '\n### ' },
+            upLeft: { name: 'upLeftBtn', angle: 225, action: 'list', label: '无序列表', markdown: '\n- ' },
+            upRight: { name: 'upRightBtn', angle: 315, action: 'todo', label: '待办事项', markdown: '\n- [ ] ' },
+            downLeft: { name: 'downLeftBtn', angle: 135, action: 'quote', label: '引用', markdown: '\n> ' },
+            downRight: { name: 'downRightBtn', angle: 45, action: 'bold', label: '加粗', markdown: '**' }
+        };
+
+        // 根据角度判断方向
+        // NippleJS 角度系统：0度=右（东），90度=上（北），180度=左（西），270度=下（南）
+        // 逆时针方向增加
+        function getDirectionFromAngle(angle) {
+            // 将角度标准化到 0-360
+            const normalizedAngle = (angle + 360) % 360;
+            
+            console.log('角度判断:', { 
+                rawAngle: angle.toFixed(1), 
+                normalizedAngle: normalizedAngle.toFixed(1) 
+            });
+            
+            // 8个方向的判断（每个方向45度范围，中心偏移22.5度）
+            // 根据 NippleJS 角度系统：
+            // 上：45°-135° (90度为中心)
+            // 右：315°-45° (0度为中心，跨越0度)
+            // 下：225°-315° (270度为中心)
+            // 左：135°-225° (180度为中心)
+            if (normalizedAngle >= 337.5 || normalizedAngle < 22.5) {
+                return 'right';  // 0度方向（右）
+            } else if (normalizedAngle >= 22.5 && normalizedAngle < 67.5) {
+                return 'upRight';  // 45度方向（右上）
+            } else if (normalizedAngle >= 67.5 && normalizedAngle < 112.5) {
+                return 'up';  // 90度方向（上）
+            } else if (normalizedAngle >= 112.5 && normalizedAngle < 157.5) {
+                return 'upLeft';  // 135度方向（左上）
+            } else if (normalizedAngle >= 157.5 && normalizedAngle < 202.5) {
+                return 'left';  // 180度方向（左）
+            } else if (normalizedAngle >= 202.5 && normalizedAngle < 247.5) {
+                return 'downLeft';  // 225度方向（左下）
+            } else if (normalizedAngle >= 247.5 && normalizedAngle < 292.5) {
+                return 'down';  // 270度方向（下）
+            } else if (normalizedAngle >= 292.5 && normalizedAngle < 337.5) {
+                return 'downRight';  // 315度方向（右下）
+            }
+            return null;
+        }
+
+        // 预览方向（移动时只显示，不执行操作）
+        function previewDirection(direction, distance) {
+            const dir = directionMap[direction];
+            if (!dir) return;
+
+            // 距离判断（模拟原系统的距离阈值）
+            let label = dir.label;
+            
+            // 长距离操作显示增强标签
+            // 将 distance 标准化为 0-1 范围（如果大于1则除以100）
+            const normalizedDistance = distance > 1 ? distance / 100 : distance;
+            
+            console.log('预览方向:', { 
+                direction, 
+                distance, 
+                normalizedDistance: normalizedDistance.toFixed(2),
+                label 
+            });
+            
+            if (normalizedDistance > 0.7) {
+                if (direction === 'left') {
+                    label = '一级标题';
+                } else if (direction === 'right') {
+                    label = '四级标题';
+                } else if (direction === 'down') {
+                    label = '双换行';  // 下方向长距离 = 双换行
+                }
+                // 上方向（up）长距离时保持删除，不做改变
+            }
+
+            // 只更新UI显示，不执行操作
+            updateStatus('active', direction, label);
+        }
+
+        // 执行方向操作（释放时执行）
+        function executeDirection(direction, distance) {
+            const dir = directionMap[direction];
+            if (!dir) return;
+
+            // 距离判断（模拟原系统的距离阈值）
+            // 将 distance 标准化为 0-1 范围（如果大于1则除以100）
+            const normalizedDistance = distance > 1 ? distance / 100 : distance;
+            
+            let action = dir.action;
+            let markdown = dir.markdown;
+            let label = dir.label;
+            
+            // 长距离操作（类似原系统的 leftBtn2, rightBtn2, downBtn2）
+            // 下方向长距离 = 双换行，下方向短距离 = 单个换行
+            if (normalizedDistance > 0.7) {
+                if (direction === 'left') {
+                    action = 'h1';
+                    markdown = '\n# ';
+                    label = '一级标题';
+                } else if (direction === 'right') {
+                    action = 'h4';
+                    markdown = '\n#### ';
+                    label = '四级标题';
+                } else if (direction === 'down') {
+                    action = 'doubleNewline';
+                    markdown = '\n\n';
+                    label = '双换行';  // 下方向长距离 = 双换行
+                }
+            }
+
+            // 执行操作
+            applyMarkdownAction(action, markdown, label);
+            
+            // 格式化距离显示（使用上面已声明的 normalizedDistance）
+            const distanceDisplay = distance > 1 ? `${distance.toFixed(0)}px` : `${(normalizedDistance * 100).toFixed(0)}%`;
+            addActionLog(`${label} (${direction}, 距离: ${distanceDisplay})`);
+        }
+
+        // 应用 Markdown 操作
+        function applyMarkdownAction(action, markdown, label) {
+            switch (action) {
+                case 'delete':
+                    // 删除最后一个词/标点
+                    state.markdown = deleteLastWord(state.markdown);
+                    break;
+                case 'newline':
+                    state.markdown += '\n';
+                    break;
+                case 'doubleNewline':
+                    state.markdown += '\n\n';
+                    break;
+                case 'h1':
+                case 'h2':
+                case 'h3':
+                case 'h4':
+                case 'list':
+                case 'todo':
+                case 'quote':
+                    state.markdown += markdown;
+                    break;
+                case 'bold':
+                    // 加粗需要包装文字，这里先添加标记
+                    state.markdown += markdown;
+                    break;
+            }
+            updateMarkdownOutput();
+        }
+
+        // 删除最后一个词/标点
+        function deleteLastWord(text) {
+            if (!text) return '';
+            const str = text.substr(0, text.length - 1);
+            const punctuation = ['，', '。', '？', '！', ',', '.', '?', '!', '\n', '\r'];
+            let lastIndex = -1;
+            
+            punctuation.forEach(p => {
+                const index = str.lastIndexOf(p);
+                if (index > lastIndex) lastIndex = index;
+            });
+            
+            if (lastIndex < 0) return text.substring(0, text.length - 1);
+            return text.substring(0, lastIndex + 1);
+        }
+
+        // 更新状态显示
+        function updateStatus(status, direction, label) {
+            document.getElementById('status').textContent = status === 'active' ? '操作中' : '等待操作';
+            document.getElementById('status').className = status === 'active' ? 'status-value active' : 'status-value';
+            
+            if (direction) {
+                document.getElementById('direction').textContent = label || direction;
+                document.getElementById('direction').className = 'status-value active';
+            } else {
+                document.getElementById('direction').textContent = '-';
+                document.getElementById('direction').className = 'status-value';
+            }
+        }
+
+        // 更新角度和距离显示
+        function updateAngleDistance(angle, distance) {
+            document.getElementById('angle').textContent = angle !== null ? `${angle.toFixed(1)}°` : '-';
+            
+            // NippleJS 的 distance 可能是 0-100 的百分比，也可能是 0-1 的小数
+            // 也可能是像素值，需要根据实际情况处理
+            let distanceDisplay = '-';
+            if (distance !== null) {
+                // 如果 distance > 1，可能是像素值或已经是百分比
+                // 如果 distance <= 1，可能是 0-1 的小数，需要乘以 100
+                if (distance > 1) {
+                    // 可能是像素值，显示像素
+                    distanceDisplay = `${distance.toFixed(0)}px`;
+                } else {
+                    // 是 0-1 的小数，转换为百分比
+                    distanceDisplay = `${(distance * 100).toFixed(0)}%`;
+                }
+            }
+            document.getElementById('distance').textContent = distanceDisplay;
+        }
+
+        // 更新 Markdown 输出
+        function updateMarkdownOutput() {
+            document.getElementById('markdown-output').textContent = state.markdown || '(空)';
+        }
+
+        // 添加操作日志
+        function addActionLog(message) {
+            const log = document.getElementById('action-log');
+            const item = document.createElement('div');
+            item.className = 'action-item';
+            item.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            log.insertBefore(item, log.firstChild);
+            
+            // 限制日志数量
+            while (log.children.length > 10) {
+                log.removeChild(log.lastChild);
+            }
+        }
+
+        // 清空输出
+        function clearOutput() {
+            state.markdown = '';
+            state.lastText = '';
+            updateMarkdownOutput();
+            document.getElementById('action-log').innerHTML = '';
+            addActionLog('已清空输出');
+        }
+
+        // 添加测试文字
+        function addTestText() {
+            state.markdown += '这是一段测试文字，';
+            updateMarkdownOutput();
+            addActionLog('添加了测试文字');
+        }
+
+        // 初始化 NippleJS
+        let joystick = null;
+        
+        function initJoystick() {
+            const zone = document.getElementById('joystick-zone');
+            
+            joystick = nipplejs.create({
+                zone: zone,
+                color: '#0288d1',
+                size: 150,
+                threshold: 0.1,
+                fadeTime: 250,
+                multitouch: false,
+                mode: 'static',
+                position: { left: '50%', top: '50%' },
+                restOpacity: 0.5
+            });
+
+            // 摇杆开始
+            joystick.on('start', function(evt, data) {
+                console.log('摇杆开始:', data);
+                state.isActive = true;
+                state.currentDirection = null;
+                state.lastAngle = null;
+                state.lastDistance = null;
+                zone.classList.add('active');
+                updateStatus('active');
+                addActionLog('摇杆激活');
+            });
+
+            // 摇杆移动
+            joystick.on('move', function(evt, data) {
+                if (!state.isActive) return;
+
+                // 检查数据是否存在
+                if (!data || data.angle === undefined) {
+                    console.warn('摇杆移动数据无效:', data);
+                    return;
+                }
+
+                // NippleJS 的角度系统：0度=右，90度=下，180度=左，270度=上
+                const angle = data.angle.degree;
+                // NippleJS 的 distance 是相对于摇杆区域大小的百分比（0-100）
+                // 但实际返回可能是 0-1 的小数，需要检查
+                let distance = data.distance || 0;
+                
+                // 调试信息
+                console.log('摇杆移动:', { 
+                    angle: angle.toFixed(1), 
+                    distance: distance.toFixed(2),
+                    distanceType: distance > 1 ? '可能像素值' : '可能百分比'
+                });
+                
+                const direction = getDirectionFromAngle(angle);
+                console.log('判断方向:', direction);
+
+                // 保存最后的角度和距离，用于释放时执行操作
+                state.lastAngle = angle;
+                state.lastDistance = distance;
+
+                updateAngleDistance(angle, distance);
+
+                if (direction) {
+                    // 即使方向相同也更新预览，以便显示实时状态
+                    state.currentDirection = direction;
+                    // 只预览，不执行操作
+                    previewDirection(direction, distance);
+                }
+            });
+
+            // 摇杆结束
+            joystick.on('end', function(evt, data) {
+                // 释放时才执行 markdown 操作
+                // 计算标准化距离用于判断
+                const normalizedDistance = state.lastDistance !== null 
+                    ? (state.lastDistance > 1 ? state.lastDistance / 100 : state.lastDistance)
+                    : 0;
+                
+                // 只有当移动距离超过阈值（10%）时才执行操作，避免轻微移动触发
+                if (state.currentDirection && normalizedDistance > 0.1) {
+                    executeDirection(state.currentDirection, state.lastDistance);
+                } else if (state.currentDirection) {
+                    addActionLog('移动距离太短，取消操作');
+                }
+
+                state.isActive = false;
+                state.currentDirection = null;
+                state.lastAngle = null;
+                state.lastDistance = null;
+                zone.classList.remove('active');
+                updateStatus('waiting');
+                updateAngleDistance(null, null);
+                document.getElementById('direction').textContent = '-';
+                document.getElementById('direction').className = 'status-value';
+                addActionLog('摇杆释放');
+            });
+        }
+
+        // 页面加载完成后初始化
+        window.addEventListener('DOMContentLoaded', function() {
+            initJoystick();
+            updateMarkdownOutput();
+            addActionLog('系统已就绪');
+        });
+    </script>
+</body>
+</html>
+

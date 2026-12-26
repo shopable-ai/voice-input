@@ -1,0 +1,25 @@
+allprojects {
+    def recoveryId = providers.gradleProperty('voiceInputRecoveryId').getOrElse('com.shopable.voiceinput.mobile.r25arecovery')
+    if (!(recoveryId in [
+        'com.shopable.voiceinput.mobile.r25arecovery',
+        'com.shopable.voiceinput.mobile.r25accept20261203',
+        'com.shopable.voiceinput.mobile.realvoiceqa20261203',
+        'com.shopable.voiceinput.mobile.realvoice20261203',
+        'com.shopable.voiceinput.mobile.realvoiceaccept20261203',
+        'com.shopable.voiceinput.mobile.realvoicedemo20261203'
+    ])) {
+        throw new GradleException('Unsupported Voice Input recovery application ID')
+    }
+    pluginManager.withPlugin('com.android.application') {
+        if (path == ':app') {
+            androidComponents.finalizeDsl { extension ->
+                project.extensions.getByName('react').entryFile.set(file('../../tests/android-recovery/isolated-entry.ts'))
+                extension.defaultConfig.applicationId = recoveryId
+            }
+            pluginManager.withPlugin('com.facebook.react') {
+                extensions.getByName('react').debuggableVariants.set([])
+                extensions.getByName('react').extraPackagerArgs.set(['--dev', 'true'])
+            }
+        }
+    }
+}

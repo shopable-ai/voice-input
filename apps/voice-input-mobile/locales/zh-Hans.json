@@ -1,6 +1,7 @@
 {
   "ios": {
-    "NSMicrophoneUsageDescription": "Voice Input 仅在您主动开始语音输入时使用麦克风。",
-    "NSLocalNetworkUsageDescription": "用于连接您明确授权的局域网语音识别服务与电脑。"
+    "CFBundleDisplayName": "话就绪",
+    "NSMicrophoneUsageDescription": "话就绪仅在您主动开始语音输入时使用麦克风。",
+    "NSLocalNetworkUsageDescription": "话就绪通过局域网连接您授权的语音识别服务和电脑。"
   }
 }

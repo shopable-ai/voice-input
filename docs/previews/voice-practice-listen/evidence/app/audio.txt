@@ -1,0 +1,3 @@
+walk.flac 95.8 s, 1532800 samples, 958 peaks, PCM SHA-256 990f0b2443faf38fdcf8544d79e75b5cb3492ed1482e6fa7de9f9a6043cfc9ce
+again.flac 95.8 s, 1532800 samples, 958 peaks, PCM SHA-256 c5da559b638f4c8107e0f880fa5a618a7e919f0123884cac38a6226d26579ee9
+All 13 paragraphs match sample for sample. Key 10 moved from 75.7–81.9 to 0–6.2.

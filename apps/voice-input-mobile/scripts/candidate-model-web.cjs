@@ -229,4 +229,4 @@ function createCandidateModelWeb({ enabled, ollamaUrl }) {
   };
 }
 
-module.exports = { createCandidateModelWeb, isCandidateModelRoute };
+module.exports = { createCandidateModelWeb, isCandidateModelRoute, isLocalRequest, isJson, readBody, send };

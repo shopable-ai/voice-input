@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Voice Input · 桌面接收器（旧版开发页）</title>
+<title>话就绪 · 桌面接收器（旧版开发页）</title>
 <style>
   :root{color-scheme:light;--ink:#192823;--muted:#4c625a;--line:#d6e0da;--paper:#fff;--canvas:#eff3f0;--accent:#175946;--accent-dark:#113f33;--wash:#e9f3ed;--bad:#843622;--bad-wash:#fdf0e9;--focus:#144baf}
   *{box-sizing:border-box}
@@ -72,8 +72,8 @@
 <header class="mast">
   <div class="wrap mast-inner">
     <div class="brand">
-      <span class="mark" aria-hidden="true">VI</span>
-      <div><h1>Voice Input 桌面接收器</h1><p class="device" id="device">正在连接本机接收器…</p></div>
+      <span class="mark" aria-hidden="true">话</span>
+      <div><h1>话就绪 桌面接收器</h1><p class="device" id="device">正在连接本机接收器…</p></div>
     </div>
     <div class="head-actions">
       <span id="status" role="status">连接中</span>
@@ -104,13 +104,15 @@
         <details class="line" id="device-options">
           <summary id="device-summary">目标与手机管理</summary>
           <div class="line">
-            <label for="peers">授权手机</label>
-            <select id="peers" disabled></select>
+            <div id="peer-picker" hidden>
+              <label for="peers">授权手机</label>
+              <select id="peers" disabled></select>
+            </div>
             <p id="peer-name" class="picked muted line" hidden></p>
             <p id="peer-contact" class="muted line" hidden></p>
           </div>
           <div class="actions"><button type="button" id="bind" class="primary" disabled>绑定所选手机</button><button type="button" id="unbind" disabled>解除绑定</button><button type="button" id="revoke" class="danger" disabled>撤销授权</button></div>
-          <p class="muted line" id="vscode" hidden>在 VS Code 中打开本地文稿，运行 <b lang="en">Voice Input: Bind Current Editor</b> 即可选择手机并绑定。</p>
+          <p class="muted line" id="vscode" hidden>在 VS Code 中打开本地文稿，运行 <b lang="en">Huajiuxu: Bind Current Editor</b> 即可选择手机并绑定。</p>
         </details>
       </section>
     </div>
@@ -222,7 +224,8 @@ function render() {
   $('cancel-code').disabled = busy || unavailable;
   label('pair-code', open ? v.pairingCode : '');
   label('countdown', open ? '有效期剩余 ' + Math.max(0, Math.ceil((Date.parse(v.codeExpiresAt) - Date.now()) / 1000)) + ' 秒' : '');
-  $('peers').disabled = unavailable || !v.peers.length;
+  show('peer-picker', v.peers.length > 1);
+  $('peers').disabled = unavailable || v.peers.length < 2;
   const peer = v.peers.find(p => p.epoch === $('peers').value);
   show('peer-name', peer);
   show('peer-contact', peer);

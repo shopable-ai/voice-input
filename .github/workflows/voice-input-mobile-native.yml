@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'apps/voice-input-mobile/**'
+      - 'apps/desktop-receiver/go.*'
+      - 'apps/desktop-receiver/internal/pairingcode/**'
       - 'packages/voice-input-core/**'
       - 'apps/mobile/tests/**'
       - '.github/workflows/voice-input-mobile-native.yml'
@@ -52,6 +54,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.2'
+          cache: false
       - name: Environment
         run: |
           node --version
@@ -71,17 +77,10 @@ jobs:
         run: |
           npx --no-install expo-modules-autolinking resolve --platform android > "$RUNNER_TEMP/voice-text-link.json"
           grep -q 'expo.modules.voicetext.VoiceTextNativeModule' "$RUNNER_TEMP/voice-text-link.json"
-      - name: Generate Android project if absent
+      - name: Preserve checked-in Android source and lockfile
         run: |
-          if [ ! -f android/gradlew ]; then npx --no-install expo prebuild --platform android --no-install; fi
           test -f android/gradlew
           test -f package-lock.json
-          npm install --package-lock-only --no-audit --no-fund
-          npm ci --no-audit --no-fund
-          npx --no-install expo install --check
-          npm run typecheck
-      - name: Preserve generated Android source and actual lockfile
-        run: |
           mkdir -p "$RUNNER_TEMP/mobile-native"
           tar --exclude='android/.gradle' --exclude='android/build' --exclude='android/app/build' --exclude='android/app/.cxx' --exclude='android/.cxx' --exclude='android/local.properties' --exclude='*.jks' --exclude='*.keystore' -czf "$RUNNER_TEMP/mobile-native/android-source.tar.gz" android
           cp package.json package-lock.json "$RUNNER_TEMP/mobile-native/"
@@ -92,22 +91,25 @@ jobs:
           path: ${{ runner.temp }}/mobile-native/
           if-no-files-found: error
           retention-days: 7
-      - name: Actual JavaScript bundle
-        run: npx --no-install expo export --platform android --output-dir "$RUNNER_TEMP/mobile-android-bundle"
-      - name: Prepare non-production debug signing and diagnose Gradle repository
+      - name: Check update identity guards and prepare the Mandarin model
         run: |
-          npm run android:debug-key
-          curl --silent --show-error --location --max-time 25 -o /dev/null -w 'Foojay marker HTTP %{http_code}\\n' https://plugins.gradle.org/m2/org/gradle/toolchains/foojay-resolver-convention/org.gradle.toolchains.foojay-resolver-convention.gradle.plugin/1.0.0/org.gradle.toolchains.foojay-resolver-convention.gradle.plugin-1.0.0.pom || echo 'Plugin portal probe failed; actual Gradle invocation still required'
-      - name: Build actual debug APK
+          python3 tests/test_android_apk_identity.py
+          python3 tests/test_android_usb.py
+          python3 -m unittest discover -s tests/android-recovery -p test_android_install.py
+          python3 scripts/prepare-android-mandarin.py
+      - name: Build and verify the offline ARM64 release for signing
         run: |
-          cd android
-          ./gradlew --no-daemon :app:assembleDebug --refresh-dependencies --stacktrace --info
-          test -f app/build/outputs/apk/debug/app-debug.apk
-          sha256sum app/build/outputs/apk/debug/app-debug.apk
+          (cd android && ./gradlew --no-daemon :voice-offline-native:testDebugUnitTest :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --stacktrace)
+          out="$RUNNER_TEMP/mobile-android-unsigned-for-signing"
+          mkdir -p "$out"
+          apk="$out/voice-input-standard-arm64-unsigned.apk"
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk "$apk"
+          python3 scripts/verify-android-apk.py "$apk" --unsigned > "$out/apk-verification.json"
+          cat "$out/apk-verification.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: voice-input-mobile-debug-apk
-          path: apps/voice-input-mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          name: voice-input-mobile-arm64-unsigned-for-signing
+          path: ${{ runner.temp }}/mobile-android-unsigned-for-signing/
           if-no-files-found: error
           retention-days: 7
   ios:

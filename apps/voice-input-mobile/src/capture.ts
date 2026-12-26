@@ -2,11 +2,13 @@ import { getRecordingPermissionsAsync, useAudioStream } from 'expo-audio';
 import { File, FileMode, type FileHandle } from 'expo-file-system';
 import type { Driver } from './core';
 import { recognizeWav, validateWav, type AsrConfig } from './asr';
+import { OfflineFinal, OfflinePreview } from './offlinePreview';
 export type NativeStream=ReturnType<typeof useAudioStream>['stream'];
 export interface VoiceCapture extends Driver {
  prepare(signal:AbortSignal):Promise<boolean>;
- configure(pcmAvailable:(()=>void)|null,interrupted:()=>void):void;
+ configure(pcmAvailable:(()=>void)|null,interrupted:()=>void,offlineCaption?:(text:string)=>void):void;
  readPcmFrame(frameBytes:number,flush:boolean):Uint8Array<ArrayBuffer>|null;
+ isQuiet?():boolean;
  readonly finalizedBytes:number;
  batchFrames(uri:string):Promise<number>;
  recognizeBatch(config:AsrConfig,uri:string,signal:AbortSignal):Promise<string>;
@@ -21,6 +23,9 @@ export class WavDriver implements VoiceCapture {
  private removeStatusListener:(()=>void)|null=null;
  private format:'pcm'|'wav'='wav';
  private pcmAvailable:(()=>void)|null=null;
+ private offlineCaption?: (text:string)=>void;
+ private preview:OfflinePreview|null=null;
+ private offlineFinal:OfflineFinal|null=null;
  private interrupted:(()=>void)|null=null;
  private signal:AbortSignal|null=null;
  finalizedBytes=0;
@@ -32,8 +37,9 @@ export class WavDriver implements VoiceCapture {
   return (await getRecordingPermissionsAsync()).granted;
  }
 
- configure(pcmAvailable:(()=>void)|null,interrupted:()=>void){
+ configure(pcmAvailable:(()=>void)|null,interrupted:()=>void,offlineCaption?:(text:string)=>void){
   this.pcmAvailable=pcmAvailable;
+  this.offlineCaption=offlineCaption;
   this.interrupted=interrupted;
   this.format=pcmAvailable?'pcm':'wav';
   this.finalizedBytes=0;
@@ -52,6 +58,12 @@ export class WavDriver implements VoiceCapture {
     // from one file cursor keeps the live prefix and the finalized tail contiguous.
     this.pcm=new File(this.uri).open(FileMode.ReadOnly);
     const subscription=this.stream.addListener('audioStreamBuffer',this.pcmAvailable);
+    this.removeBufferListener=()=>subscription.remove();
+   }else if(this.offlineCaption&&this.signal){
+    this.pcm=new File(this.uri).open(FileMode.ReadOnly);
+    this.offlineFinal=new OfflineFinal();
+    const preview=this.preview=new OfflinePreview(this.pcm,this.signal,this.offlineCaption,undefined,this.offlineFinal);
+    const subscription=this.stream.addListener('audioStreamBuffer',()=>preview.pump());
     this.removeBufferListener=()=>subscription.remove();
    }
    const status=this.stream.addListener('audioStreamStatus',({isStreaming})=>{
@@ -79,6 +91,7 @@ export class WavDriver implements VoiceCapture {
  }
 
  async stop(){
+  this.preview?.close();
   this.removeStatusListener?.();
   this.removeStatusListener=null;
   if(!this.uri||!this.stream.isStreaming)throw Error('native-stop-unconfirmed');
@@ -118,9 +131,21 @@ export class WavDriver implements VoiceCapture {
  listen(_fn:(v:{currentPosition:number;currentMetering?:number})=>void){}
  unlisten(){}
  async batchFrames(uri:string){return this.finalizedBytes<684?0:validateWav(await new File(uri).bytes())}
- recognizeBatch(config:AsrConfig,uri:string,signal:AbortSignal){return recognizeWav(config,uri,signal)}
+ async recognizeBatch(config:AsrConfig,uri:string,signal:AbortSignal){
+  // OfflineWorker accepts one decode at a time. Drain only the in-flight
+  // window after stopping the mic, inside the controller's final deadline.
+  if(this.preview)await this.preview.close();
+  if(signal.aborted)throw Error('cancelled');
+  const final=this.offlineFinal;
+  return recognizeWav(config,uri,signal,final?.finish.bind(final));
+ }
  // Only after lease stop was verified or its failure is quarantined.
  cleanup(){
+  this.preview?.close();
+  this.preview=null;
+  this.offlineFinal?.clear();
+  this.offlineFinal=null;
+  this.offlineCaption=undefined;
   this.removeStatusListener?.();
   this.removeStatusListener=null;
   this.removeBufferListener?.();

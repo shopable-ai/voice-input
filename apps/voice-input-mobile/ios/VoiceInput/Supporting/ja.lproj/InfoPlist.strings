@@ -1,2 +1,3 @@
-"NSMicrophoneUsageDescription" = "Voice Input は、音声入力を開始したときだけマイクを使用します。";
-"NSLocalNetworkUsageDescription" = "Voice Input は、許可した音声認識サービスやコンピューターに接続するためにローカルネットワークを使用します。";
+"CFBundleDisplayName" = "Huajiuxu";
+"NSMicrophoneUsageDescription" = "Huajiuxu は、音声入力を開始したときだけマイクを使用します。";
+"NSLocalNetworkUsageDescription" = "Huajiuxu は、許可した音声認識サービスやコンピューターに接続するためにローカルネットワークを使用します。";

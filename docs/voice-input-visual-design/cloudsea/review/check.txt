@@ -1,0 +1,10 @@
+todo.mp4 1080x1920 H264 30 fps 240 frames, 8 s, AAC 48 kHz, full decode OK, PCM matches SHA256=36ed094bfc35bea313db6e0a9d626999c2c83b2ae28193bf1427a24f591e4687
+cancel.mp4 1080x1920 H264 30 fps 240 frames, 8 s, AAC 48 kHz, full decode OK, PCM matches SHA256=2229b292a623842464a23c50859e45dcca934fea6701c650c6fb1ceb2afe66da
+return.mp4 1080x1920 H264 30 fps 240 frames, 8 s, AAC 48 kHz, full decode OK, PCM matches SHA256=bbd2862a196b29827b8bc43820bcad1050ceb6919c82fc493192518e7b94866c
+1280 800 visible controls true
+320 568 visible controls true
+390 844 visible controls true
+todo 240 simulated states OK, result transitions 1 final intent todo
+cancel 240 simulated states OK, result transitions 0 final intent cancel
+return 240 simulated states OK, result transitions 1 final intent plain
+Reduced motion, user-started audio, pause, play, hide UI, switch branches, restart, three endings and mute OK. No page errors.

@@ -1,0 +1,4 @@
+interface:
+  display_name: "话就绪机会雷达"
+  short_description: "比较手机口述场景的频次、用户价值与付款依据，设计验证并提炼官网文案"
+  default_prompt: "用 $voice-input-opportunity-radar 对比本轮候选场景，指出谁会复用、谁有理由付费，以及怎样验证。"

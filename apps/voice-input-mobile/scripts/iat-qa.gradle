@@ -1,0 +1,33 @@
+// Opt in only for the existing private QA channel. No default server in standard builds.
+import groovy.json.JsonSlurper
+import groovy.xml.XmlSlurper
+
+if (!System.getenv('QA_RESOURCE_DIR')) throw new GradleException('Set QA_RESOURCE_DIR to the private QA configuration')
+def qaDir = new File(System.getenv('QA_RESOURCE_DIR')).canonicalFile
+def config = new JsonSlurper().parse(new File(qaDir, 'app.json')).expo
+def trust = new File(qaDir, 'qa-res/xml/voice_lan_trust.xml')
+def domains = new XmlSlurper().parse(trust).'domain-config'.domain
+def host = domains.text()
+if (domains.size() != 1 || !(host ==~ /[a-z0-9-]{1,63}[.]local/) ||
+    !(config.android.package ==~ /com[.]shopable[.]voiceinput[.]mobile[.]groupedqa[a-f0-9]{32}/)) {
+    throw new GradleException('Invalid IAT QA identity or dedicated trust domain')
+}
+def origin = 'https://' + host + ':18769'
+if (System.getenv('EXPO_PUBLIC_VOICE_IAT_ORIGIN') && System.getenv('EXPO_PUBLIC_VOICE_IAT_ORIGIN') != origin) {
+    throw new GradleException('IAT preset conflicts with Android trust domain')
+}
+allprojects {
+    pluginManager.withPlugin('com.android.application') {
+        if (path != ':app') return
+        androidComponents.finalizeDsl { extension ->
+            extension.defaultConfig.applicationId = config.android.package
+            extension.defaultConfig.versionCode = config.android.versionCode
+            extension.defaultConfig.versionName = config.version
+            extension.sourceSets.release.manifest.srcFile(new File(qaDir, 'AndroidManifest.xml'))
+            extension.sourceSets.release.res.srcDir(new File(qaDir, 'qa-res'))
+        }
+        pluginManager.withPlugin('com.facebook.react') {
+            extensions.getByName('react').nodeExecutableAndArgs.set(['env', 'EXPO_PUBLIC_VOICE_IAT_ORIGIN=' + origin, 'node'])
+        }
+    }
+}

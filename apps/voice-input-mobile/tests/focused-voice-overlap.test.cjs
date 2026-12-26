@@ -164,7 +164,7 @@ test('focused voice B captures its own field and starts while A awaits its recei
   assert.equal(h.starts.length, 2);
   assert.equal(h.render().onStartShouldSetResponder(), false);
   h.receiptA.resolve(); await settle(); h.render();
-  assert.equal(h.nodes.get('voice-transcript-caption').children, '字幕2');
+  assert.equal(h.nodes.get('voice-transcript-caption').text, '字幕2');
   assert.deepEqual(h.cues.map(event => [event.kind, event.segmentId]), [['computer', h.posts[0].deliveryId]]);
   await h.release();
   assert.deepEqual(h.posts.map(post => post.invocationId), h.captures);

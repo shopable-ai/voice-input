@@ -1,0 +1,45 @@
+sample.flac: FLAC 154s 16000Hz mono s16 2464000 samples 4928000 bytes PCM
+  SHA256 file cb8eb8101f9f74af2f5e41cf65928b9895dfa4f63ad5f4786cd61a0169c4e6af
+  SHA256 PCM  c306d85b9cf889dfb24aafb49cac137e92ba18f3472e3dcd721fd52da4cc2485
+manager.flac: FLAC 154s 16000Hz mono s16 2464000 samples 4928000 bytes PCM
+  SHA256 file 3629384f92c047a6e2769fc7579a8f90350d73852ee95cd398c4d3963051a3c9
+  SHA256 PCM  7c60170d6d311b9f7e9cba86775b5908c77b87dff9c154cd4f215721370b443b
+adjacent.flac: FLAC 154s 16000Hz mono s16 2464000 samples 4928000 bytes PCM
+  SHA256 file 8cf968553fbe7ab309c7d7a51f1370d2aba3b6b5c1b53313d6025fccb43565fa
+  SHA256 PCM  8bcb2bc9ffbb50ed998ff1245350db45a1badc93e5e8b1ca0ef42ef11d7ace9e
+investor.flac: FLAC 154s 16000Hz mono s16 2464000 samples 4928000 bytes PCM
+  SHA256 file 39a1995cf0506e7dde27322c8e4814d36abfec0b5b9808f61c5a0908f25fe0d5
+  SHA256 PCM  f6dd14164d8112a83f518551698f5ea59db32a9c2ac1f1a37c0ea1b89c421f0b
+manager output <- original (PCM bytes, end exclusive)
+  [0,384000) <- [3648000,4032000): 192000 identical samples
+  [384000,4032000) <- [0,3648000): 1824000 identical samples
+  [4032000,4928000) <- [4032000,4928000): 448000 identical samples
+manager vs original differences: 1947192 unequal samples (first 0, last 2012427, zero-based)
+adjacent output <- original (PCM bytes, end exclusive)
+  [0,384000) <- [3648000,4032000): 192000 identical samples
+  [384000,864000) <- [2752000,3232000): 240000 identical samples
+  [864000,3616000) <- [0,2752000): 1376000 identical samples
+  [3616000,4032000) <- [3232000,3648000): 208000 identical samples
+  [4032000,4928000) <- [4032000,4928000): 448000 identical samples
+adjacent vs original differences: 1936858 unequal samples (first 0, last 2012427, zero-based)
+  manager/adjacent [0,12): 192000 identical samples
+  manager/adjacent [113,154): 656000 identical samples
+adjacent vs manager differences: 1578097 unequal samples (first 192197, last 1804382, zero-based)
+investor output <- original (PCM bytes, end exclusive)
+  [0,4448000) <- [0,4448000): 2224000 identical samples
+investor vs original differences: 229304 unequal samples (first 2224181, last 2460245, zero-based)
+original [110,114): 64000 zero samples
+manager [122,126): 64000 zero samples
+adjacent [122,126): 64000 zero samples
+investor [110,114): 64000 zero samples
+manager: 100ms zeros before joins/end at 12, 126, 154 s
+adjacent: 100ms zeros before joins/end at 12, 27, 113, 126, 154 s
+investor: 100ms zeros before joins/end at 139, 154 s
+investor [4448000,4928000) bytes: 239545 synthesis samples + 455 zero samples
+  final silence including padding: 5542 zero samples (346.375 ms)
+  下周五，我会带来八家门店的记录，分清哪些反复使用，哪些只试过一次，再决定是否扩大试点。您愿意那天花二十分钟一起看吗？
+  original [139,154): peak 32287, RMS -19.30 dBFS
+  replacement [139,154): peak 31859, RMS -21.06 dBFS
+  question [149.859,154): peak 29192, RMS -20.57 dBFS
+  last syllable window [153.493,153.653): peak 11349, RMS -22.22 dBFS
+PASS: controlled PCM edits and signal checks only; no speech recognition or listener judgement.

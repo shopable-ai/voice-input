@@ -12,3 +12,11 @@
 -keep class com.facebook.react.turbomodule.** { *; }
 
 # Add any project specific keep options here:
+
+# Preserve module names in DEX so the packaged APK gate can check them directly.
+-keepnames class expo.modules.audio.AudioModule
+-keepnames class expo.modules.localization.LocalizationModule
+-keepnames class expo.modules.sqlite.SQLiteModule
+-keepnames class expo.modules.voicereceiver.VoiceReceiverNativeModule
+-keepnames class expo.modules.voicerecording.VoiceRecordingNativeModule
+-keepnames class expo.modules.voicetext.VoiceTextNativeModule

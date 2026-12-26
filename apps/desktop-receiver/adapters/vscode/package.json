@@ -1,7 +1,7 @@
 {
   "name": "voice-input-editor-adapter",
-  "displayName": "Voice Input Editor Adapter",
-  "description": "Explicit local document binding for Voice Input Receiver",
+  "displayName": "Huajiuxu Editor Adapter",
+  "description": "Explicit local document binding for Huajiuxu Receiver",
   "version": "0.1.0",
   "publisher": "shopable-ai",
   "engines": {
@@ -19,11 +19,11 @@
     "commands": [
       {
         "command": "voiceInput.bind",
-        "title": "Voice Input: Bind Current Editor"
+        "title": "Huajiuxu: Bind Current Editor"
       },
       {
         "command": "voiceInput.unbind",
-        "title": "Voice Input: Unbind Editor"
+        "title": "Huajiuxu: Unbind Editor"
       }
     ]
   },

@@ -3,10 +3,12 @@
 const fs=require('node:fs'),path=require('node:path');
 function coreTests(s,b,URLImpl){
  const cut=(t,a,z)=>{const i=t.indexOf(a),j=t.indexOf(z,i+1);if(i<0||j<0)throw Error(a);return t.slice(i,j)};
- const pure=cut(s,"function parseRules(","function readProcessing(")+s.match(/^function isPrivateHost.*$/m)[0]+"\n"+s.match(/^const presetStages=.*$/m)[0]+"\n"+cut(s,"function makeSegmentQueue(","function installR23(")+cut(s,"function protectedEqual(","function btn(");
- const {processText,makeSegmentQueue,protectedEqual,validateAiService}=new Function("URL",pure+"\nreturn {processText,makeSegmentQueue,protectedEqual,validateAiService};")(URLImpl);
+ const pure=cut(s,"function parseRules(","function readProcessing(")+
+  cut(s,"function validEndpointHost(","function parseAsrEndpoint(")+s.match(/^const presetStages=.*$/m)[0]+"\n"+
+  cut(s,"function makeSegmentQueue(","function installR23(");
+ const {processText,makeSegmentQueue,protectedEqual,aiServiceIssue}=new Function("URL",pure+"\nreturn {processText,makeSegmentQueue,protectedEqual,aiServiceIssue};")(URLImpl);
  const scen=cut(b,"function runScenario(id)","function snapshot()");
- const originalSix=cut(s,"function scenario(){","chip.onclick=");
+ const originalSix=cut(s,"function scenario(){","reviewEntry.onclick=");
  const examples=new Function(s.match(/const examples=\[[^\n]+\];/)[0]+"\nreturn examples;")();
  const fixtureRules="库伯内提斯 => Kubernetes\nKubernetis => Kubernetes\n马克当 => Markdown",results=[];
  const assert=(v,m)=>{if(!v)throw Error(m)};
@@ -14,10 +16,10 @@ function coreTests(s,b,URLImpl){
  function harness(){
   let n=0,clock=0,events=[],written=[],sent=[],processing;
   const raw=()=>({profile:"raw",stages:{rules:false,ai:false,clean:false},autoApply:false,cloudConsent:false,requireAsrConfirm:false,fail:false,rules:fixtureRules,context:"软件开发、React Native、容器部署，中英混说"});
-  const ai=auto=>({...raw(),profile:"clean",stages:{rules:true,ai:true,clean:true},autoApply:auto,cloudConsent:true,aiService:{mode:"local",url:"http://192.168.1.100:8001/refine",model:"demo-only",auth:"none"}});
+  const ai=auto=>({...raw(),profile:"clean",stages:{rules:true,ai:true,clean:true},autoApply:auto,cloudConsent:true,aiService:{mode:"custom",url:"https://model.example.test/v1/chat/completions",model:"demo-only",auth:"none"}});
   processing=raw();let q;
   const schedule=(fn,delay)=>events.push({fn,at:clock+delay});
-  const host={id:()=>String(++n),changed:()=>{},process:processText,format:(f,t)=>t,protectedEqual,onChoice:()=>{},hasOlderPending:()=>false,autoAllowed:row=>row.plan.autoApply&&row.plan.cloudConsent&&processing.autoApply&&processing.cloudConsent&&!validateAiService(processing.aiService)&&JSON.stringify(row.plan.aiService)===JSON.stringify(processing.aiService),device:()=>({online:true}),receipt:()=>false,canWrite:()=>true,write:row=>{written.push(row.finalText);return {start:written.length-1,suffix:row.finalText}},restore:(row,rows,t)=>{written[row.anchor.start]=t;return t},send:row=>schedule(()=>{if(row.fixture.deliveryFail)q.ack(row.id,false);else{sent.push({id:row.id,dest:row.dest.name});q.ack(row.id,true)}},250),scheduleRepair:row=>{const rev=row.revision,finish=()=>q.finishRepair(row.id,rev,processText(row.rawText,{...row.plan,fail:!!(row.fixture.fail||row.plan.fail)}));if(row.plan.stages.ai||row.plan.stages.clean)schedule(finish,row.fixture.repair??1100);else finish()}};
+  const host={id:()=>String(++n),changed:()=>{},process:processText,format:(f,t)=>t,protectedEqual,onChoice:()=>{},hasOlderPending:()=>false,autoAllowed:row=>row.plan.autoApply&&row.plan.cloudConsent&&processing.autoApply&&processing.cloudConsent&&!aiServiceIssue(processing.aiService)&&JSON.stringify(row.plan.aiService)===JSON.stringify(processing.aiService),device:()=>({online:true}),deliveryProblem:()=>null,targetChange:()=>null,receipt:()=>false,canWrite:()=>true,write:row=>{written.push(row.finalText);return {start:written.length-1,suffix:row.finalText}},restore:(row,rows,t)=>{written[row.anchor.start]=t;return t},send:row=>schedule(()=>{if(row.fixture.deliveryFail)q.ack(row.id,false);else{sent.push({id:row.id,dest:row.dest.name});q.ack(row.id,true)}},250),scheduleRepair:row=>{const rev=row.revision,finish=()=>q.finishRepair(row.id,rev,processText(row.rawText,{...row.plan,fail:!!(row.fixture.fail||row.plan.fail)}));if(row.plan.stages.ai||row.plan.stages.clean)schedule(finish,row.fixture.repair??1100);else finish()}};
   q=makeSegmentQueue(host);
   const submit=(f,t,d,plan,fx={})=>{processing=plan;const row=q.create(t,f,d<0?{id:"local",name:"本地文稿"}:{id:"macA",name:"Mac A"},plan,fx);const finish=()=>{if(q.finishAsr(row.id,t,fx.asrFail))host.scheduleRepair(row)};if(fx.asr)schedule(finish,fx.asr);else finish();return row};
   const six=new Function("capture","submit","target","examples","back",originalSix+"\nreturn scenario;")(()=>ai(false),submit,-1,examples,()=>{});

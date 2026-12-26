@@ -42,7 +42,7 @@ export function createVoiceController(
   const measure=isCandidateTrialFixture()?(value:import('./controller').TrialMeasurement)=>{
     window.dispatchEvent(new CustomEvent('voice-candidate-measurement',{detail:value}));
   }:undefined;
-  const production = new LocalVoiceController(store, new BrowserPcmCapture(), update, refresh, measure,feedback);
+  const production = new LocalVoiceController(store, new BrowserPcmCapture(feedback?.playWebCaptureStart), update, refresh, measure,feedback);
   const interrupt = () => { void production.cancel(); };
   window.addEventListener('blur', interrupt);
   window.addEventListener('pagehide', interrupt);
@@ -60,10 +60,10 @@ export function createVoiceController(
     isRefining: id => production.isRefining(id),
     cancelRefinement: id => production.cancelRefinement(id),
     submitTrialFixture: (text,format) => production.submitTrialFixture(text,format),
-    begin(settings) {
+    begin(settings, preview, invocation, onFinal, gate, connectedSocket) {
       const input = controlledVoice();
       if (active || production.busy) return false;
-      if (!input) return production.begin(settings);
+      if (!input) return production.begin(settings, preview, invocation, onFinal, gate, connectedSocket);
       const session = { input };
       active = session;
       input.start(view => { if (active === session) update(view); });

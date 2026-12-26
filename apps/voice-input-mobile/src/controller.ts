@@ -1,22 +1,32 @@
-import { FORMATS, CaptureLease, SegmentLifecycle, hash, uuid, reservation, renderAppend, type FinalCandidate, type Identity, type Format, type Lease, type Segment, type OpRow } from './core';
+import {xfyunFailureMessage,type PreparedAsrSocket} from './xfyunSocket';
+import { FORMATS, CaptureLease, SegmentLifecycle, hash, uuid, reservation, renderAppend, formatFocusedFinal, type FinalCandidate, type Identity, type Format, type Lease, type Segment, type OpRow } from './core';
 import { Platform } from 'react-native';
 import { resolveAsrRoute } from './asr';
-import type { AsrRoute } from './asrRoute';
-import { streamAsr } from './streamingAsr';
+import { gatewayFor, type AsrRoute } from './asrRoute';
+import { streamVoiceAsr as streamAsr } from './onlineAsr';
 import type { Store, Settings } from './storage';
 import type { VoiceCapture } from './capture';
 import {feedbackEvent,type FeedbackHooks,type FeedbackKind,type FeedbackEvidence} from './feedbackEvents';
 import { makeContext,prepareReview,type Plan,type SegmentContext } from './refinement/segmentStore';
 import type {CandidateTiming,CandidateTrial} from './refinement/candidateTrial';
-export type VoicePhase='idle'|'starting'|'recording'|'finalizing'|'saved'|'committed'|'cancelled'|'failed';
+import type {FocusedVoiceFinal} from './refinement/automaticRefinement';
+export type VoicePhase='idle'|'starting'|'recording'|'finalizing'|'preview'|'saved'|'committed'|'cancelled'|'failed';
 export type VoiceView={phase:VoicePhase;text:string;message:string};
 export const NO_MICROPHONE='未检测到麦克风。连接设备后在设置中重试。';
-type Context={
- row:OpRow;identity:Identity;seg:Segment;config:Settings;route:AsrRoute;cancelled:boolean;
+export type VoicePreview=(segment:{id:string;payload:string})=>void;
+export type VoiceFinal=(segment:FocusedVoiceFinal,readyAt?:number)=>void;
+export type CaptureGate={check:()=>string|undefined;blocked:(reason:string)=>void};
+type LocalCapture={row:OpRow;identity:Identity;plan:Plan;documentVersion:number;trial:CandidateTrial|null;preview?:never};
+type PreviewCapture={identity:Identity;preview:VoicePreview;invocation:boolean};
+type Context=(LocalCapture|PreviewCapture)&{
+ seg:Segment;config:Settings;route:AsrRoute|{kind:'offline'};cancelled:boolean;
  start:Promise<void>;finish:Promise<void>|null;abort:AbortController;
- plan:Plan;documentVersion:number;releasedAt:number|null;recordTimer:ReturnType<typeof setTimeout>|null;trial:CandidateTrial|null;
+ releasedAt:number|null;recordTimer:ReturnType<typeof setTimeout>|null;
  stream:ReturnType<typeof streamAsr>|null;startedAt:number|null;firstPreviewAt:number|null;
  failure:string|null;interrupted:boolean;
+ onFinal?:VoiceFinal;
+ connectedSocket?:PreparedAsrSocket;
+ gate?:CaptureGate;receiverBlock?:string;
  format:Exclude<Format,'cancel'>;
 };
 const FINAL_WAIT=8000;
@@ -36,15 +46,17 @@ export class LocalVoiceController {
  }
  private emit(phase:VoicePhase,message:string,text=''){
   if(this.disposed)return;
-  const id=this.active?.row.id??null;
-  if(phase==='failed')this.signal('failed',id,[NO_MICROPHONE,'请先在设置中授权麦克风','无法启动麦克风，请检查权限后重说'].includes(message)?'captureFailed':['识别超时，请重说','录音超时，未保存本段'].includes(message)?'timeout':message==='没有有效文字，未修改文稿'?'asrEmpty':['无法创建可靠语音段，请检查本地存储','本段未能写入文稿'].includes(message)?'localSaveFailed':'failed');
-  else if(phase==='committed')this.signal('local',id,'localCommitted','LOCAL_COMMITTED');
-  else if(phase==='saved')this.signal('pending',id,'rawSaved');
+  const id=this.active?.identity.segmentId??null;
+  if(phase==='failed')this.signal('failed',id,[NO_MICROPHONE,'请先在设置中授权麦克风','无法启动麦克风，请检查权限后重说'].includes(message)?'captureFailed':['识别超时，请重说','录音超时，未保存本段'].includes(message)?'timeout':message==='未识别到内容，可重说'?'asrEmpty':['无法创建可靠语音段，请检查本地存储','本段未能写入文稿'].includes(message)?'localSaveFailed':'failed');
+  else if(phase==='committed'&&!this.active?.onFinal)this.signal('local',id,'localCommitted','LOCAL_COMMITTED');
+  else if(phase==='saved'||phase==='preview')this.signal('pending',id,phase==='preview'?'receiverPreview':'rawSaved');
   else if(phase==='cancelled')this.signal('cancelled',id,'cancelled');
   this.update({phase,message,text});
  }
  private signal(kind:FeedbackKind,id:string|null,stage:string,evidence:FeedbackEvidence='OBSERVED'){
-  if(!this.disposed)try{this.feedback?.emit(feedbackEvent(kind,id,stage,evidence))}catch{/* Feedback cannot change business results. */}
+  if(!this.disposed)try{
+   this.feedback?.emit({...feedbackEvent(kind,id,stage,evidence),expiresOnCapture:kind==='failed'});
+  }catch{/* Feedback cannot change business results. */}
  }
  private event(c:Context,type:string,fields:Record<string,unknown>={}){
   return c.seg.dispatch({type,identity:c.identity,now:performance.now(),...fields});
@@ -57,13 +69,18 @@ export class LocalVoiceController {
  isRefining(id:string){return this.repairs.has(id)}
  cancelRefinement(id:string){this.repairs.get(id)?.abort()}
 
- private reserve(settings:Settings,streaming:boolean,trial:CandidateTrial|null){
-  const d=this.store.document(),id=uuid(),attempt=uuid(),generation=++this.count;
+ private identify(documentId:string,documentGeneration:number,sequence:number,configVersion:string):Identity{
+  const generation=++this.count;
+  const frozen={sessionId:this.session,segmentId:uuid(),attemptId:uuid(),generation,connectionGeneration:generation,captureLeaseId:this.lease.sequence+1,documentId,documentGeneration,sequence,configVersion};
+  return {...frozen,identityHash:hash(JSON.stringify(frozen))};
+ }
+
+ private reserve(settings:Settings,streaming:boolean,trial:CandidateTrial|null):LocalCapture{
+  const d=this.store.document();
   const plan=this.store.captureRefinement(settings,Boolean(trial));
-  const configVersion=(streaming?'stream-pcm-refinement-v1:':'http-wav-refinement-v1:')+plan.binding;
-  const frozen={sessionId:this.session,segmentId:id,attemptId:attempt,generation,connectionGeneration:generation,captureLeaseId:this.lease.sequence+1,documentId:d.id,documentGeneration:d.generation,sequence:d.next_seq,configVersion};
-  const identity:Identity={...frozen,identityHash:hash(JSON.stringify(frozen))};
-  const row=this.store.journal.reserve(d.id,id,identity.identityHash);
+  const configVersion=(settings.offlineMandarin?'offline-sensevoice-20240717:':streaming?'stream-pcm-refinement-v1:':'http-wav-refinement-v1:')+plan.binding;
+  const identity=this.identify(d.id,d.generation,d.next_seq,configVersion);
+  const row=this.store.journal.reserve(d.id,identity.segmentId,identity.identityHash);
   if(row.seq!==identity.sequence||row.generation!==identity.documentGeneration)throw Error('reservation-race');
   return {row,identity,plan,documentVersion:d.revision,trial};
  }
@@ -76,7 +93,7 @@ export class LocalVoiceController {
   this.changed();
  }
 
- private saveTrial(item:Pick<Context,'row'|'identity'|'plan'|'documentVersion'|'trial'>,candidate:FinalCandidate,confirmedAt:number){
+ private saveTrial(item:LocalCapture,candidate:FinalCandidate,confirmedAt:number){
   const context=makeContext(item.identity,item.documentVersion,candidate.formatIntent,item.plan);
   const snapshot=this.store.saveTrialFinal(candidate,context);
   const id=item.row.id,api=this.trial===item.trial?item.trial:null,abort=new AbortController();
@@ -121,20 +138,29 @@ export class LocalVoiceController {
  }
 
  private discard(c:Context){
+  if(c.preview)return;
   if(c.trial)this.store.discardCapture(c.row.id);
   else this.store.discardHead(c.row.id);
  }
- begin(settings:Settings):boolean{
+ begin(settings:Settings,preview?:VoicePreview,invocation=false,onFinal?:VoiceFinal,gate?:CaptureGate,connectedSocket?:PreparedAsrSocket):boolean{
   if(this.disposed||this.active)return false;
   if(this.lease.state.resourceState==='QUARANTINED'){this.emit('failed','录音资源未确认释放，请重启应用');return false}
-  if(!settings.authorized){this.emit('failed','请先在设置中配置并授权实际识别服务');return false}
-  let route:AsrRoute;
-  try{route=resolveAsrRoute(settings.endpoint)}catch{this.emit('failed','需要已授权的 WSS 或 HTTPS /recognize 服务');return false}
+  const offline=settings.offlineMandarin===true;
+  if(offline&&(settings.endpoint||settings.authorized||settings.lang!=='zh'||connectedSocket||
+    (!gate&&(preview||invocation||onFinal||!(settings.localInputUnpaired||settings.localInputPairingEpoch)))||
+    (gate&&!preview&&!onFinal)))return false;
+  if(!offline&&!settings.authorized){this.emit('failed','请先在设置中配置并授权实际识别服务');return false}
+  let route:Context['route'];
+  try{route=offline?{kind:'offline'}:resolveAsrRoute(settings.endpoint)}catch{this.emit('failed','需要已授权的 WSS 或 HTTPS /recognize 服务');return false}
   if(route.kind==='stream'&&settings.lang!=='zh'){this.emit('failed','当前流式服务使用中文识别，请在设置中选择中文');return false}
   try{
    if((this.trial?this.store.blockingPending():this.store.pending()).length){this.emit('failed','请先处理上次未确认的语音段');return false}
-   const item=this.reserve(settings,route.kind==='stream',this.trial);
-   const c:Context={...item,seg:new SegmentLifecycle(item.identity,{hardWaitMs:FINAL_WAIT,structuredFormats:FORMATS,allowVerifiedSilenceUndo:false}),config:{...settings},route,cancelled:false,start:Promise.resolve(),finish:null,abort:new AbortController(),releasedAt:null,recordTimer:null,stream:null,startedAt:null,firstPreviewAt:null,failure:null,interrupted:false,format:'plain'};
+   const trial=onFinal||offline?null:this.trial;
+   const item=preview&&(invocation||!trial)
+    ?{identity:this.identify('receiver-preview',1,1,offline?'receiver-offline-v1':route.kind==='stream'?'receiver-stream-v1':'receiver-wav-v1'),preview,invocation}
+    :this.reserve(settings,route.kind==='stream',trial);
+   const c:Context={...item,seg:new SegmentLifecycle(item.identity,{hardWaitMs:FINAL_WAIT,structuredFormats:FORMATS,allowVerifiedSilenceUndo:false}),config:{...settings},route,cancelled:false,start:Promise.resolve(),finish:null,abort:new AbortController(),releasedAt:null,recordTimer:null,stream:null,startedAt:null,firstPreviewAt:null,failure:null,interrupted:false,format:'plain',onFinal,gate};
+   c.connectedSocket=connectedSocket;
    this.active=c;
    this.emit('starting','启动麦克风…');
    c.start=this.startCapture(c);
@@ -150,32 +176,50 @@ export class LocalVoiceController {
  }
 
  private async startCapture(c:Context){
+  const receiverBlocked=()=>{
+   c.receiverBlock=c.gate?.check();
+   if(!c.receiverBlock)return false;
+   void this.finishCapture('cancel');
+   return true;
+  };
   if(this.feedback)await this.feedback.holdCapture();
   if(c.cancelled||this.active!==c)return;
+  if(receiverBlocked())return;
   const permitted=await this.driver.prepare(c.abort.signal);
   if(c.cancelled||this.active!==c)return;
+  if(receiverBlocked())return;
   if(!permitted){
    c.failure='请先在设置中授权麦克风';
    throw Error('microphone-permission-required');
   }
   this.driver.configure(c.route.kind==='stream'?()=>c.stream?.pump():null,()=>{
    if(this.active===c&&!c.cancelled)void this.cancel();
-  });
+  },c.route.kind==='offline'?text=>{
+   if(this.active!==c||c.startedAt===null||c.cancelled||c.releasedAt!==null)return;
+   c.firstPreviewAt??=performance.now();
+   this.emit('recording','录音中',text);
+  }:undefined);
   await this.lease.start();
   if(c.cancelled||this.active!==c)return;
+  if(receiverBlocked())return;
   c.startedAt=performance.now();
   this.event(c,'captureStarted');
-  this.signal('start',c.row.id,'captureStarted','CAPTURE_CONFIRMED');
+  this.signal('start',c.identity.segmentId,'captureStarted','CAPTURE_CONFIRMED');
   if(c.route.kind==='stream'){
    c.stream=streamAsr(c.route.endpoint,c.identity.attemptId,(size,flush)=>this.driver.readPcmFrame(size,flush),snapshot=>{
-    if(this.active!==c||c.cancelled||c.releasedAt!==null)return;
+    if(this.active!==c||c.cancelled||c.releasedAt!==null||this.driver.isQuiet?.())return;
+    const first=c.firstPreviewAt===null;
     c.firstPreviewAt??=performance.now();
     this.emit('recording','录音中',snapshot.text);
-   },()=>{
+    if(__DEV__&&first)console.info('[voice-asr]',JSON.stringify({id:c.identity.segmentId,attempt:c.identity.attemptId,event:'partial-ui-accepted',revision:snapshot.revision}));
+   },error=>{
     if(this.active!==c||c.cancelled||c.releasedAt!==null||c.finish)return;
-    c.failure='流式识别连接已中断，请重说';
+    c.failure=xfyunFailureMessage(error)??'流式识别连接已中断，请重说';
     void this.finishCapture('cancel');
-   },Platform.OS==='android');
+   },Platform.OS==='android',__DEV__?samples=>{
+    console.info('[voice-asr]',JSON.stringify({id:c.identity.segmentId,attempt:c.identity.attemptId,event:'stop-sent',samples}));
+   }:undefined,undefined,c.connectedSocket,gatewayFor(c.route.endpoint)?.id==='04');
+   c.connectedSocket=undefined;
   }
   c.recordTimer=setTimeout(()=>{
    if(this.active!==c)return;
@@ -197,6 +241,10 @@ export class LocalVoiceController {
  private finishCapture(format:Format,interrupted=false):Promise<void>{
   const c=this.active;if(!c)return Promise.resolve();
   if(c.cancelled)return c.finish??Promise.resolve();
+  // A delayed JS timer must not let an over-limit release become a send.
+  if(format!=='cancel'&&c.startedAt!==null&&c.releasedAt===null&&performance.now()-c.startedAt>=RECORD_MAX){
+   c.failure='录音超时，未保存本段';format='cancel';
+  }
   if(format==='cancel'||c.startedAt===null){
    c.cancelled=true;c.interrupted=interrupted;c.abort.abort();c.stream?.cancel();this.event(c,'cancel');
    this.emit('finalizing','取消中…');
@@ -211,8 +259,9 @@ export class LocalVoiceController {
  }
 
  private reportCancellation(c:Context){
-  if(c.failure)this.emit('failed',c.failure);
-  else if(c.interrupted){this.signal('failed',c.row.id,'captureInterrupted');if(!this.disposed)this.update({phase:'cancelled',message:'录音已中断',text:''})}
+  if(c.receiverBlock){this.emit('idle','');c.gate?.blocked(c.receiverBlock);}
+  else if(c.failure)this.emit('failed',c.failure);
+  else if(c.interrupted){this.signal('failed',c.identity.segmentId,'captureInterrupted');if(!this.disposed)this.update({phase:'cancelled',message:'录音已中断',text:''})}
   else this.emit('cancelled','已取消本段');
  }
 
@@ -227,14 +276,17 @@ export class LocalVoiceController {
    if(this.active!==c)throw Error('capture-owner-changed');
    if(c.cancelled||c.releasedAt===null)throw Error('cancelled');
    const stoppedAt=performance.now();
-   if(this.lease.state.resourceState==='RELEASED'){this.signal('stop',c.row.id,'captureStopped','CAPTURE_CONFIRMED');this.feedback?.releaseCapture();}
+   if(this.lease.state.resourceState==='RELEASED'){this.signal('stop',c.identity.segmentId,'captureStopped','CAPTURE_CONFIRMED');this.feedback?.releaseCapture();}
    const deadline=stoppedAt+FINAL_WAIT;
    this.event(c,'release',{intent:c.format,now:stoppedAt});
    const bytes=this.driver.finalizedBytes;
    const frames=c.stream?(bytes%2===0&&bytes<=16000*2*65?bytes/2:0):await this.driver.batchFrames(uri);
    if(c.cancelled)throw Error('cancelled');
-   if(frames<320){
-    this.discard(c);this.emit('failed','没有有效文字，未修改文稿');return;
+   if(c.route.kind==='offline'&&frames>16000*RECORD_MAX/1000){
+    this.discard(c);this.emit('failed','录音超时，未保存本段');return;
+   }
+   if(frames<320||this.driver.isQuiet?.()){
+    this.discard(c);this.emit('failed','未识别到内容，可重说');return;
    }
    const remaining=deadline-performance.now();
    if(remaining<=0)throw Error('final-deadline');
@@ -263,26 +315,36 @@ export class LocalVoiceController {
     console.info('[voice-asr]',JSON.stringify({firstPreviewMs:c.firstPreviewAt===null?null:Math.round(c.firstPreviewAt-c.startedAt),releaseToFinalMs:Math.round(receivedAt-c.releasedAt),frames,revision:final.revision}));
    }
    if(!raw.trim()){
-    this.discard(c);this.emit('failed','没有有效文字，未修改文稿');return;
+    this.discard(c);this.emit('failed','未识别到内容，可重说');return;
    }
    if(c.seg.state!=='READY')throw Error('final-not-ready');
    candidate=c.seg.candidate();
    if(!candidate)throw Error('missing-final-candidate');
-   if(c.trial){
+   if(c.preview){
+    const formatted=renderAppend('',candidate.formatIntent,candidate.text);
+    // A focused field receives the selected format at its caret. A single-line field rejects an added newline.
+    const payload=!c.invocation&&!formatted.endsWith('\n')?formatted+'\n':formatted;
+    c.preview({id:c.identity.segmentId,payload});
+    this.emit('preview','请核对本段后发送',raw);
+   }else if(c.trial){
     this.saveTrial(c,candidate,receivedAt);
     this.emit('saved','原始转写已保存',raw);
    }else{
     commitContext=makeContext(c.identity,c.documentVersion,candidate.formatIntent,c.plan);
     this.store.commitOriginal(candidate,commitContext);
     if(this.store.journal.operation(c.row.id)?.status!=='COMMITTED')throw Error('local-commit-unconfirmed');
-    this.emit('committed','已保存到本地文稿',raw);
+    this.emit('committed',c.onFinal?'正在向电脑发送…':'已保存到本地文稿',raw);
+    c.onFinal?.({id:c.row.id,payload:formatFocusedFinal(candidate.formatIntent,raw),rawText:raw,identity:{
+     attemptId:c.identity.attemptId,documentId:c.identity.documentId,documentGeneration:c.identity.documentGeneration,
+     documentVersion:c.documentVersion,sequence:c.identity.sequence,formatIntent:candidate.formatIntent,
+    }},receivedAt);
    }
   }catch(error){
    if(__DEV__&&c.route.kind==='stream'&&!c.cancelled&&error instanceof Error){
     console.info('[voice-asr]',JSON.stringify({outcome:error.message==='final-deadline'?'timeout':'failed'}));
    }
    let row:OpRow|null=null;
-   try{row=this.store.journal.operation(c.row.id)}catch{}
+   if(!c.preview)try{row=this.store.journal.operation(c.row.id)}catch{}
    if(row?.status==='PENDING'){
     try{
      if(candidate&&!c.cancelled){
@@ -299,12 +361,13 @@ export class LocalVoiceController {
    else if(this.lease.state.resourceState==='QUARANTINED')this.emit('failed','录音资源异常，请重启应用');
    else if(c.cancelled)this.reportCancellation(c);
    else if(error instanceof Error&&error.message==='final-deadline')this.emit('failed','识别超时，请重说');
-   else if(!candidate)this.emit('failed','识别未完成，请重说');
+   else if(!candidate)this.emit('failed',xfyunFailureMessage(error)??'识别未完成，请重说');
    else this.emit('failed','本段未能写入文稿',candidate.text);
   }finally{
    if(timer!==null)clearTimeout(timer);
    if(onAbort)c.abort.signal.removeEventListener('abort',onAbort);
    c.stream?.cancel();
+   try{c.connectedSocket?.close()}catch{}
    this.driver.cleanup();
    if(this.active===c)this.active=null;
    if(['RELEASED','IDLE'].includes(this.lease.state.resourceState))this.feedback?.releaseCapture();

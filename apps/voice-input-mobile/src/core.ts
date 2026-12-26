@@ -11,7 +11,7 @@ declare function require(path:string):unknown;
 export type FinalCandidate=Reservation&{formatIntent:Exclude<Format,'cancel'>;text:string;finalRevision:number};
 export interface Journal {
  createDocument(id:string):DocumentRow; document(id:string):DocumentRow; operation(id:string):OpRow|null;
- reserve(docId:string,id:string,hash:string):OpRow;
+ reserve(docId:string,id:string,hash:string,initialize?:(row:OpRow)=>void):OpRow;
  tx<T>(fn:()=>T):T;
  append(input:FinalCandidate&{refinement?:{rawText:string;documentVersion:number;binding:string}},finalize?:(v:Readonly<{inserted:string;revision:number}>)=>void):{status:string};
  skip(input:Reservation):{status:string};
@@ -27,9 +27,10 @@ export interface Segment {
 }
 export interface Driver {start():Promise<string>; stop():Promise<string>; listen(fn:(v:{currentPosition:number;currentMetering?:number})=>void):void; unlisten():void}
 export interface Lease {sequence:number;state:{resourceState:string;isRecording:boolean};start():Promise<void>;stop():Promise<string>;dispose():Promise<void>}
-export const {FORMATS,LABELS,classify,clampKnob,renderAppend}=require('../../../packages/voice-input-core/gesture.js') as {
- FORMATS:Format[];LABELS:Record<Format,string>;classify(dx:number,dy:number,previous:Format):Format;clampKnob(dx:number,dy:number,radius:number):{x:number;y:number};renderAppend(base:string,intent:Format,raw:string):string
+export const {FORMATS,LABELS,downThreshold,classify,clampKnob,renderAppend}=require('../../../packages/voice-input-core/gesture.js') as {
+ FORMATS:Format[];LABELS:Record<Format,string>;downThreshold(available:number):number;classify(dx:number,dy:number,previous:Format,downFar?:number):Format;clampKnob(dx:number,dy:number,radius:number):{x:number;y:number};renderAppend(base:string,intent:Format,raw:string):string
 };
+export const formatFocusedFinal=(format:FinalCandidate['formatIntent'],text:string)=>format==='plain'?text:renderAppend('',format,text);
 export const {LocalDraftJournal}=require('../../../packages/voice-input-core/localDraftJournal.js') as {
  LocalDraftJournal:new(db:unknown,sha:(s:string)=>string,options:{render:typeof renderAppend})=>Journal
 };

@@ -11,7 +11,7 @@ const freeze=v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v)){Object.values(v
 const json=JSON.stringify;
 const validText=t=>typeof t==='string'&&t.trim().length>0&&t.length<=100000;
 const bounded=(v,n)=>typeof v==='string'&&v.length<=n;
-const matchesPlan=(version,binding)=>version==='http-wav-refinement-v1:'+binding||version==='stream-pcm-refinement-v1:'+binding;
+const matchesPlan=(version,binding)=>version==='offline-sensevoice-20240717:'+binding||version==='offline-vosk-cn-0.22:'+binding||version==='http-wav-refinement-v1:'+binding||version==='stream-pcm-refinement-v1:'+binding;
 const rawProfile=()=>engine.normalizeProfile({id:'mobile-default',version:'initial',preset:'raw'});
 // Settings are captured once, not reread on final/late responses. A trial save
 // is not production authorization; explicit opt-in AND the native gate are needed.

@@ -3,23 +3,23 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#fafbf7" />
+    <meta name="theme-color" content="#f7fbff" />
     <meta
       name="description"
-      content="在手机上说需求，留住原话，整理成可以发给 AI 的文字。体验语后输入法的手机口述、Mac 面板和三组口述示例。"
+      content="对手机说出想法，文字送到已配对的 Mac 面板。核对后复制给 AI 做产品，或陪孩子一起编游戏。也可在 Android 手机上留稿。"
     />
-    <title>语后输入法 · 把口述写成 AI 指令</title>
+    <title>话就绪 · 给电脑发文字，对手机说就行</title>
     <style>
       :root {
-        --ink: #122e26;
-        --green: #087652;
-        --deep: #075a42;
-        --muted: #52675e;
-        --paper: #fafbf7;
-        --line: #dae6dc;
-        --pale: #e8f4e9;
-        --lime: #c6f598;
-        --max: 1192px;
+        --ink: #112648;
+        --accent: #2459de;
+        --deep: #1847bb;
+        --muted: #52647e;
+        --paper: #fcfdff;
+        --line: #dbe5f3;
+        --pale: #eaf2ff;
+        --ease: cubic-bezier(.22, 1, .36, 1);
+        --max: 1216px;
       }
       * {
         box-sizing: border-box;
@@ -33,7 +33,7 @@
         color: var(--ink);
         background: var(--paper);
         font:
-          16px/1.65 -apple-system,
+          16px/1.65 "Avenir Next",
           BlinkMacSystemFont,
           'PingFang SC',
           'Microsoft YaHei',
@@ -79,7 +79,7 @@
       a:focus-visible,
       summary:focus-visible,
       #compare-title:focus-visible {
-        outline: 3px solid #12a576;
+        outline: 3px solid #2156c9;
         outline-offset: 5px;
       }
       button,
@@ -118,11 +118,21 @@
         width: min(var(--max), 87%);
         margin-inline: auto;
       }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        clip-path: inset(50%);
+        overflow: hidden;
+      }
       .top {
         position: relative;
         isolation: isolate;
-        background: linear-gradient(111deg, #fdfcf5 11%, #f6faef 47%, #deefe5 100%);
         overflow: clip;
+        background:
+          radial-gradient(ellipse at 96% 73%, #a7c9ff 0%, transparent 39%),
+          radial-gradient(ellipse at 43% 102%, #bef1fa 1%, transparent 46%),
+          linear-gradient(115deg, #fdfdff 15%, #edf6ff 62%, #d7e8ff);
       }
       .land {
         position: absolute;
@@ -148,7 +158,7 @@
         align-items: center;
       }
       header {
-        height: 92px;
+        height: 84px;
         justify-content: space-between;
         position: relative;
         z-index: 4;
@@ -163,7 +173,7 @@
       .mark {
         width: 39px;
         height: 39px;
-        color: var(--green);
+        color: var(--accent);
       }
       .nav-links {
         gap: clamp(26px, 3vw, 48px);
@@ -178,7 +188,7 @@
       .nav-links a:hover,
       .textlink:hover,
       .endlinks :is(a, button):hover {
-        color: var(--green);
+        color: var(--accent);
       }
       .nav {
         gap: 24px;
@@ -192,12 +202,11 @@
         line-height: 1;
       }
       .btn.primary {
-        background: var(--green);
+        background: var(--accent);
         color: white;
-        box-shadow: 0 5px 12px #045a3a12;
+        box-shadow: 0 5px 12px #255dde26;
       }
-      .btn.primary:hover,
-      .mic:hover {
+      .btn.primary:hover {
         background: var(--deep);
         transform: translateY(-2px);
       }
@@ -215,20 +224,13 @@
       }
       .hero {
         display: grid;
-        grid-template-columns: 43.4% 56.6%;
+        grid-template-columns: 45% 55%;
         align-items: center;
-        padding: clamp(52px, 5.7vw, 85px) 0 clamp(108px, 10.4vw, 162px);
+        padding: clamp(36px, 4.1vw, 70px) 0 clamp(26px, 3.4vw, 55px);
       }
-      .pitch {
-        position: relative;
-        z-index: 2;
-        pointer-events: none;
-      }
-      .pitch > * {
-        pointer-events: auto;
-      }
+      .pitch { padding-bottom: 36px; }
       .hero-kicker {
-        color: var(--green);
+        color: var(--accent);
         font-size: 14px;
         font-weight: 600;
         letter-spacing: 0.035em;
@@ -240,26 +242,18 @@
         height: 22px;
       }
       .hero h1 {
-        font-size: clamp(52px, 5.35vw, 78px);
+        font-size: clamp(44px, 5.05vw, 72px);
         font-weight: 750;
-        line-height: 1.18;
+        line-height: 1.22;
         letter-spacing: -0.055em;
         white-space: nowrap;
       }
       .hero h1 em {
         font-style: normal;
         position: relative;
-        color: var(--green);
+        color: var(--accent);
         display: inline-block;
         letter-spacing: -0.05em;
-      }
-      .highlight {
-        position: absolute;
-        bottom: -0.11em;
-        left: -2%;
-        width: 104%;
-        height: 0.23em;
-        z-index: -1;
       }
       .intro {
         max-width: 410px;
@@ -267,7 +261,7 @@
         font-size: clamp(16px, 1.3vw, 19px);
         line-height: 1.85;
         margin-top: 26px;
-        color: #435d51;
+        color: var(--muted);
         letter-spacing: 0.008em;
         text-wrap: pretty;
       }
@@ -281,13 +275,13 @@
         font-size: 17px;
       }
       .actions .secondary {
-        border: 1px solid #adc4b5;
-        color: #1c4738;
+        border: 1px solid #becfe7;
+        color: var(--ink);
         background: #ffffff75;
       }
       .secondary:hover {
         background: white;
-        border-color: #6e9482;
+        border-color: var(--accent);
       }
       .mini {
         gap: 6px;
@@ -302,11 +296,7 @@
       .hero .mini {
         margin-left: 4px;
       }
-      .actions .play-icon {
-        height: 20px;
-        width: 18px;
-        fill: currentColor;
-      }
+      .showcase { min-width: 0; }
       /* The illustrated devices scale together, including their type and hit targets. */
       .stage {
         position: relative;
@@ -320,202 +310,118 @@
         position: absolute;
         inset: 0;
       }
-      .window,
-      .handset {
-        position: absolute;
-        box-shadow:
-          0 5.4em 7em -3.4em #153e3470,
-          0 1.4em 2.9em -0.9em #0a3b2526;
-      }
+      .window, .handset { position: absolute; }
       .window {
-        width: 76em;
-        left: 1.3em;
-        top: 5.7em;
-        transform: rotate(-3deg);
-        border-radius: 3.2em;
+        right: 0;
+        width: 75em;
+        top: 6.7em;
+        height: 53.5em;
+        border-radius: 3em;
         background: #fffffffa;
-        border: 0.22em solid white;
+        border: .23em solid #fff;
+        box-shadow: 0 3.8em 7em -2em #2452943d, 0 .5em 1.4em #2b4e8214;
+        outline: 1px solid #6278a21a;
         overflow: hidden;
-        outline: 1px solid #2b634213;
       }
       .titlebar {
+        background: #f6f9fe;
+        border-bottom: .16em solid #e6edf6;
+        height: 7.6em;
+        display: grid;
+        place-items: center;
         position: relative;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        height: 7.3em;
-        background: #f5f7f5;
-        border-bottom: 1px solid #1839210d;
-        color: #41534a;
       }
-      .titlebar b {
-        font-size: 2.15em;
-        font-weight: 550;
-        letter-spacing: 0.02em;
-      }
-      .traffic {
-        display: flex;
-        gap: 0.93em;
-        position: absolute;
-        left: 3.2em;
-      }
-      .traffic i {
-        width: 1.55em;
-        aspect-ratio: 1;
-        border-radius: 50%;
-        background: #ff7066;
-      }
-      .traffic i:nth-child(2) {
-        background: #ffbf47;
-      }
-      .traffic i:last-child {
-        background: #50ca72;
-      }
-      .paper {
-        padding: 4.5em 0 4.4em 5.4em;
-        width: 57em;
-        min-height: 47.6em;
-        display: flex;
-        flex-direction: column;
-      }
-      .sheet-name {
-        display: flex;
-        align-items: center;
-        gap: 1.5em;
-        margin-bottom: 3em;
-      }
-      .sheet-name h3 {
-        font-size: 3.6em;
-        font-weight: 650;
-        letter-spacing: -0.01em;
-      }
-      .sheet-name .i {
-        width: 3.9em;
-        height: 3.9em;
-        color: var(--green);
-      }
-      .task-line {
-        display: flex;
-        align-items: baseline;
-        gap: 1.85em;
-        margin-bottom: 2.1em;
-      }
+      .traffic { display: flex; gap: .95em; position: absolute; left: 11.5em; }
+      .traffic i { width: 1.7em; height: 1.7em; border-radius: 50%; background: #ff6359; }
+      .traffic i:nth-child(2) { background: #ffbc30; }
+      .traffic i:last-child { background: #29c844; }
+      .titlebar b { font-size: 2.18em; margin-left: 5em; color: #485e79; font-weight: 600; }
+      .paper { padding: 4.65em 4.5em 0 13em; }
+      .sheet-name, .task-line, .sheet-note, .sheet-note a { display: flex; align-items: center; }
+      .sheet-name { gap: 1.5em; margin-bottom: 3em; }
+      .sheet-name h3 { font-size: 4.05em; font-weight: 680; }
+      .sheet-name .i { width: 4.25em; height: 4.25em; color: var(--accent); }
+      .task-line { gap: 1.8em; min-height: 5.1em; margin-top: 1.7em; }
       .task-line strong {
-        font-size: 2.02em;
-        background: #e8f5eb;
-        color: #137250;
-        white-space: nowrap;
-        border-radius: 0.46em;
-        padding: 0.15em 0.55em;
+        color: #2254c8;
+        background: #eaf1ff;
         font-weight: 600;
-        line-height: 1.7;
+        border-radius: .52em;
+        padding: .17em .55em;
+        font-size: 2.15em;
       }
-      .task-line span {
-        font-size: 2.47em;
-        line-height: 1.58;
-        color: #25392f;
-      }
+      .task-line:nth-child(2) strong { color: #0b786d; background: #dff7f2; }
+      .task-line:last-child strong { color: #97500b; background: #fff0d5; }
+      .task-line span { font-size: 2.75em; font-weight: 510; }
+      .raw-output { font-size: 2.77em; line-height: 1.78; color: #243d62; }
       .sheet-note {
-        display: flex;
-        align-items: center;
-        gap: 0.55em;
-        color: #648074;
-        font-size: 2em;
-        margin-top: auto;
-        padding-top: 1.35em;
-        border-top: 1px solid #e4ece5;
-      }
-      .sheet-note .i {
-        width: 1.22em;
-        height: 1.22em;
-        color: var(--green);
-      }
-      .sheet-note a {
-        margin-left: auto;
-        display: flex;
-        align-items: center;
-        gap: 0.3em;
-        color: var(--green);
-        font-weight: 600;
-      }
-      /* The entire illustrated Mac panel is a target, even when its type scales down. */
-      .sheet-note a::after {
-        content: '';
         position: absolute;
-        inset: 0;
+        bottom: 0;
+        left: 13em;
+        right: 4.5em;
+        height: 9em;
+        border-top: .14em solid var(--line);
+        gap: 1em;
+        color: var(--muted);
       }
-      .window:has(a:focus-visible) {
-        outline: 3px solid var(--green);
-        outline-offset: 4px;
-      }
-      .sheet-note a:hover {
-        text-decoration: underline;
-        text-underline-offset: 0.3em;
-      }
-      .sheet-note span {
-        display: flex;
-        align-items: center;
-      }
-      .sheet-note span:after {
-        content: '';
-        display: inline-block;
-        width: 0.12em;
-        height: 1em;
-        background: #0d835c;
-        margin-left: 0.35em;
-        opacity: 0;
-      }
-      .playing .sheet-note span:after {
-        opacity: 1;
-        animation: blink 0.72s infinite alternate;
-      }
-      .playing .task-line,
-      .playing .sheet-name {
-        transition: opacity 0.3s;
-      }
-      .pending {
-        position: relative;
-      }
-      .pending > * {
-        visibility: hidden;
-      }
-      .pending::before {
-        content: '';
+      .sheet-note > .i { width: 2.65em; height: 2.65em; color: var(--accent); }
+      .sheet-note span, .sheet-note a { font-size: 2.15em; }
+      .sheet-note a { gap: .35em; font-weight: 600; color: var(--accent); margin-left: auto; }
+      .window:has(a:focus-visible) { outline: 3px solid var(--accent); }
+      .window:has(a:hover) .sheet-note a { text-decoration: underline; }
+      .sheet-note a:after { content: ''; position: absolute; inset: -20em 0 0; }
+      .stage[data-target=local] .titlebar { background: #ecfbfa; }
+      .stage[data-target=local] .traffic { display: none; }
+      .stage[data-story=devices] .titlebar { background: #fff4e1; }
+      .stage[data-story=devices] .titlebar b { color: #874608; }
+      .stage[data-story=devices] .task-line strong { background: #eff3f9; color: var(--muted); }
+      .stage[data-story=devices] .task-line.chosen strong { background: #dcf7ee; color: #096653; }
+      .stage[data-story=devices] .task-line.chosen span { color: #1456d0; font-weight: 650; }
+      .pending { position: relative; }
+      .stage[data-story=format] .task-line:first-child span { font-weight: 700; font-size: 3.2em; }
+      .stage[data-story=format] .task-line:nth-child(2) span:before { content: '•  '; }
+      .stage[data-story=format] .task-line:last-child span:before { content: '☐  '; }
+      .stage[data-story=format] .wave { top: 28em; }
+      .stage[data-story=format] .device-target { color: #096653; }
+      .stage[data-story=format] .spoken { text-align: center; }
+      .stage[data-story=format] .screen:before {
         position: absolute;
-        top: 22%;
-        width: 84%;
-        height: 56%;
-        border-radius: 1em;
-        background: linear-gradient(90deg, #ebf3ec, #f7faf7, #ebf3ec);
-        background-size: 220% 100%;
-        animation: loading 1.5s linear infinite;
+        content: '';
+        bottom: 6.6em;
+        height: 12em;
+        width: 12em;
+        border-radius: 50%;
+        border: .25em dashed #8aa9ed;
       }
-      .sheet-name.pending::before {
+      .pending > span, .raw-output.pending { color: transparent; }
+      .raw-output { position: relative; }
+      .pending strong { opacity: .72; }
+      .task-line.pending:before { left: 9em; }
+      .raw-output.pending:before { width: 90%; height: 1em; top: .4em; }
+      .pending:before {
+        position: absolute;
+        content: '';
         width: 56%;
+        height: 2.45em;
+        border-radius: 1.2em;
+        background: #edf3fd;
       }
-      .pending:last-of-type::before {
-        width: 72%;
-      }
-      @keyframes loading {
-        to {
-          background-position: -220% 0;
-        }
-      }
+      .task-line:nth-child(2).pending:before { width: 68%; }
+      .task-line:last-child.pending:before { width: 44%; }
+      .arrival { animation: arrive .38s var(--ease) both; }
+      @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
       .handset {
         width: 31.6em;
         height: 64.2em;
-        right: 1.8em;
-        top: 1em;
-        background: #131918;
-        border-radius: 5.9em;
-        transform: rotate(7deg);
-        padding: 1.32em;
-        border: 0.22em solid #252d29;
-        box-shadow:
-          inset 0 0 0 0.24em #c6ceca,
-          inset -0.25em -0.3em 0.45em 0.24em #4f5856,
-          1.9em 4.7em 6em -1.8em #16352478,
-          -0.9em 1.6em 2.6em -1em #18392338;
+        left: 3.2em;
+        top: 1.3em;
+        background: #142034;
+        transform: rotate(-5deg);
+        border-radius: 5.85em;
+        padding: 1.25em;
+        border: .18em solid #465d78;
+        box-shadow: inset 0 0 0 .26em #def1ff, inset -.28em -.42em .4em .25em #596b88,
+          .8em 3.5em 6em -2em #18478463, .2em 1.1em 2em -.7em #152c5352;
       }
       .handset:after,
       .handset:before {
@@ -537,12 +443,12 @@
         overflow: hidden;
         height: 100%;
         border-radius: 4.51em;
-        background: linear-gradient(170deg, #fff 14%, #f8fcf6 54%, #d7f5d9 100%);
+        background: linear-gradient(165deg, #fff 20%, #f0f7ff 60%, #cfdeff);
         padding: 1em 2.25em 0;
         display: flex;
         align-items: center;
         flex-direction: column;
-        color: #132c22;
+        color: var(--ink);
       }
       .phone-status {
         width: 100%;
@@ -576,11 +482,10 @@
         gap: 0.45em;
         font-size: 1.9em;
         margin-top: 1.45em;
-        color: #297658;
+        color: var(--accent);
         font-weight: 550;
       }
-      .device-target:before,
-      .dot {
+      .device-target:before {
         content: '';
         width: 0.55em;
         height: 0.55em;
@@ -589,13 +494,19 @@
         display: block;
       }
       .spoken {
-        font-size: 2.51em;
-        font-weight: 510;
-        line-height: 1.62;
-        letter-spacing: 0.005em;
-        margin-top: 1.45em;
-        padding-inline: 0.15em;
+        font-size: 2.5em;
+        font-weight: 560;
+        line-height: 1.6;
+        margin-top: 1.46em;
         align-self: stretch;
+      }
+      [data-phase=speaking] .spoken:after {
+        content: '';
+        display: inline-block;
+        width: .1em;
+        height: 1em;
+        background: var(--accent);
+        vertical-align: -.1em;
       }
       .wave {
         position: absolute;
@@ -608,12 +519,12 @@
       }
       .wave i {
         width: 0.39em;
-        background: #109266;
+        background: linear-gradient(#5a90ff, #2459de);
         border-radius: 10px;
         height: var(--h);
         transform-origin: center;
       }
-      .playing .wave i {
+      [data-phase=speaking] .wave i {
         animation: wave 0.52s ease-in-out infinite alternate;
         animation-delay: var(--delay);
       }
@@ -625,14 +536,16 @@
         border-radius: 50%;
         display: grid;
         place-content: center;
-        background: linear-gradient(142deg, #22aa75, #087852 75%);
+        background: radial-gradient(ellipse at 34% 18%, #78c7ff, #306bff 46%, #193ec6 92%);
+        box-shadow: inset 0 .1em .45em #ffffff9e, 0 0 0 .5em #eef6ff, 0 0 0 1.55em #a6c6ff73, 0 .8em 3em #4764da77;
         color: white;
-        box-shadow:
-          0 0 0 0.95em #effcf2,
-          0 0 0 1.07em #aedac1,
-          0 0 0 2.04em #d1efda,
-          0 0.85em 2.2em #107d595c;
       }
+      .mic:after { position: absolute; inset: -1em; content: ''; border-radius: 50%; }
+      .mic:hover { transform: scale(1.06); }
+      [data-phase=speaking] .mic:after { border: .24em solid #477cff; animation: pulse 1.35s infinite; }
+      @keyframes pulse { to { transform: scale(1.38); opacity: 0; } }
+      [data-story=format] .mic { transform: translate(var(--dx, 0), var(--dy, 0)); transition: transform .42s var(--ease); }
+      [data-frozen] *, [data-frozen] :after { animation-play-state: paused !important; }
       .mic .i {
         width: 4.6em;
         height: 4.6em;
@@ -642,7 +555,7 @@
         position: absolute;
         font-size: 1.8em;
         font-weight: 550;
-        color: #406752;
+        color: #25498a;
         bottom: 1.54em;
       }
       .home-line {
@@ -653,9 +566,6 @@
         bottom: 0.9em;
         background: #18271f;
       }
-      .playing .mic {
-        background: var(--deep);
-      }
       @keyframes wave {
         from {
           transform: scaleY(0.2);
@@ -664,49 +574,57 @@
           transform: scaleY(1.14);
         }
       }
-      @keyframes blink {
-        to {
-          opacity: 0.2;
-        }
-      }
-      .features {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        padding-block: 45px;
-        gap: 0;
-        border-bottom: 1px solid var(--line);
-      }
-      .fact {
+      .stage-tools, .stage-tools > *, .demo-options > div, .fact, #autoplay {
         display: flex;
-        gap: 16px;
         align-items: center;
         justify-content: center;
       }
-      .fact + .fact {
-        border-left: 1px solid var(--line);
+      .stage-tools { min-height: 52px; margin-top: 24px; font-size: 14px; font-weight: 550; }
+      .stage-tools > * { gap: 8px; }
+      .demo-options > div, .mac-picker, .try-format {
+        gap: 2px;
+        border: 1px solid #ffffffab;
+        background: #f3f9ffc9;
+        padding: 3px;
+        border-radius: 50px;
       }
-      .fact .i {
-        height: 34px;
-        width: 34px;
-        stroke-width: 1.55;
-        color: var(--green);
+      .stage-tools button, .try-format { min-height: 44px; white-space: nowrap; padding-inline: 15px; border-radius: 40px; }
+      .stage-tools button:hover { color: var(--accent); }
+      .stage-tools [aria-pressed=true] { background: white; box-shadow: 0 2px 8px #3667ac1c; color: var(--accent); }
+      .demo-option-label { color: var(--muted); margin: 0 7px 0 14px; font-size: 13px; }
+      .try-format { color: var(--deep); gap: 8px; min-height: 52px; padding-inline: 24px; }
+      .mac-picker span { padding: 0 14px; color: #874608; }
+      .mobile-result { display: none; }
+      .features {
+        scroll-margin-top: min(70vh, 580px);
+        display: grid;
+        grid-template-columns: repeat(4, 1fr) auto;
+        align-items: center;
+        gap: 32px;
+        border-bottom: 1px solid var(--line);
       }
-      .fact h3 {
-        font-size: 18px;
-        font-weight: 650;
-        margin-bottom: 5px;
-        letter-spacing: -0.015em;
+      .fact {
+        position: relative;
+        gap: 16px;
+        text-align: left;
+        padding: 32px 0;
+        justify-content: start;
       }
-      .fact p {
-        font-size: 14px;
-        line-height: 1.5;
-        color: var(--muted);
-      }
+      .fact .i { height: 34px; width: 34px; stroke-width: 1.55; color: #54749c; }
+      .fact b { display: block; font-size: 18px; font-weight: 650; letter-spacing: -.015em; }
+      .fact small { font-size: 14px; color: var(--muted); }
+      .fact:hover, .fact[aria-pressed=true], .fact[aria-pressed=true] .i { color: var(--accent); }
+      .track { position: absolute; top: 0; width: 100%; height: 4px; background: var(--accent); transform-origin: left; }
+      .fact[aria-pressed=false] .track { display: none; }
+      #autoplay { width: 46px; height: 46px; border-radius: 50%; border: 1px solid #c0d0e8; }
+      #autoplay:hover { color: var(--accent); background: var(--pale); }
+      #autoplay svg { width: 18px; height: 18px; fill: currentColor; }
+      #autoplay svg.i { fill: none; }
       section.block {
         padding: 104px 0;
       }
       .eyebrow {
-        color: var(--green);
+        color: var(--accent);
         font-size: 14px;
         font-weight: 650;
         letter-spacing: 0.12em;
@@ -765,6 +683,62 @@
       #compare-title {
         scroll-margin-top: 34px;
       }
+      .task-links {
+        display: flex;
+        align-items: center;
+        gap: 1.35em;
+        font-size: clamp(14px, 1.2vw, 17px);
+        margin-top: .2em;
+      }
+      .task-links a {
+        display: grid;
+        align-items: center;
+        min-height: 44px;
+        white-space: nowrap;
+        color: var(--deep);
+        font-weight: 600;
+        text-underline-offset: .4em;
+      }
+      .task-links a:hover { text-decoration: underline; }
+      .task-links [aria-current] {
+        color: var(--ink);
+        text-decoration: underline 2px var(--accent);
+      }
+      .task-links:not([hidden]) + .actions { margin-top: 18px; }
+      @media (max-width: 760px) {
+        .task-links { justify-content: center; gap: 1em; }
+        .task-links:not([hidden]) + .actions { margin-top: 7px; }
+      }
+      .follow-up {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        column-gap: 20px;
+        margin-top: 16px;
+        line-height: 1.65;
+      }
+      .follow-up button { min-height: 44px; }
+      #practice {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 16px 32px;
+        border-top: 1px solid var(--line);
+        margin-top: clamp(36px, 5vw, 72px);
+        padding-top: 32px;
+      }
+      #practice div { flex: 1 1 420px; }
+      #practice .eyebrow { margin-bottom: 7px; }
+      #practice h3 { font-size: clamp(21px, 2vw, 28px); text-wrap: balance; line-height: 1.4; }
+      #practice h3 + p { margin-top: 6px; color: var(--muted); }
+      #practice a { color: var(--deep); background: var(--pale); }
+      #practice a:hover { background: #dbeaff; }
+      @media (max-width: 720px) {
+        #scenes { width: 100%; gap: 2px; }
+        #scenes button { flex: 1 0 auto; padding-inline: 4px; font-size: clamp(13px, 3.7vw, 15px); }
+        #scenes .i { display: none; }
+        .follow-up { font-size: 15px; }
+      }
       .examples {
         margin-top: 36px;
         display: grid;
@@ -782,7 +756,7 @@
         gap: 22px;
       }
       .sample.result {
-        background: #e9f5e9;
+        background: #ebf4ff;
       }
       .flow-label {
         font-size: 15px;
@@ -791,7 +765,7 @@
         font-weight: 600;
       }
       .result .flow-label {
-        color: var(--green);
+        color: var(--accent);
       }
       .original,
       .rewritten {
@@ -801,7 +775,7 @@
         letter-spacing: 0.005em;
       }
       .original {
-        color: #465c50;
+        color: var(--muted);
       }
       .rewritten {
         font-weight: 550;
@@ -810,7 +784,7 @@
         color: var(--deep);
         font-weight: 600;
         white-space: nowrap;
-        background: linear-gradient(transparent 56%, #c6f598 56%);
+        background: linear-gradient(transparent 56%, #a9e3ff 56%);
       }
       .arrow-disc {
         display: grid;
@@ -819,7 +793,7 @@
         height: 54px;
         color: var(--deep);
         background: white;
-        border: 1px solid #d2e7d5;
+        border: 1px solid var(--line);
         border-radius: 50%;
         position: absolute;
         top: 50%;
@@ -840,10 +814,10 @@
       }
       .sample-foot small {
         font-size: 14px;
-        color: #597063;
+        color: var(--muted);
       }
       .copy {
-        border: 1px solid #bad6c6;
+        border: 1px solid #c1d5ee;
         font-size: 14px;
         min-height: 41px;
         padding: 0 16px;
@@ -861,13 +835,13 @@
       .textlink {
         font: inherit;
         white-space: nowrap;
-        color: var(--green);
+        color: var(--accent);
         text-decoration: underline;
         text-underline-offset: 4px;
         font-weight: 600;
       }
       .privacy {
-        background: #edf3eb;
+        background: #f1f7fd;
       }
       .split {
         display: grid;
@@ -903,7 +877,7 @@
         box-shadow: 0 8px 18px #244b3107;
       }
       .choices .i {
-        color: var(--green);
+        color: var(--accent);
         width: 25px;
         height: 25px;
       }
@@ -928,7 +902,7 @@
         scroll-margin-bottom: 24px;
         padding: 19px 24px 0;
         font-size: 16px;
-        color: #405b4c;
+        color: var(--muted);
         min-height: 126px;
       }
       .faq details {
@@ -957,7 +931,7 @@
         right: 5px;
         width: 16px;
         height: 2px;
-        background: var(--green);
+        background: var(--accent);
         transition: transform 0.15s;
       }
       summary:after {
@@ -975,8 +949,8 @@
         margin-top: 24px;
       }
       .closer {
-        background: #0c4839;
-        color: #fbfdf3;
+        background: var(--pale);
+        color: var(--ink);
         text-align: center;
         position: relative;
         isolation: isolate;
@@ -985,13 +959,13 @@
       }
       .closer .btn {
         margin: 28px auto 0;
-        background: var(--lime);
+        background: var(--accent);
         padding: 0 25px;
         height: 52px;
-        color: #11392d;
+        color: white;
       }
       .closer .btn:hover {
-        background: #defabb;
+        background: var(--deep);
         transform: translateY(-2px);
       }
       .closer svg.land {
@@ -1045,7 +1019,7 @@
         width: 42px;
         height: 42px;
         border-radius: 50%;
-        background: #f1f5ef;
+        background: var(--pale);
         display: grid;
         place-items: center;
       }
@@ -1070,7 +1044,7 @@
         line-height: 1.5;
       }
       .guide-options button[aria-pressed='true'] {
-        border-color: var(--green);
+        border-color: var(--accent);
         color: var(--deep);
         background: var(--pale);
       }
@@ -1081,7 +1055,7 @@
       }
       .guide-options .i:last-child {
         margin-left: auto;
-        color: var(--green);
+        color: var(--accent);
       }
       .guide-options [aria-pressed='false'] .i:last-child {
         visibility: hidden;
@@ -1116,7 +1090,7 @@
         height: 31px;
         border-radius: 50%;
         background: var(--pale);
-        color: var(--green);
+        color: var(--accent);
         font-weight: 650;
       }
       .guide-body .hint {
@@ -1127,14 +1101,87 @@
         border-top: 1px solid var(--line);
         padding-top: 16px;
       }
-
+      .format-lab {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6%;
+        align-items: center;
+        background: linear-gradient(115deg, #ebf6ff 6%, #ddebff);
+        padding: 50px 6%;
+        border-radius: 30px;
+        margin-bottom: 96px;
+      }
+      .format-lab h2 { font-size: clamp(25px, 2.6vw, 37px); scroll-margin-top: 48px; }
+      .format-help { color: #405875; margin: 14px 0 26px; }
+      .format-paper { padding: 22px 26px; background: #fff; border-radius: 18px; }
+      #format-label { color: var(--accent); font-size: 14px; }
+      #format-out { display: grid; align-items: center; min-height: 84px; line-height: 1.5; white-space: pre-wrap; }
+      #format-out ul { padding-left: 1.3em; }
+      #format-out h3 { font-size: 23px; }
+      #format-out[data-style=h1] h3 { font-size: 28px; }
+      #format-out[data-style=h3] h3 { font-size: 19px; }
+      #format-out[data-style=h4] h3 { font-size: 16px; }
+      #format-out[data-style=todo] ul { list-style: none; padding: 0; }
+      #format-out blockquote { margin: 0; border-left: 2px solid #9ab4da; padding-left: 10px; }
+      .source-line { display: flex; gap: 8px 16px; align-items: baseline; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 12px; }
+      .source-line small { color: var(--muted); }
+      #format-source { font: 14px/1.6 Menlo, monospace; color: var(--deep); white-space: pre-wrap; }
+      .wheel {
+        position: relative;
+        width: min(100%, 390px);
+        aspect-ratio: 1;
+        margin: auto;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .wheel > svg { width: 100%; fill: none; stroke: #a6c5f0; stroke-dasharray: 3 3; }
+      .wheel button {
+        position: absolute;
+        top: var(--y, 50%);
+        left: var(--x, 50%);
+        transform: translate(-50%, -50%);
+        color: #28436e;
+        font-size: clamp(14px, 1.25vw, 17px);
+        font-weight: 600;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 0 9px;
+        background: #fafcff;
+        border-radius: 30px;
+      }
+      .wheel button:not([aria-pressed=true], [data-format=paragraph]):hover { color: var(--accent); }
+      .wheel [aria-pressed=true], .wheel [data-format=paragraph] {
+        background: var(--accent);
+        color: white;
+        box-shadow: 0 5px 18px #2759bb30;
+      }
+      .wheel [data-format=paragraph] {
+        display: grid;
+        place-items: center;
+        width: 21%;
+        aspect-ratio: 1;
+        touch-action: none;
+        cursor: grab;
+        z-index: 1;
+        border-radius: 50%;
+        background: radial-gradient(ellipse at 35% 15%, #7cbfff, #326cf7 48%, #173ecb);
+      }
+      .wheel [data-format=paragraph] .i { width: 60%; height: 60%; }
+      .wheel [data-format=paragraph]:active { cursor: grabbing; }
+      [data-format=cancel] { --y: 7%; }
+      [data-format=list] { --x: 20%; --y: 20%; }
+      [data-format=todo] { --x: 80%; --y: 20%; }
+      [data-format=h1] { --x: 7%; }
+      [data-format=heading] { --x: 27%; }
+      [data-format=h3] { --x: 73%; }
+      [data-format=h4] { --x: 93%; }
+      [data-format=quote] { --x: 20%; --y: 80%; }
+      [data-format=bold] { --x: 80%; --y: 80%; }
+      [data-format=nl] { --y: 73%; }
+      [data-format=nn] { --y: 93%; }
       @media (max-width: 1100px) {
         .wrap {
           width: 90%;
-        }
-        .hero {
-          padding-top: 50px;
-          padding-bottom: 96px;
         }
         .actions .btn {
           padding: 0 20px;
@@ -1144,9 +1191,6 @@
         .fact {
           gap: 12px;
         }
-        .fact p {
-          font-size: 13px;
-        }
         .fact .i {
           width: 30px;
           height: 30px;
@@ -1154,15 +1198,16 @@
         .sample {
           padding: 34px 40px;
         }
+        .features { gap: 18px; }
+        .fact b { font-size: 16px; }
+        .fact small { font-size: 12px; }
+        .demo-option-label { display: none; }
+        .stage-tools button { padding-inline: 12px; }
+        .format-lab { padding-inline: 4%; }
       }
       @media (max-width: 920px) {
-        .nav-links {
-          gap: 21px;
-          font-size: 14px;
-        }
-        .hero h1 {
-          font-size: 5.6vw;
-        }
+        .nav-links { gap: 21px; font-size: 14px; }
+        .hero h1 { font-size: 5.3vw; }
         .hero-kicker {
           margin-bottom: 16px;
         }
@@ -1171,21 +1216,14 @@
           margin-top: 25px;
         }
         .actions .btn {
-          font-size: 15px;
+          font-size: 14px;
           padding: 0 16px;
           height: 48px;
         }
         .hero .intro {
           margin-top: 20px;
           width: 100%;
-          font-size: 15px;
-        }
-        .fact {
-          flex-direction: column;
-          text-align: center;
-        }
-        .fact h3 {
-          font-size: 16px;
+          font-size: 14px;
         }
         .split {
           grid-template-columns: 36% 60%;
@@ -1196,9 +1234,10 @@
         .sample-foot {
           flex-wrap: wrap;
         }
-        .features {
-          padding-block: 36px;
-        }
+        .fact { flex-direction: column; gap: 5px; text-align: center; padding: 22px 0; }
+        .stage-tools button { padding-inline: 9px; font-size: 13px; }
+        .hero .mini { font-size: 12px; }
+        .format-paper { padding: 15px; }
         .block-head {
           align-items: start;
         }
@@ -1208,7 +1247,7 @@
           width: 89%;
         }
         header {
-          height: 72px;
+          height: 68px;
         }
         .brand {
           gap: 7px;
@@ -1248,8 +1287,8 @@
         .menu {
           display: grid;
           place-items: center;
-          height: 42px;
-          width: 36px;
+          height: 44px;
+          width: 44px;
         }
         .menu .i {
           width: 24px;
@@ -1257,97 +1296,50 @@
         }
         .btn.small {
           font-size: 14px;
-          height: 39px;
+          height: 44px;
           padding: 0 15px;
           gap: 6px;
         }
-        .top {
-          background: linear-gradient(157deg, #fdfcf6 5%, #f0f7ec 63%, #c0deca 100%);
+        .top { background: linear-gradient(170deg, #fafcff 12%, #e9f5ff 56%, #cce5ff); }
+        .top .land { height: 72%; width: 130%; left: -10%; }
+        .hero { display: flex; flex-direction: column; gap: 24px; padding: 23px 0 20px; }
+        .pitch { width: 100%; text-align: center; padding: 0; }
+        .hero h1 { font-size: clamp(34px, 10.9vw, 57px); }
+        .hero-kicker { margin-bottom: 13px; font-size: 13px; justify-content: center; gap: 7px; }
+        .hero .intro { font-size: 15px; line-height: 1.7; margin: 15px auto 0; }
+        .actions, .hero .mini { justify-content: center; }
+        .actions { margin-top: 17px; gap: 12px; }
+        .actions .btn { font-size: 15px; height: 48px; padding: 0 20px; }
+        .hero .mini { margin: 11px auto 0; }
+        .showcase { width: min(100%, 480px); }
+        .mic:after { inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: 46px; height: 46px; }
+        [data-phase=speaking] .mic:after { animation: none; }
+        .stage-tools { margin-top: 14px; }
+        .stage-tools > * { gap: 5px; }
+        .stage-tools button { padding-inline: 8px; }
+        .mac-picker span { padding-inline: 6px; font-size: 13px; }
+        .mobile-result {
+          display: block;
+          margin: 14px auto 0;
+          width: min(89%, 480px);
+          padding: 13px 16px;
+          border-radius: 15px;
+          background: #eff6ff;
+          min-height: 142px;
         }
-        .top .land {
-          height: 63%;
-          width: 160%;
-          left: -60%;
-        }
-        .hero {
-          display: flex;
-          flex-direction: column;
-          gap: 34px;
-          padding: 38px 0 64px;
-        }
-        .pitch {
-          text-align: center;
-        }
-        .hero h1 {
-          font-size: clamp(44px, 11.7vw, 64px);
-          letter-spacing: -0.05em;
-        }
-        .hero-kicker {
-          font-size: 13px;
-          justify-content: center;
-          gap: 7px;
-        }
-        .hero .intro {
-          max-width: 22em;
-          font-size: 16px;
-          line-height: 1.75;
-          margin: 20px auto 0;
-        }
-        .actions,
-        .hero .mini {
-          justify-content: center;
-        }
-        .actions {
-          margin-top: 23px;
-          gap: 12px;
-        }
-        .actions .btn {
-          font-size: 15px;
-          height: 49px;
-          padding: 0 21px;
-        }
-        .hero .mini {
-          margin: 12px auto 0;
-          font-size: 12px;
-        }
-        .stage {
-          width: min(100%, 490px);
-        }
-        .mic:after {
-          content: '';
-          width: 46px;
-          height: 46px;
-          position: absolute;
-          left: 50%;
-          top: 50%;
-          transform: translate(-50%, -50%);
-        }
-        .features {
-          grid-template-columns: 1fr 1fr;
-          padding: 10px 0;
-          gap: 0;
-        }
-        .fact {
-          gap: 9px;
-          padding: 20px 2px;
-          border-left: 0 !important;
-        }
-        .fact:nth-child(odd) {
-          border-right: 1px solid var(--line) !important;
-        }
-        .fact:nth-child(-n + 2) {
-          border-bottom: 1px solid var(--line);
-        }
-        .fact p {
-          font-size: 12px;
-        }
-        .fact .i {
-          width: 28px;
-          height: 28px;
-        }
-        .features {
-          border: 0;
-        }
+        .mobile-result h3 { font-size: 13px; color: var(--deep); margin-bottom: 6px; }
+        .mobile-result p { font-size: 16px; line-height: 1.62; white-space: pre-line; }
+        .features { gap: 0; width: 96%; }
+        .fact { gap: 4px; padding: 16px 0; }
+        .fact b { font-size: 13px; }
+        .fact small { display: none; }
+        .fact .i { width: 24px; height: 24px; }
+        #autoplay { width: 44px; height: 44px; }
+        .format-lab { grid-template-columns: 1fr; gap: 25px; padding: 26px 5%; margin-bottom: 60px; }
+        .format-help { margin-bottom: 16px; font-size: 15px; }
+        .format-paper { padding: 15px 17px; }
+        #format-out { min-height: 65px; }
+        .wheel { max-width: 340px; }
         section.block {
           padding: 60px 0;
         }
@@ -1456,9 +1448,6 @@
           padding: 0 12px;
           font-size: 13px;
         }
-        .hero h1 {
-          font-size: 11.9vw;
-        }
         .actions .btn {
           padding: 0 15px;
         }
@@ -1492,9 +1481,6 @@
         }
         .guide-options small {
           font-size: 13px;
-        }
-        .fact p {
-          font-size: 11.5px;
         }
         .brand {
           font-size: 17px;
@@ -1534,12 +1520,12 @@
         .hero {
           padding-top: 22px;
         }
-        .features .fact p {
-          font-size: 11px;
-        }
-        .menu {
-          width: 32px;
-        }
+        .stage-tools button { padding-inline: 5px; font-size: 12px; }
+        .hero .intro { font-size: 14px; }
+        .mobile-result { min-height: 160px; }
+        .fact b { font-size: 12px; }
+        .hero .mini { font-size: 11.5px; }
+        .hero { gap: 16px; }
         .block h2,
         .closer h2 {
           font-size: 25px;
@@ -1633,77 +1619,37 @@
             d="M4 3.7a1.6 1.6 0 0 1 2.44-1.35L17 8.65a1.58 1.58 0 0 1 0 2.7L6.44 17.65A1.6 1.6 0 0 1 4 16.3Z"
           />
         </symbol>
-        <symbol id="stop" viewBox="0 0 20 20">
-          <rect x="3" y="3" width="14" height="14" rx="2" fill="currentColor" stroke="none" />
-        </symbol>
-        <linearGradient id="distance" x2=".7" y2="1">
-          <stop stop-color="#a4d0b5" />
-          <stop offset="1" stop-color="#edf5cf" />
+        <symbol id="pause" viewBox="0 0 20 20"><path fill="currentColor" d="M4 3h4v14H4zM12 3h4v14h-4z"/></symbol>
+        <symbol id="laptop" viewBox="0 0 24 24"><path d="M4 17V6q0-2 2-2h12q2 0 2 2v11M2 17h20l-1 3H3z"/></symbol>
+        <symbol id="gesture" viewBox="0 0 24 24"><path d="M9 12V5a1.6 1.6 0 0 1 3.2 0v5.5a1.6 1.6 0 0 1 3.2 0v1.2a1.6 1.6 0 0 1 3.2 0v1.2a1.5 1.5 0 0 1 3 0V15q0 5-4 7H11l-7-7q-.8-2.6 1.8-2.5L9 15M2 9l3-3m-3 0h3v3M17 5l3-3m-3 0h3v3"/></symbol>
+        <linearGradient id="tide" x1="0" x2="1" y1="0" y2="0">
+          <stop stop-color="#b5caff"/><stop offset=".28" stop-color="#96dcff"/><stop offset=".64" stop-color="#85a4ff"/><stop offset="1" stop-color="#719aff"/>
         </linearGradient>
-        <linearGradient id="meadow" x2=".85" y2=".4">
-          <stop stop-color="#eef5cd" />
-          <stop offset=".53" stop-color="#b6d996" />
-          <stop offset="1" stop-color="#73be8e" />
+        <linearGradient id="glint" x1="0" y1="0" x2="1" y2="0">
+          <stop stop-color="#fff"/><stop offset=".25" stop-color="#fff" stop-opacity=".16"/><stop offset=".53" stop-color="#fff"/><stop offset="1" stop-color="#fff"/>
         </linearGradient>
-        <linearGradient id="forest" x2="1" y2=".1">
-          <stop stop-color="#bada9a" />
-          <stop offset=".45" stop-color="#56ae80" />
-          <stop offset="1" stop-color="#197c61" />
-        </linearGradient>
-        <linearGradient id="ground" x2="1" y2=".2">
-          <stop stop-color="#81c896" />
-          <stop offset=".6" stop-color="#238b69" />
-          <stop offset="1" stop-color="#045443" />
-        </linearGradient>
-        <radialGradient id="light">
-          <stop stop-color="#ffffdb" />
-          <stop offset="1" stop-color="#ffffdb" stop-opacity="0" />
-        </radialGradient>
-        <filter id="grain">
-          <feTurbulence type="fractalNoise" baseFrequency=".73" numOctaves="3" stitchTiles="stitch" />
-        </filter>
-        <g id="hills">
-          <ellipse cx="1080" cy="420" rx="597" ry="430" fill="url(#light)" opacity=".8" />
-          <path
-            d="M340 792C629 710 704 452 964 452S1321 320 1510 202V809H340Z"
-            fill="url(#distance)"
-            opacity=".66"
-          />
-          <path
-            d="M-20 654C230 642 287 809 634 635S974 370 1230 449Q1370 499 1472 472V810H-20Z"
-            fill="url(#meadow)"
-            opacity=".67"
-          />
-          <path
-            d="M-20 704C148 654 320 792 611 716 816 662 932 517 1125 505S1320 446 1470 394V810H-20Z"
-            fill="url(#meadow)"
-          />
-          <path
-            d="M-10 745C199 666 390 831 631 760 918 675 943 555 1150 541Q1346 532 1465 410V809H-10Z"
-            fill="url(#forest)"
-          />
-          <path d="M537 816C781 800 863 662 1117 628S1338 544 1465 493V810H537Z" fill="url(#ground)" />
-          <path d="M941 813C1084 672 1214 773 1468 593V811H941Z" fill="#064f43" opacity=".57" />
-          <g id="contours" stroke="#e0f7c3" fill="none" stroke-width="1.1" opacity=".42"></g>
-          <path d="M0 0h1440v800H0z" filter="url(#grain)" opacity=".095" style="mix-blend-mode: multiply" />
+        <g id="aurora-art">
+          <path d="M-20 686C340 920 515 469 852 586S1285 530 1460 235V840H-20Z" fill="url(#tide)" opacity=".33"/>
+          <path d="M-20 651C260 864 485 815 777 662S1250 692 1460 396V840H-20Z" fill="url(#tide)" opacity=".26"/>
+          <path id="contours" fill="none" stroke="url(#glint)" stroke-width="1.3"/>
         </g>
       </defs>
     </svg>
     <main>
       <div class="top">
         <svg class="land" viewBox="0 0 1440 800" preserveAspectRatio="none" aria-hidden="true">
-          <use href="#hills" />
+          <use href="#aurora-art" />
         </svg>
         <header class="wrap">
           <a class="brand" href="#home"
-            ><svg class="mark" aria-hidden="true"><use href="#brand" /></svg>语后输入法</a
+            ><svg class="mark" aria-hidden="true"><use href="#brand" /></svg>话就绪</a
           >
           <nav class="nav-links" id="mainNav" aria-label="主导航">
             <a href="#features">功能介绍</a><a href="#scenarios">使用场景</a><a href="#privacy">隐私与数据</a
             ><a href="#faq">常见问题</a>
           </nav>
           <div class="nav">
-            <button class="btn primary small" data-guide="local">
+            <button class="btn primary small" data-guide="mac">
               上手指南<svg class="i" aria-hidden="true"><use href="#diagonal" /></svg></button
             ><button class="menu" aria-controls="mainNav" aria-expanded="false" aria-label="打开导航">
               <svg class="i" aria-hidden="true"><use href="#menu" /></svg>
@@ -1716,124 +1662,148 @@
               <svg class="bars" aria-hidden="true"><use href="#sound" /></svg>Android 测试版 · 暂未开放下载
             </div>
             <h1 id="headline">
-              说出想法，<br />写成
-              <em
-                >AI 指令<svg class="highlight" viewBox="0 0 260 24" preserveAspectRatio="none" aria-hidden="true">
-                  <path d="M4 14Q112 -5 253 8Q261 10 254 14Q146 9 9 23Q-1 23 4 14" fill="#9ee079" />
-                  <path d="M41 21Q160 6 247 14" stroke="#85d36c" stroke-width="2" fill="none" /></svg></em
-              >。
+              <span>给电脑发文字，</span><br /><em>对手机说就行。</em>
             </h1>
-            <p class="intro">口述编程需求，分清目标、要求和约束。<br />留在手机，或送到 Mac 接收面板。</p>
+            <p class="intro">文字到 Mac 面板，核对后再复制。</p>
+            <nav class="task-links" aria-label="口述示例">
+              <a href="?scene=code">检查代码</a>
+              <a href="?scene=product">和 AI 做产品</a>
+              <a href="?scene=family">陪孩子编游戏</a>
+            </nav>
             <div class="actions">
-              <button class="btn primary" id="demo">
-                <svg class="play-icon" aria-hidden="true"><use href="#play" /></svg><span>播放演示</span></button
-              ><a class="btn secondary" href="#compare-title"
-                ><span>看口述对比</span><svg class="i" aria-hidden="true"><use href="#down" /></svg
-              ></a>
+              <a class="btn primary" hidden><span></span><svg class="i" aria-hidden="true"><use href="#down" /></svg></a>
+              <button class="btn primary" data-guide="mac">如何连接 Mac<svg class="i" aria-hidden="true"><use href="#next" /></svg></button>
             </div>
-            <p class="mini">
-              <svg class="i" aria-hidden="true"><use href="#safe" /></svg>预设示例，不会录音。应用默认原样输入。
-            </p>
+            <p class="mini"><svg class="i" aria-hidden="true"><use href="#safe" /></svg>预设示例，不会录音。应用默认原样输入。</p>
           </div>
-          <figure class="stage" aria-label="手机口述和 Mac 接收面板的模拟演示">
-            <div class="devices">
-              <div class="window">
-                <div class="titlebar">
-                  <span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span><b>语后 · 接收面板</b>
-                </div>
-                <div class="paper">
-                  <div class="sheet-name">
-                    <svg class="i" aria-hidden="true"><use href="#sheet" /></svg>
-                    <h3>登录页深色模式</h3>
+          <div class="showcase" id="showcase">
+            <figure class="stage" data-phase="ready" data-target="mac" data-story="code" aria-label="手机口述和文字去向的模拟演示">
+              <div class="devices">
+                <div class="window">
+                  <div class="titlebar">
+                    <span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span><b>Mac · 接收面板</b>
                   </div>
-                  <p class="task-line"><strong>目标</strong><span>为登录页添加深色模式。</span></p>
-                  <p class="task-line"><strong>要求</strong><span>跟随系统自动切换主题。</span></p>
-                  <p class="task-line"><strong>约束</strong><span>保留原有登录逻辑。</span></p>
-                  <div class="sheet-note">
-                    <svg class="i" aria-hidden="true"><use href="#spark" /></svg><span role="status">整理效果示例</span>
-                    <a href="#compare-title" aria-label="对照登录页需求的原话与成稿"
-                      >对照原话<svg class="i" aria-hidden="true"><use href="#next" /></svg
-                    ></a>
+                  <div class="paper">
+                    <div class="sheet-name">
+                      <svg class="i" aria-hidden="true"><use href="#sheet" /></svg>
+                      <h3>上线前检查</h3>
+                    </div>
+                    <div class="result-lines">
+                      <p class="task-line"><strong>任务</strong><span>检查这次改动。</span></p>
+                      <p class="task-line"><strong>重点</strong><span>列出影响上线的问题。</span></p>
+                      <p class="task-line"><strong>限制</strong><span>先别改文件。</span></p>
+                    </div>
+                    <p class="raw-output" hidden></p>
+                    <div class="sheet-note">
+                      <svg class="i" aria-hidden="true"><use href="#spark" /></svg><span class="demo-phase">整理效果示例</span>
+                      <a href="#compare-title">对照原话<svg class="i" aria-hidden="true"><use href="#next" /></svg></a>
+                    </div>
+                  </div>
+                </div>
+                <div class="handset">
+                  <div class="screen">
+                    <div class="phone-status" aria-hidden="true">
+                      <span>9:41</span><i></i
+                      ><svg viewBox="0 0 44 12" fill="currentColor">
+                        <path
+                          d="M0 10h2V7H0zm4 0h2V5H4zm4 0h2V3H8zm4 0h2V1h-2zm4-6q6-6 12 0l-1.5 1.5q-4.5-4.5-9 0zm2.6 2.5q3.4-3.4 6.8 0L22 10Z"
+                        />
+                        <rect x="31" y="2" width="11" height="8" rx="1.5" />
+                        <path d="M43 4h1v4h-1z" />
+                      </svg>
+                    </div>
+                    <div class="device-target">面板文稿</div>
+                    <p class="spoken">帮我看这次改动，哪些问题会影响上线？先别改文件。</p>
+                    <div class="wave" aria-hidden="true"></div>
+                    <button class="mic" aria-label="查看下一个示例">
+                      <svg class="i" aria-hidden="true"><use href="#mic" /></svg>
+                    </button>
+                    <span class="phone-hint">下个示例</span><i class="home-line"></i>
                   </div>
                 </div>
               </div>
-              <div class="handset">
-                <div class="screen">
-                  <div class="phone-status" aria-hidden="true">
-                    <span>9:41</span><i></i
-                    ><svg viewBox="0 0 44 12" fill="currentColor">
-                      <path
-                        d="M0 10h2V7H0zm4 0h2V5H4zm4 0h2V3H8zm4 0h2V1h-2zm4-6q6-6 12 0l-1.5 1.5q-4.5-4.5-9 0zm2.6 2.5q3.4-3.4 6.8 0L22 10Z"
-                      />
-                      <rect x="31" y="2" width="11" height="8" rx="1.5" />
-                      <path d="M43 4h1v4h-1z" />
-                    </svg>
-                  </div>
-                  <div class="device-target">面板文稿</div>
-                  <p class="spoken">登录页加个深色模式，嗯，跟着系统切换，别动登录逻辑。</p>
-                  <div class="wave" aria-hidden="true"></div>
-                  <button class="mic" aria-label="在手机模型上播放演示">
-                    <svg class="i" aria-hidden="true"><use href="#mic" /></svg>
-                  </button>
-                  <span class="phone-hint">点击体验</span><i class="home-line"></i>
+            </figure>
+            <div class="stage-tools">
+              <div class="demo-options">
+                <div role="group" aria-label="示例的文字处理方式">
+                  <span class="demo-option-label" aria-hidden="true">处理</span>
+                  <button type="button" data-writing="raw" aria-pressed="false">原样输入</button>
+                  <button type="button" data-writing="clean" aria-pressed="true">示例整理</button>
                 </div>
+                <div role="group" aria-label="示例的文字去向">
+                  <span class="demo-option-label" aria-hidden="true">去向</span>
+                  <button type="button" data-destination="local" aria-pressed="false">手机文稿</button>
+                  <button type="button" data-destination="mac" aria-pressed="true">Mac 面板</button>
+                </div>
+              </div>
+              <a class="try-format" href="#format-title" hidden>试试八个方向的手势 <svg class="i" aria-hidden="true"><use href="#next"/></svg></a>
+              <div class="mac-picker" role="group" aria-label="模拟选择下一段的电脑" hidden>
+                <span>规划预览</span>
+                <button data-mac="home" aria-pressed="true">家里的 Mac</button>
+                <button data-mac="office" aria-pressed="false">办公室 Mac</button>
               </div>
             </div>
-          </figure>
+          </div>
         </section>
       </div>
-      <section id="features" class="wrap features" aria-label="功能介绍">
-        <article class="fact">
+      <section id="features" class="wrap features" aria-label="切换功能演示">
+        <button class="fact" data-story-nav="code" aria-pressed="true" aria-controls="showcase">
           <svg class="i" aria-hidden="true"><use href="#mic" /></svg>
-          <div>
-            <h3>按住说，松手成文</h3>
-            <p>不想保留就上滑取消</p>
-          </div>
-        </article>
-        <article class="fact">
-          <svg class="i" aria-hidden="true"><use href="#edit" /></svg>
-          <div>
-            <h3>边说边排版</h3>
-            <p>滑动选择标题、列表或正文</p>
-          </div>
-        </article>
-        <article class="fact">
+          <span><b>口述任务</b><small>手机说，Mac 面板收</small></span>
+          <i class="track" aria-hidden="true"></i>
+        </button>
+        <button class="fact" data-story-nav="format" aria-pressed="false" aria-controls="showcase">
+          <svg class="i" aria-hidden="true"><use href="#gesture" /></svg>
+          <span><b>手势排版</b><small>八个方向，边说边排</small></span>
+          <i class="track" aria-hidden="true"></i>
+        </button>
+        <button class="fact" data-story-nav="devices" aria-pressed="false" aria-controls="showcase">
           <svg class="i" aria-hidden="true"><use href="#devices" /></svg>
-          <div>
-            <h3>手机说，电脑收</h3>
-            <p>选择在线可写的 Mac 面板</p>
-          </div>
-        </article>
-        <article class="fact">
-          <svg class="i" aria-hidden="true"><use href="#safe" /></svg>
-          <div>
-            <h3>本机普通话</h3>
-            <p>离线也能记录本地文稿</p>
-          </div>
-        </article>
+          <span><b>多台电脑</b><small>规划中 · 切换下一段去向</small></span>
+          <i class="track" aria-hidden="true"></i>
+        </button>
+        <button class="fact" data-story-nav="idea" aria-pressed="false" aria-controls="showcase">
+          <svg class="i" aria-hidden="true"><use href="#bulb" /></svg>
+          <span><b>灵感速记</b><small>随手记到手机文稿</small></span>
+          <i class="track" aria-hidden="true"></i>
+        </button>
+        <button id="autoplay" aria-label="暂停自动演示" title="暂停自动演示">
+          <svg aria-hidden="true"><use href="#pause"/></svg>
+        </button>
       </section>
+      <p id="demo-status" class="sr-only" role="status"></p>
+      <div class="mobile-result">
+        <h3>Mac 面板 · 整理示例</h3>
+        <p>任务　检查这次改动。<br />重点　列出影响上线的问题。<br />限制　先别改文件。</p>
+      </div>
       <section id="scenarios" class="block wrap" aria-labelledby="compare-title">
         <div class="block-head">
           <div>
             <p class="eyebrow">使用场景</p>
-            <h2 id="compare-title" tabindex="-1">看看口述前后有什么不同</h2>
+            <h2 id="compare-title" tabindex="-1">从一句话开始</h2>
           </div>
           <div class="group" role="group" aria-label="选择口述场景" id="scenes">
             <button aria-pressed="true" data-scene="code">
-              <svg class="i" aria-hidden="true"><use href="#code" /></svg>AI 编程
+              <svg class="i" aria-hidden="true"><use href="#code" /></svg>查改动
+            </button>
+            <button aria-pressed="false" data-scene="product">
+              <svg class="i" aria-hidden="true"><use href="#sheet" /></svg>做产品
+            </button>
+            <button aria-pressed="false" data-scene="family">
+              <svg class="i" aria-hidden="true"><use href="#spark" /></svg>亲子创作
             </button>
             <button aria-pressed="false" data-scene="message">
-              <svg class="i" aria-hidden="true"><use href="#chat" /></svg>工作消息
+              <svg class="i" aria-hidden="true"><use href="#chat" /></svg>发消息
             </button>
             <button aria-pressed="false" data-scene="idea">
-              <svg class="i" aria-hidden="true"><use href="#bulb" /></svg>灵感速记
+              <svg class="i" aria-hidden="true"><use href="#bulb" /></svg>记灵感
             </button>
           </div>
         </div>
         <div class="examples" aria-live="polite">
           <div class="sample">
             <p class="flow-label">
-              <svg class="i" aria-hidden="true"><use href="#sound" /></svg>原始口述
+              <svg class="i" aria-hidden="true"><use href="#sound" /></svg>你可以这样说
             </p>
             <p class="original"></p>
             <div class="sample-foot"><small id="keep"></small></div>
@@ -1854,13 +1824,57 @@
             </div>
           </div>
         </div>
+        <div class="follow-up" hidden>
+          <p aria-live="polite"></p>
+          <button class="textlink" type="button"></button>
+        </div>
         <p class="hint">
-          示例为预设文字。语后默认保留原始转写，使用文本模型整理需另行配置和授权。<a
+          这些是预设示例。应用默认原样输入，模型整理需单独配置和授权。<a
             class="textlink"
             href="#model"
             >整理时会发送什么？</a
           >
         </p>
+        <aside id="practice" aria-labelledby="practice-title">
+          <div>
+            <p class="eyebrow">规划示例 · 尚未上线</p>
+            <h3 id="practice-title">想让图书馆晚点关，第二遍怎么说？</h3>
+            <p>给同一句话补几个字，看看教练和老师各会追问什么。</p>
+          </div>
+          <a class="btn small" href="library.html">试着改一句<svg class="i" aria-hidden="true"><use href="#next" /></svg></a>
+        </aside>
+      </section>
+      <section class="wrap format-lab" aria-labelledby="format-title">
+        <div class="format-lead">
+          <p class="eyebrow">语音排版 · 本地文稿</p>
+          <h2 id="format-title" tabindex="-1">按住说，滑一下就排好</h2>
+          <p class="format-help">从麦克风向外拖，松手看结果。左右和下方各有远近两档。拖回中心写正文，上滑取消。也可以直接点选格式。</p>
+          <div class="format-paper">
+            <b id="format-label">正文</b>
+            <div id="format-out" aria-live="polite"><p>列出影响上线的问题</p></div>
+            <div class="source-line"><small>Markdown</small><code id="format-source">列出影响上线的问题</code></div>
+          </div>
+        </div>
+        <div class="wheel" role="group" aria-label="在本地文稿中试排一段口述">
+          <svg viewBox="0 0 300 300" aria-hidden="true">
+            <circle cx="150" cy="150" r="132"/><circle cx="150" cy="150" r="70"/>
+            <path d="M150 18v264M18 150h264M57 57l186 186M57 243 243 57"/>
+          </svg>
+          <button data-format="cancel">取消</button>
+          <button data-format="list">列表</button>
+          <button data-format="todo">待办</button>
+          <button data-format="h1">H1</button>
+          <button data-format="heading" aria-label="二级标题 H2">H2</button>
+          <button data-format="paragraph" aria-pressed="true" aria-label="正文，按住拖动试排">
+            <svg class="i" aria-hidden="true"><use href="#mic"/></svg>
+          </button>
+          <button data-format="h3">H3</button>
+          <button data-format="h4">H4</button>
+          <button data-format="quote">引用</button>
+          <button data-format="bold">加粗</button>
+          <button data-format="nl">换行</button>
+          <button data-format="nn">双换行</button>
+        </div>
       </section>
       <section id="privacy" class="block privacy" aria-labelledby="privacy-title">
         <div class="wrap split">
@@ -1899,7 +1913,7 @@
       <section id="faq" class="block faq wrap split" aria-labelledby="faq-title">
         <div>
           <p class="eyebrow">常见问题</p>
-          <h2 id="faq-title">第一次用语后？</h2>
+          <h2 id="faq-title">设备与使用问题</h2>
           <button class="textlink" data-guide="local">查看上手指南 →</button>
         </div>
         <div>
@@ -1910,12 +1924,24 @@
               或更高版本、同一局域网和已开启的 Mac 接收器。iPhone 和 Windows 的配对暂未开放。
             </p>
           </details>
+          <details id="multiple">
+            <summary>能配对多台电脑，切换下一段发到哪台吗？</summary>
+            <p>目前 Android 测试版保留一台生效的配对电脑。你可以在手机文稿和这台电脑之间选择下一段的去向。首页的多台电脑切换是规划预览，每段只发往一台，切换不会重发之前的内容。</p>
+          </details>
           <details>
             <summary>没有电脑、没有网络也能用吗？</summary>
             <p>
               可以。先选「本地文稿」，再到「设置 →
               语音服务」选择已就绪的「本机普通话」。按住说话，松手后在手机上查看文字。在线服务和电脑投递需要相应的网络连接。
             </p>
+          </details>
+          <details>
+            <summary>AI 已经能听我说话，为什么还要先写成文字？</summary>
+            <p>随口问一句，直接聊就好。做产品时，同一份需求可能要发给 AI 和同事。你可以先在 Mac 面板核对数字和限制，再复制到各自的对话里，自己决定何时提交。话就绪不会代你执行任务，也不会增加其他服务的额度。</p>
+          </details>
+          <details>
+            <summary>孩子还不会打字，能一起创作吗？</summary>
+            <p>让孩子讲玩法，家长用手机转述，再把文字读给孩子听。比如问「第三颗星星送给谁？」孩子就能接着改。家长负责设置设备、核对内容和操作外部服务。可以先用本机普通话和原样输入，把文字留在手机文稿里。童声识别效果尚未验证。</p>
           </details>
           <details>
             <summary>能直接写进电脑上任意应用的光标处吗？</summary>
@@ -1935,7 +1961,7 @@
           <details>
             <summary>为什么收到的文字没有整理成任务清单？</summary>
             <p>
-              首页用预设示例展示怎样提取目标、要求和约束。语后默认原样输入，配对 Mac 不会开启自动整理。要用模型处理文字，请到「设置 → 文字整理」配置并单独授权。<a class="textlink" href="#model">查看发送范围</a>
+              首页用预设示例展示怎样从一段话分出任务、重点和限制。应用默认原样输入，配对 Mac 不会开启自动整理。要用模型处理文字，请到「设置 → 文字整理」配置并单独授权。<a class="textlink" href="#model">查看发送范围</a>
             </p>
           </details>
           <details>
@@ -1947,16 +1973,16 @@
           <details>
             <summary>说错了怎么取消？失败的录音在哪里？</summary>
             <p>
-              按住说话时，上滑至取消位置再松手。已写入本地文稿的语音段可以撤销。部分 Android 流式识别失败后，手机可暂存原音 24 小时。若有可用录音，可在「设置 → 语音服务」重试或放弃。
+              按住说话时，上滑至取消位置再松手。已写入的文字可在文稿中编辑。部分 Android 流式识别失败后，手机可暂存原音 24 小时。若有可用录音，可在「设置 → 语音服务」重试或放弃。
             </p>
           </details>
         </div>
       </section>
       <section class="closer">
-        <svg class="land" viewBox="0 355 1440 445" preserveAspectRatio="none" aria-hidden="true">
-          <use href="#hills" />
+        <svg class="land" viewBox="0 300 1440 520" preserveAspectRatio="none" aria-hidden="true">
+          <use href="#aurora-art" />
         </svg>
-        <h2>下一段需求，试着说出来。</h2>
+        <h2>先确认你的设备能怎么用。</h2>
         <button class="btn" data-guide="local">
           查看上手指南<svg class="i" aria-hidden="true"><use href="#next" /></svg>
         </button>
@@ -1964,7 +1990,7 @@
     </main>
     <footer class="wrap footer-row">
       <a href="#home" class="brand"
-        ><svg class="mark" aria-hidden="true"><use href="#brand" /></svg>语后输入法</a
+        ><svg class="mark" aria-hidden="true"><use href="#brand" /></svg>话就绪</a
       >
       <div class="endlinks">
         <button data-guide="mac">连接 Mac</button><a href="#privacy">隐私与数据</a><a href="#faq">常见问题</a
@@ -1980,7 +2006,7 @@
         </button>
       </div>
       <div class="guide-body">
-        <p class="hint">Android 测试版暂未开放下载。已安装的用户可选择下方指南。</p>
+        <p class="hint">话就绪的 Android 测试版暂未开放下载。已安装的用户可选择下方指南。</p>
         <div class="guide-options" role="group" aria-label="选择使用方式查看步骤">
           <button data-mode="local" aria-pressed="true" aria-controls="localGuide">
             <svg class="i" aria-hidden="true"><use href="#phone" /></svg>
@@ -2000,12 +2026,12 @@
           </li>
           <li>
             <strong>说出第一句话</strong
-            >按住麦克风说「登录页加个深色模式，别动登录逻辑」，原地松手。检查文稿有没有保留「别动」。
+            ><span id="first-line">按住麦克风说「帮我看下这次改动，先别改文件」，原地松手。检查文稿有没有保留「先别改文件」。</span>
           </li>
         </ol>
         <ol id="macGuide" hidden>
           <li>
-            <strong>打开电脑上的接收面板</strong>确保手机与 Mac 在局域网内能互相访问。打开 OpenDesk 语音输入接收器，确认「接收文字」面板可写。
+            <strong>打开电脑上的接收面板</strong>确保手机与 Mac 在局域网内能互相访问。打开 OpenDesk 语音输入接收器，确认「面板文稿」（旧版为「接收文字」）可写。
           </li>
           <li>
             <strong>输入六位配对码</strong>手机打开「电脑连接 → 查找电脑」，选中
@@ -2013,7 +2039,7 @@
           </li>
           <li>
             <strong>选中这台 Mac，查看文字</strong
-            >在「下一段文字去向」选中这台 Mac，确认首页显示「面板文稿」。按住说话，松手后核对面板正文和写入结果。待确认时先查询原投递，请勿重复发送。
+            >当前测试版保留一台生效配对。可切回手机文稿，或在「下一段文字去向」选中这台 Mac，确认首页显示「面板文稿」。按住说话，松手后核对面板正文和写入结果。待确认时先查询原投递，请勿重复发送。
           </li>
         </ol>
         <a class="textlink" href="#compare-title">先看口述与成稿对比 →</a>
@@ -2025,31 +2051,11 @@
       const useIcon = (element, id) => element.querySelector('use').setAttribute('href', '#' + id);
       const choose = (selector, selected) =>
         all(selector).forEach((item) => item.setAttribute('aria-pressed', String(item === selected)));
-      // Fine contour lines follow the hills. Both landscape instances share this path.
-      const curves = [];
-      for (let i = 0; i < 34; i++) {
-        curves.push(
-          'M-30 ' +
-            (657 + i * 5) +
-            ' C280 ' +
-            (625 + i * 4) +
-            ' 350 ' +
-            (872 + i * 2) +
-            ' 660 ' +
-            (668 + i * 4) +
-            ' S980 ' +
-            (540 + i * 4.5) +
-            ' 1160 ' +
-            (486 + i * 6) +
-            ' Q1340 ' +
-            (446 + i * 7) +
-            ' 1470 ' +
-            (294 + i * 9),
-        );
-      }
-      const lines = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      lines.setAttribute('d', curves.join(' '));
-      $('#contours').append(lines);
+      // Draw the wave once. All motion belongs to the current demonstration.
+      $('#contours').setAttribute('d', Array.from({ length: 27 }, (_, i) =>
+        'M-30 ' + (624 + i * 7) + ' C320 ' + (956 - i * 9) + ' 493 ' + (458 + i * 14) +
+        ' 860 ' + (596 + i * 3) + ' S1312 ' + (520 + i * 6) + ' 1490 ' + (178 + i * 14),
+      ).join(' '));
       [
         7, 12, 17, 24, 40, 21, 12, 26, 39, 63, 45, 24, 38, 74, 91, 54, 21, 14, 44, 68, 52, 24, 19, 38, 62, 72, 46,
         22, 33, 18, 13, 8,
@@ -2093,6 +2099,7 @@
             // WebKit does not focus a button on pointer activation. Give the dialog a return target.
             btn.focus({ preventScroll: true });
             guide.showModal();
+            syncClock();
             // A closed dialog has no scroll box. Reset its position only after opening.
             switchGuide(btn.dataset.guide);
           }),
@@ -2104,73 +2111,362 @@
         if (e.target === guide) guide.close();
       };
 
-      // A scripted text comparison. Never access microphones, devices or speech services.
-      const stage = $('.stage'),
-        demo = $('#demo'),
-        mic = $('.mic'),
-        spoken = $('.spoken');
-      const transcript = spoken.textContent.trim();
-      const rows = all('.sheet-name,.task-line');
-      let timer = null;
-      function finishDemo() {
-        clearInterval(timer);
-        timer = null;
-        stage.classList.remove('playing');
-        rows.forEach((row) => row.classList.remove('pending'));
-        spoken.textContent = transcript;
-        $('.sheet-note span').textContent = '整理示例已展示';
-        $('#demo span').textContent = '重新演示';
-        $('.actions a span').textContent = '看完整对比';
-        $('.phone-hint').textContent = '再次体验';
-        mic.setAttribute('aria-label', '在手机模型上重新演示');
-        useIcon(mic, 'mic');
-        useIcon(demo, 'play');
-      }
-      function runDemo() {
-        if (timer !== null) {
-          finishDemo();
-          return;
-        }
-        let step = 0;
-        const pieces = transcript.match(/.{1,6}/gu);
-        const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (stage.getBoundingClientRect().bottom > innerHeight || stage.getBoundingClientRect().top < 0)
-          stage.scrollIntoView({ block: 'center' });
-        stage.classList.add('playing');
-        rows.forEach((row) => row.classList.add('pending'));
-        spoken.textContent = pieces[0];
-        $('.sheet-note span').textContent = '模拟口述中…';
-        $('.phone-hint').textContent = '查看结果';
-        $('#demo span').textContent = '查看结果';
-        mic.setAttribute('aria-label', '直接查看整理示例');
-        useIcon(mic, 'stop');
-        useIcon(demo, 'stop');
-        timer = setInterval(
-          () => {
-            step++;
-            if (step < pieces.length) {
-              spoken.textContent += pieces[step];
-              return;
-            }
-            const index = step - pieces.length;
-            if (index < rows.length) {
-              $('.sheet-note span').textContent = '展示整理过程…';
-              rows[index].classList.remove('pending');
-            } else finishDemo();
-          },
-          reduced ? 190 : 485,
-        );
-      }
-      demo.onclick = mic.onclick = runDemo;
-      const scenes = {
+      // Every landing is a local preset. Never render a query value as copy.
+      const stories = {
         code: {
-          raw: transcript,
-          keep: '只改界面，不改登录逻辑',
-          result: all('.task-line')
-            .map((row) => row.querySelector('strong').textContent + '　' + row.querySelector('span').textContent)
-            .join('\n'),
-          change: '删去「嗯」，分三行',
-          emphasis: ['别动登录逻辑', '保留原有登录逻辑'],
+          title: '上线前检查', icon: 'sheet', guide: 'mac', compare: 'code',
+          chunks: ['帮我看这次改动，', '哪些问题', '会影响上线？', '先别改文件。'],
+          rows: [['任务', '检查这次改动。'], ['重点', '列出影响上线的问题。'], ['限制', '先别改文件。']],
+        },
+        format: {
+          title: '文稿预览', icon: 'edit', guide: 'local', compare: 'message',
+          headline: ['一边说话，', '一边排版。'],
+          intro: ['滑动麦克风，选标题、列表或待办。', '松手后，这一段就排好了。'],
+          tip: '按住说「周会笔记」，向左滑到 H2 后松手。再说「确认时间」，向右上滑，写成待办。',
+          rows: [['H2', '周会笔记'], ['列表', '回顾上线进度'], ['待办', '确认下次评审时间']],
+        },
+        devices: {
+          title: '下一段文字去向', icon: 'devices', guide: 'mac', compare: 'message',
+          headline: ['换台电脑，', '接着说。'],
+          intro: ['多台配对正在规划中。试着切换去向，', '看看下一段会写到哪一台。'],
+          home: ['周末记得', '带两块电池。'], office: ['评审改到', '周五下午三点。'],
+        },
+        idea: {
+          title: '周末海边拍摄清单', icon: 'bulb', guide: 'local', compare: 'idea',
+          headline: ['灵感来了，', '随口记下来。'],
+          intro: ['说完就留在手机文稿里。', '本机普通话模型就绪后，离线也能记。'],
+          tip: '按住说「带两块电池和三脚架」，原地松手。核对本地文稿里电池的数量。',
+          chunks: ['周末去海边拍照，', '带两块电池和三脚架，', '出门前先查潮汐。'],
+          rows: [['1.', '出门前查潮汐时间。'], ['2.', '带两块电池。'], ['3.', '带上三脚架。']],
+        },
+      };
+      // The two campaign links change the task in the first scene, not the reel order.
+      const review = stories.code;
+      const tasks = {
+        product: {
+          title: '预约页需求', icon: 'sheet', guide: 'mac', compare: 'product',
+          headline: ['说出需求，', '和 AI 做产品。'],
+          intro: ['在 Mac 面板核对需求，再复制给 AI。'],
+          tip: '按住说「做个预约页，每天最多接三单，先别收钱」。松手后检查每天的上限和收款要求。',
+          chunks: ['做个预约页，', '每天最多', '接三单，', '先别收钱。'],
+          rows: [['页面', '预约页。'], ['名额', '每天最多三单。'], ['收款', '先别收钱。']],
+        },
+        family: {
+          title: '小兔子回家', icon: 'spark', guide: 'mac', compare: 'family',
+          headline: ['孩子出主意，', '一起编游戏。'],
+          intro: ['家长转述玩法，从 Mac 面板读给孩子听。'],
+          tip: '家长按住说「小兔子捡到三颗星星，就能回家」。松手后读给孩子听，再问还有什么想改的。',
+          chunks: ['我想做个游戏，', '小兔子捡到', '三颗星星，', '就能回家。'],
+          rows: [['主角', '小兔子。'], ['目标', '捡到三颗星星。'], ['结局', '小兔子回家。']],
+        },
+      };
+      const order = Object.keys(stories);
+      const params = new URLSearchParams(location.search).getAll('scene');
+      if (params.length === 1 && Object.hasOwn(tasks, params[0])) stories.code = tasks[params[0]];
+      const entry = params.length === 1 && order.includes(params[0]) ? params[0] : 'code';
+      const landing = stories[entry];
+      if (params.length === 1 && (order.includes(params[0]) || Object.hasOwn(tasks, params[0]))) {
+        $('#practice a').href = 'library.html?scene=' + params[0];
+      }
+      const stage = $('.stage'), mic = $('.mic'), spoken = $('.spoken');
+      const autoplay = $('#autoplay'), reduced = matchMedia('(prefers-reduced-motion: reduce)');
+      const lines = all('.task-line'), raw = $('.raw-output'), note = $('.demo-phase');
+      const navButton = (id) => $('[data-story-nav="' + id + '"]');
+      $('.task-links').hidden = entry !== 'code';
+      if (entry === 'code') $('.task-links a[href="?scene=' + landing.compare + '"]').setAttribute('aria-current', 'page');
+      if (landing.headline) {
+        $('#headline span').textContent = landing.headline[0];
+        $('#headline em').textContent = landing.headline[1];
+        $('.hero .intro').replaceChildren(landing.intro[0]);
+        if (landing.intro[1]) $('.hero .intro').append(document.createElement('br'), landing.intro[1]);
+        document.title = '话就绪 · ' + landing.headline.join('');
+      }
+      if (landing.tip) $('#first-line').textContent = landing.tip;
+      for (const btn of all('header [data-guide],.actions [data-guide],.closer [data-guide]')) btn.dataset.guide = landing.guide;
+      if (landing.guide === 'local') $('.actions button').firstChild.textContent = '手机指南';
+      if (entry === 'format' || entry === 'devices') {
+        const action = $('.actions a');
+        action.href = entry === 'format' ? '#format-title' : '#showcase';
+        action.querySelector('span').textContent = entry === 'format' ? '试试手势' : '选一台电脑';
+        action.hidden = false;
+        if (entry === 'devices') action.onclick = () => start('devices', { result: true });
+        $('.actions button').classList.replace('primary', 'secondary');
+        $('.actions button svg').remove();
+        if (entry === 'devices') $('.actions button').textContent = '连接 Mac';
+      }
+
+      let story, target, writing, mac, progress;
+      const local = () => target === 'local';
+      const targetLabel = () => local() ? '手机文稿' : 'Mac 面板';
+      const modeLabel = () => writing === 'clean' ? '示例整理' : '原样输入';
+      const macLabel = () => mac === 'home' ? '家里的 Mac' : '办公室 Mac';
+      const resultText = (rows) => rows.map(row => row.join('　')).join('\n');
+      const isText = () => story === 'code' || story === 'idea';
+      function setRow(row, [label, copy]) {
+        row.querySelector('strong').textContent = label;
+        row.querySelector('span').textContent = copy;
+      }
+      function setupStage() {
+        const data = stories[story];
+        stage.dataset.story = story;
+        stage.dataset.target = target;
+        choose('[data-story-nav]', navButton(story));
+        progress = navButton(story).querySelector('.track');
+        $('.demo-options').hidden = !isText();
+        $('.try-format').hidden = story !== 'format';
+        $('.mac-picker').hidden = story !== 'devices';
+        choose('[data-writing]', $('[data-writing="' + writing + '"]'));
+        choose('[data-destination]', $('[data-destination="' + target + '"]'));
+        $('.titlebar b').textContent = story === 'devices' ? '多台配对 · 规划预览' : local() ? '手机 · 本地文稿预览' : 'Mac · 接收面板';
+        $('.device-target').textContent = local() ? '本地文稿' : '面板文稿';
+        $('.sheet-name h3').textContent = data.title;
+        useIcon($('.sheet-name'), data.icon);
+        const link = $('.sheet-note a');
+        link.href = story === 'format' ? '#format-title' : story === 'devices' ? '#multiple' : '#compare-title';
+        link.firstChild.textContent = story === 'format' ? '试试手势' : story === 'devices' ? '当前支持' : '对照原话';
+        useIcon($('.sheet-note'), !isText() ? data.icon : writing === 'clean' ? 'spark' : 'mic');
+        const verbatim = isText() && writing === 'raw';
+        raw.className = 'raw-output';
+        raw.hidden = !verbatim;
+        $('.result-lines').hidden = verbatim;
+        raw.textContent = verbatim ? data.chunks.join('') : '';
+        lines.forEach((row, i) => {
+          row.className = 'task-line';
+          row.removeAttribute('aria-hidden');
+          if (data.rows) setRow(row, data.rows[i]);
+        });
+        mic.style.removeProperty('--dx');
+        mic.style.removeProperty('--dy');
+        $('.mobile-result h3').textContent = isText() ? targetLabel() + ' · ' + modeLabel() :
+          story === 'format' ? '手机文稿 · 分三段口述' : '多台配对 · 规划预览';
+      }
+
+      // One clock drives all four scenes. Only cue changes touch the illustration.
+      const duration = 8500;
+      let elapsed = 0, last = 0, frame = 0, cue = -1, paused = false, inView = true, resultOnly = false;
+      function controls() {
+        const label = reduced.matches ? '下一幕' : paused ? '继续演示' : '暂停演示';
+        autoplay.title = label;
+        autoplay.setAttribute('aria-label', label);
+        useIcon(autoplay, reduced.matches ? 'next' : paused ? 'play' : 'pause');
+        autoplay.querySelector('svg').classList.toggle('i', reduced.matches);
+      }
+      function reveal(row, visible) {
+        const wasHidden = row.classList.contains('pending');
+        row.classList.toggle('pending', !visible);
+        row.setAttribute('aria-hidden', String(!visible));
+        row.classList.toggle('arrival', visible && wasHidden && !resultOnly);
+      }
+      function renderText(step) {
+        const data = stories[story];
+        const full = data.chunks.join('');
+        spoken.textContent = data.chunks.slice(0, step + 1).join('');
+        const voice = step < 4;
+        stage.dataset.phase = voice ? 'speaking' : step < 7 ? 'processing' : 'ready';
+        const clean = writing === 'clean';
+        lines.forEach((row, i) => reveal(row, step >= 4 + i));
+        reveal(raw, step >= 4);
+        note.textContent = voice ? '模拟口述中' : step < 7 ? '松手定稿' : modeLabel() + ' → ' + targetLabel();
+        $('.mobile-result p').textContent = voice ? spoken.textContent : clean ? resultText(data.rows.slice(0, step - 3)) : full;
+      }
+      function renderFormat(step) {
+        const i = Math.min(2, Math.floor(step / 2));
+        const held = step < 6 && step % 2 === 0;
+        stage.dataset.phase = held ? 'speaking' : step >= 6 ? 'ready' : 'processing';
+        spoken.textContent = stories.format.rows[i][1];
+        mic.style.setProperty('--dx', held ? ['-62%', '-50%', '50%'][i] : '0%');
+        mic.style.setProperty('--dy', held && i ? '-42%' : '0%');
+        const hint = ['← 左滑选 H2', '↖ 左上滑选列表', '↗ 右上滑选待办'][i];
+        note.textContent = step >= 6 ? '分三段口述' : held ? hint : '松手写入';
+        lines.forEach((row, j) => reveal(row, step > 2 * j));
+        $('.mobile-result p').textContent = held ? hint + '　' + spoken.textContent : resultText(stories.format.rows.slice(0, i + 1));
+      }
+      function renderDevices(step) {
+        if (!resultOnly) mac = step < 2 ? 'home' : 'office';
+        const selected = macLabel(), ready = step >= 6;
+        stage.dataset.phase = ready ? 'ready' : step < 3 ? 'selecting' : 'speaking';
+        choose('[data-mac]', $('[data-mac="' + mac + '"]'));
+        $('.device-target').textContent = selected;
+        const full = stories.devices[mac].join('');
+        spoken.textContent = step < 3 ? '选择下一段要发到的电脑' : step < 5 ? stories.devices[mac][0] : full;
+        const rows = [['家里', '原稿不变'], ['办公室', '原稿不变']];
+        const index = mac === 'home' ? 0 : 1;
+        rows[index][1] = ready ? full : '已选为下一段去向';
+        rows.push(['范围', '只发到一台电脑']);
+        lines.forEach((row, i) => {
+          setRow(row, rows[i]);
+          row.classList.toggle('chosen', i === index);
+        });
+        note.textContent = '当前版本只配一台';
+        $('.mobile-result p').textContent = resultText(rows);
+      }
+      function render(step) {
+        cue = step;
+        if (isText()) renderText(step);
+        else if (story === 'format') renderFormat(step);
+        else renderDevices(step);
+        $('.phone-hint').textContent = stage.dataset.phase === 'speaking' ? '模拟口述中' : '下个示例';
+      }
+      function advance() {
+        return order[(order.indexOf(story) + 1) % order.length];
+      }
+      function tick(now) {
+        elapsed += Math.max(0, now - last);
+        last = now;
+        if (elapsed >= duration) return start(advance());
+        const interval = story === 'format' ? 880 : 690;
+        const step = Math.min(7, Math.floor(elapsed / interval));
+        if (!resultOnly && step !== cue) render(step);
+        progress.style.transform = 'scaleX(' + elapsed / duration + ')';
+        frame = requestAnimationFrame(tick);
+      }
+      function syncClock() {
+        cancelAnimationFrame(frame);
+        const frozen = reduced.matches || paused || document.hidden || !inView || guide.open ||
+          !!$('.showcase :focus-visible');
+        stage.toggleAttribute('data-frozen', frozen);
+        if (!frozen) {
+          last = performance.now();
+          frame = requestAnimationFrame(tick);
+        }
+      }
+      function start(id, { result = false, keepOptions = false } = {}) {
+        cancelAnimationFrame(frame);
+        story = id;
+        if (!keepOptions) {
+          target = id === 'idea' || id === 'format' ? 'local' : 'mac';
+          writing = 'clean';
+          mac = 'office';
+        }
+        setupStage();
+        // Let visitors read a manual selection for a full interval, then continue the reel.
+        resultOnly = result || reduced.matches || paused;
+        elapsed = 0;
+        progress.style.transform = 'scaleX(0)';
+        render(resultOnly ? 7 : 0);
+        if (resultOnly) $('#demo-status').textContent = $('.mobile-result h3').textContent + '。' + $('.mobile-result p').textContent;
+        controls();
+        syncClock();
+      }
+      mic.onclick = () => start(advance());
+      autoplay.onclick = () => {
+        if (reduced.matches) return start(advance());
+        paused = !paused;
+        controls();
+        syncClock();
+      };
+      for (const button of all('[data-story-nav]')) {
+        button.onclick = () => {
+          start(button.dataset.storyNav);
+          if (stage.getBoundingClientRect().top < 0) stage.scrollIntoView({block: 'start'});
+        };
+      }
+      for (const button of all('.stage-tools button')) {
+        button.onclick = () => {
+          target = button.dataset.destination || target;
+          writing = button.dataset.writing || writing;
+          mac = button.dataset.mac || mac;
+          start(story, { result: true, keepOptions: true });
+        };
+      }
+      // Keyboard navigation must not rotate a control away while it has focus.
+      $('.showcase').addEventListener('focusin', syncClock);
+      $('.showcase').addEventListener('focusout', () => queueMicrotask(syncClock));
+      new IntersectionObserver(([item]) => {
+        inView = item.isIntersecting;
+        syncClock();
+      }).observe(stage);
+      document.addEventListener('visibilitychange', syncClock);
+      guide.addEventListener('close', syncClock);
+      reduced.addEventListener('change', () => start(story, { keepOptions: true }));
+      start(entry);
+
+      // The local sample mirrors gesture.js. Use the wheel's radius to scale the two distances.
+      const formats = {
+        paragraph: ['正文', '', 'p'], heading: ['二级标题', '## ', 'h3'],
+        h1: ['一级标题', '# ', 'h3'], h3: ['三级标题', '### ', 'h3'], h4: ['四级标题', '#### ', 'h3'],
+        list: ['列表', '- ', 'li'], todo: ['待办', '- [ ] ', 'li'], quote: ['引用', '> ', 'blockquote'],
+        bold: ['加粗', '**', 'strong', '**'], nl: ['换行', '', 'p', '\n'], nn: ['双换行', '', 'p', '\n\n'],
+      };
+      const wheel = $('.wheel'), knob = $('[data-format="paragraph"]');
+      const sample = $('#format-out').textContent.trim();
+      let committed = 'paragraph', drag = null;
+      function preview(key, commit) {
+        const cancel = key === 'cancel';
+        if (commit && !cancel) committed = key;
+        const style = cancel ? committed : key;
+        const [name, prefix, tag, suffix = ''] = formats[style];
+        $('#format-out').dataset.style = style;
+        const output = document.createElement(tag);
+        output.textContent = (style === 'todo' ? '☐ ' : '') + sample;
+        if (tag === 'li') {
+          const list = document.createElement('ul');
+          list.append(output);
+          $('#format-out').replaceChildren(list);
+        } else $('#format-out').replaceChildren(output);
+        $('#format-label').textContent = cancel ? (commit ? '已取消，保留原文' : '松手取消') : (commit ? '' : '松手写入 · ') + name;
+        $('#format-source').textContent = prefix + sample + suffix.replaceAll('\n', '↵');
+        choose('[data-format]', $('[data-format="' + (commit && cancel ? committed : key) + '"]'));
+      }
+      function direction(e) {
+        const x = (e.clientX - drag.x) / drag.width, y = (e.clientY - drag.y) / drag.width;
+        const distance = Math.hypot(x, y);
+        const angle = Math.round(Math.atan2(y, x) * 4 / Math.PI);
+        const far = distance > .33;
+        const scale = .32 / Math.max(.32, distance);
+        knob.style.translate = x * scale * drag.width + 'px ' + y * scale * drag.width + 'px';
+        if (distance < .115) return 'paragraph';
+        return [far ? 'h4' : 'h3', 'bold', far ? 'nn' : 'nl', 'quote', far ? 'h1' : 'heading',
+          'list', 'cancel', 'todo'][(angle + 8) % 8];
+      }
+      knob.onpointerdown = (e) => {
+        if (!e.isPrimary || e.button !== 0) return;
+        drag = { x: e.clientX, y: e.clientY, width: wheel.clientWidth, id: e.pointerId };
+        knob.setPointerCapture(e.pointerId);
+      };
+      knob.onpointermove = (e) => {
+        if (drag?.id !== e.pointerId) return;
+        const key = direction(e);
+        if (drag.key !== key) preview(key, false);
+        drag.key = key;
+      };
+      knob.onpointerup = knob.onlostpointercapture = knob.onpointercancel = (e) => {
+        if (drag?.id !== e.pointerId) return;
+        preview(e.type === 'pointerup' ? direction(e) : 'cancel', true);
+        knob.style.translate = '';
+        drag = null;
+      };
+      for (const btn of all('[data-format]')) btn.onclick = (event) => {
+        if (btn !== knob || !event.detail) preview(btn.dataset.format, true);
+      };
+      preview('paragraph', true);
+
+      function taskExample(task, phrase, keep, change) {
+        return { raw: task.chunks.join(''), result: resultText(task.rows), emphasis: [phrase, phrase], keep, change };
+      }
+      const scenes = {
+        code: taskExample(review, '先别改文件', '保留「先别改文件」', '分清任务、重点和边界'),
+        product: {
+          ...taskExample(tasks.product, '先别收钱', '说清每天的上限', '保留收款限制'),
+          prompt: '从 Mac 面板复制给 AI。看到第一版，再补一句。',
+          next: {
+            raw: '约满了就显示明天的空位，别让人白等。',
+            result: '当天约满时，显示明天的空位。',
+            emphasis: ['明天的空位', '明天的空位'],
+            keep: '补充约满时的处理方式', change: '只复制这次补充',
+            prompt: '你来决定何时把这条补充发给 AI。话就绪只负责准备文字。',
+          },
+        },
+        family: {
+          ...taskExample(tasks.family, '三颗星星', '家长转述孩子的想法', '读给孩子听'),
+          prompt: '还不会打字，也能定玩法。家长读一遍，听听孩子想改哪里。',
+          next: {
+            raw: '等一下，第三颗要送给小熊，送完也能回家。',
+            result: '把第三颗星星送给小熊后，小兔子也能回家。',
+            emphasis: ['送给小熊', '送给小熊'],
+            keep: '孩子决定怎么改', change: '送完也能回家',
+            prompt: '下一关怎么玩？孩子继续讲，家长负责操作设备、核对文字。',
+          },
         },
         message: {
           raw: '小林，那个评审挪到周四，哦不，周五下午三点吧，会议室还是原来那间，麻烦你跟大家说一下。',
@@ -2180,7 +2476,7 @@
           emphasis: ['周五下午三点', '周五下午三点'],
         },
         idea: {
-          raw: '嗯，周末去海边拍照，记得带两块电池，还有三脚架。哦对，出门前先查一下潮汐时间。',
+          raw: stories.idea.chunks.join(''),
           keep: '保留「两块」和「出门前」',
           result: '周末海边拍摄清单\n1. 出门前查潮汐时间。\n2. 带两块电池。\n3. 带上三脚架。',
           change: '把零散想法列成清单',
@@ -2203,9 +2499,16 @@
         mark.textContent = phrase;
         element.replaceChildren(text.slice(0, index), mark, text.slice(index + phrase.length));
       }
-      function showScene(btn) {
+      const followUp = $('.follow-up');
+      function showScene(btn, second = false) {
         choose('[data-scene]', btn);
-        const example = scenes[btn.dataset.scene];
+        const first = scenes[btn.dataset.scene];
+        const example = second ? first.next : first;
+        followUp.hidden = !first.next;
+        const toggle = followUp.querySelector('button');
+        followUp.querySelector('p').textContent = example.prompt || '';
+        toggle.textContent = second ? '回到第一句' : '看下一句 →';
+        toggle.onclick = first.next ? () => showScene(btn, !second) : null;
         emphasize($('.original'), example.raw, example.emphasis[0]);
         $('#keep').textContent = example.keep;
         emphasize($('.rewritten'), example.result, example.emphasis[1]);
@@ -2213,12 +2516,18 @@
         resetCopy();
       }
       all('[data-scene]').forEach((btn) => (btn.onclick = () => showScene(btn)));
-      function compareDemo() {
-        if (timer !== null) finishDemo();
-        showScene($('[data-scene="code"]'));
+      function compareDemo(id) {
+        showScene($('[data-scene="' + stories[id].compare + '"]'));
       }
-      all('a[href="#compare-title"]').forEach((link) => link.addEventListener('click', compareDemo));
-      compareDemo();
+      document.addEventListener('click', (event) => {
+        const link = event.target.closest('a');
+        if (link?.hash === '#multiple') $('#multiple').open = true;
+        if (link?.hash === '#compare-title') {
+          compareDemo(link.closest('.window') ? story : entry);
+          start(story, { result: true, keepOptions: true });
+        }
+      });
+      compareDemo(entry);
       $('.copy').onclick = async () => {
         const output = $('.rewritten'),
           text = output.textContent;
@@ -2246,7 +2555,7 @@
           '授权后，录音发给选定的语音服务，网关可能转交云端。若选择并授权「讯飞直连」，手机会把录音直接发给讯飞。撤回授权只能停止后续发送。',
         model:
           '原样输入和个人词库无需文本模型。使用模型整理时，先核验模型并单独授权。手机会将授权范围内的文字发给该模型。请在授权页核对接收方、文字范围和用途。',
-        mac: '选中已配对的 Mac 并确认面板在线可写，定稿文字会发往 OpenDesk「接收文字」面板。录音仍由所选语音服务处理。请核对写入结果和面板正文。',
+        mac: '选中已配对的 Mac 并确认面板在线可写，定稿文字会发往 OpenDesk「面板文稿」（旧版为「接收文字」）。录音仍由所选语音服务处理。请核对写入结果和面板正文。',
       };
       function showRoute(btn) {
         choose('[data-route]', btn);
@@ -2255,7 +2564,8 @@
       all('[data-route]').forEach((btn) => {
         btn.onclick = () => {
           showRoute(btn);
-          $('.privacy-copy').scrollIntoView({ block: 'nearest' });
+          // A second route can be selected before a previous smooth scroll finishes.
+          $('.privacy-copy').scrollIntoView({ block: 'nearest', behavior: 'instant' });
         };
       });
       all('a[href="#model"]').forEach((link) => (link.onclick = () => showRoute($('#model'))));

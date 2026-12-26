@@ -1,0 +1,343 @@
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -8,4 +8,6 @@
+ import {NO_MICROPHONE,type VoiceView} from './controller';
+ import {createVoiceController,getPermission,isBrowser,isCandidateTrialAvailable,isCandidateTrialFixture,isControlledVoice,openStore,requestPermission,useVoiceStream,type VoiceController} from './voiceRuntime';
++import {offlineChoice} from './offlinePolicy';
++import {prepareOffline} from './offlineMandarin';
+ import {useWebPointer} from './webPointer';
+ import {FAR_FORMATS as FAR,ringTier,useGestureRings} from './gestureRings';
+@@ -620,5 +622,5 @@
+   const previous=settingsRef.current;
+   const next={...previous,...patch};
+-  if(next.endpoint!==previous.endpoint)next.authorized=false;
++  if(next.endpoint!==previous.endpoint){next.authorized=false;delete next.offlineMandarin;}
+   try{local.saveSettings(next)}catch{
+    try{settingsRef.current=local.settings();setSettings(settingsRef.current)}catch{/* Keep the last confirmed snapshot. */}
+@@ -934,5 +936,22 @@
+   refining?t('待修复')+' '+refining:'',reviewing?t('待审阅')+' '+reviewing:'',trialPending.length-refining-reviewing?t('待写入')+' '+(trialPending.length-refining-reviewing):'',
+  ].filter(Boolean).join(' · '):undefined;
+- const asrSetupReason=!activeRoute?(settings.endpoint?'当前地址无效':'识别服务尚未配置')
++ // Never infer a new destination from an unreachable or unreadable binding.
++ const unpaired=!!receiver.settings&&!receiver.bindingLoading&&!receiver.settings.bindingReadFailed&&
++  !receiver.binding&&!receiver.target&&!receiver.health&&!receiver.working;
++ const offlineMode=doc&&!controlled&&(isBrowser||Platform.OS==='android')
++  ?offlineChoice(settings,localSelected,unpaired):'hidden';
++ const offline=offlineMode==='active';
++ const [modelState,setModelState]=useState<'idle'|'loading'|'ready'|'failed'>('idle');
++ const [loadAttempt,retryLoad]=useState(0);
++ const [choiceFailed,setChoiceFailed]=useState(false);
++ useEffect(()=>{
++  if(!offline){setModelState('idle');return;}
++  let disposed=false;
++  setModelState('loading');
++  void prepareOffline().then(()=>{if(!disposed)setModelState('ready')},()=>{if(!disposed)setModelState('failed')});
++  return ()=>{disposed=true};
++ },[offline,loadAttempt]);
++ const offlineStatus=modelState==='ready'?'':modelState==='failed'?'离线模型不可用，检查存储空间后重试':'正在准备离线识别…';
++ const asrSetupReason=offline?offlineStatus:!activeRoute?(settings.endpoint?'当前地址无效':'识别服务尚未配置')
+   :!settings.authorized?'识别服务未授权'
+   :activeRoute.kind==='stream'&&settings.lang!=='zh'?STREAM_LANGUAGE:'';
+@@ -957,4 +976,18 @@
+   if(doc&&receiverEpoch&&settingsRef.current.localInputUnpaired)persist({localInputUnpaired:false});
+  },[doc?.id,receiverEpoch]);
++ const offerOffline=offlineMode==='offer'&&!pending.length&&!trialPending.length;
++ const needsOfflineSetup=offerOffline||offline&&canFixSetup;
++ function setupOffline(){
++  if(!canStartVoice()||!needsOfflineSetup||permissionRequest==='requesting')return;
++  if(offerOffline){
++   if(!persist({offlineMandarin:true,...(!localSelected?{localInputUnpaired:true}:{})})){
++    setChoiceFailed(true);return;
++   }
++   setChoiceFailed(false);
++   setReceiverCaptureFailure(undefined);
++  }
++  if(modelState==='failed'){retryLoad(n=>n+1);return;}
++  if(!permission||permissionRequest!=='idle')void grantMicrophone();
++ }
+  const previousReceiverBlock=useRef(receiverBlock);
+  useEffect(()=>{
+@@ -993,5 +1026,5 @@
+   }
+   const capture=controller.current,local=store.current,transport=receiverTransport;
+-  const config=settingsRef.current;
++  const config={...settingsRef.current,offlineMandarin:offline};
+   const lane=localSelected||controlled?null:voiceLane;
+   if(!capture||!local)return false;
+@@ -1205,4 +1238,9 @@
+   if(!canStartVoice())return false;
+   clearGesture();
++  if(needsOfflineSetup){
++   if(offerOffline)AccessibilityInfo.announceForAccessibility(t('仅在本机使用'));
++   else setupOffline();
++   blockedVoicePress.current=true;return true;
++  }
+   if(receiverBlock&&doc){rejectReceiverCapture(receiverBlock);blockedVoicePress.current=true;return true;}
+   const reason=controlled?'':unavailable;
+@@ -1247,4 +1285,5 @@
+   if(pendingVoiceStart.current){resetPointer();return}
+   if(controller.current?.busy){if(view.phase==='recording'||view.phase==='starting'){resetPointer();void controller.current.finish('plain')}return}
++  if(needsOfflineSetup){if(!offerOffline)setupOffline();return}
+   if(canStartVoice()&&canFixSetup&&!asrSetupReason){openSheet('settings','voicePane');return}
+   startVoice();
+@@ -1362,5 +1401,11 @@
+  const draftOpenFailed=!doc&&!!error;
+  const practiceReason=practice&&!draftOpenFailed?pointer.current?.unavailable:undefined;
+- const recoveryAction=!busy&&!practice&&receiverCaptureFailure?(receiverCaptureFailure===PAIR_COMPUTER?'配对电脑':'检查电脑'):undefined;
++ const setupVisible=needsOfflineSetup&&!busy&&!practice&&!editing;
++ const setupAction=offerOffline?'仅在本机使用':modelState==='failed'?'重试':
++  permissionRequest==='requesting'||modelState!=='ready'?undefined:'授权麦克风';
++ const setupCaption=offerOffline?(choiceFailed?'设置保存失败':'普通话离线识别，文字保存在本地文稿'):
++  offlineStatus|| (permissionRequest==='denied'?'请在系统设置允许麦克风后重试':setupReason);
++ const offlineAction=setupVisible?setupAction:undefined;
++ const recoveryAction=!setupVisible&&!busy&&!practice&&receiverCaptureFailure?(receiverCaptureFailure===PAIR_COMPUTER?'配对电脑':'检查电脑'):undefined;
+  const recoveryRailTop=recoveryAction?Math.max(52,Math.ceil(transcriptHeight)+8):undefined;
+  const captionBoardTop=Math.max(50,Math.ceil(transcriptHeight)+8);
+@@ -1375,5 +1420,5 @@
+  const boardWidth=boardWidthAt(boardSize);
+  const waitingFinalAction=!busy&&!practice&&!recoveryAction&&recognizingCount>0&&view.phase==='idle'&&view.message==='正在识别，可继续录音';
+- const showSetup=!busy&&!practice&&!receiverBlock&&!recoveryAction&&!waitingFinalAction&&!!doc&&!controlled&&!pending.length&&(!!setupReason||!!serviceFailure||asrCaptureFailure===ASR_UNREACHABLE);
++ const showSetup=!setupVisible&&!busy&&!practice&&!receiverBlock&&!recoveryAction&&!waitingFinalAction&&!!doc&&!controlled&&!pending.length&&(!!setupReason||!!serviceFailure||asrCaptureFailure===ASR_UNREACHABLE);
+  const checkingTarget=voiceHold==='checking';
+  const handsFreeActive=!pointer.current&&(checkingStart||voiceHold==='record'&&(view.phase==='starting'||view.phase==='recording'));
+@@ -1382,5 +1427,5 @@
+  const releaseLabel=t(practice?'松手归中':candidate==='cancel'?'松手取消':view.phase==='starting'?'等待麦克风':handsFreeActive?'录音中':'松手完成');
+  const candidateText=[candidateLabel,tierLabel,releaseLabel].filter(Boolean).join(' · ');
+- const hasWideVoiceAction=handsFreeActive||waitingFinalAction;
++ const hasWideVoiceAction=!!offlineAction||handsFreeActive||waitingFinalAction;
+  const transcriptActionStyle=hasWideVoiceAction?{
+   paddingRight:Math.max(voiceActionSize.width,108)+6,
+@@ -1388,6 +1433,6 @@
+  }:showSetup||recoveryAction?s.transcriptWithIcon:undefined;
+  const showFinalCancel=busy&&view.phase==='finalizing'&&!['取消中…','正在保存录音…'].includes(view.message);
+- const showPracticeHint=!busy&&!practice&&!controlled&&(canFixSetup||!doc);
+- const idleCaption='按住说话，拖动选格式';
++ const showPracticeHint=!setupVisible&&!busy&&!practice&&!controlled&&(canFixSetup||!doc);
++ const idleCaption=offline?'按住说普通话，松手后离线识别':'按住说话，拖动选格式';
+  const focusedCaption=receiverSelected&&!busy&&!practice&&focusedFeedback?t(focusedFeedback):'';
+  const shortcutMessage=shortcutCandidate?(shortcutCandidate==='undo'?'松手撤销上一句':'松手换行'):shortcutFeedback;
+@@ -1401,5 +1446,5 @@
+  const asrBlockedCaption=!receiverBlock&&!controlled&&!practice&&asrCaptureFailure&&(asrCaptureFailure===unavailable||asrCaptureFailure===ASR_UNREACHABLE)
+   ?t('未开始录音')+' · '+t(asrCaptureFailure):'';
+- const caption=draftOpenFailed&&!practice?t('未开始录音'):checkingStart?t(checkingTarget?CHECKING_FOCUSED_TARGET:CHECKING_ASR):recoveryAction&&receiverCaptureFailure?t(receiverCaptureFailure):focusedCaption||(receiverBlock===CHECKING_COMPUTER?t(CHECKING_COMPUTER):practice?t('手势练习 · 未录音'):
++ const caption=setupVisible?t(setupCaption):draftOpenFailed&&!practice?t('未开始录音'):checkingStart?t(checkingTarget?CHECKING_FOCUSED_TARGET:CHECKING_ASR):recoveryAction&&receiverCaptureFailure?t(receiverCaptureFailure):focusedCaption||(receiverBlock===CHECKING_COMPUTER?t(CHECKING_COMPUTER):practice?t('手势练习 · 未录音'):
+   asrBlockedCaption||(view.phase==='failed'?t(view.message):!busy&&unavailable&&!receiverBlock&&!controlled&&!discardedPending?t(unavailable):voiceCaption));
+  const captionLabel=practiceReason?caption+' · '+t(practiceReason)
+@@ -1494,4 +1539,5 @@
+    canEdit={!!doc&&pending.length===0&&trialPending.length===0} canCopy={!!doc} onEdit={toggleEdit} onCopy={copyDraft}
+    receiverName={receiverSelected?receiver.target?.name:undefined} panelDraft={receiverSelected&&panelDraftMode}
++   choosingInput={offerOffline&&!localSelected}
+    inputStatus={!localSelected&&!controlled?(receiver.bindingLoading?CHECKING_COMPUTER:receiverSelected?(receiverBlock?'电脑待检查':undefined):receiver.target?'电脑待检查':'电脑未配对'):undefined}
+    trialStatus={trialStatus} segmentsButtonRef={segmentsButton} onSegments={openSegments}
+@@ -1535,5 +1581,5 @@
+     accessible accessibilityRole="button" accessibilityLanguage={language}
+     accessibilityLabel={voicePaneAccessibilityLabel}
+-    accessibilityHint={t(canFixSetup&&!asrSetupReason?'打开语音设置':'按住说话并滑动选择 Markdown 格式，向上取消')}
++    accessibilityHint={t(offlineAction??(canFixSetup&&!asrSetupReason?'打开语音设置':'按住说话并滑动选择 Markdown 格式，向上取消'))}
+     accessibilityValue={!androidVoice&&voiceHold?{text:checkingStart?caption:candidateText}:undefined} tabIndex={0}
+     accessibilityActions={[{name:'activate',label:t('开始或结束语音输入')},...(!isBrowser&&shortcutSurfaceEnabled?shortcutActions:[])]}
+@@ -1563,4 +1609,7 @@
+     </View>
+    </Pressable>}
++   {offlineAction&&<Pressable testID="offline-setup" accessibilityRole="button" accessibilityLanguage={language}
++    style={[s.voiceAction,s.voiceSetup,s.handsFree]} onLayout={e=>setVoiceActionSize(e.nativeEvent.layout)} onPress={setupOffline}>
++    <Text style={[s.link,s.voiceActionLabel]}>{t(offlineAction)}</Text></Pressable>}
+    {handsFreeActive&&<Pressable testID="hands-free" accessibilityRole="button" accessibilityLanguage={language} style={[s.voiceAction,s.voiceSetup,s.handsFree]}
+     onLayout={e=>setVoiceActionSize(e.nativeEvent.layout)} onPress={checkingStart||view.phase==='starting'?cancelSegment:accessibleActivate}><Text style={[s.link,s.voiceActionLabel]}>{t(checkingStart||view.phase==='starting'?'取消本段':'停止')}</Text></Pressable>}
+@@ -1681,5 +1730,5 @@
+          {!reviewRows.length&&<Text style={s.help}>{t('暂无可修复的语音文字')}</Text>}
+         </>):<VoiceSettings key={settingsSection} section={settingsSection==='devices'?'voice':settingsSection}
+-       locale={locale} settings={settings} store={store.current} canSave={!!doc} storageError={error} automaticRefinement={automaticRefinement}
++       locale={locale} settings={settings} offlineStatus={offline?offlineStatus||'本机离线识别 · 普通话':undefined} store={store.current} canSave={!!doc} storageError={error} automaticRefinement={automaticRefinement}
+        saveSettings={persist} previewFeedback={previewFeedback} cancelFeedbackPreview={cancelFeedbackPreview} permission={permission}
+        microphoneRequest={permissionRequest} requestMicrophone={()=>void grantMicrophone()}
+--- a/src/DraftToolbar.tsx
++++ b/src/DraftToolbar.tsx
+@@ -50,4 +50,5 @@
+   receiverName?: string;
+   panelDraft?: boolean;
++  choosingInput?: boolean;
+   inputStatus?: string;
+   trialStatus?: string;
+@@ -78,9 +79,9 @@
+ }
+ 
+-export function DraftToolbar({ t, language, full, editing, busy, menuOpen, devicesExpanded, canToggleDevices, canEdit, canCopy, settingsOpen, settingsButtonRef, editButtonRef, moreButtonRef, devicesButtonRef, onSettings, onRevoke, onEdit, onCopy, onFull, onMore, onToggleDevices, onLayout, receiverName, panelDraft, inputStatus, trialStatus, segmentsButtonRef, onSegments }: ToolbarProps) {
++export function DraftToolbar({ t, language, full, editing, busy, menuOpen, devicesExpanded, canToggleDevices, canEdit, canCopy, settingsOpen, settingsButtonRef, editButtonRef, moreButtonRef, devicesButtonRef, onSettings, onRevoke, onEdit, onCopy, onFull, onMore, onToggleDevices, onLayout, receiverName, panelDraft, choosingInput, inputStatus, trialStatus, segmentsButtonRef, onSegments }: ToolbarProps) {
+   const { width, fontScale } = useWindowDimensions();
+   const stacked = width - 18 - (full ? 4 : 6) * 44 < 66 * fontScale;
+-  const inputMode = inputStatus ? t(inputStatus) : receiverName ? t('输入到 {computer}').replace('{computer}', () => receiverName) : t('本地写入');
+-  const title = t(panelDraft ? '面板文稿' : inputStatus || receiverName ? '电脑直写' : '本地文稿');
++  const inputMode = choosingInput ? t('选择输入方式') : inputStatus ? t(inputStatus) : receiverName ? t('输入到 {computer}').replace('{computer}', () => receiverName) : t('本地写入');
++  const title = t(choosingInput ? '语后输入法' : panelDraft ? '面板文稿' : inputStatus || receiverName ? '电脑直写' : '本地文稿');
+   return <View testID="app-toolbar" onLayout={onLayout} style={[styles.header, stacked && styles.headerStacked]}>
+     <View style={[styles.identity, stacked && styles.identityStacked]}>
+--- a/src/VoiceSettings.tsx
++++ b/src/VoiceSettings.tsx
+@@ -28,4 +28,5 @@
+   locale: Locale;
+   settings: Settings;
++  offlineStatus?: string;
+   store: Store | null;
+   automaticRefinement?: AutomaticRefinement;
+@@ -102,5 +103,5 @@
+ }
+ 
+-export function VoiceSettings({ section, locale, settings, store, automaticRefinement, canSave, storageError,
++export function VoiceSettings({ section, locale, settings, offlineStatus, store, automaticRefinement, canSave, storageError,
+   saveSettings, previewFeedback, cancelFeedbackPreview, permission, microphoneRequest, requestMicrophone,
+   serviceError, recoveryServiceIssue, showServiceStatus, onConfigureTextModel, focusModelSettings, onOpenSegmentReview }: Props) {
+@@ -148,7 +149,7 @@
+     : '支持 WSS 实时转写或 HTTPS /recognize 整段转写。';
+   const debugEndpoint = isBrowser ? null : localAsrDebugEndpoint;
+-  const serviceStatus = !route ? '识别服务尚未配置' : !settings.authorized ? '识别服务未授权'
++  const serviceStatus = offlineStatus || (!route ? '识别服务尚未配置' : !settings.authorized ? '识别服务未授权'
+     : recoveryServiceIssue === 'disconnected' ? '识别服务连接断开'
+-    : recoveryServiceIssue === 'overloaded' ? '识别服务拥塞' : '识别服务已授权';
++    : recoveryServiceIssue === 'overloaded' ? '识别服务拥塞' : '识别服务已授权');
+   const previewMessage = !settings.voiceSound
+     ? settings.haptic ? '识别提示音已关闭，试听仅使用震动。' : '提示音与震动均已关闭'
+@@ -482,5 +483,5 @@
+             <Text nativeID="asr-address-readback" testID={settings.endpoint ? 'active-asr-address' : undefined}
+               style={[styles.address, styles.currentAddress, !settings.endpoint && styles.addressPlaceholder]}>
+-              {settings.endpoint || 'wss://… / https://…'}
++              {offlineStatus ? t('本机离线识别 · 普通话') : settings.endpoint || 'wss://… / https://…'}
+             </Text>
+             <Image accessible={false} source={require('../assets/toolbar/edit.png')} style={styles.editIcon} />
+@@ -493,5 +494,5 @@
+         </View>
+         <Text style={styles.detail}>{t('把录音转成文字。')}</Text>
+-        <Text nativeID="asr-protocol" testID="asr-protocol" style={styles.detail}>{t(protocol)}</Text>
++        <Text nativeID="asr-protocol" testID="asr-protocol" style={styles.detail}>{t(offlineStatus&&!editing?'录音在设备上处理，无需服务地址。':protocol)}</Text>
+         <Text ref={saveFeedback} role="status" accessibilityLiveRegion="polite"
+           style={[styles.detail, saveStatus ? styles.authorizedStatus : styles.emptyStatus]}>{saveStatus ? t(saveStatus) : ''}</Text>
+--- a/src/asr.ts
++++ b/src/asr.ts
+@@ -2,4 +2,6 @@
+ import { File } from 'expo-file-system';
+ import { Platform } from 'react-native';
++import { transcribeOffline } from './offlineMandarin';
++import { mandarinText } from './offlinePolicy';
+ import { asrRoute } from './asrRoute';
+ const recoveryTestEndpoint=__DEV__&&Platform.OS==='android'&&process.env.EXPO_PUBLIC_R25A_TEST_PORT==='28767'
+@@ -18,5 +20,5 @@
+ }
+ export const validateEndpoint = (value:string) => resolveAsrRoute(value).endpoint;
+-export type AsrConfig={endpoint:string;lang:'zh'|'en';authorized:boolean};
++export type AsrConfig={offlineMandarin?:boolean;endpoint:string;lang:'zh'|'en';authorized:boolean};
+ export async function recognizeWav(config:AsrConfig,uri:string,signal:AbortSignal):Promise<string>{
+  const audio=new File(uri);
+@@ -25,4 +27,19 @@
+ }
+ export async function recognizeAudio(config:AsrConfig,audio:Blob,signal:AbortSignal):Promise<string>{
++ if(config.offlineMandarin){
++  if(config.endpoint||config.authorized||config.lang!=='zh'||signal.aborted)throw Error('invalid-offline-config');
++  const bytes=new Uint8Array(await audio.arrayBuffer());
++  validateWav(bytes);
++  const view=new DataView(bytes.buffer);
++  for(let pos=12;pos+8<=bytes.length;){
++   const size=view.getUint32(pos+4,true);
++   if(view.getUint32(pos)===0x64617461){
++    const pcm=bytes.slice(pos+8,pos+8+size);
++    return mandarinText(await transcribeOffline(pcm,signal));
++   }
++   pos+=8+size+size%2;
++  }
++  throw Error('missing-pcm');
++ }
+  if(!config.authorized)throw Error('asr-not-authorized');
+  const {kind,endpoint}=asrRoute(config.endpoint);
+--- a/src/controller.ts
++++ b/src/controller.ts
+@@ -19,5 +19,5 @@
+ type PreviewCapture={identity:Identity;preview:VoicePreview;invocation:boolean};
+ type Context=(LocalCapture|PreviewCapture)&{
+- seg:Segment;config:Settings;route:AsrRoute;cancelled:boolean;
++ seg:Segment;config:Settings;route:AsrRoute|{kind:'offline'};cancelled:boolean;
+  start:Promise<void>;finish:Promise<void>|null;abort:AbortController;
+  releasedAt:number|null;recordTimer:ReturnType<typeof setTimeout>|null;
+@@ -78,5 +78,5 @@
+   const d=this.store.document();
+   const plan=this.store.captureRefinement(settings,Boolean(trial));
+-  const configVersion=(streaming?'stream-pcm-refinement-v1:':'http-wav-refinement-v1:')+plan.binding;
++  const configVersion=(settings.offlineMandarin?'offline-vosk-cn-0.22:':streaming?'stream-pcm-refinement-v1:':'http-wav-refinement-v1:')+plan.binding;
+   const identity=this.identify(d.id,d.generation,d.next_seq,configVersion);
+   const row=this.store.journal.reserve(d.id,identity.segmentId,identity.identityHash);
+@@ -145,11 +145,14 @@
+   if(this.disposed||this.active)return false;
+   if(this.lease.state.resourceState==='QUARANTINED'){this.emit('failed','录音资源未确认释放，请重启应用');return false}
+-  if(!settings.authorized){this.emit('failed','请先在设置中配置并授权实际识别服务');return false}
+-  let route:AsrRoute;
+-  try{route=resolveAsrRoute(settings.endpoint)}catch{this.emit('failed','需要已授权的 WSS 或 HTTPS /recognize 服务');return false}
++  const offline=settings.offlineMandarin===true;
++  if(offline&&(settings.endpoint||settings.authorized||settings.lang!=='zh'||preview||invocation||onFinal||gate||connectedSocket||
++    !(settings.localInputUnpaired||settings.localInputPairingEpoch)))return false;
++  if(!offline&&!settings.authorized){this.emit('failed','请先在设置中配置并授权实际识别服务');return false}
++  let route:Context['route'];
++  try{route=offline?{kind:'offline'}:resolveAsrRoute(settings.endpoint)}catch{this.emit('failed','需要已授权的 WSS 或 HTTPS /recognize 服务');return false}
+   if(route.kind==='stream'&&settings.lang!=='zh'){this.emit('failed','当前流式服务使用中文识别，请在设置中选择中文');return false}
+   try{
+    if((this.trial?this.store.blockingPending():this.store.pending()).length){this.emit('failed','请先处理上次未确认的语音段');return false}
+-   const trial=onFinal?null:this.trial;
++   const trial=onFinal||offline?null:this.trial;
+    const item=preview&&(invocation||!trial)
+     ?{identity:this.identify('receiver-preview',1,1,route.kind==='stream'?'receiver-stream-v1':'receiver-wav-v1'),preview,invocation}
+--- a/src/i18n.js
++++ b/src/i18n.js
+@@ -2,4 +2,15 @@
+ // UI localization only; user text and ASR protocol language never pass through this catalog.
+ const en=Object.freeze({
++  "语后输入法": "Voice Input",
++  "选择输入方式": "Select input",
++  "普通话离线识别，文字保存在本地文稿": "Offline Mandarin. Text stays in your local draft.",
++  "仅在本机使用": "Use on device",
++  "离线模型不可用，检查存储空间后重试": "Offline model unavailable. Check storage and retry.",
++  "正在准备离线识别…": "Preparing offline recognition…",
++  "请在系统设置允许麦克风后重试": "Allow microphone access in system settings and retry.",
++  "按住说普通话，松手后离线识别": "Hold to speak Mandarin. Release to transcribe offline.",
++  "本机离线识别 · 普通话": "Offline Mandarin on this device",
++  "录音在设备上处理，无需服务地址。": "Audio stays on your device. No server address needed.",
++  "授权麦克风": "Allow microphone",
+   "待处理录音": "Pending recordings",
+   "有录音未写入，可在语音服务设置中处理。": "A recording needs attention in Settings → Voice service.",
+@@ -521,4 +532,15 @@
+ });
+ const ja=Object.freeze({
++  "语后输入法": "音声入力",
++  "选择输入方式": "入力方法を選択",
++  "普通话离线识别，文字保存在本地文稿": "中国語をオフラインで認識し、端末に保存します",
++  "仅在本机使用": "端末のみで使用",
++  "离线模型不可用，检查存储空间后重试": "オフラインモデルを使用できません。空き容量を確認して再試行してください",
++  "正在准备离线识别…": "オフライン認識を準備中…",
++  "请在系统设置允许麦克风后重试": "システム設定でマイクを許可してから再試行してください",
++  "按住说普通话，松手后离线识别": "長押しで中国語を話し、離すとオフラインで認識します",
++  "本机离线识别 · 普通话": "端末でオフライン認識 · 中国語",
++  "录音在设备上处理，无需服务地址。": "録音は端末内で処理され、サーバーアドレスは不要です。",
++  "授权麦克风": "マイクを許可",
+   "待处理录音": "保留中の録音",
+   "有录音未写入，可在语音服务设置中处理。": "保存されていない録音があります。設定の音声サービスで確認できます。",
+--- a/src/refinement/segmentStore.js
++++ b/src/refinement/segmentStore.js
+@@ -12,5 +12,5 @@
+ const validText=t=>typeof t==='string'&&t.trim().length>0&&t.length<=100000;
+ const bounded=(v,n)=>typeof v==='string'&&v.length<=n;
+-const matchesPlan=(version,binding)=>version==='http-wav-refinement-v1:'+binding||version==='stream-pcm-refinement-v1:'+binding;
++const matchesPlan=(version,binding)=>version==='offline-vosk-cn-0.22:'+binding||version==='http-wav-refinement-v1:'+binding||version==='stream-pcm-refinement-v1:'+binding;
+ const rawProfile=()=>engine.normalizeProfile({id:'mobile-default',version:'initial',preset:'raw'});
+ // Settings are captured once, not reread on final/late responses. A trial save
+--- a/src/storage.ts
++++ b/src/storage.ts
+@@ -8,5 +8,5 @@
+ import {matchesRefinementSelection,readAutomaticRefinementGrant,type AutomaticRefinementGrant} from './refinement/automaticRefinement';
+ import {SegmentRefinementStore,capturePlan,NATIVE_REFINEMENT_GATE,type SegmentContext,type SegmentSnapshot,type Choice} from './refinement/segmentStore';
+-export type Settings={endpoint:string;lang:'zh'|'en';uiLocale:LocalePreference;authorized:boolean;haptic:boolean;voiceSound:boolean;guide:boolean;farDouble:boolean;split:number;localRefinement:boolean;devicesExpanded:boolean;receiverAutoSendEpoch:string|null;localInputPairingEpoch:string|null;localInputUnpaired:boolean};
++export type Settings={offlineMandarin?:boolean;endpoint:string;lang:'zh'|'en';uiLocale:LocalePreference;authorized:boolean;haptic:boolean;voiceSound:boolean;guide:boolean;farDouble:boolean;split:number;localRefinement:boolean;devicesExpanded:boolean;receiverAutoSendEpoch:string|null;localInputPairingEpoch:string|null;localInputUnpaired:boolean};
+ export const DEFAULT_SETTINGS:Settings={endpoint:'',lang:'zh',uiLocale:'system',authorized:false,haptic:true,voiceSound:true,guide:true,farDouble:false,split:0.40,localRefinement:false,devicesExpanded:false,receiverAutoSendEpoch:null,localInputPairingEpoch:null,localInputUnpaired:false};
+ type Bind=string|number|null|Uint8Array;
+@@ -145,5 +145,5 @@
+    if(!authorized)this.db.runSync("UPDATE vi_settings SET value=? WHERE key='ui'",JSON.stringify({...v,authorized:false,asrGrant:null}));
+   }
+-  return {endpoint,lang:v.lang==='en'?'en':'zh',uiLocale:normalizePreference(v.uiLocale),authorized,haptic:v.haptic!==false,voiceSound:v.voiceSound!==false,guide:v.guide!==false,farDouble:v.farDouble===true,localRefinement:v.localRefinement===true,split:typeof v.split==='number'&&Number.isFinite(v.split)?Math.max(.25,Math.min(.60,v.split)):.40,devicesExpanded:v.devicesExpanded===true,receiverAutoSendEpoch:typeof v.receiverAutoSendEpoch==='string'?v.receiverAutoSendEpoch:null,localInputPairingEpoch:typeof v.localInputPairingEpoch==='string'?v.localInputPairingEpoch:null,localInputUnpaired:v.localInputUnpaired===true};
++  return {...(!endpoint&&v.offlineMandarin===true?{offlineMandarin:true}:{}),endpoint,lang:v.lang==='en'?'en':'zh',uiLocale:normalizePreference(v.uiLocale),authorized,haptic:v.haptic!==false,voiceSound:v.voiceSound!==false,guide:v.guide!==false,farDouble:v.farDouble===true,localRefinement:v.localRefinement===true,split:typeof v.split==='number'&&Number.isFinite(v.split)?Math.max(.25,Math.min(.60,v.split)):.40,devicesExpanded:v.devicesExpanded===true,receiverAutoSendEpoch:typeof v.receiverAutoSendEpoch==='string'?v.receiverAutoSendEpoch:null,localInputPairingEpoch:typeof v.localInputPairingEpoch==='string'?v.localInputPairingEpoch:null,localInputUnpaired:v.localInputUnpaired===true};
+  }
+  saveSettings(v:Settings){

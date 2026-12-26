@@ -1,6 +1,32 @@
 # GOAL：Voice Input R2.1-A2-DEV-B — 手机真实投递与剩余产品闭环
 
+Mac 96 的 OpenDesk 小应用、配对码 UI、状态规则和正式安装验收见 [语音输入接收器 PRD](../../docs/opendesk-voice-input-receiver-prd.zh-CN.md)。
+
+## 当前主线 · 手机写入 Mac 聚焦文本框
+
+Mac 用户只需把光标放到可编辑框。实体手机六位码配对后，正常结束录音且有效终稿就绪即自动写入原目标，无需逐段确认。下一笔可换应用并沿用原配对。以实际全文、单次写入和原 ID 最终回执验收，并覆盖换焦点、恢复、独立 LF 插入和有校验的上一句撤销。 [UI 门禁 C01–C09](../../docs/voice-input-ui-acceptance.md#六位码配对后直接输入验收)
+
+独立 macOS 接收器默认启用逐次聚焦。Mac 96 上已安装的 OpenDesk 0.9.8 仍以固定面板模式启动。OpenDesk 安装候选需更新 Go helper 和小应用的启动入口，并验证配对、暂停和撤销入口在逐次聚焦模式下可用。[已安装版本与 helper 来源](../voice-input-mobile/evidence/opendesk-receiver-2026-12-03/ACCEPTANCE.zh-CN.md#阶段五--098-正式目录与-pixel-5-真机复验)
+
+## Voice Input Receiver 0.9.0 · 2026-12-03
+
+OpenDesk 2.8.0 build 1 从应用目录启动了已安装小应用。隔离候选以持久 Keychain 身份经实际 LAN 接收了四笔正式 Expo Web 投递，与真实文字框和 UTF-8 回执逐笔相符。正式安装版的 Pixel 5、恢复和辅助功能结果见 [QA-01 至 QA-07、打包与复跑](../voice-input-mobile/evidence/opendesk-receiver-2026-12-03/ACCEPTANCE.zh-CN.md)。
+
+## 正式 Expo Web → Mac 96（2026-12-02）
+
+EGO 通过正式 Expo Web 对 Mac 96 做了本轮 LAN 验收。隔离 OpenDesk 2.8.0 / Receiver 0.7.0 的普通测试框与网页核对的四笔终稿完全一致，每个投递 ID 一次写入。Mac 暂停和恢复、浏览器丢收件回执后的原 ID 查询与显式重试都用同一个隔离测试框核对。Go 接收器、VS Code 和本机 Webhook 的旧证据保留各自的验证范围。[实测与版本](../voice-input-mobile/evidence/ego-opendesk-mac96-2026-12-02/ACCEPTANCE.zh-CN.md)
+
+## 桌面产品目标确认（2026-12-02）
+
+隔离候选通过手机已有的 TLS 1.3、同连接 CPace 与持久回执接口承接真实 Pixel 5 投递。已配对手机直接发送到固定的小应用测试框。Mac 96 的 OpenDesk 2.8.0 实际运行 0.7.0 隔离候选并逐条读回六笔实麦终稿，独立复评 95/100。标准隔离进程的 Keychain 启动仍受限，本次私网实机采用只在隔离进程生命周期生效的临时证书身份。[当前证据](../voice-input-mobile/evidence/pixel-mac96-2026-12-02/OPENDESK-RECEIVER-ACCEPTANCE.zh-CN.md)
+
+Mac 96 的产品验收对象是 OpenDesk 的 Voice Input Receiver 小应用。以 Pixel 5 正式应用实麦转写、显式发送，以及小应用自己的普通测试框展示完整文字为验收路径。该框无需选定外部窗口或授予目标权限。逐条核对手机核对过的终稿和框中完整值，另验不可达、明确恢复和去重。[验收清单](../voice-input-mobile/evidence/pixel-mac96-2026-12-02/OPENDESK-RECEIVER-CHECKLIST.zh-CN.md) · [本轮结果](../voice-input-mobile/evidence/pixel-mac96-2026-12-02/OPENDESK-RECEIVER-ACCEPTANCE.zh-CN.md)
+
+本目录提供现有手机协议所用的连接信任与传输、投递回执及原 ID 幂等实现。下文明确指定外部目标的流程适用于独立 Go 接收器的外部编辑器用例。
+
 ## 2026-12-02 执行更新
+
+Mac 96 的独立生产接收器已与 Pixel 5 的正式 Android App 在真实局域网配对。隔离 VS Code 文稿通过正式绑定交互明确授权后，实际收到三笔由 App 显式发出的语音段，并以 APPLIED/PROVED 回执与保存后的文件逐字节核对。一条指定短句匹配，另两条有环境语音干扰。真机回执丢失和原 ID 冷启重试组合仍待验，自动投递沿现行门禁关闭。 [联合验收](../voice-input-mobile/evidence/pixel-mac96-2026-12-02/ACCEPTANCE.zh-CN.md)
 
 本机 `apps/desktop-receiver` 继续使用独立 Go 进程。当前任务只覆盖该目录。mac96 的 OpenDesk 脚本应用、旧 `apps/desktop` 和正式手机工作包各自独立。当前配对交互改为局域网 6 位匹配码，无电脑逐次审批。数字匹配只建立可信身份与接收凭据，实际写入仍需明确绑定目标。当前仅私有 LAN，无公网配对入口。
 

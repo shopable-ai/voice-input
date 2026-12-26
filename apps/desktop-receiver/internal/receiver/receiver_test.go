@@ -18,11 +18,13 @@ import (
 )
 
 type rig struct {
-	t                                               *testing.T
-	s                                               *Server
+	t                                                        *testing.T
+	s                                                        *Server
 	dir, device, admin, adapter, token, sender, epoch, claim string
-	lan, local                                      *httptest.Server
-	legacy                                          bool
+	lan, local                                               *httptest.Server
+	legacy                                                   bool
+	openDesk                                                 bool
+	openDeskAX                                               bool
 }
 
 func newRig(t *testing.T) *rig {
@@ -32,7 +34,15 @@ func newRig(t *testing.T) *rig {
 
 func newRigMode(t *testing.T, legacy bool) *rig {
 	t.Helper()
-	x := &rig{t: t, dir: t.TempDir(), device: UUID(), admin: Secret(32), adapter: Secret(32), token: Secret(32), sender: UUID(), legacy: legacy}
+	return newRigWithAdapter(t, legacy, false)
+}
+func newRigWithAdapter(t *testing.T, legacy, openDesk bool) *rig {
+	t.Helper()
+	return newRigWithAdapterModes(t, legacy, openDesk, false)
+}
+func newRigWithAdapterModes(t *testing.T, legacy, openDesk, openDeskAX bool) *rig {
+	t.Helper()
+	x := &rig{t: t, dir: t.TempDir(), device: UUID(), admin: Secret(32), adapter: Secret(32), token: Secret(32), sender: UUID(), legacy: legacy, openDesk: openDesk, openDeskAX: openDeskAX}
 	if e := os.Chmod(x.dir, 0700); e != nil {
 		t.Fatal(e)
 	}
@@ -50,7 +60,16 @@ func (x *rig) start() {
 	if x.legacy {
 		x.s.EnableLegacyPairingFixture()
 	}
-	if e=x.s.EnableExternalCandidate(x.adapter); e!=nil { x.t.Fatal(e) }
+	if x.openDeskAX {
+		e = x.s.EnableOpenDeskExternal(x.adapter)
+	} else if x.openDesk {
+		e = x.s.EnableOpenDesk(x.adapter)
+	} else {
+		e = x.s.EnableExternalCandidate(x.adapter)
+	}
+	if e != nil {
+		x.t.Fatal(e)
+	}
 	x.lan = httptest.NewUnstartedServer(x.s.LAN())
 	x.lan.TLS = &tls.Config{MinVersion: tls.VersionTLS13, MaxVersion: tls.VersionTLS13}
 	x.lan.StartTLS()
@@ -138,10 +157,9 @@ func (x *rig) bind() {
 	x.adminCall("POST", "/bind", map[string]any{"epoch": x.epoch, "revision": doc["revision"]}, 200)
 }
 func (x *rig) delivery(seq uint64, txt string) Delivery {
-	return Delivery{1, UUID(), UUID(), x.sender, x.device, x.epoch, seq, "segment", 1, txt, Hash(txt)}
+	return Delivery{Version: 1, ID: UUID(), Segment: UUID(), Sender: x.sender, Target: x.device, Epoch: x.epoch,
+		Sequence: seq, Kind: "segment", Format: 1, Payload: txt, Hash: Hash(txt)}
 }
-
-const segmentPath = "/v1/voice-input/segments"
 
 func receipt(t *testing.T, b []byte) Receipt {
 	t.Helper()

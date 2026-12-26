@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>云海晨光 · 语后输入法动效预览</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#090f20;color:white;font:14px/1.5 -apple-system,"PingFang SC",sans-serif;display:grid;place-content:center;min-height:100vh;min-height:100dvh}
+  main{position:relative;aspect-ratio:9/16;width:min(100vw,56.25dvh);overflow:hidden;background:center / cover url(../dawn.png)}
+  canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  nav{position:fixed;top:50%;left:calc(50% + 30dvh);transform:translateY(-50%);flex-direction:column;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+  button{border-radius:20px;border:1px solid #fff3;background:#111a32e0;color:#eef2ff;font:inherit;padding:8px 16px;cursor:pointer}
+  button:is(:hover,:focus-visible){border-color:#e1e6ff;background:#202e50}
+  @media (max-aspect-ratio: 1/1){main{width:min(100vw,calc(56.25dvh - 40px))}nav{position:static;transform:none;flex-direction:row;margin:8px auto;padding-bottom:env(safe-area-inset-bottom)}button{padding:7px 10px;font-size:13px}}
+</style>
+<main aria-label="云海晨光，示例文字随模拟听写逐字出现">
+  <canvas width="1080" height="1920" aria-label="语后输入法，模拟按住说话、松手落入本地文稿的动效"></canvas>
+</main>
+<nav aria-label="动效预览">
+  <button id="play">播放</button><button id="reset">重播</button>
+  <button id="branch">看取消</button><button id="layers">只看云海</button>
+</nav>
+<script src="voice.js"></script>
+<script>
+const ui = document.querySelector('canvas');
+const play = document.getElementById('play');
+const layers = document.getElementById('layers');
+const branch = document.getElementById('branch');
+let path = 'todo', time = 0, start = 0, frame;
+function pause() {
+  cancelAnimationFrame(frame); frame = null; play.textContent = time >= 8 ? '再看' : '播放';
+}
+function tick(now) {
+  time = Math.min(8,Math.max(0,(now-start)/1000));
+  paintVoice(time,8,path);
+  if (time >= 8) pause(); else frame = requestAnimationFrame(tick);
+}
+function run(from) {
+  pause(); start = performance.now()-from*1000; play.textContent = '暂停';
+  frame = requestAnimationFrame(tick);
+}
+layers.onclick = () => { ui.hidden = !ui.hidden; layers.textContent = ui.hidden ? '显示界面' : '只看云海'; };
+play.onclick = () => frame ? pause() : run(time >= 8 ? 0 : time);
+document.getElementById('reset').onclick = () => run(0);
+branch.onclick = () => {
+  path = path === 'todo' ? 'cancel' : 'todo';
+  branch.textContent = path === 'todo' ? '看取消' : '看待办';
+  if (ui.hidden) layers.click();
+  run(0);
+};
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+reduced.onchange = () => { if (reduced.matches) pause(); };
+orbReady.then(() => {
+  paintVoice(0,8);
+  if (!reduced.matches && !location.search.includes('render')) run(0);
+});
+</script>
+</html>

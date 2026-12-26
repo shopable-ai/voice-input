@@ -1,0 +1,21 @@
+# Replace the private bind address, approved client, DNS name and certificate.
+# Keep this route isolated from public traffic. The gateway has no login UI.
+server {
+    listen 192.0.2.10:443 ssl;
+    server_name baidu-asr.internal.example;
+    ssl_certificate /path/to/trusted-fullchain.pem;
+    ssl_certificate_key /path/to/private-key.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    access_log off;
+
+    location = /asr {
+        allow 192.0.2.20;
+        deny all;
+        proxy_pass http://127.0.0.1:19153;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 90s;
+    }
+    location / { return 404; }
+}

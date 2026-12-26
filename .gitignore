@@ -21,3 +21,13 @@ build/
 
 # Local agent runtime state
 /.omx/
+
+# Local checkouts, device snapshots, private QA configuration and build caches
+/.runtime/
+
+# Private speech gateway files belong under ~/.config, even during development.
+voice-input-baidu/
+voice-input-speech/
+credentials.json
+*.credentials.json
+speech-applications.md

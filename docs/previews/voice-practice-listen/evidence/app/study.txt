@@ -1,0 +1,19 @@
+Chromium 159.0.8154.6 - offline, muted - no screenshots
+SHA-256 prefixes
+899cb8ed5722 study.html
+831f98f2d181 practice.js
+f4041a6226f8 style.css
+97576d3ae6bd ../voice-practice-long/fixture.js
+cb8eb8101f9f ../voice-practice-long/sample.flac
+3629384f92c0 manager.flac
+8cf968553fbe adjacent.flac
+39a1995cf050 investor.flac
+PASS desktop staffing request to manager 110-126 vs ending 139-154, unique text cues, blind neutral question + full width for both roles
+PASS desktop 1280 900 4 FLAC/154s/seek/cross60, edits & cue maps, roles/answers, sources, 3 devices + text, cuts=67,100 gaps=8,20, blind=near/invite, reset/reload, 0 network/mic/storage/overflow
+PASS tablet staffing request to manager 110-126 vs ending 139-154, unique text cues, blind neutral question + full width for both roles
+PASS tablet 820 1180 4 FLAC/154s/seek/cross60, edits & cue maps, roles/answers, sources, 3 devices + text, cuts=69,100 gaps=8,20, blind=near/invite, reset/reload, 0 network/mic/storage/overflow
+PASS mobile staffing request to manager 110-126 vs ending 139-154, unique text cues, blind neutral question + full width for both roles
+PASS mobile 390 844 4 FLAC/154s/seek/cross60, edits & cue maps, roles/answers, sources, 3 devices + text, cuts=73,100 gaps=8,20, blind=move/invite, reset/reload, 0 network/mic/storage/overflow
+PASS compact staffing request to manager 110-126 vs ending 139-154, unique text cues, blind neutral question + full width for both roles
+PASS compact 320 568 4 FLAC/154s/seek/cross60, edits & cue maps, roles/answers, sources, 3 devices + text, cuts=77,100 gaps=8,20, blind=near/invite, reset/reload, 0 network/mic/storage/overflow
+PASS all contexts and browser closed; assets unchanged during run

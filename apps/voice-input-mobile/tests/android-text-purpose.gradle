@@ -1,0 +1,12 @@
+// From apps/voice-input-mobile/android: ./gradlew -I ../tests/android-text-purpose.gradle :voice-text-native:testPurposePost
+gradle.projectsEvaluated {
+  def nativeModule = gradle.rootProject.findProject(':voice-text-native')
+  if (nativeModule == null) return
+  def kotlin = nativeModule.tasks.named('compileDebugKotlin')
+  nativeModule.tasks.register('testPurposePost', JavaExec) {
+    dependsOn(kotlin)
+    classpath(kotlin.flatMap { it.destinationDirectory }, kotlin.map { it.libraries })
+    mainClass.set(new File(nativeModule.rootDir, '../tests/AndroidTextPurposeTest.java').canonicalPath)
+    jvmArgs('--add-modules', 'jdk.httpserver')
+  }
+}

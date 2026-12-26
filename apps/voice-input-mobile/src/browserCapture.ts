@@ -1,9 +1,21 @@
 import { recognizeAudio, type AsrConfig } from './asr';
+import { BrowserPcmActivity } from './browserPcmActivity';
 import type { VoiceCapture } from './capture';
 
 const MAX_BYTES = 16000 * 2 * 65;
 const CAPTURE = 'browser-pcm';
 const constraints = {audio: {channelCount: {ideal: 1}}, video: false};
+
+function waitForSpeakerTail(context:AudioContext,signal:AbortSignal){
+ if(signal.aborted)return;
+ // Media can still be leaving the system buffer or ringing in the room after ended.
+ const quietMs=Math.max(100,((context.baseLatency||0)+(context.outputLatency||0))*1000+40);
+ return new Promise<void>(resolve=>{
+  const done=()=>{clearTimeout(timer);signal.removeEventListener('abort',done);resolve()};
+  const timer=setTimeout(done,quietMs);
+  signal.addEventListener('abort',done,{once:true});
+ });
+}
 
 export function browserCaptureAvailable() {
  return typeof window !== 'undefined' && window.isSecureContext &&
@@ -24,6 +36,7 @@ export class BrowserPcmCapture implements VoiceCapture {
  private source:MediaStreamAudioSourceNode|null=null;
  private abortSignal:AbortSignal|null=null;
  private pcm=new Uint8Array(MAX_BYTES);
+ private activity=new BrowserPcmActivity();
  private readOffset=0;
  private written=0;
  private bytes=0;
@@ -31,7 +44,11 @@ export class BrowserPcmCapture implements VoiceCapture {
  private interrupted:(()=>void)|null=null;
  private drain:((success:boolean)=>void)|null=null;
 
+ constructor(private playStart?:(signal:AbortSignal)=>Promise<boolean>){}
+
  get finalizedBytes(){return this.bytes}
+
+ isQuiet(){return this.activity.isQuiet}
 
  async prepare(signal:AbortSignal){
   if (!browserCaptureAvailable()||signal.aborted) return false;
@@ -64,13 +81,14 @@ export class BrowserPcmCapture implements VoiceCapture {
 
  configure(available:(()=>void)|null,interrupted:()=>void){
   this.bytes=this.readOffset=this.written=0;
+  this.activity=new BrowserPcmActivity();
   this.available=available;
   this.interrupted=interrupted;
  }
 
  async start(){
-  const context=this.context,media=this.media;
-  if(!context||!media)throw Error('browser-mic-not-prepared');
+  const context=this.context,media=this.media,signal=this.abortSignal;
+  if(!context||!media||!signal)throw Error('browser-mic-not-prepared');
   const track=media.getAudioTracks()[0];
   if(!track||track.readyState!=='live')throw Error('browser-mic-not-live');
   const source=context.createMediaStreamSource(media);
@@ -85,10 +103,16 @@ export class BrowserPcmCapture implements VoiceCapture {
    }
    this.pcm.set(new Uint8Array(data),this.written);
    this.written+=data.byteLength;
+   this.activity.observe(data);
    this.available?.();
   };
   track.onended=()=>this.interrupted?.();
   node.onprocessorerror=()=>this.interrupted?.();
+  // The microphone and worklet are ready. Keep them disconnected from each
+  // other until the cue ends so neither streaming nor batch ASR receives it.
+  if(await this.playStart?.(signal).catch(()=>false))await waitForSpeakerTail(context,signal);
+  if(track.readyState!=='live')this.interrupted?.();
+  if(signal.aborted)return CAPTURE;
   source.connect(node);
   node.connect(context.destination);
   if(__DEV__)console.info('[voice-mic]',JSON.stringify({trackHz:track.getSettings().sampleRate??null,contextHz:context.sampleRate,pcmHz:16000}));

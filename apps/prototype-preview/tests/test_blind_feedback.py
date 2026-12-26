@@ -10,7 +10,14 @@ with sync_playwright() as p:
  def fresh():
   ctx=b.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
   page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-  page.goto(URL);page.wait_for_function('!!window.__voiceR23');return ctx,page,errors
+  page.add_init_script("""(() => {
+    const key = 'voice-gesture-demo-r2';
+    if (!localStorage.getItem(key)) localStorage.setItem(key,JSON.stringify({asr:{url:'wss://asr.example.test/'},devices:[
+      {name:'Mac A',online:true},{name:'Mac B',online:true},{name:'Windows',online:false},
+    ]}));
+  })()""")
+  page.goto(URL);page.wait_for_function('!!window.__voiceR23');page.get_by_role('tab',name='本地文稿').click()
+  return ctx,page,errors
  def gesture(page,dy=0,hold=False):
   r=page.locator('#toucharea').bounding_box();x=r['x']+r['width']*.4;y=r['y']+r['height']*.48
   page.mouse.move(x,y);page.mouse.down()
@@ -26,6 +33,8 @@ with sync_playwright() as p:
  def select(page,i):
   if page.locator('#deviceTabList').is_hidden():page.locator('#foldTop').click()
   page.locator('#deviceTabList .tab').nth(i).click()
+ def open_recovery(page):
+  page.locator('#settingsButton').click();page.locator('#openService').click();page.locator('#openPendingSegments').click()
  def finish(ctx,errors,name):
   assert not errors,errors;ctx.close();print('PASS',name,flush=True)
  ctx,page,errors=fresh();gesture(page);wait(page,1,'local');s=rows(page)[0]
@@ -38,14 +47,15 @@ with sync_playwright() as p:
  finish(ctx,errors,'BF-04 ASR error and timeout do not write')
  ctx,page,errors=fresh();before=md(page);fx(page,localFail=True);gesture(page);wait(page,1,'localFailed');s=rows(page)[0]
  assert md(page)==before and 'commit' not in kinds(page,s['id']) and 'error' in kinds(page,s['id'])
- page.locator('#r23Chip').click();page.locator('[data-segment="'+s['id']+'"]').click()
+ open_recovery(page);page.locator('[data-segment="'+s['id']+'"]').click()
  page.screenshot(path=OUT/'local-failure.png');page.get_by_role('button',name='重试保存',exact=True).click();wait(page,1,'local')
  assert kinds(page,s['id']).count('commit')==1;finish(ctx,errors,'BF-06 local rollback, explicit retry')
- ctx,page,errors=fresh();select(page,3);fx(page);gesture(page);wait(page,1,'deliveryFailed');s=rows(page)[0]
- assert 'error' in kinds(page,s['id']) and 'send' not in kinds(page,s['id']);finish(ctx,errors,'BF-07 offline before send')
+ ctx,page,errors=fresh();select(page,3);gesture(page)
+ assert not rows(page) and [event['stage'] for event in events(page)]==['captureBlocked']
+ assert events(page)[0]['reasonCode']=='offline';finish(ctx,errors,'BF-07 offline before capture')
  ctx,page,errors=fresh();select(page,1);fx(page,deliveryUnknown=True);gesture(page);wait(page,1,'deliveryUnknown');s=rows(page)[0]
  assert 'pending' in kinds(page,s['id']) and 'send' not in kinds(page,s['id'])
- page.locator('#r23Chip').click();page.locator('[data-segment="'+s['id']+'"]').click()
+ open_recovery(page);page.locator('[data-segment="'+s['id']+'"]').click()
  assert not page.get_by_role('button',name='重试原目标',exact=True).count()
  assert not page.get_by_role('button',name='取消该段',exact=True).count()
  page.screenshot(path=OUT/'delivery-unknown.png');page.reload();wait(page,1,'deliveryUnknown')
@@ -57,16 +67,16 @@ with sync_playwright() as p:
  assert page.locator('#tempText').inner_text().strip()
  page.mouse.up();wait(page,2,'ready');finish(ctx,errors,'BF-10 old failure does not overwrite current capture')
  ctx,page,errors=fresh();gesture(page,dy=-60);assert any(e['kind']=='cancelled' for e in events(page));assert not rows(page)
- page.locator('#more').click();page.locator('#openSettings').click();page.locator('#soundToggle').uncheck();page.locator('#testFailure').click()
+ page.locator('#settingsButton').click();page.locator('#openPreferences').click();page.locator('#soundToggle').uncheck();page.locator('#testFailure').click()
  cue=events(page)[-1];assert cue['preview'] and cue['soundStatus']=='disabled'
  page.locator('#hapticToggle').uncheck();page.locator('#soundToggle').check();page.locator('#testPending').click()
  cue=events(page)[-1];assert cue['preview'] and cue['hapticStatus']=='disabled'
- page.locator('#done').click();page.reload();page.locator('#more').click();page.locator('#openSettings').click();assert page.locator('#soundToggle').is_checked() and not page.locator('#hapticToggle').is_checked()
+ page.locator('#done').click();page.reload();page.locator('#settingsButton').click();page.locator('#openPreferences').click();assert page.locator('#soundToggle').is_checked() and not page.locator('#hapticToggle').is_checked()
  page.screenshot(path=OUT/'feedback-settings.png');finish(ctx,errors,'BF-11/12/13 cancel, independent preview and persistence')
  # Run generated standalone lab in a real browser; its memory is isolated from origin.
  ctx=b.new_context(viewport={'width':1240,'height':1000});page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
  page.goto((ROOT/'tests/interaction-lab/voice-input-interaction-lab.html').as_uri())
- expect(page.locator('#target')).to_contain_text('本地文稿',timeout=8000)
+ expect(page.locator('#target')).to_contain_text('未配对',timeout=8000)
  page.locator('#labEnv').select_option('paired')
  expect(page.locator('#target')).to_contain_text('Mac A')
  page.locator('#labCondition').select_option('unknown')

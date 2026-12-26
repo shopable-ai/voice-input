@@ -1,0 +1,7 @@
+Identical PCM; elapsed only from supplied ledger: [{"elapsed":154,"raw":154},{"elapsed":160,"raw":154},{"elapsed":182,"raw":154}]
+Edited out [110,114): 150 s, request now [110,122). Zero-filled loss and original reserve have identical PCM.
+Removed cue 8: 139 s, same request at [99,111). Other references to permissions remain.
+Injected transcript difference with identical audio and time range:
+如果权限没有按时开通，就算多派一位同事，也不能保证按时上线。所以，我们准备先把测试数据和检查清单备好。
+如果权限没有按时开通，就算多派一位同事，也能保证按时上线。所以，我们准备先把测试数据和检查清单备好。
+PASS synthetic counterexamples only; no recognizer, inference or device recording.

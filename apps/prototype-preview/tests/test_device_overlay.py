@@ -2,11 +2,12 @@
 import os,json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from preview_fixture import READY_ASR
 HTML=Path(os.environ.get('VOICE_HTML',Path(__file__).resolve().parents[1]/'voice-input.html')).read_text()
 OUT=Path(os.environ.get('VOICE_EVIDENCE','/tmp/voice-input-device-overlay'));OUT.mkdir(parents=True,exist_ok=True)
 SIZES=[(320,480),(320,568),(360,640),(390,844),(430,932)]
 SELECTORS=['#tabs','#deviceTabList','#tabs .tab','#tabs .add','#foldTop','#voicePreview','#toucharea']
-SEED={'devices':[{'id':f'd{i}','name':f'电脑 {i:02d}','online':True} for i in range(24)],'target':0,'sound':False,'haptic':False}
+SEED={'asr':READY_ASR,'devices':[{'id':f'd{i}','name':f'电脑 {i:02d}','online':True} for i in range(24)],'target':0,'sound':False,'haptic':False}
 def load(browser,w,h,local=False,embedded=False,seed=None):
     page=browser.new_page(viewport={'width':w+(72 if embedded else 0),'height':h+(64 if embedded else 0)},has_touch=True,device_scale_factor=1)
     errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
@@ -14,7 +15,7 @@ def load(browser,w,h,local=False,embedded=False,seed=None):
     if embedded:
         page.set_content(f'<body style="margin:0;padding:32px 36px"><iframe style="display:block;border:0;width:{w}px;height:{h}px"></iframe></body>')
         frame=page.locator('iframe').element_handle().content_frame()
-    frame.evaluate('''s=>{window.__VOICE_DEV__=true;let value=JSON.stringify(s);Object.defineProperty(window,'localStorage',{value:{getItem:()=>value,setItem:(k,v)=>{value=v}}})}''',{**SEED,'target':-1 if local else 0,**(seed or {})})
+    frame.evaluate('''s=>{window.__VOICE_DEV__=true;let value=JSON.stringify(s);Object.defineProperty(window,'localStorage',{value:{getItem:()=>value,setItem:(k,v)=>{value=v}}})}''',{**SEED,'target':-1 if local else 0,'localSelected':local,**(seed or {})})
     frame.set_content(HTML);frame.locator('#deviceTabList').wait_for();page.wait_for_timeout(80)
     return page,frame,errors
 
@@ -82,7 +83,7 @@ with sync_playwright() as pw:
     start(page,f);end(page,f);assert rows(f)[1]['dest']['id']=='d1'
     f.wait_for_function("window.__voiceR23.rows.length===2 && window.__voiceR23.rows.every(s=>s.state==='sent')",timeout=10000)
     receipts=f.evaluate('window.__voiceDemo.state.deliveries');assert len(receipts)==2 and {r['deviceId'] for r in receipts}=={'d0','d1'} and len({r['id'] for r in receipts})==2
-    a=snap(f,True);f.locator('#foldTop').click();assert f.locator('#tabs').is_hidden();f.locator('#foldTop').click();assert f.locator('#tabs').is_visible();assert snap(f)['same'] and len(rows(f))==2
+    a=snap(f,True);f.locator('#foldTop').click();f.locator('#tabs').wait_for(state='hidden');f.locator('#foldTop').click();assert f.locator('#tabs').is_visible();assert snap(f)['same'] and len(rows(f))==2
     assert not errors,errors;print('PASS delayed ASR / next-device selection / distinct receipts / fold identity',flush=True)
     results.append({'case':'delayed-asr-switch-target-fold','receipts':receipts,'rows':[{k:r[k] for k in ('id','dest','state')} for r in rows(f)]});page.close()
     # AI repair is delayed independently of recording; a new capture can start on another target.

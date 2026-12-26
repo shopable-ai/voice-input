@@ -2,7 +2,10 @@
 
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
-const { readFileSync } = require('node:fs');
+const { mkdtempSync, readFileSync, rmSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
 const Module = require('node:module');
 const { setImmediate: settle } = require('node:timers/promises');
 const { test } = require('node:test');
@@ -14,6 +17,7 @@ function loadController() {
   const native = {
     'react-native': { Platform: { OS: 'android' } },
     'expo-crypto': { randomUUID },
+    'expo-modules-core': {},
     'expo/fetch': { fetch: () => assert.fail('HTTP belongs to the fake WAV driver') },
     'expo-file-system': {},
   };
@@ -31,7 +35,8 @@ function loadController() {
     mod._compile(outputText, filename);
   };
   try {
-    return { ...require('../src/controller.ts'), ...require('../src/core.ts') };
+    return { ...require('../src/controller.ts'), ...require('../src/core.ts'), ...require('../src/receiverDelivery.ts'),
+      ...require('../src/receiverDeliveryActions.ts'), ...require('../src/useReceiverConnection.ts') };
   } finally {
     Module._load = load;
     if (compileTs) Module._extensions['.ts'] = compileTs;
@@ -39,11 +44,134 @@ function loadController() {
   }
 }
 
-const { LocalVoiceController, hash, renderAppend } = loadController();
+const { LocalVoiceController, ReceiverDeliveryStore, matchesReceiverLane, hash, renderAppend,
+  canRecoverDeliveryText, receiverDeliveryActions,
+  inputTargetChoice, isLocalInputSelected, reconcilePanelChoice, receiverBindingProblem, receiverSendBlock, OPEN_FOCUSED_INPUT_INSTRUCTION } = loadController();
+const { translate } = require('../src/i18n');
 const { capturePlan } = require('../src/refinement/segmentStore');
 const INITIAL_DRAFT = '# 已有文稿';
 const WAV_URI = 'file:///fake-wav';
 const ENDPOINTS = { stream: 'wss://asr.example.test', wav: 'https://asr.example.test/recognize' };
+
+test('only settled zero-write text is copyable, with no replay on panel or focused recovery', () => {
+  const rejected = {state:'NOT_APPLIED', applyStatus:'REJECTED'};
+  for (const directFocusedInput of [false, true]) {
+    const base = {directFocusedInput, target:{kind:directFocusedInput?'macos_ax':'opendesk-panel'},
+      status:'ACKED', receipt:rejected, wire:{kind:'segment', payload:'## 原文 🚀\n'}};
+    const actions = entry => receiverDeliveryActions({entry, segment:null});
+    assert.equal(canRecoverDeliveryText(base), true);
+    assert.deepEqual(actions(base), []);
+    for (const change of [{purpose:'newline'}, {wire:{kind:'newline'}}, {receipt:null},
+      {receipt:{state:'NOT_APPLIED', applyStatus:'UNCERTAIN'}}, {receipt:{state:'APPLIED', applyStatus:'PROVED'}},
+      {receipt:{state:'CANCELLED'}}, {receipt:{state:'UNDONE'}}, {status:'DISPATCHING'}]) {
+      assert.equal(canRecoverDeliveryText({...base, ...change}), false);
+    }
+    for (const change of [{status:'UNCONFIRMED', receipt:null}, {status:'BLOCKED'},
+      {receipt:{state:'RECEIVED'}}, {status:'BLOCKED', receipt:{state:'APPLYING'}},
+      {status:'BLOCKED', receipt:{state:'UNKNOWN'}}]) {
+      const pending = {...base, ...change};
+      assert.equal(canRecoverDeliveryText(pending), false);
+      assert.deepEqual(actions(pending), ['query']);
+    }
+  }
+});
+
+test('an authenticated panel keeps the local default after cold start with no capabilities', () => {
+  const binding = {pairingEpoch:'mac'};
+  const panel = {binding, health:{status:'online',panelDraftV1:true}};
+  const offline = {binding, health:{status:'offline'}};
+  const local = reconcilePanelChoice(panel, {});
+  assert.deepEqual(local, {localInputPairingEpoch:'mac'});
+  assert.equal(isLocalInputSelected(offline,local),true);
+  assert.equal(isLocalInputSelected({...offline,binding:{pairingEpoch:'other'}},local),false);
+  assert.equal(reconcilePanelChoice(panel,local),undefined);
+  assert.equal(reconcilePanelChoice(panel,{receiverAutoSendEpoch:'mac'}),undefined);
+  assert.equal(reconcilePanelChoice(offline,{}),undefined);
+  assert.equal(reconcilePanelChoice({binding,health:{...panel.health,directFocusedInput:true}},{}),undefined);
+});
+
+test('offline panel reselection needs a prior choice and the same authenticated writable binding', () => {
+  const binding = {senderId:randomUUID(), targetDeviceId:randomUUID(), pairingEpoch:randomUUID(), pin:'a'.repeat(64)};
+  const id = randomUUID(), target = {id, bindingId:id, kind:'opendesk-panel'};
+  const health = {status:'online', receiveReady:true, applyReady:true, panelDraftV1:true, target};
+  const online = {binding, health};
+  const offline = {binding, health:{status:'offline'}};
+  const chosen = inputTargetChoice(online, {}, true);
+  assert.equal(chosen.receiverAutoSendEpoch, binding.pairingEpoch);
+  assert.deepEqual(reconcilePanelChoice(online, {receiverAutoSendEpoch:binding.pairingEpoch}),
+    {panelSelection:chosen.panelSelection}, 'an existing explicit choice can upgrade while authenticated');
+  const local = inputTargetChoice(offline, chosen, false);
+  assert.equal(local.receiverAutoSendEpoch, null);
+  assert.equal(reconcilePanelChoice(online, local), undefined);
+  const pending = inputTargetChoice(offline, local, true);
+  assert.equal(pending.receiverAutoSendEpoch, null);
+  assert.equal(isLocalInputSelected(offline, pending), false);
+  assert.equal(reconcilePanelChoice(offline, pending), undefined);
+  const restored = {...pending, ...reconcilePanelChoice(online, pending)};
+  assert.deepEqual(restored, chosen);
+  assert.equal(reconcilePanelChoice(online, restored), undefined);
+  assert.deepEqual(inputTargetChoice(offline, pending, false), local);
+  const unknown = inputTargetChoice(offline, {}, true);
+  assert.equal(unknown.receiverAutoSendEpoch, null);
+  assert.equal(isLocalInputSelected(online, unknown), true);
+  assert.deepEqual(reconcilePanelChoice(online, unknown), {localInputPairingEpoch:binding.pairingEpoch});
+  const newID = randomUUID();
+  for (const changed of [
+    ...['senderId', 'targetDeviceId', 'pairingEpoch', 'pin'].map(field => ({binding:{...binding,[field]:newID}, health})),
+    ...[{target:{...target,id:newID,bindingId:newID}}, {target:{...target,bindingId:newID}}, {target:null},
+      {status:'reauthorize'}, {panelDraftV1:false}, {directFocusedInput:true}].map(patch => ({binding, health:{...health,...patch}})),
+  ]) {
+    const refused = {...pending, ...reconcilePanelChoice(changed, pending)};
+    assert.equal(isLocalInputSelected(changed, refused), true);
+    assert.equal(refused.receiverAutoSendEpoch, null);
+    assert.equal(refused.panelSelection, undefined);
+    assert.equal(isLocalInputSelected(online, refused), true, 'a later health reply cannot resurrect the offline tap');
+  }
+  for (const patch of [{applyReady:false}, {receiveReady:false}, {problem:'blocked'},
+    {receiveReady:false,applyReady:false,target:null}]) {
+    const paused = {binding,health:{...health,...patch}};
+    assert.equal(reconcilePanelChoice(paused,pending),undefined);
+    assert.equal(isLocalInputSelected(paused,pending),false);
+    assert.equal(pending.receiverAutoSendEpoch,null);
+    assert.deepEqual({...pending,...reconcilePanelChoice(online,pending)},chosen);
+  }
+  const replacement = {binding,health:{...health,target:{...target,id:newID,bindingId:newID}}};
+  assert.equal(isLocalInputSelected(replacement,chosen),true);
+  assert.equal(reconcilePanelChoice(replacement,chosen).receiverAutoSendEpoch,null);
+});
+
+test('unpaired recording requires explicit Local Draft selection and preserves saved receiver choices', () => {
+  const fresh = { localInputUnpaired:false, localInputPairingEpoch:null, receiverAutoSendEpoch:null };
+  const empty = { binding:null, target:null, bindingLoading:false };
+  assert.equal(isLocalInputSelected(empty, fresh), false);
+  const local = {...fresh, localInputUnpaired:true};
+  assert.equal(isLocalInputSelected(empty, local), true);
+  assert.equal(isLocalInputSelected({...empty, bindingLoading:true}, local), false);
+  assert.equal(isLocalInputSelected({...empty, bindingLoading:true}, fresh), false);
+  assert.equal(isLocalInputSelected({...empty, target:{status:'pending'}}, fresh), false);
+  assert.equal(isLocalInputSelected({...empty, settings:{bindingReadFailed:true}}, fresh), false);
+  const selected = {...fresh, receiverAutoSendEpoch:'mac'};
+  const paired = {...empty, binding:{pairingEpoch:'mac'}, health:{panelDraftV1:true}};
+  assert.equal(isLocalInputSelected(empty, selected), false);
+  assert.equal(isLocalInputSelected(paired, selected), false);
+  assert.equal(isLocalInputSelected(paired, {...selected, receiverAutoSendEpoch:'older'}), true);
+  assert.equal(isLocalInputSelected({...paired, health:{directFocusedInput:true}}, fresh), false);
+  assert.equal(isLocalInputSelected(paired, {...selected, localInputPairingEpoch:'mac'}), true);
+});
+
+test('direct dictation can use a confirmed local choice while the paired computer is still being checked',()=>{
+  const direct={xfyunDirect:{authorized:true,revision:randomUUID()}};
+  for(const epoch of [null,'paired']){
+    const saved=inputTargetChoice({binding:epoch?{pairingEpoch:epoch}:null},direct,false);
+    const checking={bindingLoading:true,storedPairingEpoch:epoch};
+    assert.equal(isLocalInputSelected(checking,{...direct,...saved}),true);
+    for(const other of [undefined,'pending-other',''])
+      assert.equal(isLocalInputSelected({...checking,storedPairingEpoch:other},{...direct,...saved}),false);
+    assert.equal(isLocalInputSelected(checking,{...direct,...saved,receiverAutoSendEpoch:'paired'}),false);
+    assert.equal(isLocalInputSelected(checking,{...direct,...saved,panelSelection:{key:'old',pending:true}}),false);
+    assert.equal(isLocalInputSelected(checking,saved),false);
+  }
+});
 
 function fakeStore() {
   const doc = { id: 'local-draft', generation: 3, revision: 7, next_seq: 1, body: INITIAL_DRAFT };
@@ -169,8 +297,8 @@ function harness(t, route, { samples = 962, feedback = false } = {}) {
   const settings = { endpoint: ENDPOINTS[route], lang: 'zh', authorized: true, uiLocale: 'system',
     haptic: true, guide: true, farDouble: false, split: 0.4, localRefinement: false };
 
-  async function record(partial) {
-    assert.equal(controller.begin(settings), true);
+  async function record(partial, onPreview, invocation) {
+    assert.equal(controller.begin(settings, onPreview, invocation), true);
     await settle();
     assert.equal(view().phase, 'recording', view().message);
     const socket = sockets.at(-1);
@@ -210,6 +338,167 @@ function harness(t, route, { samples = 962, feedback = false } = {}) {
 
   return { controller, driver, store, views, record, waiting, untouched, ended, view, cues, barriers, settings };
 }
+
+test('focused input gives localized recovery instructions when the Mac has no writable target', () => {
+  const binding = { state:'ACTIVE', online:true, receiveReady:true, applyReady:false, target:null,
+    capabilities:{openDeskInvocation:true} };
+  for (const [reason, copy] of [
+    ['unbound', /可编辑输入框.*⌃⇧V/],
+    ['focus-required', /可编辑输入框.*⌃⇧V/],
+    ['permission-required', /辅助功能/],
+    ['shortcut-permission-required', /输入监控.*⌃⇧V/],
+    ['unavailable', /密码框和只读内容/],
+  ]) {
+    const message = receiverBindingProblem({...binding, reason});
+    assert.match(message, copy, reason);
+    for (const locale of ['en', 'ja']) assert.notEqual(translate(locale, message), message, reason);
+  }
+  assert.equal(receiverBindingProblem({...binding, reason:'unbound'}), OPEN_FOCUSED_INPUT_INSTRUCTION);
+  assert.equal(receiverBindingProblem({...binding, capabilities:{}, reason:'target-not-ready'}), '请在电脑上绑定或聚焦接收文稿。');
+});
+
+test('focused input blocks a lost, ended, or replaced invocation and keeps legacy refocus guidance', () => {
+  const id = randomUUID();
+  const original = {id, invocationId:id, kind:'macos_ax', label:'Browser · Draft'};
+  const current = {...original, issue:'focus-required'};
+  const blocked = {state:'ACTIVE', online:true, receiveReady:true, applyReady:false, target:current,
+    capabilities:{openDeskInvocation:true} };
+  const lostFocus = receiverBindingProblem({...blocked, reason:'focus-required'});
+  assert.match(lostFocus, /原文已保留.*⌃⇧V.*重新发起/);
+  for (const locale of ['en', 'ja']) assert.notEqual(translate(locale, lostFocus), lostFocus);
+  assert.equal(receiverSendBlock(original, current, false, false, lostFocus), lostFocus);
+  assert.match(receiverSendBlock(original, undefined, false, false, OPEN_FOCUSED_INPUT_INSTRUCTION), /原调用已结束.*原文已保留/);
+  const replacementId = randomUUID();
+  assert.match(receiverSendBlock(original, {...original, id:replacementId, invocationId:replacementId}, true), /另一轮.*原文/);
+  assert.equal(receiverSendBlock(original, original, true), undefined);
+  assert.equal(receiverBindingProblem({...blocked, reason:'target-not-ready'}), '请在 Mac 上回到本次语音输入的原输入框。');
+});
+
+test('direct Mac input keeps the reviewed UUID and gives recovery guidance in all locales', () => {
+  const id = randomUUID();
+  const newId = randomUUID();
+  const original = {id, invocationId:id, kind:'macos_ax', label:'TextEdit', directFocusedInput:true};
+  const next = {...original, id:newId, invocationId:newId};
+  const binding = {state:'ACTIVE', online:true, receiveReady:true, applyReady:false, target:null,
+    capabilities:{openDeskInvocation:true, directFocusedInput:true}};
+  assert.equal(receiverSendBlock(original, original, true), undefined);
+  assert.equal(receiverSendBlock(next, next, true), undefined);
+  const focus = receiverBindingProblem({...binding, reason:'unbound'});
+  const unavailable = receiverBindingProblem({...binding, reason:'unavailable'});
+  const changed = receiverSendBlock(original, next, true);
+  assert.match(focus, /聚焦要写入的可编辑输入框/);
+  assert.doesNotMatch(focus, /发送/);
+  assert.match(unavailable, /密码框和只读内容/);
+  assert.match(changed, /原文已保留.*重新核对/);
+  assert.equal(receiverSendBlock(original, undefined, false, false, focus), changed);
+  for (const message of [focus, unavailable, changed]) {
+    assert.equal(translate('zh', message), message);
+    for (const locale of ['zh', 'en', 'ja']) {
+      const translated = translate(locale, message);
+      if (locale !== 'zh') assert.notEqual(translated, message);
+      assert.doesNotMatch(translated, /⌃⇧V|Input Monitoring|输入监控|入力監視/);
+    }
+  }
+});
+
+test('computer input previews only final text without a journal reservation', async t => {
+  const h = harness(t, 'stream');
+  const previews = [];
+  const collect = segment => previews.push(segment);
+  for (let index = 0; index < 2; index++) {
+    const socket = await h.record('白云', collect);
+    assert.equal(previews.length, index);
+    const done = h.controller.finish('h2');
+    await settle();
+    h.waiting(socket).answer('飘过山顶');
+    await done;
+    h.ended('preview');
+    assert.equal(previews[index].payload, '## 白云飘过山顶\n');
+  }
+  assert.notEqual(previews[0].id, previews[1].id);
+
+  for (const terminate of ['cancel', 'error']) {
+    const socket = await h.record('只有临时字幕', collect);
+    const done = h.controller.finish('plain');
+    await settle();
+    const final = h.waiting(socket);
+    if (terminate === 'cancel') void h.controller.cancel();
+    else final.fail();
+    final.answer('迟到终稿');
+    await done;
+    h.ended(terminate === 'cancel' ? 'cancelled' : 'failed');
+    assert.equal(previews.length, 2);
+  }
+  assert.equal(h.store.document().next_seq, 1);
+  h.untouched();
+});
+
+test('a focused single-line preview has no added newline and an explicit newline format keeps it', async t => {
+  const h = harness(t, 'stream');
+  const payloads = [];
+  const collect = segment => payloads.push(segment.payload);
+  for (const [format, invocation] of [['plain', true], ['nl', true], ['plain', false]]) {
+    const socket = await h.record(undefined, collect, invocation);
+    const done = h.controller.finish(format);
+    await settle();
+    h.waiting(socket).answer('合成 English ✅');
+    await done;
+    h.ended('preview');
+  }
+  assert.deepEqual(payloads, ['合成 English ✅', '合成 English ✅\n', '合成 English ✅\n']);
+  h.untouched();
+});
+
+test('only an explicitly queued preview survives restart and retains its lane after a lost receipt', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'voice-input-preview-'));
+  const path = join(dir, 'outbox.sqlite');
+  let db = new DatabaseSync(path);
+  t.after(() => { db.close(); rmSync(dir, { recursive: true, force: true }); });
+  const lane = { senderId: randomUUID(), targetDeviceId: randomUUID(), pairingEpoch: randomUUID(), pin: 'a'.repeat(64) };
+  const segment = { id: randomUUID(), payload: '## 白云飘过山顶\n', lane };
+  const unsent = { ...segment, id: randomUUID() };
+  const remoteFile = [];
+  let receipt;
+  const transport = { async exchangeOnce(request) {
+    assert.equal(request.targetDeviceId, lane.targetDeviceId);
+    assert.equal(request.pairingEpoch, lane.pairingEpoch);
+    assert.equal(request.expectedPin, lane.pin);
+    if (request.method === 'POST') {
+      const { version, deliveryId, segmentId, senderId, targetDeviceId, pairingEpoch, sequence, payload, payloadHash } = request.body;
+      assert.equal(payload, segment.payload);
+      if (!receipt) {
+        remoteFile.push(payload);
+        receipt = { version, deliveryId, segmentId, senderId, targetDeviceId, pairingEpoch, sequence, payloadHash,
+          receiptId: randomUUID(), state: 'APPLIED', revision: 1, applyStatus: 'PROVED', appliedAnchor: {
+            documentId: randomUUID(), documentGeneration: 1, revision: 1, rangeStart: 0, rangeEnd: Buffer.byteLength(payload),
+            rangeUnit: 'utf8_bytes', rangeHash: payloadHash, targetRef: 'isolated-editor',
+          } };
+      }
+      throw Error('simulated lost response after write');
+    }
+    assert.ok(request.route.endsWith('/' + segment.id));
+    assert.equal(Object.hasOwn(request, 'body'), false);
+    return { attemptId: request.attemptId, verifiedPin: lane.pin, status: 200, receipt };
+  } };
+  let store = new ReceiverDeliveryStore(db);
+  assert.deepEqual(store.current(unsent), { entry: null, segment: unsent });
+  assert.deepEqual(store.current(null), { entry: null, segment: null });
+  const queued = store.enqueue(segment);
+  assert.equal((await store.dispatch(queued, 'send', transport)).status, 'UNCONFIRMED');
+  db.close();
+  db = new DatabaseSync(path);
+  store = new ReceiverDeliveryStore(db);
+  const recovered = store.current(null).entry;
+  assert.deepEqual(recovered.wire, queued.wire);
+  assert.throws(() => store.enqueue({...segment, target: {id: randomUUID(), kind: 'macos_ax', label: 'TextEdit'}}),
+    /receiver-target-conflict/);
+  assert.equal(store.current(null).entry.target, undefined);
+  assert.equal(matchesReceiverLane(recovered, { ...lane, pairingEpoch: randomUUID() }), false);
+  assert.deepEqual(remoteFile, [segment.payload]);
+  assert.equal((await store.dispatch(recovered, 'query', transport)).receipt.state, 'APPLIED');
+  assert.equal(store.current(null).entry.wire.deliveryId, segment.id);
+  assert.deepEqual(remoteFile, [segment.payload]);
+});
 
 for (const route of Object.keys(ENDPOINTS)) {
   test(route + ' commits only the final, locks format, and keeps equal recordings distinct', async t => {
@@ -394,4 +683,61 @@ test('R2.5 failed local write cannot emit completion',async t=>{
  assert.equal(h.view().phase,'failed');assert.equal(h.store.commits.length,0);
  assert.deepEqual(h.cues.map(e=>e.kind),['start','stop','failed']);
  assert.equal(h.cues.at(-1).stage,'localSaveFailed');
+});
+
+for (const panel of [false,true]) test('on-device preview stays out of the draft and '+(panel?'paired target':'local commit')+' until final',async t=>{
+  const h=harness(t,'wav'),captions=[],sent=[];
+  const settings={...h.settings,endpoint:'',authorized:false,offlineMandarin:true,localInputUnpaired:!panel};
+  const begin=()=>h.controller.begin(settings,undefined,false,panel?segment=>sent.push(segment):undefined,
+    panel?{check:()=>undefined,blocked:()=>assert.fail('blocked')}:undefined);
+  h.driver.configure=(pcm,interrupt,caption)=>{assert.equal(pcm,null);captions.push(caption)};
+  let finals=0;
+  h.driver.recognizeBatch=async()=>{finals++;return '完整终稿'};
+  assert.ok(begin());await settle();captions[0]('临时错字');
+  assert.equal(h.view().text,'临时错字');await h.controller.cancel();
+  assert.equal(h.view().text,'');assert.equal(finals,0);
+  assert.ok(begin());await settle();
+  captions[1]('周三开会');captions[1]('周四开会');captions[0]('上段迟到');
+  assert.equal(h.view().text,'周四开会');assert.equal(h.view().phase,'recording');
+  assert.equal(h.store.document().body,INITIAL_DRAFT);assert.equal(sent.length,0);assert.equal(finals,0);
+  const done=h.controller.finish('bold');captions[1]('松手后迟到');
+  await Promise.all([done,h.controller.finish('plain')]);
+  assert.equal(finals,1);assert.equal(h.store.commits.length,1);
+  assert.equal(h.store.document().body,INITIAL_DRAFT+renderAppend(INITIAL_DRAFT,'bold','完整终稿'));
+  assert.deepEqual(sent.map(s=>s.rawText),panel?['完整终稿']:[]);
+  assert.equal(h.view().text,'完整终稿');
+});
+
+test('offline batch uses the checked focused lane once and cannot inherit an online connection', async t => {
+  const h = harness(t, 'wav');
+  const settings = {...h.settings, endpoint:'', authorized:false, offlineMandarin:true};
+  const finals=[];
+  const onFinal=segment=>finals.push(segment);
+  const gate={check:()=>undefined,blocked:()=>assert.fail('unexpected block')};
+  assert.equal(h.controller.begin(settings,undefined,false,onFinal),false);
+  assert.equal(h.controller.begin(settings,undefined,false,onFinal,gate,{}),false);
+  assert.equal(h.controller.begin({...settings,endpoint:ENDPOINTS.wav},undefined,false,onFinal,gate),false);
+  h.driver.recognizeBatch=async config=>{
+    assert.equal(config.offlineMandarin,true);
+    assert.equal(config.authorized,false);
+    assert.equal(config.endpoint,'');
+    return '会议纪要';
+  };
+  assert.equal(h.controller.begin(settings,undefined,false,onFinal,gate),true);
+  await settle();
+  await Promise.all([h.controller.finish('plain'),h.controller.finish('plain')]);
+  h.ended('committed');
+  assert.deepEqual(finals.map(x=>x.payload),['会议纪要']);
+  assert.equal(h.store.commits.length,1);
+});
+
+for(const scenario of ['late-release','frame-overflow'])test('offline limit rejects '+scenario+' before final or delivery',async t=>{
+ const h=harness(t,'wav',{samples:scenario==='late-release'?960000:960001});
+ const settings={...h.settings,endpoint:'',authorized:false,offlineMandarin:true};
+ h.driver.recognizeBatch=()=>assert.fail('cannot recognize a clipped recording');
+ assert.ok(h.controller.begin(settings,undefined,false,()=>assert.fail('no delivery'),{check:()=>undefined,blocked:()=>assert.fail('blocked')}));
+ await settle();
+ if(scenario==='late-release')t.mock.timers.setTime(60000);
+ await h.controller.finish('plain');
+ h.untouched();assert.equal(h.view().message,'录音超时，未保存本段');
 });

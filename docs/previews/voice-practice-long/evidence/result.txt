@@ -1,0 +1,5 @@
+Chromium 159.0.8154.113
+PASS desktop 1280 900 3 devices/routes/roles, 154 s decode, seek, 60 s crossing, citations, retry, fallback, new round, 0 network/mic/overflow/storage
+PASS tablet 820 1180 3 devices/routes/roles, 154 s decode, seek, 60 s crossing, citations, retry, fallback, new round, 0 network/mic/overflow/storage
+PASS mobile 390 844 3 devices/routes/roles, 154 s decode, seek, 60 s crossing, citations, retry, fallback, new round, 0 network/mic/overflow/storage
+PASS compact 320 568 3 devices/routes/roles, 154 s decode, seek, 60 s crossing, citations, retry, fallback, new round, 0 network/mic/overflow/storage

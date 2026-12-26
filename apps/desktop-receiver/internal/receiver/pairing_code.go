@@ -32,13 +32,14 @@ type codeAttempt struct {
 }
 
 type pairingIssue struct {
-	value    string
-	state    string
-	expires  time.Time
-	timer    *time.Timer
-	starts   int
-	sources  map[netip.Addr]int
-	attempts map[string]codeAttempt
+	value       string
+	state       string
+	expires     time.Time
+	timer       *time.Timer
+	starts      int
+	sources     map[netip.Addr]int
+	attempts    map[string]codeAttempt
+	pairedEpoch string
 }
 
 func (p *pairingIssue) close(state string) {
@@ -59,11 +60,25 @@ func (s *Server) currentCode() *pairingIssue {
 	return s.pairingCode
 }
 
+type pairingCodeView struct {
+	CodeState     string `json:"codeState"`
+	PairingCode   string `json:"pairingCode"`
+	CodeExpiresAt string `json:"codeExpiresAt"`
+}
+
+func (p *pairingIssue) view() pairingCodeView {
+	if p == nil {
+		return pairingCodeView{}
+	}
+	return pairingCodeView{CodeState: p.state, PairingCode: p.value, CodeExpiresAt: p.expires.UTC().Format(time.RFC3339)}
+}
+
 func (s *Server) codeView(v map[string]any) {
-	v["pairingCode"], v["codeExpiresAt"], v["codeState"] = "", "", ""
+	p := s.currentCode()
+	view := p.view()
+	v["pairingCode"], v["codeExpiresAt"], v["codeState"] = view.PairingCode, view.CodeExpiresAt, view.CodeState
 	v["codeAttemptsRemaining"], v["codeRateLimited"] = 0, false
-	if p := s.currentCode(); p != nil {
-		v["pairingCode"], v["codeExpiresAt"], v["codeState"] = p.value, p.expires.UTC().Format(time.RFC3339), p.state
+	if p != nil {
 		v["codeRateLimited"] = p.state == "LOCKED"
 		if p.state == "OPEN" {
 			s.pruneCodeStarts()
@@ -80,17 +95,21 @@ func (s *Server) codeView(v map[string]any) {
 }
 
 func (s *Server) manageCode(w http.ResponseWriter, r *http.Request) {
-	if !read(w, r, &struct{}{}) {
+	if !read(w, r, &struct{}{}) || !s.changeCode(w, r.URL.Path == "/pairing-code") {
 		return
 	}
+	send(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) changeCode(w http.ResponseWriter, generate bool) bool {
 	previous := s.currentCode()
-	if r.URL.Path == "/pairing-code" {
+	if generate {
 		var value string
 		for {
 			n, err := rand.Int(rand.Reader, big.NewInt(1000000))
 			if err != nil {
 				fail(w, 503, "NOT_READY")
-				return
+				return false
 			}
 			value = fmt.Sprintf("%06d", n.Int64())
 			if previous == nil || value != previous.value {
@@ -115,7 +134,7 @@ func (s *Server) manageCode(w http.ResponseWriter, r *http.Request) {
 	} else if previous != nil && (previous.state == "OPEN" || previous.state == "LOCKED") {
 		previous.close("CANCELLED")
 	}
-	send(w, http.StatusOK, map[string]bool{"ok": true})
+	return true
 }
 
 func (s *Server) pruneCodeStarts() {
@@ -276,17 +295,25 @@ func (s *Server) finishCodePairing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.close("ACTIVE")
+	p.pairedEpoch = peer.Epoch
 	s.lastContact[peer.Epoch] = time.Now()
 	send(w, http.StatusOK, pairingcode.Credentials{Version: 1, State: "ACTIVE", Sender: peer.Sender, Target: s.st.Device, Epoch: peer.Epoch, Scopes: scopes})
 }
 
 func (s *Server) installPeer(peer Peer) bool {
 	next := clone(s.st)
+	panel := s.isOpenDeskPanel()
+	if x := s.external; panel && x.alive() && x.Epoch == "" {
+		peer.OpenDeskDocument = x.Document
+	}
 	var replaced []string
 	for epoch, previous := range next.Peers {
 		if previous.Sender == peer.Sender && !previous.Revoked {
 			previous.Revoked = true
 			next.Peers[epoch] = previous
+			if panel {
+				rejectUnstartedPanelEntries(&next, epoch)
+			}
 			replaced = append(replaced, epoch)
 		}
 	}

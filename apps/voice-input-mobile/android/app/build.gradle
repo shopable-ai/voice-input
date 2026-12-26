@@ -107,12 +107,11 @@ android {
     }
     buildTypes {
         debug {
+            applicationIdSuffix '.dev'
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // Sign the verified unsigned APK through the distribution channel.
             def enableShrinkResources = findProperty('android.enableShrinkResourcesInReleaseBuilds') ?: 'false'
             shrinkResources enableShrinkResources.toBoolean()
             minifyEnabled enableMinifyInReleaseBuilds
@@ -153,6 +152,7 @@ android {
 }
 
 dependencies {
+    implementation files(new File(rootDir, "../../../.runtime/voice-mandarin/sherpa-onnx-1.12.20.aar"))
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
 

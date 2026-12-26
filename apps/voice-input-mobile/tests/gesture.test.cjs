@@ -1,5 +1,5 @@
 'use strict';
-function run({FORMATS,classify,clampKnob,renderAppend},check,emit){
+function run({FORMATS,downThreshold,classify,clampKnob,renderAppend},check,emit){
  const test=(name,fn)=>{fn();emit(name+' PASS');};
  test('12 gesture outcomes',()=>{
   const vectors=[[0,0,'plain'],[-80,0,'h1'],[-40,0,'h2'],[40,0,'h3'],[80,0,'h4'],[0,40,'nl'],[0,100,'nn'],[-40,-40,'list'],[40,-40,'todo'],[-40,40,'quote'],[40,40,'bold'],[0,-40,'cancel']];
@@ -10,6 +10,15 @@ function run({FORMATS,classify,clampKnob,renderAppend},check,emit){
   check(classify(27,0)==='plain');check(classify(28,0)==='h3');check(classify(23,0,'h3')==='h3');check(classify(22,0,'h3')==='plain');
   check(classify(74,0)==='h3');check(classify(75,0)==='h4');check(classify(67,0,'h4')==='h4');check(classify(66,0,'h4')==='h3');
   check(classify(0,99)==='nl');check(classify(0,100)==='nn');check(classify(0,92,'nn')==='nn');check(classify(0,91,'nn')==='nl');
+ });
+ test('short screen, far LF, hysteresis, release frame and return to center',()=>{
+  check(downThreshold(500)===100&&downThreshold(48)===56&&downThreshold(NaN)===100);
+  const threshold=downThreshold(76.8);
+  check(threshold===68);
+  let f='plain';
+  for(const [dx,dy,expected] of [[0,66,'nl'],[0,68,'nn'],[0,60,'nn'],[0,59,'nl'],[0,68,'nn'],[70,0,'h3'],[0,15,'plain'],[0,-50,'cancel']]){
+   f=classify(dx,dy,f,threshold);check(f===expected,expected);
+  }
  });
  test('direction hysteresis and knob bounds',()=>{
   const at=a=>[50*Math.cos(a*Math.PI/180),50*Math.sin(a*Math.PI/180)];

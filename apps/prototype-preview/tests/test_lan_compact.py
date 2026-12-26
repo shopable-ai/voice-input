@@ -4,7 +4,12 @@ root = Path(__file__).resolve().parents[1]
 s=(root/'voice-input.html').read_text()
 with sync_playwright() as p:
  b=p.chromium.launch()
- page=b.new_page(viewport={'width':390,'height':844});errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.set_content(s,wait_until='load')
+ page=b.new_page(viewport={'width':390,'height':844});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+ page.evaluate("""() => {
+  const devices = ['Mac A', 'Mac B', 'Windows'].map(name => ({name, online: true}));
+  window.__VOICE_LAB_STORAGE__ = {getItem: () => JSON.stringify({devices}), setItem() {}};
+ }""")
+ page.set_content(s,wait_until='load')
  page.evaluate("document.querySelector('#phoneIP').textContent='stale';document.querySelector('#networkPrefix').textContent='stale'")
  page.click('#more');page.click('#openDevices');assert page.locator('#phoneIP').inner_text()=='192.168.1.36';assert page.locator('#networkPrefix').text_content()=='192.168.1.0/24'
  for w,h in [(320,568),(360,640),(390,844),(844,390)]:

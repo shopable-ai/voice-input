@@ -10,7 +10,8 @@ export type Span={start:number;end:number;text:string;reason:string;source:strin
 export type Change={start:number;end:number;from:string;to:string;reason:string;source:string;kind?:string};
 export type Review=Readonly<{schema:'voice-input.refinement.review.v1';identity:Readonly<TrialIdentity>;profileId:string;profileVersion:string;rawText:string;localText:string;suggestionText:string|null;finalText:null;renderedText:null;localChanges:readonly Change[];aiChanges:readonly Change[];uncertain:readonly Span[];status:string;error:string|null;modelCalls:number;elapsedMs:number;failurePolicy:'review'|'local';productionEnabled:false}>;
 export type Selection=Readonly<Omit<Review,'finalText'|'renderedText'|'status'>&{choice:'raw'|'local'|'suggestion';finalText:string;renderedText:string;status:'preview-selected'}>;
-export type Grant=Service&{purpose:'text-refinement-trial';approved:true;profileId:string;profileVersion:string;profileBinding:string};
+export type TextModelPurpose='text-refinement-trial'|'focused-voice-refinement';
+export type Grant=Service&{purpose:TextModelPurpose;approved:true;profileId:string;profileVersion:string;profileBinding:string};
 export type ProviderRequest=Readonly<{schema:string;identity:{segmentId:string;attemptId:string;profileVersion:string};modelId:string;system:string;data:{rawText:string;inputText:string;locale:TextLocale;formatIntent:Exclude<Format,'cancel'>;allowed:readonly string[];context:string;userHint:string;terms:readonly unknown[]}}>;
 export const PRESETS:Readonly<Record<Exclude<Preset,'custom'>,readonly [boolean,boolean,boolean]>>;
 export function normalizeProfile(input:unknown):Profile;
@@ -18,7 +19,7 @@ export function profileBinding(input:unknown):string;
 export function protectedSpans(text:string):readonly {kind:string;start:number;end:number;text:string}[];
 export function validateService(service:unknown):Service;
 export type CandidateRequest={text:string;candidates:{id:number;start:number;end:number;from:string;to:string}[]};
-export type RefinementOptions={service?:Service;grant?:Grant;provider?:(request:ProviderRequest,signal:AbortSignal)=>Promise<unknown>;signal?:AbortSignal;
+export type RefinementOptions={service?:Service;grant?:Grant;purpose?:TextModelPurpose;provider?:(request:ProviderRequest,signal:AbortSignal)=>Promise<unknown>;signal?:AbortSignal;
  decide?:(request:CandidateRequest,signal:AbortSignal)=>Promise<number>;remainingMs?:()=>number};
 export function refine(input:{identity:TrialIdentity;rawText:string},profile:unknown,options?:RefinementOptions):Promise<Review>;
 export function choose(review:Review,choice:'raw'|'local'|'suggestion',render:(base:string,format:Exclude<Format,'cancel'>,text:string)=>string):Selection;

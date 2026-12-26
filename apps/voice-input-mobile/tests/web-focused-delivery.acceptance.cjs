@@ -1,0 +1,2669 @@
+// Start npm run web on loopback. Run with Playwright on NODE_PATH and
+// VOICE_WEB_ORIGIN=http://127.0.0.1:8082 node --test tests/web-focused-delivery.acceptance.cjs
+// Select installed Chrome with VOICE_BROWSER_CHANNEL=chrome if the bundled shell lacks microphone support.
+const assert = require('node:assert/strict');
+const {mkdir, mkdtemp, rm, writeFile} = require('node:fs/promises');
+const {tmpdir} = require('node:os');
+const {join} = require('node:path');
+const {before, after, test} = require('node:test');
+const {setTimeout: delay} = require('node:timers/promises');
+const {chromium} = require('playwright');
+const {installFocusedReceiver, installBrowserFields, sha256} = require('./fixtures/focused-web-receiver.cjs');
+const {writeMicrophoneTone} = require('./fixtures/microphone-tone.cjs');
+
+const origin = new URL(process.env.VOICE_WEB_ORIGIN ?? 'http://127.0.0.1:8082').origin;
+const evidence = process.env.VOICE_FOCUSED_EVIDENCE;
+const streamUrl = 'wss://focused-asr.example.test/online';
+const batchUrl = 'https://focused-asr.example.test/recognize';
+const initialText = '前A旧B\n后';
+const controlText = '对照字段 🟣\n';
+const transcript = '中文 + English 🚀';
+const sending = '正在向电脑发送…';
+const written = '已写入电脑输入框';
+const offlineReason = '无法连接已配对电脑。请确认接收器正在运行且手机与电脑连接同一局域网，再刷新状态。';
+const caption = page => page.getByTestId('voice-transcript-caption');
+const button = (scope, name) => scope.getByRole('button', {name, exact: true});
+const status = (page, text) => caption(page).and(page.getByText(text, {exact: true})).waitFor();
+let browser, microphoneDirectory;
+
+before(async () => {
+  microphoneDirectory = await mkdtemp(join(tmpdir(), 'voice-focused-mic-'));
+  const wav = join(microphoneDirectory, 'tone.wav');
+  writeMicrophoneTone(wav);
+  browser = await chromium.launch({channel: process.env.VOICE_BROWSER_CHANNEL, executablePath: process.env.VOICE_BROWSER_EXECUTABLE,
+    args: ['--use-fake-device-for-media-stream', '--use-file-for-fake-audio-capture=' + wav]});
+});
+after(async () => {
+  try { await browser?.close(); }
+  finally { if (microphoneDirectory) await rm(microphoneDirectory, {recursive:true, force:true}); }
+});
+
+async function until(predicate, description, errors = []) {
+  const deadline = performance.now() + 8000;
+  while (!predicate()) {
+    if (errors.length) throw new AggregateError(errors, description);
+    if (performance.now() > deadline) assert.fail('Timed out waiting for ' + description);
+    await delay(20);
+  }
+}
+
+async function recordEvidence(name, page, receiver, timeline, layout) {
+  if (!evidence) return;
+  await mkdir(evidence, {recursive: true});
+  await page.screenshot({path: join(evidence, name + '.png')});
+  const redact = id => sha256(id).slice(0, 12);
+  const receiptSummary = ({deliveryId, receiptId, state, applyStatus, revision}) => ({
+    delivery: redact(deliveryId), receipt: redact(receiptId), state, applyStatus, revision,
+  });
+  const snapshot = {
+    viewport: page.viewportSize(), target: receiver.target, control: receiver.control,
+    timeline, captures: receiver.captureCount,
+    requests: receiver.posts.map(({deliveryId, kind, payload}) => ({delivery: redact(deliveryId), kind, payload})),
+    queries: receiver.queries.map(redact), writes: receiver.writes.map(({receipt}) => receiptSummary(receipt)),
+    rejections: receiver.rejections.map(receipt => ({...receiptSummary(receipt), reason:receipt.reason})),
+    undoWrites: receiver.undoWrites.map(({receipt, body}) => ({...receiptSummary(receipt), operation: redact(body.operationId)})),
+    ui: await audit(page), layout,
+  };
+  await writeFile(join(evidence, name + '.json'), JSON.stringify(snapshot, null, 2) + '\n');
+}
+
+async function withApp(t, run, prepare, {locale = 'zh-CN', viewport = {width: 390, height: 844}, grantMic = true, recording} = {}) {
+  const recordVideo = evidence && recording ? {dir:evidence, size:viewport} : undefined;
+  const context = await browser.newContext({locale, viewport,
+    hasTouch: true, serviceWorkers: 'block', recordVideo});
+  const errors = [];
+  const timeline = [];
+  let page;
+  try {
+    if (grantMic) await context.grantPermissions(['microphone'], {origin});
+    await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+    await context.route(origin + '/voice-input/receiver/*', route => {
+      errors.push(Error('Unexpected receiver bridge call: ' + new URL(route.request().url()).pathname));
+      return route.abort();
+    });
+    await context.routeWebSocket(url => url.origin !== origin.replace(/^http/, 'ws'), socket => {
+      errors.push(Error('Unexpected WebSocket: ' + socket.url()));
+      socket.close();
+    });
+    for (const [directory, field] of [['asr', 'services'], ['receiver', 'candidates']]) {
+      await context.route(origin + '/voice-input/' + directory + '-discovery.json', route =>
+        route.fulfill({json: {version: 1, [field]: []}}));
+    }
+    await context.addInitScript(() => {
+      const audit = window.focusedDeliveryAudit = {inputs: [], captions: [], microphones: 0, sounds: [], haptics: []};
+      const microphone = navigator.mediaDevices.getUserMedia;
+      navigator.mediaDevices.getUserMedia = function (...args) {
+        audit.microphones++;
+        return microphone.apply(this, args);
+      };
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () {
+        const url = new URL(this.src, document.baseURI);
+        const asset = url.searchParams.get('unstable_path') ?? url.pathname;
+        const name = asset.match(/((?:gesture|voice)-[a-z0-9-]+)(?:[.][a-z0-9]+)*[.](?:wav|mp3)$/)?.[1];
+        if (name) audit.sounds.push(name);
+        return play.call(this);
+      };
+      Object.defineProperty(navigator, 'vibrate', {configurable: true, value(pattern) {
+        audit.haptics.push(pattern);
+        return true;
+      }});
+      for (const type of ['pointerdown', 'pointerup', 'keydown']) {
+        document.addEventListener(type, event => {
+          const element = event.target.closest('[data-testid], [role="button"]');
+          const id = element?.getAttribute('data-testid');
+          const label = element?.getAttribute('aria-label') ?? element?.textContent;
+          audit.inputs.push({type, control: id ?? label, trusted: event.isTrusted, pointer: event.pointerType});
+        }, true);
+      }
+      new MutationObserver(() => {
+        const text = document.querySelector('[data-testid="voice-transcript-caption"]')?.textContent;
+        if (text && text !== audit.captions.at(-1)) audit.captions.push(text);
+      }).observe(document, {subtree: true, childList: true, characterData: true});
+    });
+    const receiver = await installFocusedReceiver(context, origin, timeline, errors);
+    page = await context.newPage();
+    page.setDefaultTimeout(8000);
+    page.on('pageerror', error => errors.push(error));
+    await prepare?.(context, page, receiver, errors);
+    await page.goto(origin, {timeout: 90000});
+    await run({context, page, receiver, timeline, errors});
+    assert.deepEqual(errors, []);
+  } catch (error) {
+    const browserAudit = await (page && audit(page).catch(() => undefined));
+    t.diagnostic(JSON.stringify({timeline, errors: errors.map(error => error.message), browserAudit}));
+    throw error;
+  } finally {
+    await context.close();
+    if (recordVideo && page?.video()) {
+      await page.video().saveAs(join(evidence, recording + '.webm'));
+      await page.video().delete();
+    }
+  }
+}
+
+async function configureAsr(page, endpoint) {
+  await button(page.getByTestId('app-toolbar'), '打开设置').click();
+  const settings = page.getByRole('dialog', {name: '设置', exact: true});
+  await settings.waitFor();
+  const change = button(settings, '更改地址');
+  await change.click();
+  await settings.getByRole('textbox', {name: '识别服务地址', exact: true}).fill(endpoint);
+  await button(settings, '应用地址').click();
+  const authorized = settings.getByRole('switch', {name: '授权此识别服务', exact: true});
+  if (!await authorized.isChecked()) await authorized.click();
+  await button(settings, '关闭').click();
+  await settings.waitFor({state: 'hidden'});
+}
+
+async function streamAsr(context, timeline, errors) {
+  const stream = {frames: 0, bytes: 0, stopped: false, id: null};
+  let peer;
+  await context.routeWebSocket(streamUrl, socket => {
+    try {
+      assert.equal(peer, undefined, 'unexpected second recognition connection');
+      peer = socket;
+    } catch (error) {
+      errors.push(error);
+      socket.close();
+      return;
+    }
+    socket.onMessage(message => {
+      try {
+        if (typeof message !== 'string') {
+          assert.ok(stream.id && !stream.stopped, 'PCM must arrive between init and stop');
+          assert.ok(message.byteLength > 0 && message.byteLength <= 1920 && message.byteLength % 2 === 0);
+          stream.frames++;
+          stream.bytes += message.byteLength;
+          if (stream.frames === 1) timeline.push('first-pcm');
+          return;
+        }
+        const control = JSON.parse(message);
+        if (control.is_speaking === true) {
+          assert.equal(stream.id, null);
+          assert.equal(typeof control.wav_name, 'string');
+          assert.deepEqual(control, {mode: 'online', wav_name: control.wav_name, is_speaking: true,
+            wav_format: 'pcm', audio_fs: 16000, chunk_size: [5, 10, 5], chunk_interval: 10, text_mode: 'snapshot'});
+          stream.id = control.wav_name;
+        } else {
+          assert.deepEqual(control, {is_speaking: false});
+          assert.ok(!stream.stopped && stream.bytes > 640);
+          stream.stopped = true;
+          timeline.push('asr-stop');
+        }
+      } catch (error) {
+        errors.push(error);
+        socket.close({code: 1011});
+      }
+    });
+  });
+  return Object.assign(stream, {reply(text, final = false, snapshot = false) {
+    timeline.push(final ? (stream.stopped ? 'asr-final' : 'asr-early-final') : 'asr-partial');
+    const result = JSON.stringify({mode: 'online', wav_name: stream.id, text, is_final: final,
+      ...(snapshot ? {text_mode:'snapshot', ...(final ? {through_samples:stream.bytes / 2} : {})} : {})});
+    peer.send(result);
+    if (final) peer.send(result); // A duplicate terminal message must not create another delivery.
+  }});
+}
+
+async function batchAsr(context, timeline, errors) {
+  const finals = [];
+  const uploads = [];
+  await context.route(batchUrl, async route => {
+    const headers = {'access-control-allow-origin': origin};
+    try {
+      const request = route.request();
+      if (request.method() === 'HEAD') {
+        await route.fulfill({headers: {...headers, allow:'POST'}, status:405});
+        return;
+      }
+      if (request.method() === 'OPTIONS') {
+        await route.fulfill({headers: {...headers, 'access-control-allow-methods': 'POST',
+          'access-control-allow-headers': request.headers()['access-control-request-headers'] ?? ''}, status: 204});
+        return;
+      }
+      assert.equal(request.method(), 'POST');
+      const form = await new Response(request.postDataBuffer(), {headers: request.headers()}).formData();
+      const audio = form.get('audio');
+      const wav = Buffer.from(await audio.arrayBuffer());
+      assert.equal(form.get('lang'), 'zh');
+      assert.equal(audio.name, 'voice.wav');
+      assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
+      assert.equal(wav.toString('ascii', 8, 12), 'WAVE');
+      assert.equal(wav.readUInt16LE(22), 1, 'mono');
+      assert.equal(wav.readUInt32LE(24), 16000, 'sample rate');
+      assert.equal(wav.readUInt16LE(34), 16, 'bits per sample');
+      assert.ok(wav.length > 44 + 640, 'WAV must contain enough recorded PCM');
+      const final = Promise.withResolvers();
+      finals.push(final);
+      uploads.push(wav.length);
+      timeline.push('asr-upload');
+      const text = await final.promise;
+      if (text === null) {
+        timeline.push('asr-failed');
+        await route.fulfill({headers, status: 503});
+        return;
+      }
+      timeline.push('asr-final');
+      await route.fulfill({headers, json: {lang: 'zh', is_final: true, text}});
+    } catch (error) {
+      errors.push(error);
+      await route.abort().catch(() => {});
+    }
+  });
+  return {uploads, finish(text = transcript) { finals.shift().resolve(text); }};
+}
+
+async function touchHold(context, page, pane = page.getByTestId('voice-pane')) {
+  await pane.waitFor();
+  const box = await pane.boundingBox();
+  assert.ok(box);
+  const x = Math.round(box.x + box.width / 2), y = Math.round(box.y + box.height / 2);
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]});
+  return {
+    move: (dy, dx = 0) => cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: x + dx, y: y + dy}]}),
+    second: () => cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y, id:1}]}),
+    end: () => cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []}),
+    cancel: () => cdp.send('Input.dispatchTouchEvent', {type: 'touchCancel', touchPoints: []}),
+  };
+}
+
+async function audit(page) {
+  return page.evaluate(() => window.focusedDeliveryAudit);
+}
+
+async function resetAudit(page) {
+  await page.evaluate(() => { window.focusedDeliveryAudit.inputs.length = 0; window.focusedDeliveryAudit.captions.length = 0; });
+}
+
+function checkApplied(receiver, payload, expectedText) {
+  const {wire, receipt} = receiver.writes.at(-1);
+  assert.equal(wire.payload, payload);
+  assert.equal(receiver.target.text, expectedText);
+  assert.equal(receiver.control.text, controlText);
+  assert.equal(receipt.deliveryId, wire.deliveryId);
+  assert.equal(receipt.state, 'APPLIED');
+  assert.equal(receipt.applyStatus, 'PROVED');
+  assert.equal(receipt.appliedAnchor.documentId, wire.invocationId);
+  const {rangeStart, rangeEnd, rangeHash} = receipt.appliedAnchor;
+  const proof = Buffer.from(receiver.target.text).subarray(rangeStart, rangeEnd);
+  assert.equal(proof.toString(), payload);
+  assert.equal(sha256(proof), rangeHash);
+}
+
+async function checkUnassistedSuccess(page, finishingControl, pointer) {
+  const {inputs, captions} = await audit(page);
+  assert.deepEqual(inputs, ['pointerdown', 'pointerup'].map(type => ({type, control: finishingControl, trusted: true, pointer})));
+  assert.equal(captions.filter(text => text === written).length, 1);
+  assert.ok(captions.indexOf(sending) < captions.indexOf(written) && captions.includes(sending), captions.join(' → '));
+  assert.equal(await page.getByTestId('receiver-preview-body').count(), 0);
+}
+
+test('中文直写设置、原字段连续输入和切焦拒写', async t => {
+  const fieldsPage = await browser.newPage({viewport:{width:500,height:460}, locale:'zh-CN'});
+  t.after(() => fieldsPage.close());
+  const report = {steps:[]};
+  await withApp(t, async ({context, page, receiver, timeline, errors}) => {
+    const shot = async (name, source = page) => {
+      if (evidence) await source.screenshot({path:join(evidence, name+'.png')});
+    };
+    const batch = await batchAsr(context, timeline, errors);
+    await page.addStyleTag({content:'[data-testid="active-asr-address"],textarea[aria-label="识别服务地址"] {color:transparent!important;background:#546b64!important}'});
+    await configureAsr(page, batchUrl);
+    await button(page,'打开设置').click();
+    await button(page.getByTestId('settings-navigation'), '电脑连接').click();
+    const selected = page.getByTestId('destination-computer');
+    assert.equal(await selected.getAttribute('aria-checked'), 'true');
+    assert.match(await selected.innerText(), /起录时检查电脑光标。终稿写入同一输入框。/);
+    assert.doesNotMatch(await selected.innerText(), /核对|面板/);
+    assert.match(await page.getByTestId('input-checks').innerText(), /整段转写/);
+    await shot('focused');
+    await button(page, '关闭').click();
+    assert.equal(receiver.captureCount, 0);
+    assert.equal((await audit(page)).microphones, 0);
+    await page.evaluate(() => {
+      window.unexpectedDialogs = 0;
+      new MutationObserver(records => {
+        const selector = '[role="dialog"],[data-testid="sheet-backdrop"],[data-testid="receiver-delivery-preview"]';
+        for (const record of records) for (const el of record.addedNodes) {
+          if (el.nodeType === 1 && (el.matches(selector) || el.querySelector(selector))) window.unexpectedDialogs++;
+        }
+      }).observe(document,{subtree:true,childList:true});
+    });
+    report.before = await receiver.fields.read();
+    const lines = ['明天见。','改到周日。','切焦后保留。'];
+    const failure = 'Mac 的原输入框、内容或选区已变化。原文已保留。';
+    for (const [index,line] of lines.entries()) {
+      const before = await receiver.fields.read();
+      const hold = index !== 1 && await touchHold(context,page,page.getByTestId('gesture-handle'));
+      if (!hold) await page.getByTestId('voice-transcript').tap();
+      await status(page, '录音中，停录后整段转写');
+      assert.equal(receiver.captureCount, index+1);
+      assert.equal((await audit(page)).microphones, index+1);
+      await delay(350);
+      assert.equal(batch.uploads.length, index);
+      if (index === 2) await fieldsPage.locator('#alternate').focus();
+      if (hold) await hold.end(); else await button(page,'停止').tap();
+      await until(() => batch.uploads.length === index+1, '停录后上传一次', errors);
+      assert.equal(receiver.posts.length,index);
+      batch.finish(line);
+      await status(page,index === 2 ? failure : written);
+      await shot(['release','stop','refused'][index]);
+      assert.equal(await page.getByRole('dialog').count(), 0);
+      assert.equal(receiver.posts.length,index+1);
+      const after = await receiver.fields.read();
+      const proof = receiver.receiptEvents.at(-1).receipt;
+      assert.equal(proof.deliveryId, receiver.posts[index].deliveryId);
+      assert.equal(proof.invocationId, receiver.captureLog[index].id);
+      assert.equal(receiver.posts[index].payload,line);
+      if (index < 2) {
+        const expected = '甲'+lines.slice(0,index+1).join('')+'乙';
+        checkApplied(receiver,line,expected);
+        assert.deepEqual(after.original,{text:expected,start:expected.length-1,end:expected.length-1,readOnly:false});
+        assert.equal(after.changes.length,index+1);
+        assert.equal(after.changes.at(-1).deliveryId, proof.deliveryId);
+        assert.deepEqual(after.alternate,before.alternate);
+      } else {
+        assert.deepEqual(after.original,before.original);
+        assert.deepEqual(after.changes,before.changes);
+        assert.deepEqual([proof.state,proof.applyStatus,proof.reason],['NOT_APPLIED','REJECTED','FOCUS_CHANGED']);
+        await page.getByTestId('draft-content').getByText(lines.join(' '), {exact:true}).waitFor();
+      }
+      assert.deepEqual(after.control, before.control);
+      assert.equal(after.alternate.text, before.alternate.text);
+      report.steps.push({line,before,after,receipt:proof});
+      await page.waitForFunction(n => window.focusedDeliveryAudit.sounds.filter(s => ['voice-computer','voice-failure'].includes(s)).length >= n,index+1);
+    }
+    report.feedback = (await audit(page)).sounds.filter(s => ['voice-computer','voice-success','voice-pending','voice-failure'].includes(s));
+    assert.deepEqual(report.feedback, ['voice-computer','voice-computer','voice-failure']);
+    report.dialogs = await page.evaluate(() => window.unexpectedDialogs);
+    assert.equal(report.dialogs,0);
+    report.submits = await fieldsPage.evaluate(() => window.submits);
+    assert.equal(report.submits,0);
+    assert.equal(receiver.writes.length,2);
+    assert.equal(receiver.queries.length,0);
+    assert.equal(new Set(report.steps.map(s => s.receipt.receiptId)).size,3);
+    report.timeline = timeline;
+    await shot('fields', fieldsPage);
+    if (evidence) await writeFile(join(evidence,'focused.json'),JSON.stringify(report,null,2)+'\n');
+  }, async (context,page,receiver) => {
+    receiver.binding.deviceName = '隔离电脑';
+    receiver.binding.address = '（测试地址已隐藏）';
+    Object.assign(receiver.target,{text:'甲乙',start:1,end:1});
+    await installBrowserFields(fieldsPage, receiver);
+    await fieldsPage.evaluate(() => {
+      window.submits = 0;
+      document.addEventListener('submit', e => {e.preventDefault();window.submits++;});
+      document.addEventListener('keydown', e => {if (e.key === 'Enter') window.submits++;});
+    });
+    page.on('response',async response => {
+      if (new URL(response.url()).pathname === '/index.ts.bundle') report.bundle = sha256(await response.body());
+    });
+  }, {recording:'focused'});
+});
+
+test('normal touch release automatically delivers one proved streaming final and sends no partial', async t => {
+  await withApp(t, async ({context, page, receiver, timeline, errors}) => {
+    const stream = await streamAsr(context, timeline, errors);
+    await configureAsr(page, streamUrl);
+    await resetAudit(page);
+    const hold = await touchHold(context, page, page.getByTestId('gesture-handle'));
+    await until(() => stream.frames >= 2 && receiver.captureCount === 1, 'live PCM and focus capture', errors);
+    stream.reply('中文 + ');
+    await status(page, '中文 +');
+    assert.equal((await audit(page)).microphones, 1);
+    assert.equal(await page.getByTestId('hands-free').count(), 0);
+    assert.equal(await button(page, '停止').count(), 0);
+    assert.equal(receiver.posts.length, 0);
+    assert.equal(receiver.target.text, initialText);
+    await recordEvidence('web-stream-partial', page, receiver, timeline);
+
+    timeline.push('touch-release');
+    await hold.end();
+    await until(() => stream.stopped, 'stream stop before final', errors);
+    assert.equal(receiver.posts.length, 0);
+    const write = Promise.withResolvers();
+    receiver.beforeWrite = () => write.promise;
+    try {
+      stream.reply('English 🚀', true);
+      await status(page, sending);
+      await until(() => receiver.posts.length === 1, 'automatic segment POST', errors);
+      assert.equal(receiver.target.text, initialText);
+      assert.ok(!(await audit(page)).captions.includes(written));
+      await recordEvidence('web-stream-waiting', page, receiver, timeline);
+    } finally {
+      write.resolve();
+    }
+    await status(page, written);
+    checkApplied(receiver, transcript, '前A' + transcript + 'B\n后');
+    await checkUnassistedSuccess(page, 'voice-pane', 'touch');
+    assert.equal(receiver.captureCount, 1);
+    assert.equal(receiver.posts.length, 1);
+    assert.equal(receiver.writes.length, 1);
+    assert.deepEqual(receiver.queries, []);
+    assert.deepEqual(timeline.filter(event => event !== 'first-pcm'),
+      ['focus-captured', 'asr-partial', 'touch-release', 'asr-stop', 'asr-final', 'segment-post', 'receiver-write']);
+    await recordEvidence('web-stream-proved', page, receiver, timeline);
+  });
+});
+
+test('touch cancellation after a live caption sends no segment', async t => {
+  await withApp(t, async ({context, page, receiver, timeline, errors}) => {
+    const stream = await streamAsr(context, timeline, errors);
+    await configureAsr(page, streamUrl);
+    const hold = await touchHold(context, page, page.getByTestId('gesture-handle'));
+    await until(() => stream.frames >= 2, 'live PCM before cancel', errors);
+    stream.reply('临时字幕');
+    await status(page, '临时字幕');
+    await hold.cancel();
+    await status(page, '录音已中断');
+    assert.equal(stream.stopped, false);
+    assert.deepEqual(receiver.posts, []);
+    assert.deepEqual(receiver.writes, []);
+    assert.equal(receiver.target.text, initialText);
+    assert.equal(receiver.control.text, controlText);
+  });
+});
+
+test('XFYUN revised snapshots stay provisional and one corrected full final is written', async t => {
+  await withApp(t, async ({context, page, receiver, timeline, errors}) => {
+    const stream = await streamAsr(context, timeline, errors);
+    await configureAsr(page, streamUrl);
+    await resetAudit(page);
+    const hold = await touchHold(context, page, page.getByTestId('gesture-handle'));
+    await until(() => stream.frames >= 2 && receiver.captureCount === 1, 'live PCM and focus capture', errors);
+    stream.reply('迅飞', false, true);
+    await status(page, '迅飞');
+    stream.reply('讯飞', false, true);
+    await status(page, '讯飞');
+    assert.equal(receiver.posts.length, 0);
+    assert.equal(receiver.target.text, initialText);
+    await recordEvidence('xfyun-web-corrected-preview', page, receiver, timeline);
+
+    timeline.push('touch-release');
+    await hold.end();
+    await until(() => stream.stopped, 'stream stop before final snapshot', errors);
+    assert.equal(receiver.posts.length, 0);
+    const final = '讯飞实时测试。';
+    stream.reply(final, true, true);
+    await status(page, written);
+    checkApplied(receiver, final, initialText.replace('旧', final));
+    await checkUnassistedSuccess(page, 'voice-pane', 'touch');
+    assert.equal(receiver.writes.length, 1);
+    assert.equal(receiver.posts.length, 1);
+    await recordEvidence('xfyun-web-corrected-proved', page, receiver, timeline);
+  });
+});
+
+test('an early streaming final stays provisional until normal release and full recognition', async t => {
+  await withApp(t, async ({context, page, receiver, timeline, errors}) => {
+    const stream = await streamAsr(context, timeline, errors);
+    await configureAsr(page, streamUrl);
+    await resetAudit(page);
+    const hold = await touchHold(context, page);
+    await until(() => stream.frames >= 2 && receiver.captureCount === 1, 'live PCM and focus capture', errors);
+    stream.reply('中文 + ', true);
+    await status(page, '中文 +');
+    assert.equal(receiver.posts.length, 0);
+    assert.equal(receiver.target.text, initialText);
+    await recordEvidence('web-early-final-provisional', page, receiver, timeline);
+    timeline.push('touch-release');
+    await hold.end();
+    await until(() => stream.stopped, 'normal stop before complete final', errors);
+    assert.equal(receiver.posts.length, 0);
+    stream.reply('English 🚀', true);
+    await status(page, written);
+    checkApplied(receiver, transcript, '前A' + transcript + 'B\n后');
+    assert.equal(receiver.posts.length, 1);
+    assert.equal(receiver.writes.length, 1);
+    await checkUnassistedSuccess(page, 'voice-pane', 'touch');
+    await recordEvidence('web-early-final-proved', page, receiver, timeline);
+  });
+});
+
+test('cold start holds recording while the saved computer binding is loading', async t => {
+  await withApp(t, async ({context, page, receiver, timeline, errors}) => {
+    const stream = await streamAsr(context, timeline, errors);
+    await configureAsr(page, streamUrl);
+    const binding = Promise.withResolvers();
+    await context.route(origin + '/voice-input/receiver/binding', async route => {
+      await binding.promise;
+      await route.fallback();
+    });
+    try {
+      await page.reload();
+      await status(page, '正在检查电脑连接…');
+      const hold = await touchHold(context, page);
+      await hold.end();
+      assert.equal(stream.id, null);
+      assert.equal(receiver.captureCount, 0);
+      assert.equal(receiver.posts.length, 0);
+      await recordEvidence('web-cold-binding-loading', page, receiver, timeline);
+    } finally {
+      binding.resolve();
+    }
+    await page.getByText('输入到 Focused receiver fixture', {exact: true}).waitFor();
+    await status(page, '按住说话，拖动选格式');
+    const hold = await touchHold(context, page);
+    await until(() => stream.frames >= 2 && receiver.captureCount === 1, 'first recording with original binding', errors);
+    await hold.end();
+    await until(() => stream.stopped, 'stop after loading binding', errors);
+    stream.reply(transcript, true);
+    await status(page, written);
+    checkApplied(receiver, transcript, '前A' + transcript + 'B\n后');
+    assert.equal(receiver.posts.length, 1);
+    assert.equal(receiver.writes.length, 1);
+    await recordEvidence('web-cold-binding-proved', page, receiver, timeline);
+  });
+});
+
+async function stopBatch({context, page, receiver, timeline, errors}, {batch, expectedCaptures = 1} = {}) {
+  if (!batch) {
+    batch = await batchAsr(context, timeline, errors);
+    await configureAsr(page, batchUrl);
+  }
+  const previousUploads = batch.uploads.length;
+  const more = button(page, '更多操作');
+  const menu = page.getByRole('dialog', {name: '更多操作', exact: true});
+  const previousMicrophones = (await audit(page)).microphones;
+  const extraRecordingAction = page.getByText(/^(点击录音|免长按录音|开始录音)$/);
+  assert.equal(await extraRecordingAction.count(), 0);
+  await recordEvidence('web-batch-idle', page, receiver, timeline);
+  await more.press('Enter');
+  await menu.waitFor();
+  assert.equal(await extraRecordingAction.count(), 0);
+  await page.keyboard.press('Escape');
+  await menu.waitFor({state: 'hidden'});
+  assert.ok(await more.evaluate(node => document.activeElement === node), 'menu released its trigger');
+  assert.equal((await audit(page)).microphones, previousMicrophones);
+  const pane = page.getByTestId('voice-pane');
+  await pane.press('Enter');
+  const stop = button(page, '停止');
+  await stop.waitFor();
+  await recordEvidence('web-batch-recording', page, receiver, timeline);
+  assert.equal(await page.getByTestId('voice-computer-action').count(), 0);
+  await until(() => receiver.captureCount === expectedCaptures, 'expected focus captures before click stop', errors);
+  // Leave enough live AudioWorklet time for the minimum valid WAV size.
+  await delay(220);
+  assert.equal(batch.uploads.length, previousUploads);
+  assert.equal(receiver.captureCount, expectedCaptures);
+  assert.equal(receiver.posts.length, 0);
+  await resetAudit(page);
+  timeline.push('click-stop');
+  await stop.click();
+  await until(() => batch.uploads.length === previousUploads + 1, 'production browser WAV upload', errors);
+  assert.equal(receiver.posts.length, 0);
+  return batch;
+}
+
+test('click Stop automatically delivers a whole-utterance final after the production WAV upload', async t => {
+  await withApp(t, async app => {
+    const {page, receiver, timeline, errors} = app;
+    const batch = await stopBatch(app);
+    const write = Promise.withResolvers();
+    receiver.beforeWrite = () => write.promise;
+    try {
+      batch.finish();
+      await status(page, sending);
+      await until(() => receiver.posts.length === 1, 'automatic segment POST', errors);
+      assert.equal(receiver.target.text, initialText);
+    } finally {
+      write.resolve();
+    }
+    await status(page, written);
+    checkApplied(receiver, transcript, '前A' + transcript + 'B\n后');
+    await checkUnassistedSuccess(page, 'hands-free', 'mouse');
+    await recordEvidence('web-batch-proved', page, receiver, timeline);
+    assert.equal(receiver.captureCount, 1);
+    assert.equal(receiver.posts.length, 1);
+    assert.equal(receiver.writes.length, 1);
+    assert.deepEqual(receiver.queries, []);
+    assert.deepEqual(timeline, ['focus-captured', 'click-stop', 'asr-upload', 'asr-final', 'segment-post', 'receiver-write']);
+  });
+});
+
+test('short pointer input stays momentary and pointerless activation can still stop by keyboard', async t => {
+  await withApp(t, async ({context, page, receiver, timeline, errors}) => {
+    const batch = await batchAsr(context, timeline, errors);
+    await configureAsr(page, batchUrl);
+    const focus = Promise.withResolvers();
+    receiver.beforeCapture = () => focus.promise;
+    const pane = page.getByTestId('voice-pane');
+    const handsFree = page.getByTestId('hands-free');
+    const idle = '按住说话，停录后整段转写';
+    try {
+      await status(page, idle);
+      const box = await page.getByTestId('gesture-handle').boundingBox();
+      assert.ok(box);
+      const x = box.x + box.width / 2, y = box.y + box.height / 2;
+      await page.touchscreen.tap(x, y);
+      await status(page, idle);
+      assert.equal(await handsFree.count(), 0);
+      await page.mouse.click(x, y);
+      await status(page, idle);
+      assert.equal(await handsFree.count(), 0);
+
+      // Exercise a pointer-origin click with no click count after a short press.
+      const captures = receiver.captureCount;
+      await pane.evaluate(node => {
+        node.dispatchEvent(new PointerEvent('click', {bubbles:true, pointerType:'mouse', detail:0}));
+        return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      });
+      assert.equal(await handsFree.count(), 0);
+      assert.equal(receiver.captureCount, captures);
+      assert.equal((await audit(page)).microphones, 0);
+      assert.deepEqual(receiver.posts, []);
+    } finally {
+      focus.resolve();
+    }
+
+    await pane.evaluate(node => node.click());
+    const stop = handsFree.and(button(page, '停止'));
+    await stop.waitFor();
+    await delay(220); // Allow the production AudioWorklet to collect the minimum valid WAV.
+    await stop.press('Enter');
+    await until(() => batch.uploads.length === 1, 'WAV upload from keyboard Stop', errors);
+    assert.deepEqual(receiver.posts, []);
+    batch.finish();
+    await status(page, written);
+    checkApplied(receiver, transcript, '前A' + transcript + 'B\n后');
+    assert.equal(receiver.posts.length, 1);
+    assert.equal(receiver.writes.length, 1);
+  });
+});
+
+test('touch handoff uses the release position and only uploads normally released audio', async t => {
+  await withApp(t, async ({context, page, receiver, timeline, errors}) => {
+    const batch = await batchAsr(context, timeline, errors);
+    await configureAsr(page, batchUrl);
+    const releaseFromCenter = async hold => {
+      await hold.move(0);
+      await page.getByTestId('gesture-candidate').getByLabel(/普通文字.*松手完成/).waitFor();
+      await hold.end();
+    };
+    const cases = [
+      {name: 'above-release', end: hold => hold.end(), cancelled: true},
+      {name: 'pointer-cancel', end: hold => hold.cancel(), cancelled: true},
+      {name: 'center-release-empty', end: releaseFromCenter, empty: true},
+      {name: 'center-release-failed', end: releaseFromCenter, failed: true},
+      {name: 'center-release-final', end: releaseFromCenter},
+    ];
+    let expectedUploads = 0;
+    for (const [index, scenario] of cases.entries()) {
+      const hold = await touchHold(context, page);
+      await until(() => receiver.captureCount === index + 1, 'focus capture ' + scenario.name, errors);
+      await hold.move(-120);
+      await page.getByTestId('gesture-candidate').getByLabel(/取消本段.*松手取消/).waitFor();
+      if (!scenario.cancelled) await status(page, '录音中，停录后整段转写');
+      await delay(230);
+      assert.equal(batch.uploads.length, expectedUploads);
+      assert.equal(receiver.posts.length, 0);
+      timeline.push(scenario.name);
+      await scenario.end(hold);
+      if (scenario.cancelled) {
+        await status(page, scenario.name === 'pointer-cancel' ? '录音已中断' : '已取消本段');
+      } else {
+        ++expectedUploads;
+        await until(() => batch.uploads.length === expectedUploads, 'WAV upload ' + scenario.name, errors);
+        assert.equal(receiver.posts.length, 0);
+        batch.finish(scenario.failed ? null : scenario.empty ? '' : transcript);
+        await status(page, scenario.failed ? '识别未完成，请重说' : scenario.empty ? '未识别到内容，可重说' : written);
+      }
+      assert.equal(batch.uploads.length, expectedUploads);
+      if (index < cases.length - 1) {
+        assert.equal(receiver.target.text, initialText);
+        assert.equal(receiver.posts.length, 0);
+      }
+      assert.equal(receiver.control.text, controlText);
+      await recordEvidence('web-' + scenario.name, page, receiver, timeline);
+    }
+    assert.equal(receiver.posts.length, 1);
+    assert.equal(receiver.writes.length, 1);
+    checkApplied(receiver, transcript, '前A' + transcript + 'B\n后');
+  });
+});
+
+test('selecting local draft keeps one recording local and selecting the computer directs the next recording', async t => {
+  await withApp(t, async app => {
+    const {context, page, receiver, timeline, errors} = app;
+    const batch = await batchAsr(context, timeline, errors);
+    await configureAsr(page, batchUrl);
+    const rail = page.getByTestId('device-rail');
+    const draft = page.getByTestId('draft-content');
+    const local = button(rail, '本地文稿');
+    const computerName = 'Focused receiver fixture';
+    const computer = button(rail, computerName);
+    const localTranscript = '只写入本地文稿 📝';
+
+    await button(page, '展开右侧设备').click();
+    await rail.getByRole('button', {name: computerName, exact: true, pressed: true}).waitFor();
+    await local.click();
+    await rail.getByRole('button', {name: '本地文稿', exact: true, pressed: true}).waitFor();
+    assert.equal(await page.getByRole('dialog').count(), 0);
+    assert.deepEqual(timeline, []);
+
+    await stopBatch(app, {batch, expectedCaptures: 0});
+    batch.finish(localTranscript);
+    await draft.getByText(localTranscript, {exact: true}).waitFor();
+    assert.equal(await draft.textContent(), localTranscript);
+    assert.equal(receiver.target.text, initialText);
+    assert.equal(receiver.control.text, controlText);
+    assert.equal(receiver.captureCount, 0);
+    assert.deepEqual(receiver.posts, []);
+    assert.deepEqual(receiver.writes, []);
+    await recordEvidence('web-target-local-draft', page, receiver, timeline);
+
+    await computer.click();
+    await rail.getByRole('button', {name: computerName, exact: true, pressed: true}).waitFor();
+    await button(page, '显示文稿').waitFor();
+    assert.equal(await page.getByRole('dialog').count(), 0);
+    assert.equal(receiver.captureCount, 0);
+    assert.deepEqual(receiver.posts, []);
+
+    await stopBatch(app, {batch});
+    batch.finish();
+    await status(page, written);
+    checkApplied(receiver, transcript, '前A' + transcript + 'B\n后');
+    await checkUnassistedSuccess(page, 'hands-free', 'mouse');
+    await button(page, '显示文稿').click();
+    assert.equal(await draft.textContent(), localTranscript + ' ' + transcript);
+    assert.equal(await page.getByRole('dialog').count(), 0);
+    assert.equal(receiver.captureCount, 1);
+    assert.equal(receiver.posts.length, 1);
+    assert.equal(receiver.writes.length, 1);
+    await recordEvidence('web-target-computer-proved', page, receiver, timeline);
+  });
+});
+
+for (const variant of [
+  {name: 'RECEIVED', receipt(entry) {
+    const {appliedAnchor: _anchor, ...received} = entry.receipt;
+    return {...received, state: 'RECEIVED', applyStatus: 'NOT_REQUESTED', revision: 1};
+  }},
+  {name: 'APPLIED without an anchor', receipt(entry) {
+    const {appliedAnchor: _anchor, ...unproved} = entry.receipt;
+    return unproved;
+  }},
+]) {
+  test(variant.name + ' does not show success before the automatic original-ID lookup returns proof', async t => {
+    await withApp(t, async app => {
+      const {page, receiver, errors} = app;
+      receiver.postReceipt = variant.receipt;
+      const batch = await stopBatch(app);
+      const proof = Promise.withResolvers();
+      receiver.beforeQuery = () => proof.promise;
+      try {
+        batch.finish();
+        await until(() => receiver.queries.length === 1, 'automatic receipt query', errors);
+        await status(page, sending);
+        assert.ok(!(await audit(page)).captions.includes(written));
+        assert.equal(receiver.writes.length, 1);
+        checkApplied(receiver, transcript, '前A' + transcript + 'B\n后');
+        assert.deepEqual(receiver.queries, [receiver.posts[0].deliveryId]);
+      } finally {
+        proof.resolve();
+      }
+      await status(page, written);
+      assert.deepEqual(receiver.queries, [receiver.posts[0].deliveryId]);
+      assert.equal(receiver.posts.length, 1);
+      assert.equal(receiver.writes.length, 1);
+      await checkUnassistedSuccess(page, 'hands-free', 'mouse');
+    });
+  });
+}
+
+test('the direct computer sheet has no delivery footer and More actions opens the original pending receipt', async t => {
+  await withApp(t, async app => {
+    const {page, receiver, errors} = app;
+    const received = entry => {
+      const {appliedAnchor: _anchor, ...receipt} = entry.receipt;
+      return {...receipt, state:'RECEIVED', applyStatus:'NOT_REQUESTED', revision:1};
+    };
+    receiver.postReceipt = received;
+    receiver.queryReceipt = received;
+    const batch = await stopBatch(app);
+    batch.finish();
+    await until(() => receiver.queries.length === 1, 'automatic query of the original delivery', errors);
+    await status(page, '电脑已接收，等待应用证明。');
+
+    await openMore(page);
+    await button(moreMenu(page), '电脑连接').click();
+    const computers = page.getByRole('dialog', {name:'电脑连接', exact:true});
+    await computers.waitFor();
+    assert.equal(await computers.getByTestId('open-receiver-delivery').count(), 0);
+    await button(computers, '关闭').click();
+
+    await openMore(page);
+    await button(moreMenu(page), '查看投递').click();
+    const delivery = moreMenu(page);
+    const query = button(delivery, '查询原投递');
+    await query.waitFor();
+    assert.equal(await button(delivery, '复制待确认文字').count(), 0);
+    receiver.queryReceipt = entry => entry.receipt;
+    await query.click();
+    await delivery.waitFor({state:'hidden'});
+    await status(page, written);
+    assert.equal(await page.getByRole('dialog').count(), 0);
+    assert.equal(await button(delivery, '发送到电脑').count(), 0);
+    assert.equal(await button(delivery, '复制待确认文字').count(), 0);
+    assert.deepEqual(receiver.queries, [receiver.posts[0].deliveryId, receiver.posts[0].deliveryId]);
+    assert.equal(receiver.posts.length, 1);
+    assert.equal(receiver.writes.length, 1);
+    await openMore(page);
+    assert.equal(await button(moreMenu(page), '发送到电脑').isEnabled(), true);
+    assert.equal(await button(moreMenu(page), '查看投递').count(), 0);
+    await button(moreMenu(page), '电脑连接').click();
+    await computers.waitFor();
+    assert.equal(await computers.getByTestId('open-receiver-delivery').count(), 0);
+    await button(computers, '关闭').click();
+
+    await button(page, '编辑文稿').click();
+    const manualDraft = '从菜单发送的文稿';
+    await page.getByRole('textbox', {name: 'Markdown 源文', exact: true}).fill(manualDraft);
+    await openMore(page);
+    receiver.postReceipt = entry => entry.receipt;
+    const before = {...receiver.target};
+    await button(moreMenu(page), '发送到电脑').click();
+    await until(() => receiver.writes.length === 2, 'manual draft write', errors);
+    await status(page, written);
+    assert.equal(await page.getByRole('dialog').count(), 0);
+    const sent = receiver.posts[1];
+    assert.equal(receiver.posts.length, 2);
+    assert.equal(sent.kind, 'draft');
+    assert.equal(sent.payload, manualDraft);
+    assert.equal(receiver.target.text, before.text.slice(0, before.start) + manualDraft + before.text.slice(before.end));
+    assert.equal(receiver.control.text, controlText);
+    assert.equal(receiver.writes[1].receipt.state, 'APPLIED');
+    assert.equal(receiver.writes[1].receipt.applyStatus, 'PROVED');
+  });
+});
+
+const undone = '已撤销电脑上的上一句';
+const newlineDone = '已在电脑输入框换行';
+const newlineCandidate = '松手换行';
+const undoCandidate = '松手撤销上一句';
+const rejectedNewline = '换行需要多行输入框。';
+const shortcutSurface = page => page.getByTestId('voice-transcript');
+const moreMenu = page => page.getByRole('dialog', {name: '更多操作', exact: true});
+const shortcutCaption = (page, text) => caption(page).and(page.getByText(text, {exact: true}));
+
+async function openMore(page) {
+  await button(page.getByTestId('app-toolbar'), '更多操作').tap();
+  const menu = moreMenu(page);
+  await menu.waitFor();
+  return menu;
+}
+
+async function assertNoShortcutRow(page) {
+  assert.equal(await page.locator('[data-testid="focused-undo-swipe"], [data-testid="focused-newline"], [data-testid="focused-undo"]').count(), 0);
+  assert.equal(await page.getByRole('button', {name: /^(独立)?换行$|^撤销上一句$/}).count(), 0);
+  const shortcutText = page.getByText(/^(?:独立)?换行$|^撤销上一句$|上滑撤销|下滑换行/)
+    .and(page.locator(':not([data-testid="gesture-board"] *)')).filter({visible: true});
+  assert.deepEqual(await shortcutText.allTextContents(), [], 'home has no standalone shortcut copy');
+}
+
+async function tabTo(page, control) {
+  await control.waitFor();
+  for (let tab = 0; tab < 12 && !await control.evaluate(node => node === document.activeElement); tab++) {
+    await page.keyboard.press('Tab');
+  }
+  assert.ok(await control.evaluate(node => node === document.activeElement), 'control is reachable with Tab');
+}
+
+function assertShortcutUnchanged(receiver) {
+  assert.equal(receiver.captureCount, 0);
+  assert.deepEqual(receiver.posts, []);
+  assert.deepEqual(receiver.undoPosts, []);
+  assert.deepEqual(receiver.target, {text: 'AB', start: 1, end: 1});
+  assert.equal(receiver.control.text, controlText);
+}
+
+async function doubleHomeText(page) {
+  await page.evaluate(() => {
+    // Match the Web typography suite: double text and explicit line height at a fixed viewport.
+    const text = [...document.querySelectorAll('body *')].filter(node => node instanceof HTMLElement &&
+      !node.dataset.fixtureTextExpanded && !node.matches('style, script') &&
+      [...node.childNodes].some(child => child.nodeType === Node.TEXT_NODE && child.textContent.trim()));
+    const sizes = text.map(node => {
+      const {fontSize, lineHeight} = getComputedStyle(node);
+      return [parseFloat(fontSize), parseFloat(lineHeight)];
+    });
+    for (const [index, node] of text.entries()) {
+      const [fontSize, lineHeight] = sizes[index];
+      node.dataset.fixtureTextExpanded = 'true';
+      node.style.fontSize = 2 * fontSize + 'px';
+      if (Number.isFinite(lineHeight)) node.style.lineHeight = 2 * lineHeight + 'px';
+    }
+  });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+async function homeLayout(page) {
+  await assertNoShortcutRow(page);
+  assert.equal(await page.getByText(/^(点击录音|免长按录音)$/).count(), 0);
+  return page.evaluate(() => {
+    const find = id => document.querySelector('[data-testid="' + id + '"]');
+    const rect = ({x, y, width, height}) => ({x, y, width, height});
+    const box = id => rect(find(id).getBoundingClientRect());
+    const layout = Object.fromEntries(['draft-pane', 'draft-content', 'draft-splitter-line', 'voice-pane',
+      'gesture-board', 'gesture-handle'].map(id => [id, box(id)]));
+    const surface = find('voice-transcript');
+    const caption = find('voice-transcript-caption');
+    const bounds = rect(surface.getBoundingClientRect());
+    const statusBox = rect([...surface.children].find(child => child.contains(caption)).getBoundingClientRect());
+    const captionHits = [-21.5, 0, 21.5].flatMap(dx => [-21.5, 0, 21.5].map(dy =>
+      document.elementFromPoint(bounds.x + bounds.width / 2 + dx, bounds.y + bounds.height / 2 + dy)));
+    const handle = layout['gesture-handle'];
+    const center = {x: handle.x + handle.width / 2, y: handle.y + handle.height / 2};
+    const recordingHitArea = {x: center.x - 22, y: center.y - 22, width: 44, height: 44};
+    const handleHits = [-21.5, 0, 21.5].flatMap(dy => [-21.5, 0, 21.5].map(dx => {
+      const x = center.x + dx;
+      const y = center.y + dy;
+      const target = document.elementFromPoint(x, y);
+      const hit = surface.contains(target) ? 'voice-transcript' : find('voice-pane').contains(target) ? 'voice-pane' : 'outside';
+      return {x, y, hit};
+    }));
+    const overlap = (first, second) => ({
+      width: Math.max(0, Math.min(first.x + first.width, second.x + second.width) - Math.max(first.x, second.x)),
+      height: Math.max(0, Math.min(first.y + first.height, second.y + second.height) - Math.max(first.y, second.y)),
+    });
+    const range = document.createRange();
+    range.selectNodeContents(caption);
+    const captionLines = [...range.getClientRects()].map(rect);
+    return {layout, bounds, statusBox, recordingHitArea, handleHits, caption: caption.textContent,
+      captionFont: parseFloat(getComputedStyle(caption).fontSize),
+      captionLines, statusOverlapWithHandle: overlap(statusBox, handle),
+      statusOverlapWithRecordingHitArea: overlap(statusBox, recordingHitArea),
+      textOverlapWithHandle: captionLines.map(line => overlap(line, handle)),
+      viewportWidth: innerWidth, scrollWidth: document.documentElement.scrollWidth,
+      captionHas44pxHitArea: captionHits.every(node => surface.contains(node))};
+  });
+}
+
+for (const {label, viewport, doubleText} of [
+  {label: '390-default', viewport: {width: 390, height: 844}},
+  {label: '320-200-percent', viewport: {width: 320, height: 568}, doubleText: true},
+]) {
+  test('home shortcut states reuse the existing layout and accessibility surface at ' + label, async t => {
+    let paired = false;
+    await withApp(t, async ({context, page, receiver, timeline, errors}) => {
+      const batch = await batchAsr(context, timeline, errors);
+      const stages = {};
+      const surface = shortcutSurface(page);
+      const pane = page.getByRole('button', {name: '语音操作区', exact: true});
+      const draft = page.getByTestId('draft-content');
+      const capture = async (name, text) => {
+        if (text) await status(page, text);
+        if (doubleText) await doubleHomeText(page);
+        const layout = await homeLayout(page);
+        const accessibility = await surface.ariaSnapshot();
+        await recordEvidence('web-home-' + label + '-' + name, page, receiver, timeline, {...layout, accessibility});
+        stages[name] = layout;
+      };
+
+      await page.getByText('电脑未配对', {exact: true}).waitFor();
+      await draft.getByText('文稿为空').waitFor();
+      await pane.waitFor();
+      await capture('default');
+      let menu = await openMore(page);
+      assert.equal(await button(menu, '换行').count(), 0);
+      assert.equal(await button(menu, '撤销上一句').count(), 0);
+      await page.keyboard.press('Escape');
+      await menu.waitFor({state: 'hidden'});
+
+      paired = true;
+      await page.reload();
+      await page.getByText('输入到 Focused receiver fixture', {exact: true}).waitFor();
+      await configureAsr(page, batchUrl);
+      await capture('paired', '按住说话，拖动选格式');
+      Object.assign(receiver.target, {text: 'AB', start: 1, end: 1});
+      const idle = await touchHold(context, page, surface);
+      await idle.move(80);
+      await capture('idle-candidate', newlineCandidate);
+      await idle.move(0);
+      await capture('idle-back', '按住说话，拖动选格式');
+      await idle.end();
+      assertShortcutUnchanged(receiver);
+      await resetAudit(page);
+
+      const take = await touchHold(context, page, page.getByTestId('gesture-handle'));
+      await capture('recording', '录音中');
+      await delay(250);
+      await take.end();
+      await until(() => batch.uploads.length === 1, 'held microphone uploads a batch', errors);
+      try {
+        await capture('recognizing', '正在识别本段…');
+      } finally {
+        batch.finish();
+      }
+      await status(page, written);
+      const [voice] = receiver.posts;
+      checkApplied(receiver, transcript, 'A' + transcript + 'B');
+      await capture('voice-proved', written);
+      await page.waitForFunction(() => window.focusedDeliveryAudit.sounds.includes('voice-computer'));
+      const beforeShortcuts = await audit(page);
+      assert.equal(beforeShortcuts.microphones, 1);
+      assert.ok(beforeShortcuts.inputs.some(input => input.type === 'pointerdown' && input.control === 'voice-pane'));
+
+      const down = await touchHold(context, page, surface);
+      await down.move(80);
+      await capture('down-candidate', newlineCandidate);
+      assert.equal(await caption(page).getAttribute('aria-live'), 'off');
+      assert.equal(receiver.captureCount, 1);
+      assert.equal(receiver.posts.length, 1);
+      checkApplied(receiver, transcript, 'A' + transcript + 'B');
+      await down.move(0);
+      await capture('back', written);
+      await down.end();
+
+      receiver.multiline = false;
+      const rejected = await touchHold(context, page, surface);
+      await rejected.move(80);
+      await rejected.end();
+      await capture('rejected', rejectedNewline);
+      assert.equal(receiver.posts.length, 2);
+      assert.equal(receiver.writes.length, 1);
+      checkApplied(receiver, transcript, 'A' + transcript + 'B');
+      assert.equal(await caption(page).getAttribute('role'), 'status');
+      assert.equal(await caption(page).getAttribute('aria-live'), 'polite');
+
+      const up = await touchHold(context, page, surface);
+      await up.move(-80);
+      await capture('up-candidate', undoCandidate);
+      assert.equal(receiver.undoPosts.length, 0);
+      await up.end();
+      await capture('undone', undone);
+      checkUndo(receiver, voice, 'AB');
+      assert.equal(await caption(page).getAttribute('role'), 'status');
+      assert.equal(await caption(page).getAttribute('aria-live'), 'polite');
+
+      const afterShortcuts = await audit(page);
+      for (const key of ['microphones', 'sounds', 'haptics']) {
+        assert.deepEqual(afterShortcuts[key], beforeShortcuts[key], key);
+      }
+      assert.equal(afterShortcuts.captions.filter(value => value === rejectedNewline).length, 1);
+      assert.equal(afterShortcuts.captions.filter(value => value === undone).length, 1);
+      assert.equal(batch.uploads.length, 1);
+
+      const more = button(page.getByTestId('app-toolbar'), '更多操作');
+      await tabTo(page, more);
+      await page.keyboard.press('Enter');
+      menu = moreMenu(page);
+      await menu.waitFor();
+      const newline = button(menu, '换行');
+      const undo = button(menu, '撤销上一句');
+      await tabTo(page, newline);
+      await page.keyboard.press('Tab');
+      assert.ok(await undo.evaluate(node => node === document.activeElement));
+      await page.keyboard.press('Shift+Tab');
+      assert.ok(await newline.evaluate(node => node === document.activeElement));
+      if (doubleText) await doubleHomeText(page);
+      const menuAccessibility = await menu.ariaSnapshot();
+      const menuGeometry = await Promise.all([newline.boundingBox(), undo.boundingBox()]);
+      await recordEvidence('web-home-' + label + '-menu-keyboard', page, receiver, timeline,
+        {menuAccessibility, menuGeometry, focused: await page.evaluate(() => document.activeElement.textContent)});
+      assert.match(menuAccessibility, /button "换行"[\s\S]*button "撤销上一句"/);
+      for (const bounds of menuGeometry) {
+        assert.ok(bounds.width >= 44 && bounds.height >= 44 && bounds.x >= 0 && bounds.x + bounds.width <= viewport.width);
+      }
+      await page.keyboard.press('Escape');
+      await menu.waitFor({state: 'hidden'});
+      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === '更多操作');
+
+      receiver.multiline = true;
+      await page.keyboard.press('Enter');
+      await tabTo(page, newline);
+      await page.keyboard.down('Enter');
+      await page.keyboard.down('Enter');
+      await page.keyboard.up('Enter');
+      await status(page, newlineDone);
+      const menuReopened = await menu.isVisible();
+      if (menuReopened) {
+        await recordEvidence('web-home-' + label + '-menu-reopened-on-repeat', page, receiver, timeline);
+        await page.keyboard.press('Escape');
+        await menu.waitFor({state: 'hidden'});
+      }
+      await capture('newline-proved', newlineDone);
+      assert.equal(receiver.posts.length, 3);
+      assert.equal(receiver.captureCount, 3);
+      assert.equal(receiver.undoPosts.length, 1);
+      assert.equal(receiver.writes.length, 2);
+      checkApplied(receiver, '\n', 'A\nB');
+      assert.equal(await draft.textContent(), transcript);
+
+      for (const name of ['default', 'idle-candidate', 'idle-back']) {
+        assert.deepEqual(stages[name].layout, stages.paired.layout, name + ' keeps the paired idle layout');
+      }
+      for (const name of ['down-candidate', 'back', 'rejected', 'up-candidate', 'undone', 'newline-proved']) {
+        assert.deepEqual(stages[name].layout, stages['voice-proved'].layout, name + ' keeps the post-recording idle layout');
+      }
+
+      const problems = [];
+      if (menuReopened) problems.push('repeated Enter reopened More actions after applying newline once');
+      for (const [name, stage] of Object.entries(stages)) {
+        for (const id of ['draft-pane', 'draft-content', 'draft-splitter-line', 'voice-pane']) {
+          assert.deepEqual(stage.layout[id], stages.paired.layout[id], name + ' keeps the ' + id + ' layout');
+        }
+        assert.equal(stage.viewportWidth, viewport.width);
+        assert.equal(stage.scrollWidth, viewport.width);
+        assert.equal(stage.captionFont, doubleText ? 28 : 14, name + ' caption font size');
+        const box = stage.statusBox;
+        if (stage.captionLines.some(line => line.x < box.x || line.y < box.y || line.x + line.width > box.x + box.width ||
+            line.y + line.height > box.y + box.height)) {
+          problems.push(name + ' caption extends outside the status box');
+        }
+        const {width, height} = stage.statusOverlapWithRecordingHitArea;
+        const blocked = stage.handleHits.filter(({hit}) => hit !== 'voice-pane');
+        if (width * height > 0 || blocked.length) {
+          problems.push(name + ' status overlap with the recording hit area is ' + width + '×' + height +
+            ' CSS px with ' + blocked.length + '/9 recording probes blocked: ' + JSON.stringify(blocked));
+        }
+      }
+      for (const name of ['paired', 'idle-candidate', 'idle-back', 'down-candidate', 'back', 'rejected', 'up-candidate', 'undone', 'newline-proved']) {
+        const {captionHas44pxHitArea, bounds} = stages[name];
+        if (!captionHas44pxHitArea || bounds.width < 44 || bounds.height < 44) {
+          problems.push(name + ' shortcut hit area is below 44×44 CSS px: ' + JSON.stringify(bounds));
+        }
+      }
+      assert.deepEqual(problems, []);
+
+      await button(page, '全屏语音').click();
+      await page.getByTestId('draft-pane').waitFor({state: 'hidden'});
+      assert.equal(await page.getByText(/^(点击录音|免长按录音)$/).count(), 0);
+      await recordEvidence('web-home-' + label + '-voice-only', page, receiver, timeline);
+      const actionMenu = await openMore(page);
+      assert.equal(await actionMenu.getByText(/^(点击录音|免长按录音|开始录音)$/).count(), 0);
+      await recordEvidence('web-home-' + label + '-voice-only-menu', page, receiver, timeline);
+      await page.keyboard.press('Escape');
+      await actionMenu.waitFor({state: 'hidden'});
+      assert.equal(receiver.posts.length, 3);
+      assert.equal((await audit(page)).microphones, beforeShortcuts.microphones);
+    }, async (context, page, receiver) => {
+      await page.emulateMedia({reducedMotion: 'reduce'});
+      await context.route(origin + '/voice-input/receiver/binding', route =>
+        route.fulfill({json: paired ? receiver.binding : null}));
+    }, {viewport});
+  });
+}
+
+function checkUndo(receiver, voice, text) {
+  assert.equal(receiver.undoPosts.length, 1);
+  assert.equal(receiver.undoWrites.length, 1);
+  const [{body, receipt}] = receiver.undoWrites;
+  assert.equal(body.operationId, receiver.undoPosts[0].operationId);
+  assert.equal(body.deliveryId, voice.deliveryId);
+  assert.equal(receipt.deliveryId, voice.deliveryId);
+  assert.equal(receipt.state, 'UNDONE');
+  assert.equal(receipt.applyStatus, 'UNDONE');
+  assert.equal(receiver.target.text, text);
+  assert.equal(receiver.control.text, controlText);
+}
+
+test('More actions exposes touch and keyboard alternatives that preserve one independent LF', async t => {
+  await withApp(t, async app => {
+    const {page, receiver, timeline} = app;
+    await button(page, '编辑文稿').click();
+    await page.getByRole('textbox', {name: 'Markdown 源文'}).fill('本机测试文稿');
+    await button(page, '保存文稿').click();
+    const batch = await stopBatch(app);
+    batch.finish();
+    await status(page, written);
+    const [voice] = receiver.posts;
+    await resetAudit(page);
+    await assertNoShortcutRow(page);
+    const menu = await openMore(page);
+    await button(menu, '换行').tap();
+    await menu.waitFor({state: 'hidden'});
+    await status(page, newlineDone);
+    assert.equal(receiver.posts.length, 2);
+    assert.equal(receiver.posts[1].kind, 'newline');
+    assert.equal(receiver.captureCount, 2);
+    checkApplied(receiver, '\n', '前A' + transcript + '\nB\n后');
+    assert.equal(batch.uploads.length, 1, 'a standalone newline must not record again');
+    await recordEvidence('web-newline-proved', page, receiver, timeline);
+
+    await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === '更多操作');
+    await page.keyboard.press('Enter');
+    await menu.waitFor();
+    await tabTo(page, button(menu, '撤销上一句'));
+    await page.keyboard.press('Enter');
+    await status(page, undone);
+    checkUndo(receiver, voice, '前A旧\nB\n后');
+    assert.equal(receiver.posts.length, 2);
+    assert.equal(receiver.captureCount, 2, 'undo must not recapture a new target');
+    await recordEvidence('web-undo-proved', page, receiver, timeline);
+  });
+});
+
+test('a single-line rejection explains the independent newline and leaves both fields unchanged', async t => {
+  const sqliteRequested = Promise.withResolvers();
+  const resumeSqlite = Promise.withResolvers();
+  let bindingResponse;
+  await withApp(t, async ({page, receiver, timeline}) => {
+    try {
+      await bindingResponse;
+      await sqliteRequested.promise;
+      await page.getByText('正在打开本地文稿…', {exact: true}).first().waitFor();
+      await assertNoShortcutRow(page);
+      const menu = await openMore(page);
+      assert.equal(await button(menu, '换行').count(), 0, 'newline must wait for the local journal');
+      assert.equal(await button(menu, '撤销上一句').count(), 0, 'undo must wait for the local journal');
+      await page.keyboard.press('Escape');
+      await menu.waitFor({state: 'hidden'});
+    } finally {
+      resumeSqlite.resolve();
+    }
+    receiver.multiline = false;
+    Object.assign(receiver.target, {text: 'AB', start: 1, end: 1});
+    await page.getByTestId('draft-content').getByText('文稿为空').waitFor();
+    await button(await openMore(page), '换行').tap();
+    await status(page, rejectedNewline);
+    assert.equal(receiver.captureCount, 1);
+    assert.equal(receiver.posts.length, 1);
+    assert.equal(receiver.posts[0].kind, 'newline');
+    assert.equal(receiver.posts[0].payload, '\n');
+    assert.equal(receiver.writes.length, 0);
+    assert.equal(receiver.target.text, 'AB');
+    assert.equal(receiver.control.text, controlText);
+    assert.ok(!(await audit(page)).captions.includes(written));
+    await recordEvidence('web-newline-single-line-rejected', page, receiver, timeline);
+  }, async (context, page) => {
+    bindingResponse = page.waitForResponse(origin + '/voice-input/receiver/binding');
+    await context.route('**/wa-sqlite*.wasm', async route => {
+      sqliteRequested.resolve();
+      await resumeSqlite.promise;
+      await route.continue();
+    });
+  });
+});
+
+test('the existing voice caption uses the shared threshold and cancels interrupted touches without ASR or mic', async t => {
+  await withApp(t, async app => {
+    const {context, page, receiver, errors, timeline} = app;
+    const batch = await stopBatch(app);
+    batch.finish();
+    await status(page, written);
+    const [voice] = receiver.posts;
+    const surface = shortcutSurface(page);
+    const armed = shortcutCaption(page, undoCandidate);
+    await assertNoShortcutRow(page);
+
+    // Up while recording cancels this take and leaves the previous proof usable.
+    const nextTake = await touchHold(context, page);
+    await until(() => receiver.captureCount === 2, 'second capture before cancel', errors);
+    const candidate = page.getByTestId('gesture-candidate');
+    await candidate.getByText(/松手完成/).waitFor();
+    await nextTake.move(-82);
+    await candidate.getByText(/松手取消/).waitFor();
+    await nextTake.end();
+    await candidate.waitFor({state: 'hidden'});
+    assert.equal(receiver.undoPosts.length, 0);
+    assert.equal(receiver.posts.length, 1);
+    assert.equal(batch.uploads.length, 1);
+
+    const asrSettings = page.getByRole('dialog', {name: '设置', exact: true});
+    await button(page.getByTestId('app-toolbar'), '打开设置').click();
+    const authorization = asrSettings.getByRole('switch', {name: '授权此识别服务', exact: true});
+    await authorization.click();
+    assert.equal(await authorization.isChecked(), false);
+    await button(asrSettings, '关闭').click();
+    await context.clearPermissions();
+    await page.addInitScript(() => {
+      const query = navigator.permissions.query.bind(navigator.permissions);
+      navigator.permissions.query = descriptor => descriptor.name === 'microphone' ? Promise.resolve({state:'denied'}) : query(descriptor);
+      navigator.mediaDevices.getUserMedia = async () => {
+        window.focusedDeliveryAudit.microphones++;
+        throw new DOMException('Microphone permission denied', 'NotAllowedError');
+      };
+    });
+    await page.reload();
+    const idle = shortcutCaption(page, '识别服务未授权');
+    await idle.waitFor();
+    const steer = shortcutCaption(page, newlineCandidate);
+    let touch = await touchHold(context, page, surface);
+    await touch.move(-59);
+    await idle.waitFor();
+    await touch.end();
+    assert.equal(receiver.undoPosts.length, 0);
+
+    touch = await touchHold(context, page, surface);
+    await touch.move(60, 39);
+    await steer.waitFor();
+    await touch.move(60, 40);
+    await steer.waitFor({state:'hidden'});
+    await touch.end();
+    assert.equal(receiver.posts.length, 1);
+
+    touch = await touchHold(context, page, surface);
+    await touch.move(76);
+    await steer.waitFor();
+    await touch.move(8);
+    await steer.waitFor({state:'hidden'});
+    await touch.end();
+    assert.equal(receiver.posts.length, 1);
+
+    touch = await touchHold(context, page, surface);
+    await touch.move(76);
+    await steer.waitFor();
+    await touch.second();
+    await steer.waitFor({state:'hidden'});
+    await touch.end();
+    assert.equal(receiver.posts.length, 1);
+
+    touch = await touchHold(context, page, surface);
+    await touch.move(-82);
+    await armed.waitFor();
+    await touch.cancel();
+    await idle.waitFor();
+    assert.equal(receiver.undoPosts.length, 0);
+    assert.equal(receiver.target.text, '前A' + transcript + 'B\n后');
+
+    touch = await touchHold(context, page, surface);
+    await touch.move(76);
+    await steer.waitFor();
+    assert.equal(receiver.posts.length, 1, 'candidate must not write');
+    await recordEvidence('web-idle-down-candidate', page, receiver, timeline);
+    await touch.end();
+    await status(page, newlineDone);
+    assert.equal(receiver.posts.length, 2);
+    checkApplied(receiver, '\n', '前A' + transcript + '\nB\n后');
+    assert.equal(receiver.target.start, receiver.target.end);
+    assert.equal(receiver.target.text[receiver.target.start], 'B');
+    await recordEvidence('web-idle-down-proved', page, receiver, timeline);
+
+    touch = await touchHold(context, page, surface);
+    await touch.move(-82);
+    await armed.waitFor();
+    assert.equal(receiver.undoPosts.length, 0, 'candidate must not undo');
+    await touch.end();
+    await status(page, undone);
+    checkUndo(receiver, voice, '前A旧\nB\n后');
+    await recordEvidence('web-idle-up-proved', page, receiver, timeline);
+    await button(await openMore(page), '撤销上一句').tap();
+    await status(page, '没有可撤销的电脑语音写入。');
+    assert.equal(receiver.undoPosts.length, 1, 'do not fall back to another voice write');
+    assert.equal(receiver.posts.length, 2);
+    assert.equal(receiver.captureCount, 3, 'capture only for both takes and the intentional newline');
+    const {microphones, sounds, haptics, captions} = await audit(page);
+    assert.deepEqual({microphones, sounds, haptics}, {microphones:0, sounds:[], haptics:[]});
+    assert.equal(batch.uploads.length, 1);
+    assert.equal(captions.filter(text => text === newlineDone).length, 1);
+    assert.equal(captions.filter(text => text === undone).length, 1);
+  });
+});
+
+test('unconfirmed newline survives reload and the next shortcut only queries the original ID', async t => {
+  await withApp(t, async ({context, page, receiver, timeline}) => {
+    const pending = '换行结果待查。再次使用「换行」可查询原操作。';
+    Object.assign(receiver.target, {text:'AB', start:1, end:1});
+    receiver.postReceipt = () => undefined;
+    receiver.queryReceipt = () => undefined;
+    const surface = shortcutSurface(page);
+    await status(page, '识别服务尚未配置');
+    const down = await touchHold(context, page, surface);
+    await down.move(80);
+    await down.end();
+    await status(page, pending);
+    const [wire] = receiver.posts;
+    checkApplied(receiver, '\n', 'A\nB');
+    assert.deepEqual(receiver.queries, [wire.deliveryId]);
+    await recordEvidence('web-newline-original-id-pending', page, receiver, timeline);
+
+    await page.reload();
+    await status(page, '识别服务尚未配置');
+    assert.equal(receiver.posts.length, 1);
+    assert.equal(receiver.target.text, 'A\nB');
+    receiver.queryReceipt = entry => entry.receipt;
+    await tabTo(page, button(await openMore(page), '换行'));
+    await page.keyboard.press('Enter');
+    await status(page, newlineDone);
+    assert.deepEqual(receiver.queries, [wire.deliveryId, wire.deliveryId]);
+    assert.equal(receiver.captureCount, 1);
+    assert.equal(receiver.posts.length, 1);
+    assert.equal(receiver.writes.length, 1);
+    assert.equal((await audit(page)).microphones, 0);
+    checkApplied(receiver, '\n', 'A\nB');
+    await recordEvidence('web-newline-original-id-proved', page, receiver, timeline);
+  });
+});
+
+test('switching the selected target or leaving the foreground invalidates a pending shortcut', async t => {
+  await withApp(t, async ({context, page, receiver, timeline}) => {
+    Object.assign(receiver.target, {text:'AB', start:1, end:1});
+    const surface = shortcutSurface(page);
+    const armed = shortcutCaption(page, newlineCandidate);
+    await status(page, '识别服务尚未配置');
+    await button(page, '展开右侧设备').click();
+    const rail = page.getByTestId('device-rail');
+    const local = button(rail, '本地文稿');
+    const computer = button(rail, 'Focused receiver fixture');
+    let touch = await touchHold(context, page, surface);
+    await touch.move(80);
+    await armed.waitFor();
+    await local.focus();
+    await page.keyboard.press('Enter');
+    await rail.getByRole('button', {name:'本地文稿', exact:true, pressed:true}).waitFor();
+    await armed.waitFor({state:'hidden'});
+    await touch.end();
+    assertShortcutUnchanged(receiver);
+    await recordEvidence('web-shortcut-cancel-target-switch', page, receiver, timeline);
+    await computer.click();
+    await rail.getByRole('button', {name:'Focused receiver fixture', exact:true, pressed:true}).waitFor();
+
+    touch = await touchHold(context, page, surface);
+    await touch.move(80);
+    await armed.waitFor();
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await armed.waitFor({state:'hidden'});
+    await touch.end();
+    assertShortcutUnchanged(receiver);
+    await recordEvidence('web-shortcut-cancel-pagehide', page, receiver, timeline);
+
+    const box = await surface.boundingBox();
+    const x = Math.round(box.x + box.width / 2), y = Math.round(box.y + box.height / 2);
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Input.dispatchMouseEvent', {type:'mousePressed', x, y, button:'left', buttons:1, clickCount:1});
+    await cdp.send('Input.dispatchMouseEvent', {type:'mouseReleased', x, y:y+80, button:'left', buttons:0, clickCount:1});
+    await status(page, newlineDone);
+    assert.equal(receiver.posts.length, 1);
+    checkApplied(receiver, '\n', 'A\nB');
+    assert.equal((await audit(page)).microphones, 0);
+    await recordEvidence('web-shortcut-release-frame', page, receiver, timeline);
+  });
+});
+
+test('unpaired touch and keyboard fail once per attempt; explicit Local Draft records', async t => {
+  await withApp(t, async ({context, page, receiver, timeline, errors}) => {
+    const batch = await batchAsr(context, timeline, errors);
+    await configureAsr(page, batchUrl);
+    const pane = page.getByTestId('voice-pane');
+    const draft = page.getByTestId('draft-pane');
+    const originalDraft = await draft.textContent();
+    const blocked = '请先配对电脑，或选择本地文稿。';
+    await page.getByText('电脑未配对', {exact:true}).waitFor();
+    const hold = await touchHold(context, page);
+    await status(page, blocked);
+    const recovery = page.getByTestId('voice-computer-action').and(button(page, '配对电脑'));
+    await recovery.waitFor();
+    await hold.move(-95);
+    await recordEvidence('web-unpaired-press', page, receiver, timeline);
+    await hold.end();
+    await delay(450);
+    let observed = await audit(page);
+    assert.deepEqual(observed.sounds, ['voice-failure']);
+    assert.deepEqual(observed.haptics, [[0, 120, 65, 120]]);
+    assert.equal(observed.microphones, 0);
+    assert.equal(await page.getByTestId('gesture-candidate').count(), 0);
+    await pane.press('Enter');
+    await delay(450);
+    await button(page, '更多操作').click();
+    const menu = page.getByRole('dialog', {name: '更多操作', exact: true});
+    await menu.waitFor();
+    assert.equal(await button(menu, '免长按录音').count(), 0);
+    await page.keyboard.press('Escape');
+    await menu.waitFor({state: 'hidden'});
+    await status(page, blocked);
+    observed = await audit(page);
+    assert.deepEqual(observed.sounds, Array(2).fill('voice-failure'));
+    assert.equal(observed.microphones, 0);
+    assert.deepEqual(batch.uploads, []);
+    const connection = page.getByRole('dialog', {name:'电脑连接', exact:true});
+    await recovery.tap();
+    await connection.waitFor();
+    await recordEvidence('web-unpaired-computer-sheet', page, receiver, timeline);
+    const add = button(connection, '手动添加');
+    await add.click();
+    await connection.getByRole('textbox', {name: '地址', exact: true}).fill('candidate.example.test:8088');
+    await button(connection, '取消').click();
+    await add.waitFor();
+    await button(connection, '关闭').click();
+    await connection.waitFor({state:'hidden'});
+    await status(page, blocked);
+    await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'voice-computer-action');
+    const afterRecovery = await audit(page);
+    assert.deepEqual(afterRecovery.sounds, observed.sounds);
+    assert.deepEqual(afterRecovery.haptics, observed.haptics);
+    assertNoRecoverySideEffects(receiver, afterRecovery, batch);
+    assert.equal(await draft.textContent(), originalDraft);
+    await button(page.getByTestId('app-toolbar'), '展开右侧设备').click();
+    const local = button(page.getByTestId('device-rail'), '本地文稿');
+    await local.waitFor();
+    assert.equal(await local.getAttribute('aria-pressed'), 'false');
+    await local.click();
+    await page.getByText('本地写入', {exact:true}).waitFor();
+    assert.equal(await recovery.count(), 0);
+    assert.equal((await audit(page)).microphones, 0);
+    await page.reload();
+    await page.getByText('本地写入', {exact:true}).waitFor();
+    await local.waitFor();
+    assert.equal(await local.getAttribute('aria-pressed'), 'true');
+    assert.equal(await button(page, '免长按录音').count(), 0);
+    const recording = await touchHold(context, page);
+    await status(page, '录音中');
+    await delay(400);
+    await recording.end();
+    await until(() => batch.uploads.length === 1, 'upload only after explicit local selection', errors);
+    batch.finish();
+    await page.getByTestId('draft-pane').getByText(transcript, {exact:true}).waitFor();
+    assert.equal(receiver.captureCount, 0);
+    assert.deepEqual(receiver.posts, []);
+    await recordEvidence('web-explicit-local', page, receiver, timeline);
+  }, context => context.route(origin + '/voice-input/receiver/binding', route =>
+    route.fulfill({body: 'null', contentType:'application/json'})));
+});
+
+function assertNoRecoverySideEffects(receiver, observed, batch) {
+  assert.equal(observed.microphones, 0);
+  assert.equal(receiver.captureCount, 0);
+  assert.deepEqual(batch?.uploads ?? [], []);
+  assert.deepEqual(receiver.posts, []);
+  assert.deepEqual(receiver.writes, []);
+  assert.equal(receiver.target.text, initialText);
+  assert.equal(receiver.control.text, controlText);
+}
+
+async function recoveryLayout(recovery, pairing) {
+  await recovery.locator('img').first().waitFor({state:'attached'});
+  await recovery.page().waitForFunction(() => {
+    const rail = document.querySelector('[data-testid="device-rail"]:not([aria-hidden="true"])')?.getBoundingClientRect();
+    const board = document.querySelector('[data-testid="gesture-board"]')?.getBoundingClientRect();
+    return !rail?.height || board && (rail.bottom <= board.top || rail.left >= board.right);
+  });
+  const layout = await recovery.evaluate(async node => {
+    const images = [...node.querySelectorAll('img')];
+    await Promise.all(images.map(image => image.decode()));
+    const text = document.querySelector('[data-testid="voice-transcript-caption"]');
+    const transcript = text.closest('[data-testid="voice-transcript"]');
+    const pane = document.querySelector('[data-testid="voice-pane"]');
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const rect = ({left, top, right, bottom, width, height}) => ({left, top, right, bottom, width, height});
+    const action = rect(node.getBoundingClientRect());
+    const rail = document.querySelector('[data-testid="device-rail"]:not([aria-hidden="true"])');
+    const board = document.querySelector('[data-testid="gesture-board"]');
+    return {action, transcript: rect(transcript.getBoundingClientRect()), pane: rect(pane.getBoundingClientRect()),
+      lines: [...range.getClientRects()].map(rect), image: rect(images[0].getBoundingClientRect()),
+      actionHit: node.contains(document.elementFromPoint(action.right - 2, action.top + action.height / 2)),
+      voiceHit: pane.contains(document.elementFromPoint(action.left - 2, action.top + action.height / 2)),
+      icons: images.map(image => decodeURIComponent(image.currentSrc).match(/(computer|add-device)[.]png/)?.[1]),
+      visibleLabel: node.textContent, rail: rail?.getClientRects().length ? rect(rail.getBoundingClientRect()) : null,
+      board: board && rect(board.getBoundingClientRect()),
+      caption: text.textContent};
+  });
+  const {action, image, lines, transcript, pane} = layout;
+  assert.deepEqual([action.width, action.height], [44, 44]);
+  assert.ok(image.width >= 18 && image.height >= 18);
+  assert.deepEqual(layout.icons, pairing ? ['computer', 'add-device'] : ['computer']);
+  assert.ok(action.top >= pane.top && action.bottom <= pane.bottom && action.right <= pane.right);
+  assert.equal(layout.visibleLabel, '');
+  assert.ok(lines.length && lines.every(line => line.right <= action.left - 4 && line.bottom <= transcript.bottom));
+  assert.ok(layout.actionHit && layout.voiceHit, JSON.stringify(layout));
+  if (layout.rail) {
+    assert.ok(layout.rail.bottom <= transcript.top || layout.rail.top >= transcript.bottom,
+      JSON.stringify(layout));
+    assert.ok(layout.rail.bottom <= layout.board.top || layout.rail.left >= layout.board.right,
+      JSON.stringify(layout));
+  }
+  return layout;
+}
+
+for (const scenario of [
+  {locale: 'en-US', viewport:{width:320, height:568}, label:'Pair a computer', name:'320-en',
+    unpaired:'Computer not paired', empty:'Draft is empty', full:'Full-screen voice',
+    blocked:'Pair a computer or choose Local Draft.', connection:'Computers',
+    check:'Check computer', needsAttention:'Check computer connection'},
+  {locale: 'ja-JP', viewport:{width:844, height:390}, label:'PC をペアリング', name:'844-ja',
+    unpaired:'PC 未ペアリング', empty:'下書きは空です', full:'全画面音声入力',
+    blocked:'PC をペアリングするか、ローカル原稿を選んでください。', connection:'PC 接続',
+    check:'PC を確認', needsAttention:'PC の接続を確認'},
+]) {
+  test('recovery layout, hit testing and keyboard in ' + scenario.name, async t => {
+    let paired = false;
+    await withApp(t, async ({page, receiver, timeline}) => {
+      const toolbar = page.getByTestId('app-toolbar');
+      await toolbar.getByText(scenario.unpaired, {exact:true}).waitFor();
+      await page.getByTestId('draft-pane').getByText(scenario.empty, {exact:true}).waitFor();
+      const pane = page.getByTestId('voice-pane');
+      await pane.press('Enter');
+      await status(page, scenario.blocked);
+      const recovery = page.getByTestId('voice-computer-action').and(button(page, scenario.label));
+      const split = await recoveryLayout(recovery, true);
+      assert.equal(await recovery.count(), 1);
+      await recordEvidence('web-recovery-split-' + scenario.name, page, receiver, timeline, split);
+      await page.keyboard.press('Tab');
+      assert.ok(await recovery.evaluate(node => node === document.activeElement));
+      await page.keyboard.press('Enter');
+      const connection = page.getByRole('dialog', {name:scenario.connection, exact:true});
+      await connection.waitFor();
+      await page.keyboard.press('Escape');
+      await connection.waitFor({state:'hidden'});
+      await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'voice-computer-action');
+      await status(page, scenario.blocked);
+      await toolbar.locator('[aria-controls="device-rail"]').click();
+      await page.getByTestId('device-rail').getByRole('button').first().waitFor();
+      const expandedSplit = await recoveryLayout(recovery, true);
+      assert.ok(expandedSplit.rail);
+      await recordEvidence('web-recovery-split-rail-' + scenario.name, page, receiver, timeline, expandedSplit);
+      await button(toolbar, scenario.full).click();
+      const full = await recoveryLayout(recovery, true);
+      assert.ok(full.rail);
+      await recordEvidence('web-recovery-full-rail-' + scenario.name, page, receiver, timeline, full);
+      await page.touchscreen.tap(full.action.left - 2, full.action.top + 10);
+      assert.equal(await connection.count(), 0);
+      await status(page, scenario.blocked);
+      await recovery.tap();
+      await connection.waitFor();
+      const observed = await audit(page);
+      assert.deepEqual(observed.sounds, ['voice-failure', 'voice-failure']);
+      assertNoRecoverySideEffects(receiver, observed);
+      assert.equal(await page.evaluate(async () => (await navigator.permissions.query({name:'microphone'})).state), 'prompt');
+      paired = true;
+      await page.reload();
+      await toolbar.getByText(scenario.needsAttention, {exact:true}).waitFor();
+      await toolbar.locator('[aria-controls="device-rail"]').click({trial:true});
+      await pane.press('Enter');
+      const check = page.getByTestId('voice-computer-action').and(button(page, scenario.check));
+      await check.waitFor();
+      const offline = await recoveryLayout(check, false);
+      await recordEvidence('web-recovery-offline-' + scenario.name, page, receiver, timeline, offline);
+      await button(toolbar, scenario.full).click();
+      await page.getByTestId('device-rail').getByRole('button').first().waitFor();
+      const offlineFull = await recoveryLayout(check, false);
+      assert.ok(offlineFull.rail);
+      await recordEvidence('web-recovery-offline-full-rail-' + scenario.name, page, receiver, timeline, offlineFull);
+      assertNoRecoverySideEffects(receiver, await audit(page));
+    }, (context, _page, receiver) => context.route(origin + '/voice-input/receiver/binding', route =>
+      route.fulfill({json: paired ? {...receiver.binding, online:false, receiveReady:false, applyReady:false} : null})),
+    {...scenario, grantMic:false});
+  });
+}
+
+test('known offline fails on down and honors disabled sound and haptic preferences', async t => {
+  await withApp(t, async ({context, page, receiver, timeline, errors}) => {
+    const batch = await batchAsr(context, timeline, errors);
+    await configureAsr(page, batchUrl);
+    await button(page.getByTestId('app-toolbar'), '打开设置').click();
+    const settings = page.getByRole('dialog', {name:'设置', exact:true});
+    await button(settings, '偏好设置').click();
+    await settings.getByRole('switch', {name:'识别提示音', exact:true}).click();
+    await settings.getByRole('switch', {name:'震动反馈', exact:true}).click();
+    await button(settings, '关闭').click();
+    await settings.waitFor({state:'hidden'});
+    const hold = await touchHold(context, page);
+    await status(page, offlineReason);
+    await hold.end();
+    const observed = await audit(page);
+    assert.deepEqual(observed.sounds, []);
+    assert.deepEqual(observed.haptics, []);
+    assert.equal(observed.microphones, 0);
+    assert.equal(receiver.captureCount, 0);
+    assert.deepEqual(batch.uploads, []);
+    assert.deepEqual(receiver.posts, []);
+    const recovery = page.getByTestId('voice-computer-action').and(button(page, '检查电脑'));
+    await recordEvidence('web-offline-silent', page, receiver, timeline, await recoveryLayout(recovery, false));
+    await recovery.tap();
+    const connection = page.getByRole('dialog', {name:'电脑连接', exact:true});
+    await connection.waitFor();
+    await recordEvidence('web-offline-computer-sheet', page, receiver, timeline);
+    await button(connection, '关闭').click();
+    await connection.waitFor({state:'hidden'});
+    await status(page, offlineReason);
+    Object.assign(receiver.binding, {online:true, receiveReady:true, applyReady:true});
+    await recovery.tap();
+    await button(connection, '刷新状态').click();
+    await connection.getByTestId('configured-computer-icon').and(connection.getByLabel('在线', {exact:true})).waitFor();
+    await button(connection, '关闭').click();
+    await connection.waitFor({state:'hidden'});
+    await recovery.waitFor({state:'detached'});
+    assertNoRecoverySideEffects(receiver, await audit(page), batch);
+    await recordEvidence('web-recovery-online', page, receiver, timeline);
+  }, (_context, _page, receiver) => Object.assign(receiver.binding, {online:false, receiveReady:false, applyReady:false}));
+});
+
+test('a healthy computer target with missing ASR refuses on touch down before checking focus', async t => {
+  await withApp(t, async ({context, page, receiver, timeline}) => {
+    await status(page, '识别服务尚未配置');
+    const draft = page.getByTestId('draft-pane');
+    const originalDraft = await draft.textContent();
+    const hold = await touchHold(context, page);
+    await status(page, '未开始录音 · 识别服务尚未配置');
+    await page.waitForFunction(() => window.focusedDeliveryAudit.sounds.length === 1);
+    const blocked = await audit(page);
+    assert.deepEqual(blocked.sounds, ['voice-failure']);
+    assert.deepEqual(blocked.haptics, [[0, 120, 65, 120]]);
+    assertNoRecoverySideEffects(receiver, blocked);
+    await recordEvidence('web-paired-asr-unconfigured-held', page, receiver, timeline);
+    await hold.end();
+    assert.deepEqual((await audit(page)).sounds, blocked.sounds);
+    assert.equal(await draft.textContent(), originalDraft);
+    assert.equal(await page.getByRole('dialog', {name:'设置', exact:true}).count(), 0);
+  });
+});
+
+test('practice and voice setup keep their controls, and finalizing keeps the text cancel action', async t => {
+  await withApp(t, async app => {
+    const {page, context, receiver, timeline} = app;
+    await status(page, '识别服务尚未配置');
+    const gear = page.getByTestId('voice-settings').and(button(page, '打开语音设置'));
+    const recovery = page.getByTestId('voice-computer-action');
+    await gear.waitFor();
+    assert.equal(await recovery.count(), 0);
+    await recordEvidence('web-recovery-voice-settings', page, receiver, timeline);
+    const practice = await touchHold(context, page);
+    await practice.move(95);
+    await status(page, '手势练习 · 未录音');
+    assert.equal(await recovery.count(), 0);
+    assert.equal(await gear.count(), 0);
+    await recordEvidence('web-recovery-practice', page, receiver, timeline);
+    await practice.end();
+    await gear.tap();
+    const settings = page.getByRole('dialog', {name:'设置', exact:true});
+    await settings.getByRole('button', {name:'语音服务', exact:true, pressed:true}).waitFor();
+    assertNoRecoverySideEffects(receiver, await audit(page));
+    await button(settings, '关闭').click();
+    await settings.waitFor({state:'hidden'});
+    await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'voice-settings');
+    const batch = await stopBatch(app);
+    try {
+      const cancel = button(page, '取消本段');
+      await cancel.waitFor();
+      assert.equal(await cancel.textContent(), '取消本段');
+      assert.equal(await recovery.count(), 0);
+      await recordEvidence('web-recovery-waiting-final', page, receiver, timeline);
+      await cancel.click();
+      await status(page, '已取消本段');
+    } finally {
+      batch.finish();
+    }
+    assert.deepEqual(receiver.posts, []);
+  });
+});
+
+test('a later pairing consumes the old unpaired local choice before that pairing disappears', async t => {
+  let active = false;
+  await withApp(t, async ({page, context, receiver, timeline, errors}) => {
+    await batchAsr(context, timeline, errors);
+    await configureAsr(page, batchUrl);
+    await button(page.getByTestId('app-toolbar'), '展开右侧设备').click();
+    await button(page.getByTestId('device-rail'), '本地文稿').click();
+    await page.getByText('本地写入', {exact:true}).waitFor();
+    active = true;
+    await page.reload();
+    await page.getByText('输入到 Focused receiver fixture', {exact:true}).waitFor();
+    await button(page.getByTestId('app-toolbar'), '收起右侧设备').click();
+    active = false;
+    await page.reload();
+    await page.getByText('电脑未配对', {exact:true}).waitFor();
+    await page.getByTestId('draft-pane').getByText('文稿为空', {exact:true}).waitFor();
+    await button(page.getByTestId('app-toolbar'), '编辑文稿').click({trial:true});
+    await page.getByTestId('voice-pane').press('Enter');
+    await status(page, '请先配对电脑，或选择本地文稿。');
+    assert.equal((await audit(page)).microphones, 0);
+    assert.equal(receiver.captureCount, 0);
+  }, (context, _page, receiver) => context.route(origin + '/voice-input/receiver/binding', route => active
+    ? route.fulfill({json:receiver.binding}) : route.fulfill({body:'null', contentType:'application/json'})));
+});
+
+test('focus rejection and late proof never acquire the mic; the next valid hold delivers once', async t => {
+  await withApp(t, async ({context, page, receiver, timeline, errors}) => {
+    const batch = await batchAsr(context, timeline, errors);
+    await configureAsr(page, batchUrl);
+    receiver.beforeCapture = async () => 'NO_EDITABLE_FOCUS';
+    const failed = await touchHold(context, page);
+    await status(page, '请在 Mac 上聚焦要写入的可编辑输入框。');
+    await failed.end();
+    await delay(450);
+    assert.deepEqual((await audit(page)).sounds, ['voice-failure']);
+    await recordEvidence('web-missing-focus', page, receiver, timeline);
+    const late = Promise.withResolvers();
+    receiver.beforeCapture = () => late.promise;
+    const early = await touchHold(context, page);
+    await status(page, '正在检查原接收目标…');
+    await until(() => receiver.captureCount === 2, 'delayed focus', errors);
+    await early.end();
+    late.resolve();
+    await delay(150);
+    const cancelled = await touchHold(context, page);
+    await cancelled.cancel();
+    const observed = await audit(page);
+    assert.equal(observed.microphones, 0);
+    assert.deepEqual(observed.sounds, ['voice-failure']);
+    assert.deepEqual(batch.uploads, []);
+    assert.deepEqual(receiver.posts, []);
+    receiver.beforeCapture = async () => undefined;
+    const next = await touchHold(context, page);
+    await status(page, '录音中，停录后整段转写');
+    await delay(400);
+    await next.end();
+    await until(() => batch.uploads.length === 1, 'next hold uploads', errors);
+    batch.finish();
+    await status(page, written);
+    checkApplied(receiver, transcript, '前A' + transcript + 'B' + String.fromCharCode(10) + '后');
+    assert.equal(receiver.posts.length, 1);
+    assert.equal((await audit(page)).microphones, 1);
+    await recordEvidence('web-recovered-focus', page, receiver, timeline);
+  });
+});
+
+test('a focus check held beyond six seconds fails once and ignores the transport reply', async t => {
+  await withApp(t, async ({context, page, receiver, timeline, errors}) => {
+    const batch = await batchAsr(context, timeline, errors);
+    await configureAsr(page, batchUrl);
+    const late = Promise.withResolvers();
+    receiver.beforeCapture = () => late.promise;
+    const hold = await touchHold(context, page);
+    try {
+      await status(page, '正在检查原接收目标…');
+      await status(page, offlineReason);
+      await recordEvidence('web-focus-check-timeout', page, receiver, timeline);
+    } finally {
+      late.resolve();
+      await hold.end();
+    }
+    await delay(450);
+    const observed = await audit(page);
+    assert.deepEqual(observed.sounds, ['voice-failure']);
+    assert.equal(observed.microphones, 0);
+    assert.deepEqual(batch.uploads, []);
+    assert.deepEqual(receiver.posts, []);
+  });
+});
+
+test('focus lost after microphone start keeps the final available locally without writing to any computer field', async t => {
+  await withApp(t, async ({context, page, receiver, timeline, errors}) => {
+    const batch = await batchAsr(context, timeline, errors);
+    await configureAsr(page, batchUrl);
+    const hold = await touchHold(context, page);
+    await status(page, '录音中，停录后整段转写');
+    receiver.writeRejection = 'FOCUS_CHANGED';
+    await delay(400);
+    await hold.end();
+    await until(() => batch.uploads.length === 1, 'captured audio after focus changed', errors);
+    batch.finish();
+    await status(page, 'Mac 的原输入框、内容或选区已变化。原文已保留。');
+    await page.getByTestId('draft-pane').getByText(transcript, {exact:true}).waitFor();
+    assert.equal(receiver.captureCount, 1);
+    assert.equal(receiver.posts.length, 1);
+    assert.equal(receiver.writes.length, 0);
+    assert.equal(receiver.target.text, initialText);
+    assert.equal(receiver.control.text, controlText);
+    assert.ok(!(await audit(page)).captions.includes(written));
+    await page.waitForFunction(() => window.focusedDeliveryAudit.sounds.includes('voice-failure'));
+    assert.deepEqual((await audit(page)).sounds.filter(x => ['voice-computer','voice-success','voice-failure'].includes(x)), ['voice-failure']);
+    await recordEvidence('web-focus-lost-after-capture', page, receiver, timeline);
+  });
+});
+
+const modelRoute = '/__voice_refinement/mac96';
+const fixtureDeployment = {
+  id: 'isolated-focused-recovery', revision: 'fixture-v1', credentialRevision: 'fixture-host-v1',
+  evidenceRef: 'Browser acceptance fixture', dataPolicy: '隔离浏览器合成测试。',
+  service: {location: 'local', endpoint: 'https://model.example.test/v1/chat/completions', modelId: 'fixture-edits',
+    contractId: 'chat-completions-json-edits-v1', auth: 'bearer'},
+};
+const termRaw = '请用马克当格式';
+const termFixed = '请用Markdown格式';
+const alternateText = '另一个输入框 🟢';
+
+function modelEdit(query, from = '马克当', to = 'Markdown', kind = 'recognition') {
+  const start = query.data.inputText.indexOf(from);
+  assert.notEqual(start, -1, 'injected edit must reference the test input');
+  return {start, end: start + from.length, from, to, kind, reason: 'isolated acceptance input'};
+}
+
+function modelEnvelope(query, edits = [], override = {}) {
+  return {status: 200, contentType: 'application/json', body: JSON.stringify({model: fixtureDeployment.service.modelId,
+    choices: [{finish_reason: 'stop', message: {role: 'assistant', content: JSON.stringify({
+      schema: query.schema, identity: query.identity, edits, uncertain: [], ...override,
+    })}}]})};
+}
+
+// All probe times share a browser performance clock. The gate can deliver an
+// already received transport response even after the app has cancelled it.
+function installRecoveryProbe({modelRoute, streamUrl}) {
+  const probe = window.recoveryProbe = {events: [], held: false, release: null, clipboard: []};
+  const log = (event, fields = {}) => probe.events.push({event, ms: performance.now(), ...fields});
+  let previousCaption;
+  new MutationObserver(() => {
+    const text = document.querySelector('[data-testid="voice-transcript-caption"]')?.textContent;
+    if (text && text !== previousCaption) log('caption', {text});
+    previousCaption = text;
+  }).observe(document, {subtree: true, childList: true, characterData: true});
+  for (const name of ['pagehide', 'pageshow', 'blur', 'focus', 'visibilitychange']) {
+    const target = name === 'visibilitychange' ? document : window;
+    target.addEventListener(name, event => {
+      if (event.target === target) log(name, {visibility: document.visibilityState});
+    });
+  }
+  navigator.clipboard.writeText = async text => { probe.clipboard.push(text); };
+  for (const type of ['pointerup', 'click', 'keydown']) document.addEventListener(type, evt => {
+    const el = evt.target.closest('[role="button"], [data-testid="voice-pane"]');
+    const name = el?.getAttribute('aria-label') ?? el?.textContent?.trim();
+    if (type === 'click' && name === '停止' || type === 'pointerup' && evt.pointerType === 'touch' ||
+        type === 'keydown' && evt.key === 'Enter') log(type, {name, pointer: evt.pointerType});
+  }, true);
+  const info = console.info;
+  console.info = (...args) => {
+    if (args[0] === '[voice-asr]' && typeof args[1] === 'string') {
+      const event = JSON.parse(args[1]);
+      if (Number.isFinite(event.releaseToFinalMs)) log('client-final-ready', event);
+    }
+    return info.apply(console, args);
+  };
+  const WebSocketImpl = window.WebSocket;
+  window.WebSocket = class extends WebSocketImpl {
+    constructor(...args) {
+      super(...args);
+      if (String(args[0]) === streamUrl) this.addEventListener('message', evt => {
+        const frame = JSON.parse(evt.data);
+        log(frame.is_final ? 'asr-final' : 'asr-partial', {attemptId: frame.wav_name, text: frame.text});
+        if (frame.is_final && probe.replayFinal && this.onmessage) {
+          const onmessage = this.onmessage;
+          setTimeout(() => {
+            log('asr-final-handler-replay', {attemptId: frame.wav_name, text: frame.text, readyState: this.readyState});
+            onmessage.call(this, new MessageEvent('message', {data: evt.data}));
+          }, 0);
+        }
+      });
+    }
+  };
+  const fetchImpl = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : input, location.href);
+    if (url.origin !== location.origin || ![modelRoute, '/voice-input/receiver/exchange'].includes(url.pathname)) {
+      return fetchImpl(input, init);
+    }
+    const body = init?.body && JSON.parse(init.body);
+    const model = url.pathname === modelRoute;
+    const type = model ? body ? 'model-post' : 'deployment-get' : 'exchange';
+    const ref = model ? body ? JSON.parse(body.messages[1].content).identity : {} : {
+      exchangeId: body?.attemptId, method: body?.method, path: body?.route, deliveryId: body?.body?.deliveryId};
+    log(type + '-start', ref);
+    if (type === 'model-post') init.signal.addEventListener('abort', () => log('model-abort', ref), {once: true});
+    try {
+      const response = await fetchImpl(input, init);
+      const receipt = !model && (await response.clone().json()).receipt;
+      log(type + '-response', {...ref, status: response.status, state: receipt?.state, applyStatus: receipt?.applyStatus});
+      if (type === 'model-post' && probe.held) {
+        probe.held = false;
+        await new Promise(resolve => { probe.release = resolve; });
+        probe.release = null;
+        log('model-late-release', ref);
+      }
+      return response;
+    } catch (error) {
+      log(type + '-error', {...ref, error: error.name});
+      throw error;
+    }
+  };
+}
+
+async function openAutomatic(page, {selectDeployment = false} = {}) {
+  await button(page.getByTestId('app-toolbar'), '打开设置').click();
+  const settings = page.getByRole('dialog', {name: '设置', exact: true});
+  await settings.getByLabel('文字整理', {exact: true}).click();
+  if (selectDeployment) {
+    await button(settings, '独立文本模型服务').click();
+    await settings.getByLabel('模型服务', {exact: true}).selectOption('mac96');
+    await button(settings, '保存整理设置').click();
+    await settings.getByText('已保存整理设置。', {exact: true}).waitFor();
+  }
+  await button(settings, '电脑直写时自动修复').click();
+  return {settings, toggle: settings.getByTestId('refinement-automatic-switch')};
+}
+
+async function withRecovery(t, run, {enabled = true} = {}) {
+  const model = {calls: [], reply: query => modelEnvelope(query, [modelEdit(query)])};
+  let bundle;
+  const fieldsPage = await browser.newPage({viewport: {width: 590, height: 440}});
+  try {
+    await withApp(t, async app => {
+      await configureAsr(app.page, streamUrl);
+      if (enabled) {
+        const {settings, toggle} = await openAutomatic(app.page, {selectDeployment: true});
+        await toggle.click();
+        await button(settings, '授权并启用自动修复').click();
+        assert.equal(await toggle.isChecked(), true);
+        await button(settings, '关闭').click();
+      }
+      assert.equal(model.calls.length, 0, 'no model POST during setup');
+      if (bundle) model.bundle = await bundle;
+      await run({...app, model});
+    }, async (context, page, receiver, errors) => {
+      await installBrowserFields(fieldsPage, receiver);
+      await context.addInitScript(installRecoveryProbe, {modelRoute, streamUrl});
+      if (evidence) bundle = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('.bundle'))
+        .then(async response => {
+          const bytes = await response.body();
+          return {url: response.url(), sha256: sha256(bytes), bytes: bytes.length};
+        });
+      async function handleModel(route) {
+        if (route.request().method() === 'GET') return route.fulfill({json: fixtureDeployment});
+        const request = route.request();
+        assert.equal(request.method(), 'POST');
+        assert.equal(request.headers()['x-voice-refinement-purpose'], 'focused-voice-refinement');
+        assert.equal(request.headers().authorization, undefined);
+        const body = request.postDataJSON();
+        assert.equal(body.model, fixtureDeployment.service.modelId);
+        assert.deepEqual(body.messages.map(msg => msg.role), ['system', 'user']);
+        const query = JSON.parse(body.messages[1].content);
+        assert.deepEqual(Object.keys(query).sort(), ['data', 'identity', 'schema']);
+        assert.deepEqual(Object.keys(query.identity).sort(), ['attemptId', 'profileVersion', 'segmentId']);
+        assert.equal(query.identity.profileVersion, fixtureDeployment.revision);
+        const {rawText, formatIntent} = query.data;
+        assert.deepEqual(query.data, {rawText, inputText: rawText, locale: 'mixed', formatIntent,
+          allowed: ['recognition', 'filler', 'repetition', 'self-correction', 'punctuation'], context: '', userHint: '', terms: []});
+        const row = {query};
+        model.calls.push(row);
+        const result = await model.reply(query);
+        row.reply = result;
+        if (result === 'disconnect') return route.abort('connectionreset');
+        await route.fulfill({json: result});
+      }
+      await context.route(origin + modelRoute, route => handleModel(route).catch(async error => {
+        errors.push(error);
+        await route.abort().catch(() => {});
+      }));
+    });
+  } finally { await fieldsPage.close(); }
+}
+
+async function startRecoveryTake(app, raw, {mode = 'hold', format = 'plain', pendingSegmentId} = {}) {
+  const {page, context, receiver, model, timeline, errors} = app;
+  const prefix = raw.slice(0, 2);
+  const before = {model: model.calls.length, posts: receiver.posts.length, fields: await receiver.fields.read()};
+  const stream = await streamAsr(context, timeline, errors);
+  const hold = mode === 'hold' ? await touchHold(context, page, page.getByTestId('gesture-handle')) : null;
+  if (!hold) await page.getByTestId('voice-pane').press('Enter');
+  await until(() => stream.frames >= 2, 'PCM after original focus capture', errors);
+  stream.reply(prefix);
+  await status(page, prefix.trim());
+  if (format === 'h2') {
+    await hold.move(0, -48);
+    await page.getByTestId('gesture-candidate').getByText(/^H2/).waitFor();
+  }
+  assert.equal(model.calls.length, before.model);
+  const concurrentPosts = receiver.posts.slice(before.posts);
+  if (pendingSegmentId && concurrentPosts.length) {
+    assert.deepEqual(concurrentPosts.map(wire => wire.segmentId), [pendingSegmentId]);
+  } else {
+    assert.deepEqual(concurrentPosts, []);
+  }
+  assert.deepEqual(await receiver.fields.read(), before.fields);
+  return {raw, mode, format, hold, before, attemptId: stream.id, async finish() {
+    if (hold) await hold.end(); else await button(page, '停止').click();
+    await until(() => stream.stopped, 'ASR stop marker', errors);
+    stream.reply(raw.slice(2), true); // The helper sends the identical terminal frame twice.
+  }};
+}
+
+async function recoveryEvidence(name, app, details = {}) {
+  if (!evidence) return;
+  const {receiver, page, model} = app;
+  await mkdir(evidence, {recursive: true});
+  const [fields, probe, draft, ui] = await Promise.all([receiver.fields.read(),
+    page.evaluate(() => ({events: window.recoveryProbe.events, clipboard: window.recoveryProbe.clipboard})),
+    page.getByTestId('draft-pane').innerText(), audit(page)]);
+  const record = {name, origin, browser: browser.version(), build: model.bundle, inferenceCount: 0, modelCalls: model.calls,
+    originalField: initialText, alternateField: alternateText, controlField: controlText, fields, draft, ui, ...probe,
+    captures: receiver.captureLog, posts: receiver.posts, receipts: receiver.receiptEvents,
+    writes: receiver.writes.map(({wire, receipt}) => ({wire, receipt})), undo: receiver.undoWrites,
+    queries: receiver.queries, ...details};
+  await Promise.all([page.screenshot({path: join(evidence, name + '-app.png')}),
+    receiver.fields.page.screenshot({path: join(evidence, name + '-fields.png')}),
+    writeFile(join(evidence, name + '.json'), JSON.stringify(record, null, 2) + '\n')]);
+}
+
+async function checkRecoveryWrite(app, take, payload, calls = 1) {
+  const {before} = take;
+  await status(app.page, written);
+  const original = before.fields.original;
+  const expected = original.text.slice(0, original.start) + payload + original.text.slice(original.end);
+  checkApplied(app.receiver, payload, expected);
+  const fields = await app.receiver.fields.read();
+  assert.equal(fields.original.text, expected);
+  assert.equal(fields.alternate.text, alternateText);
+  assert.equal(fields.control.text, controlText);
+  assert.equal(fields.changes.length, before.fields.changes.length + 1);
+  assert.equal(app.receiver.posts.length, before.posts + 1);
+  assert.equal(app.model.calls.length, before.model + calls);
+  const wire = app.receiver.posts.at(-1);
+  if (calls) {
+    const {query} = app.model.calls.at(-1);
+    assert.equal(query.data.rawText, take.raw);
+    assert.equal(query.data.formatIntent, take.format);
+    assert.equal(query.identity.attemptId, take.attemptId);
+    assert.equal(query.identity.segmentId, wire.segmentId);
+  }
+  assert.equal(fields.changes.at(-1).deliveryId, wire.deliveryId);
+  return wire;
+}
+
+test('AR06 corrected heading, independent LF and same-ID undo preserve the selection and the independent fields', async t => {
+  await withRecovery(t, async app => {
+    const {page, receiver} = app;
+    const take = await startRecoveryTake(app, termRaw, {format: 'h2'});
+    await recoveryEvidence('ar06-recording', app, {raw: take.raw, mode: take.mode});
+    await take.finish();
+    const payload = '## ' + termFixed + '\n';
+    const wire = await checkRecoveryWrite(app, take, payload);
+    await recoveryEvidence('ar06-corrected', app);
+    await button(await openMore(page), '换行').tap();
+    await status(page, newlineDone);
+    checkApplied(receiver, '\n', '前A' + payload + '\nB\n后');
+    assert.equal(receiver.posts[1].kind, 'newline');
+    await recoveryEvidence('ar06-lf', app);
+    await button(await openMore(page), '撤销上一句').press('Enter');
+    await status(page, undone);
+    checkUndo(receiver, wire, '前A旧\nB\n后');
+    const fields = await receiver.fields.read();
+    assert.equal(fields.original.text, '前A旧\nB\n后');
+    assert.equal(fields.control.text, controlText);
+    assert.equal(fields.alternate.text, alternateText);
+    assert.deepEqual(fields.changes.map(x => x.kind), ['segment', 'newline', 'undo']);
+    assert.equal(receiver.captureCount, 2);
+    assert.equal(receiver.posts.length, 2);
+    assert.equal(app.model.calls.length, 1);
+    await recoveryEvidence('ar06-undo', app);
+  });
+});
+
+const protectedSentence = '🚀 请用马克当格式，不要改 12.5%，保留 `git status` 和 /tmp/item.md 及 **标题**。';
+const ambiguous = '同事马可当今天请假，他说「原文件」，确实说了 ts，真的、真的。';
+const protectionCases = [
+  {id: 'mixed', raw: protectedSentence, edits: q => [modelEdit(q)], expected: protectedSentence.replace('马克当', 'Markdown')},
+  {id: 'keep', raw: ambiguous, edits: () => [], expected: ambiguous},
+  {id: 'missing', raw: '把部署说明放到ts文档里先别覆盖源文件', edits: () => [], expected: '把部署说明放到ts文档里先别覆盖源文件'},
+  {id: 'stutter', raw: '先先把文档打开。', edits: q => [modelEdit(q, '先先', '先', 'repetition')], expected: '先把文档打开。'},
+  {id: 'self-correction', raw: '先把它放在首页，不对，放到设置。', edits: q => [modelEdit(q, q.data.rawText, '把它放到设置。', 'self-correction')], expected: '把它放到设置。'},
+  ...[['number', '12.5', '10.5'], ['negation', '不要', '需要'], ['code', 'status', 'reset'],
+      ['path', 'item', 'note'], ['markdown', '**', '__']].map(([id, from, to]) => ({
+    id, raw: protectedSentence, edits: q => [modelEdit(q), modelEdit(q, from, to)], expected: protectedSentence,
+  })),
+  {id: 'offset', raw: protectedSentence, edits: q => [{...modelEdit(q), end: q.data.inputText.length + 1}], expected: protectedSentence},
+];
+for (const c of protectionCases) {
+  test('AR03 guarded edits ' + c.id, async t => {
+    await withRecovery(t, async app => {
+      app.model.reply = q => modelEnvelope(q, c.edits(q));
+      const take = await startRecoveryTake(app, c.raw, {mode: 'stop'});
+      await take.finish();
+      await checkRecoveryWrite(app, take, c.expected);
+      const {settings} = await openAutomatic(app.page);
+      const recent = await settings.getByText(/最近自动修复请求 ·/).innerText();
+      const valid = ['mixed', 'keep', 'missing', 'stutter', 'self-correction'].includes(c.id);
+      assert.ok(recent.includes(valid ? '已完成自动修复检查' : '未能取得有效模型响应'), recent);
+      await button(settings, '关闭').click();
+      await recoveryEvidence('ar03-' + c.id, app, {raw: c.raw, expectedPayload: c.expected, clientCheck: recent, mode: take.mode});
+    });
+  });
+}
+
+for (const [name, reply] of [
+  ['off', null], ['unavailable', () => ({status: 503, contentType: 'application/json', body: '{}'})],
+  ['network', () => 'disconnect'], ['schema', () => ({status: 200, contentType: 'application/json', body: '{'})],
+]) {
+  test('AR04 original fallback ' + name, async t => {
+    await withRecovery(t, async app => {
+      app.model.reply = reply;
+      const take = await startRecoveryTake(app, termRaw, {mode: 'stop'});
+      await take.finish();
+      await checkRecoveryWrite(app, take, termRaw, reply ? 1 : 0);
+      await recoveryEvidence('ar04-' + name, app, {mode: take.mode, raw: termRaw});
+    }, {enabled: !!reply});
+  });
+}
+
+test('AR04 401 revokes the original grant before the next recording', async t => {
+  await withRecovery(t, async app => {
+    app.model.reply = () => ({status: 401, contentType: 'application/json', body: '{}'});
+    const first = await startRecoveryTake(app, termRaw);
+    await first.finish();
+    await checkRecoveryWrite(app, first, termRaw);
+    const {settings, toggle} = await openAutomatic(app.page);
+    const checked = await toggle.isChecked();
+    await recoveryEvidence('ar04-auth-first', app, {checkedAfter401: checked});
+    await button(settings, '关闭').click();
+    await app.page.reload();
+    await app.page.getByTestId('draft-pane').getByText(termRaw, {exact: true}).waitFor();
+    await status(app.page, '按住说话，拖动选格式');
+    const reopened = await openAutomatic(app.page);
+    const checkedOnReload = await reopened.toggle.isChecked();
+    await button(reopened.settings, '关闭').click();
+    await reopened.settings.waitFor({state: 'hidden'});
+    const second = await startRecoveryTake(app, termRaw, {mode: 'stop'});
+    await second.finish();
+    await status(app.page, written);
+    await recoveryEvidence('ar04-auth', app, {checkedAfter401: checked, checkedOnReload, secondPostCount: app.model.calls.length - 1});
+    assert.equal(checked, false, '401 requires fresh deployment authorization');
+    assert.equal(checkedOnReload, false, 'reopening the saved document must keep the grant revoked');
+    await checkRecoveryWrite(app, second, termRaw, 0);
+  });
+});
+
+test('AR04 timeout and AR05 stale model envelope during deliberate same-content repetitions', async t => {
+  await withRecovery(t, async app => {
+    const {page, model, receiver} = app;
+    await page.evaluate(() => { window.recoveryProbe.held = true; window.recoveryProbe.replayFinal = true; });
+    const slow = await startRecoveryTake(app, termRaw);
+    await slow.finish();
+    await page.waitForFunction(() => typeof window.recoveryProbe.release === 'function');
+    const w1 = await checkRecoveryWrite(app, slow, termRaw);
+    const lateEnvelope = model.calls[0].reply;
+    // The second HTTP request gets the exact envelope of the first, with the old identity.
+    // An ordinary HTTP request resolves only once; the transport gate exercises the other
+    // possible race, an ignored old request completing during the next live caption.
+    model.reply = () => lateEnvelope;
+    const next = await startRecoveryTake(app, termRaw, {mode: 'stop'});
+    await page.evaluate(() => window.recoveryProbe.release());
+    await page.waitForFunction(() => window.recoveryProbe.events.some(e => e.event === 'model-late-release'));
+    assert.equal(receiver.posts.length, 1);
+    await status(page, termRaw.slice(0, 2));
+    await recoveryEvidence('ar05-late-during-new-caption', app);
+    await next.finish();
+    const w2 = await checkRecoveryWrite(app, next, termRaw);
+    model.reply = q => modelEnvelope(q, [modelEdit(q)]);
+    const repeated = await startRecoveryTake(app, termRaw);
+    await repeated.finish();
+    const w3 = await checkRecoveryWrite(app, repeated, termFixed);
+    assert.deepEqual(receiver.posts.map(w => w.sequence), [1, 2, 3]);
+    for (const key of ['deliveryId', 'segmentId', 'invocationId']) assert.equal(new Set([w1[key], w2[key], w3[key]]).size, 3);
+    assert.equal(new Set(model.calls.map(c => c.query.identity.attemptId)).size, 3);
+    const replayIds = await page.evaluate(() => window.recoveryProbe.events.filter(e => e.event === 'asr-final-handler-replay').map(e => e.attemptId));
+    assert.deepEqual([...new Set(replayIds)], [slow.attemptId, next.attemptId, repeated.attemptId]);
+    await recoveryEvidence('ar05-replay', app);
+  });
+});
+
+async function interruptModelInBackground(page, trigger, segmentId) {
+  await status(page, '正在修复');
+  const start = await page.evaluate(trigger => {
+    const index = window.recoveryProbe.events.length;
+    if (trigger === 'visibilitychange') {
+      Object.defineProperty(document, 'visibilityState', {configurable: true, value: 'hidden'});
+      Object.defineProperty(document, 'hidden', {configurable: true, value: true});
+      document.dispatchEvent(new Event('visibilitychange'));
+    } else if (trigger === 'pagehide') window.dispatchEvent(new PageTransitionEvent('pagehide'));
+    else window.dispatchEvent(new FocusEvent('blur'));
+    return index;
+  }, trigger);
+  await page.waitForFunction(id => window.recoveryProbe.events.some(e => e.event === 'model-abort' && e.segmentId === id), segmentId);
+  await page.evaluate(trigger => {
+    if (trigger === 'visibilitychange') {
+      delete document.visibilityState;
+      delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    } else if (trigger === 'pagehide') window.dispatchEvent(new PageTransitionEvent('pageshow'));
+    else window.dispatchEvent(new FocusEvent('focus'));
+  }, trigger);
+  await nextRecoveryPaint(page);
+  const lifecycle = await page.evaluate(index => window.recoveryProbe.events.slice(index)
+    .filter(e => ['visibilitychange', 'pagehide', 'pageshow', 'blur', 'focus'].includes(e.event))
+    .map(e => [e.event, e.visibility]), start);
+  const resumed = {visibilitychange: 'visibilitychange', pagehide: 'pageshow', blur: 'focus'};
+  assert.deepEqual(lifecycle, [[trigger, trigger === 'visibilitychange' ? 'hidden' : 'visible'], [resumed[trigger], 'visible']]);
+}
+
+// Allow React and mutation observers to publish any change before inspecting
+// the visible caption. No new recording or other UI action advances the state.
+function nextRecoveryPaint(page) {
+  return page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+test('AR05 swipe cancel and background during model wait, followed by a fresh proved recording', async t => {
+  await withRecovery(t, async app => {
+    const {page, model, receiver} = app;
+    const cancelled = await startRecoveryTake(app, '取消本次');
+    await cancelled.hold.move(-110);
+    await page.getByTestId('gesture-candidate').getByLabel(/松手取消/).waitFor();
+    await cancelled.hold.end();
+    await status(page, '已取消本段');
+    assert.equal(model.calls.length, 0);
+    assert.deepEqual(receiver.posts, []);
+    assert.deepEqual(await receiver.fields.read(), cancelled.before.fields);
+    await recoveryEvidence('ar05-swipe-cancel', app);
+
+    await page.evaluate(() => { window.recoveryProbe.held = true; });
+    const interrupted = await startRecoveryTake(app, termRaw, {mode: 'stop'});
+    await interrupted.finish();
+    await page.waitForFunction(() => typeof window.recoveryProbe.release === 'function');
+    const interruptedId = model.calls[0].query.identity.segmentId;
+    await interruptModelInBackground(page, 'visibilitychange', interruptedId);
+    await page.getByTestId('draft-pane').getByText(termRaw, {exact: true}).waitFor();
+    assert.deepEqual(receiver.posts, []);
+    assert.deepEqual(await receiver.fields.read(), interrupted.before.fields);
+    const restoredCaption = await caption(page).innerText();
+    await recoveryEvidence('ar05-background', app, {restoredCaption, interruptedId});
+    const fresh = await startRecoveryTake(app, '下一段请用马克当格式');
+    const beforeLateReply = await page.evaluate(() => window.recoveryProbe.events.length);
+    await page.evaluate(() => window.recoveryProbe.release());
+    await page.waitForFunction(() => window.recoveryProbe.events.some(e => e.event === 'model-late-release'));
+    await nextRecoveryPaint(page);
+    const afterLateReply = await caption(page).innerText();
+    const changesAfterLateReply = await page.evaluate(start => window.recoveryProbe.events.slice(start)
+      .filter(e => e.event === 'caption').map(e => e.text), beforeLateReply);
+    assert.equal(afterLateReply, '下一');
+    assert.deepEqual(changesAfterLateReply, []);
+    assert.equal(model.calls.length, 1, 'the new partial produced no model request');
+    assert.deepEqual(receiver.posts, []);
+    assert.deepEqual(await receiver.fields.read(), interrupted.before.fields);
+    await recoveryEvidence('ar05-resumed-caption', app, {afterLateReply, changesAfterLateReply, interruptedId, freshAttemptId: fresh.attemptId});
+    await fresh.finish();
+    const wire = await checkRecoveryWrite(app, fresh, '下一段请用Markdown格式');
+    assert.equal(model.calls.length, 2);
+    assert.notEqual(interruptedId, wire.segmentId);
+    assert.equal(wire.invocationId, receiver.captureLog.at(-1).id);
+    assert.equal(await page.getByTestId('draft-pane').innerText(), termRaw + ' ' + fresh.raw);
+    await recoveryEvidence('ar05-resumed', app, {restoredCaption, afterLateReply, interruptedId, freshAttemptId: fresh.attemptId});
+    assert.equal(restoredCaption, '已保存到本地文稿');
+  });
+});
+
+test('AR05 returning to the saved original clears the interrupted model status without starting another take', async t => {
+  for (const trigger of ['pagehide', 'blur']) await withRecovery(t, async app => {
+    const {page, receiver, model} = app;
+    await page.evaluate(() => { window.recoveryProbe.held = true; });
+    const take = await startRecoveryTake(app, termRaw, {mode: 'stop'});
+    await take.finish();
+    await page.waitForFunction(() => typeof window.recoveryProbe.release === 'function');
+    await interruptModelInBackground(page, trigger, model.calls[0].query.identity.segmentId);
+    const restoredCaption = await caption(page).innerText();
+    await page.evaluate(() => window.recoveryProbe.release());
+    await page.waitForFunction(() => {
+      const release = window.recoveryProbe.events.find(e => e.event === 'model-late-release');
+      return release && performance.now() - release.ms >= 2400;
+    });
+    const observedAtMs = await page.evaluate(() => performance.now());
+    const idleCaption = await caption(page).innerText();
+    assert.equal(await page.getByTestId('draft-pane').innerText(), take.raw);
+    assert.equal(model.calls.length, 1);
+    assert.deepEqual(receiver.posts, []);
+    assert.deepEqual(await receiver.fields.read(), take.before.fields);
+    const name = trigger === 'pagehide' ? 'ar05-background-idle' : 'ar05-background-idle-blur';
+    await recoveryEvidence(name, app, {trigger, observedAtMs, restoredCaption, idleCaption});
+    assert.equal(restoredCaption, '已保存到本地文稿');
+    assert.equal(idleCaption, '已保存到本地文稿');
+  });
+});
+
+for (const variant of ['focus', 'caret', 'readonly', 'restart']) {
+  test('AR06 invalid recording lease ' + variant + ' keeps a copyable original then permits only a fresh write', async t => {
+    await withRecovery(t, async app => {
+      const {page, receiver, model} = app;
+      const take = await startRecoveryTake(app, termRaw, {format: 'h2'});
+      const fields = receiver.fields;
+      if (variant === 'focus') await fields.page.locator('#alternate').focus();
+      if (variant === 'caret') await fields.page.locator('#original').evaluate(el => el.setSelectionRange(0, 0));
+      if (variant === 'readonly') await fields.page.locator('#original').evaluate(el => { el.readOnly = true; });
+      if (variant === 'restart') receiver.expireCaptures();
+      const afterFault = await fields.read();
+      await take.finish();
+      await status(page, 'Mac 的原输入框、内容或选区已变化。原文已保留。');
+      assert.deepEqual(await fields.read(), afterFault);
+      assert.equal(receiver.captureCount, 1);
+      assert.equal(receiver.writes.length, 0);
+      assert.equal(receiver.posts.length, 1);
+      assert.equal(model.calls.length, 1);
+      assert.equal(receiver.rejections[0].deliveryId, receiver.posts[0].deliveryId);
+      assert.equal(receiver.rejections[0].applyStatus, 'REJECTED');
+      assert.equal(receiver.rejections[0].state, 'NOT_APPLIED');
+      assert.equal(receiver.posts[0].invocationId, receiver.captureLog[0].id);
+      await button(page, '复制全文').click();
+      await page.waitForFunction(() => window.recoveryProbe.clipboard.length === 1);
+      assert.equal(await page.evaluate(() => window.recoveryProbe.clipboard[0]), '## ' + termRaw + '\n');
+      await recoveryEvidence('ar06-' + variant, app, {afterFault, mode: take.mode, format: take.format});
+      await fields.page.locator('#original').evaluate((el, selection) => {
+        el.readOnly = false;
+        el.focus();
+        el.setSelectionRange(selection.start, selection.end);
+      }, take.before.fields.original);
+      // Reopen SQLite from the same browser profile and keep the receiver's persistent ledger.
+      await page.reload();
+      await page.getByTestId('draft-pane').getByText(termRaw, {exact: true}).waitFor();
+      assert.equal(receiver.posts.length, 1);
+      assert.equal(model.calls.length, 1);
+      const fresh = await startRecoveryTake(app, termRaw, {mode: 'stop'});
+      await fresh.finish();
+      const wire = await checkRecoveryWrite(app, fresh, termFixed);
+      assert.notEqual(wire.deliveryId, receiver.rejections[0].deliveryId);
+      assert.equal(receiver.writes.length, 1);
+      await recoveryEvidence('ar06-' + variant + '-restored', app);
+    });
+  });
+}
+
+function receivedOnly(entry) {
+  const {appliedAnchor: _anchor, ...receipt} = entry.receipt;
+  return {...receipt, state: 'RECEIVED', applyStatus: 'NOT_REQUESTED', revision: 1};
+}
+
+test('AR06 lost proof, offline original-ID lookup and explicit reconciliation after reload', async t => {
+  await withRecovery(t, async app => {
+    const {page, receiver, errors} = app;
+    const take = await startRecoveryTake(app, termRaw, {mode: 'stop'});
+    receiver.postReceipt = receivedOnly;
+    // Disconnect only the receiver's receipt lookup after its single proved write.
+    receiver.beforeQuery = async () => { receiver.offline = true; };
+    await take.finish();
+    await until(() => receiver.queries.length === 1, 'automatic lookup after unproved POST', errors);
+    await status(page, '电脑结果待查，已保留原投递。');
+    assert.ok(!(await audit(page)).captions.includes(written));
+    const [wire] = receiver.posts;
+    checkApplied(receiver, termFixed, '前A' + termFixed + 'B\n后');
+    assert.deepEqual(receiver.queries, [wire.deliveryId]);
+    await recoveryEvidence('ar06-offline-pending', app);
+    receiver.expireCaptures();
+    receiver.offline = false;
+    receiver.beforeQuery = async () => {};
+    await receiver.fields.page.locator('#alternate').focus();
+    const baseline = await receiver.fields.read();
+    await page.reload();
+    await page.getByTestId('draft-pane').getByText(termRaw, {exact: true}).waitFor();
+    await button(await openMore(page), '查看投递').click();
+    const delivery = moreMenu(page);
+    await button(delivery, '查询原投递').click();
+    await delivery.waitFor({state:'hidden'});
+    await status(page, written);
+    assert.deepEqual(receiver.queries, [wire.deliveryId, wire.deliveryId]);
+    assert.equal(receiver.posts.length, 1);
+    assert.equal(receiver.writes.length, 1);
+    assert.equal(app.model.calls.length, 1);
+    assert.deepEqual(await receiver.fields.read(), baseline);
+    assert.deepEqual(receiver.receiptEvents.map(r => r.deliveryId), [wire.deliveryId, wire.deliveryId, wire.deliveryId]);
+    await recoveryEvidence('ar06-offline-reconciled', app);
+  });
+});
+
+test('AR05 the next touch can record and cancel before the previous model reply', async t => {
+  await withRecovery(t, async app => {
+    const {page, context, receiver, model, timeline, errors} = app;
+    await page.evaluate(() => { window.recoveryProbe.held = true; });
+    const first = await startRecoveryTake(app, termRaw);
+    await first.finish();
+    await page.waitForFunction(() => typeof window.recoveryProbe.release === 'function');
+    const stream = await streamAsr(context, timeline, errors);
+    const next = await touchHold(context, page, page.getByTestId('gesture-handle'));
+    // Keep the original answer pending while attempting the next capture. Either
+    // the second mic opens or the first request reaches its real timeout.
+    await until(() => stream.frames >= 2 || receiver.posts.length > 0, 'second recording or timeout fallback', errors);
+    const secondStarted = stream.frames >= 2 && receiver.posts.length === 0;
+    if (secondStarted) {
+      stream.reply('下一');
+      await status(page, '下一');
+      await next.move(-110);
+      await page.getByTestId('gesture-candidate').getByLabel(/松手取消/).waitFor();
+    }
+    await next.end();
+    // Release the old transport only after its deadline. The second recording
+    // can be cancelled regardless of the first take's remaining model budget.
+    await until(() => receiver.writes.length === 1, 'the only completed recording writes', errors);
+    await page.evaluate(() => window.recoveryProbe.release());
+    await page.waitForFunction(() => window.recoveryProbe.events.some(e => e.event === 'model-late-release'));
+    const [wire] = receiver.posts;
+    await page.waitForFunction(id => window.recoveryProbe.events.some(e => e.event === 'exchange-response' &&
+      e.deliveryId === id && e.state === 'APPLIED' && e.applyStatus === 'PROVED'), wire.deliveryId);
+    assert.equal(model.calls.length, 1);
+    await recoveryEvidence('ar05-overlap', app, {secondStarted, secondFrames: stream.frames, secondAttemptId: stream.id});
+    assert.equal(secondStarted, true, 'a pending model reply blocked the next recording attempt');
+    assert.equal(receiver.captureCount, 2);
+    assert.equal(receiver.posts.length, 1);
+    assert.equal(wire.segmentId, model.calls[0].query.identity.segmentId);
+    checkApplied(receiver, termRaw, '前A' + termRaw + 'B\n后');
+  });
+});
+
+test('AR05 two normal stops queue in order and an expired second final never posts to the model', async t => {
+  await withRecovery(t, async app => {
+    const {page, model, receiver, errors} = app;
+    const allowFirstWrite = Promise.withResolvers();
+    receiver.beforeWrite = () => allowFirstWrite.promise;
+    model.reply = query => modelEnvelope(query);
+    try {
+      await page.evaluate(() => { window.recoveryProbe.held = true; });
+      const first = await startRecoveryTake(app, termRaw);
+      await first.finish();
+      await page.waitForFunction(() => typeof window.recoveryProbe.release === 'function');
+      const firstId = model.calls[0].query.identity.segmentId;
+      const second = await startRecoveryTake(app, '再用马克当格式', {mode: 'stop', pendingSegmentId: firstId});
+      // Let the first take's real deadline expire during the second recording.
+      // The receiver holds that POST before mutation until the second final also expires.
+      await until(() => receiver.posts.length === 1, 'prior segment POST while the second take is recording', errors);
+      assert.deepEqual(receiver.posts.map(wire => wire.segmentId), [firstId]);
+      assert.equal(model.calls.length, 1);
+      assert.deepEqual(await receiver.fields.read(), second.before.fields);
+      await status(page, '再用');
+      await recoveryEvidence('ar05-queue-prior-post', app, {firstAttemptId: first.attemptId, secondAttemptId: second.attemptId});
+      await second.finish();
+      await page.waitForFunction(() => window.recoveryProbe.events.filter(e => e.event === 'client-final-ready').length === 2);
+      assert.equal(model.calls.length, 1);
+      assert.deepEqual(receiver.posts.map(wire => wire.segmentId), [firstId]);
+      await page.evaluate(() => window.recoveryProbe.release());
+      // The first delivery owns the queue until its receiver returns. Both takes
+      // captured the same original selection; only the first can still replace it.
+      await page.waitForFunction(() => {
+        const latest = window.recoveryProbe.events.filter(e => e.event === 'client-final-ready').at(-1);
+        return performance.now() - latest.ms >= 2400;
+      });
+      allowFirstWrite.resolve();
+      await status(page, 'Mac 的原输入框、内容或选区已变化。原文已保留。');
+      assert.deepEqual(receiver.posts.map(w => w.sequence), [1, 2]);
+      assert.deepEqual(receiver.posts.map(w => w.payload), [termRaw, second.raw]);
+      assert.deepEqual(receiver.posts.map(w => w.invocationId), receiver.captureLog.map(c => c.id));
+      assert.equal(model.calls.length, 1, 'queue time consumes the second final’s whole model budget');
+      assert.equal(model.calls[0].query.identity.attemptId, first.attemptId);
+      assert.notEqual(first.attemptId, second.attemptId);
+      assert.notEqual(receiver.posts[0].deliveryId, receiver.posts[1].deliveryId);
+      assert.equal(receiver.writes.length, 1);
+      checkApplied(receiver, termRaw, '前A' + termRaw + 'B\n后');
+      assert.equal(receiver.rejections.length, 1);
+      assert.equal(receiver.rejections[0].deliveryId, receiver.posts[1].deliveryId);
+      assert.equal(receiver.rejections[0].reason, 'FOCUS_CHANGED');
+      assert.equal((await receiver.fields.read()).changes.length, 1);
+      assert.equal(await page.getByTestId('draft-pane').innerText(), termRaw + ' ' + second.raw);
+      await recoveryEvidence('ar05-queue-expired', app, {firstAttemptId: first.attemptId, secondAttemptId: second.attemptId});
+    } finally { allowFirstWrite.resolve(); }
+  });
+});
+
+test('AR04 unresponsive model network releases the only original write at the deadline', async t => {
+  await withRecovery(t, async app => {
+    const gate = Promise.withResolvers();
+    app.model.reply = async q => { await gate.promise; return modelEnvelope(q, [modelEdit(q)]); };
+    try {
+      const take = await startRecoveryTake(app, termRaw, {mode: 'stop'});
+      await take.finish();
+      await checkRecoveryWrite(app, take, termRaw);
+      assert.equal(app.model.calls[0].reply, undefined, 'no model reply before original write');
+      gate.resolve();
+      await until(() => !!app.model.calls[0].reply, 'the server eventually prepared the late edit', app.errors);
+      await app.page.waitForFunction(() => window.recoveryProbe.events.some(e => e.event === 'model-post-error'));
+      assert.equal((await app.receiver.fields.read()).changes.length, 1);
+      await recoveryEvidence('ar04-no-response', app);
+    } finally { gate.resolve(); }
+  });
+});
+
+test('AR04 switch off in flight discards the held result and the next recording sends no model POST', async t => {
+  await withRecovery(t, async app => {
+    const {page, receiver} = app;
+    await page.evaluate(() => { window.recoveryProbe.held = true; });
+    const take = await startRecoveryTake(app, termRaw);
+    await take.finish();
+    await page.waitForFunction(() => typeof window.recoveryProbe.release === 'function');
+    const {settings, toggle} = await openAutomatic(page);
+    assert.equal(receiver.posts.length, 0, 'settings reached while the original response is still pending');
+    await toggle.click();
+    assert.equal(await toggle.isChecked(), false);
+    await button(settings, '关闭').click();
+    await checkRecoveryWrite(app, take, termRaw);
+    await page.evaluate(() => window.recoveryProbe.release());
+    await page.waitForFunction(() => window.recoveryProbe.events.some(e => e.event === 'model-late-release'));
+    const next = await startRecoveryTake(app, termRaw, {mode: 'stop'});
+    await next.finish();
+    await checkRecoveryWrite(app, next, termRaw, 0);
+    await recoveryEvidence('ar04-revoked', app);
+  });
+});
+
+for (const variant of ['changed-focus', 'edited-range']) {
+  test('AR06 unsafe undo ' + variant + ' preserves both fields and the proved voice write', async t => {
+    await withRecovery(t, async app => {
+      const {page, receiver} = app;
+      const take = await startRecoveryTake(app, termRaw);
+      await take.finish();
+      const wire = await checkRecoveryWrite(app, take, termFixed);
+      if (variant === 'changed-focus') await receiver.fields.page.locator('#alternate').focus();
+      else await receiver.fields.page.locator('#original').fill('手工改写已证明的范围');
+      const edited = await receiver.fields.read();
+      await button(await openMore(page), '撤销上一句').click();
+      await status(page, variant === 'changed-focus' ? '请在 Mac 上回到上一句写入的原输入框。' : '无法验证上一句的原输入框和写入范围。');
+      assert.deepEqual(await receiver.fields.read(), edited);
+      assert.equal(receiver.writes.length, 1);
+      assert.equal(receiver.undoPosts.length, 1);
+      assert.equal(receiver.undoWrites.length, 0);
+      assert.equal(receiver.undoPosts[0].deliveryId, wire.deliveryId);
+      assert.equal(receiver.receiptEvents.at(-1).receipt.state, 'NOT_APPLIED');
+      await recoveryEvidence('ar06-undo-' + variant, app, {afterFault: edited});
+    });
+  });
+}
+
+test('AR06 disconnect before admission keeps both fields untouched through reconnect and original-ID lookup', async t => {
+  await withRecovery(t, async app => {
+    const {page, receiver, errors} = app;
+    const take = await startRecoveryTake(app, termRaw, {format: 'h2'});
+    receiver.offline = true;
+    await take.finish();
+    await until(() => receiver.queries.length === 1, 'same-ID lookup on lost admission', errors);
+    await status(page, '电脑结果待查，已保留原投递。');
+    assert.deepEqual(await receiver.fields.read(), take.before.fields);
+    await button(page, '复制全文').click();
+    await page.waitForFunction(() => window.recoveryProbe.clipboard.length === 1);
+    assert.equal(await page.evaluate(() => window.recoveryProbe.clipboard[0]), '## ' + termRaw + '\n');
+    const [wire] = receiver.posts;
+    await recoveryEvidence('ar06-offline-before-write', app);
+    receiver.offline = false;
+    receiver.expireCaptures();
+    await receiver.fields.page.locator('#alternate').focus();
+    const afterFocus = await receiver.fields.read();
+    await page.reload();
+    await page.getByTestId('draft-pane').getByText(termRaw, {exact: true}).waitFor();
+    await button(await openMore(page), '查看投递').click();
+    const delivery = moreMenu(page);
+    await button(delivery, '查询原投递').click();
+    await until(() => receiver.queries.length === 2, 'fresh proof of missing original receipt', errors);
+    const query = receiver.queries.at(-1);
+    await page.waitForFunction(id => window.recoveryProbe.events.some(e => e.event === 'exchange-response' &&
+      e.method === 'GET' && e.path.endsWith('/' + id)), query);
+    await delivery.getByText(/电脑结果待查，已保留原投递。|未能确认电脑回执。恢复连接后可查询原投递。/).waitFor();
+    assert.deepEqual(receiver.queries, [wire.deliveryId, wire.deliveryId]);
+    assert.equal(receiver.posts.length, 1);
+    assert.equal(receiver.writes.length, 0);
+    assert.equal(app.model.calls.length, 1);
+    assert.equal(receiver.receiptEvents.at(-1).status, 404);
+    assert.deepEqual(await receiver.fields.read(), afterFocus);
+    await recoveryEvidence('ar06-offline-not-found', app, {deliveryDialog: await delivery.innerText()});
+    await button(delivery, '关闭').click();
+  });
+});
