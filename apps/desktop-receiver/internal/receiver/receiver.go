@@ -33,9 +33,11 @@ const maxDocument = 4 << 20
 const maxRecords = 10000
 const maxStoredPayload = 64 << 20
 const segmentPath = "/v1/voice-input/segments"
+const maxSnapshotBytes = 128 << 20
 
 var uuidRE = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 var scopes = []string{"receive", "query", "cancel", "self_revoke"}
+var errSnapshotCapacity = errors.New("state exceeds snapshot capacity")
 
 func UUID() string {
 	var b [16]byte
@@ -62,19 +64,37 @@ func secretOK(s string, n int) bool {
 }
 
 type Delivery struct {
-	Version      int    `json:"version"`
-	ID           string `json:"deliveryId"`
-	Segment      string `json:"segmentId"`
-	Sender       string `json:"senderId"`
-	Target       string `json:"targetDeviceId"`
-	Epoch        string `json:"pairingEpoch"`
-	Sequence     uint64 `json:"sequence"`
-	Kind         string `json:"kind"`
-	Format       int    `json:"formatVersion"`
-	Payload      string `json:"payload"`
-	Hash         string `json:"payloadHash"`
-	InvocationID string `json:"invocationId,omitempty"`
+	Version      int             `json:"version"`
+	ID           string          `json:"deliveryId"`
+	Segment      string          `json:"segmentId"`
+	Sender       string          `json:"senderId"`
+	Target       string          `json:"targetDeviceId"`
+	Epoch        string          `json:"pairingEpoch"`
+	Sequence     uint64          `json:"sequence"`
+	Kind         string          `json:"kind"`
+	Format       int             `json:"formatVersion"`
+	Payload      string          `json:"payload"`
+	Hash         string          `json:"payloadHash"`
+	InvocationID string          `json:"invocationId,omitempty"`
+	Binding      targetBindingID `json:"targetBindingId,omitempty"`
 }
+
+// An omitted binding keeps the original v1 wire format. A supplied binding
+// must be a valid ID and cannot fall back to an unbound delivery.
+type targetBindingID string
+
+func (id *targetBindingID) UnmarshalJSON(data []byte) error {
+	var value string
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	if !uuidRE.MatchString(value) {
+		return errors.New("invalid target binding ID")
+	}
+	*id = targetBindingID(value)
+	return nil
+}
+
 type Anchor struct {
 	Document   string `json:"documentId"`
 	Generation uint64 `json:"documentGeneration"`
@@ -101,6 +121,8 @@ type Receipt struct {
 	Reason       string  `json:"reason,omitempty"`
 	Anchor       *Anchor `json:"appliedAnchor,omitempty"`
 	InvocationID string  `json:"invocationId,omitempty"`
+	ErrorCode    string  `json:"errorCode,omitempty"`
+	CopyOnly     bool    `json:"copyOnly,omitempty"`
 }
 type Undo struct {
 	Version   int     `json:"version"`
@@ -148,6 +170,16 @@ func (e Entry) isNativeDelivery() bool {
 		e.Receipt.State == "NOT_APPLIED" || (e.Receipt.Anchor != nil && e.Receipt.Anchor.Target == "macos_ax")
 }
 
+func (e Entry) clientReceipt() Receipt {
+	r := e.Receipt
+	// A receiver-only entry is never scheduled for external application.
+	// Derive this from the ledger so older saved entries can also be queried.
+	r.CopyOnly = r.State == "RECEIVED" && r.Apply == "NOT_REQUESTED" &&
+		e.Delivery.Binding == "" && e.Delivery.InvocationID == "" &&
+		e.OpenDeskDocument == "" && e.ExternalSession == "" && e.ExternalIntent == nil
+	return r
+}
+
 type Document struct {
 	ID         string `json:"id"`
 	Generation uint64 `json:"generation"`
@@ -164,6 +196,7 @@ type State struct {
 	LastInputTest          *inputTestReceipt    `json:"lastInputTest,omitempty"`
 	OpenDeskPanelPaused    bool                 `json:"openDeskPanelPaused,omitempty"`
 	OpenDeskPanelLastWrite *openDeskPanelWrite  `json:"openDeskPanelLastWrite,omitempty"`
+	Commands               *CommandConfig       `json:"commands,omitempty"`
 }
 type Claim struct {
 	Version int    `json:"version"`
@@ -236,7 +269,7 @@ func Open(dir, device, name, pin, endpoint, adminToken, adminHost string) (*Serv
 	s := &Server{path: filepath.Join(dir, "state.json"), name: name, pin: pin, endpoint: endpoint, adminToken: adminToken, adminHost: adminHost, paused: true, slots: make(chan struct{}, 32), peerRates: map[string]peerRate{}, lastContact: map[string]time.Time{}}
 	info, e := os.Lstat(s.path)
 	if e == nil {
-		if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > 128<<20 {
+		if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > maxSnapshotBytes {
 			return nil, errors.New("unsafe state file")
 		}
 		b, e := os.ReadFile(s.path)
@@ -277,25 +310,40 @@ func clone(st State) State {
 	return n
 }
 
-// Never acknowledge an uncertain disk commit. Freeze writes and restart/reconcile instead.
 func (s *Server) commit(n State) bool {
+	err := s.saveSnapshot(n, maxSnapshotBytes)
+	if err == errSnapshotCapacity {
+		// Existing callers can be recording a native effect that already happened.
+		s.freezeWrites()
+	}
+	return err == nil
+}
+
+func (s *Server) freezeWrites() {
+	s.failed = true
+	s.bound = ""
+	s.closeFocusedVoiceBuffer()
+}
+
+// An oversized snapshot is rejected before disk I/O. Freeze writes on other failures.
+func (s *Server) saveSnapshot(n State, maxBytes int) error {
 	if s.failed {
-		return false
+		return errors.New("state is unavailable")
 	}
 	e := func() error {
+		b, e := json.Marshal(n)
+		if e != nil {
+			return e
+		}
+		if len(b) > maxBytes {
+			return errSnapshotCapacity
+		}
 		f, e := os.CreateTemp(filepath.Dir(s.path), ".state-")
 		if e != nil {
 			return e
 		}
 		defer os.Remove(f.Name())
 		defer f.Close()
-		b, e := json.Marshal(n)
-		if e != nil {
-			return e
-		}
-		if len(b) > 128<<20 {
-			return errors.New("state exceeds snapshot capacity")
-		}
 		if _, e = f.Write(b); e != nil {
 			return e
 		}
@@ -315,14 +363,15 @@ func (s *Server) commit(n State) bool {
 		defer d.Close()
 		return d.Sync()
 	}()
+	if e == errSnapshotCapacity {
+		return e
+	}
 	if e != nil {
-		s.failed = true
-		s.bound = ""
-		s.closeFocusedVoiceBuffer()
-		return false
+		s.freezeWrites()
+		return e
 	}
 	s.st = n
-	return true
+	return nil
 }
 func send(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
@@ -612,7 +661,9 @@ func (s *Server) LAN() http.Handler {
 		case r.Method == "GET" && path == "/v1/health":
 			p, ok := s.peer(w, r, true)
 			if ok {
-				health := map[string]any{"version": 1, "deviceId": s.st.Device, "senderId": p.Sender, "pairingEpoch": p.Epoch, "receiveReady": !s.paused, "applyReady": !s.paused && (s.bound == p.Epoch || s.externalReady(p.Epoch) || s.nativeReady(p.Epoch)), "capabilities": s.capabilities()}
+				binding := s.fixedNativeBinding(p)
+				nativeReady := !s.paused && binding.ready()
+				health := map[string]any{"version": 1, "deviceId": s.st.Device, "senderId": p.Sender, "pairingEpoch": p.Epoch, "receiveReady": !s.paused, "applyReady": !s.paused && (s.bound == p.Epoch || s.externalReady(p.Epoch) || nativeReady), "capabilities": s.capabilities()}
 				if s.openDeskAX || s.focusedInput {
 					caps := map[string]bool{}
 					for _, name := range s.capabilities() {
@@ -651,8 +702,11 @@ func (s *Server) LAN() http.Handler {
 						}
 						health["target"] = map[string]string{"kind": kind, "label": label, "id": p.OpenDeskDocument}
 					}
-				} else if b := s.native; b != nil && b.confirmed && b.epoch == p.Epoch {
-					health["target"] = map[string]string{"kind": "macos_ax", "label": b.label, "id": b.id}
+				} else if binding != nil && binding.confirmed {
+					health["target"] = map[string]string{"kind": "macos_ax", "label": binding.label, "id": binding.id}
+					if nativeReady {
+						health["targetBindingId"] = binding.id
+					}
 				} else if s.externalActive(p.Epoch) {
 					health["target"] = map[string]string{"kind": "vscode", "label": "Visual Studio Code", "id": s.external.Document}
 				} else if s.bound == p.Epoch {
@@ -830,7 +884,7 @@ func (s *Server) clearPeerTarget(epoch string) {
 }
 func (s *Server) receive(w http.ResponseWriter, r *http.Request, p Peer) {
 	var d Delivery
-	if !read(w, r, &d, "version", "deliveryId", "segmentId", "senderId", "targetDeviceId", "pairingEpoch", "sequence", "kind", "formatVersion", "payload", "payloadHash", "invocationId") {
+	if !read(w, r, &d, "version", "deliveryId", "segmentId", "senderId", "targetDeviceId", "pairingEpoch", "sequence", "kind", "formatVersion", "payload", "payloadHash", "invocationId", "targetBindingId") {
 		return
 	}
 	if d.Version != 1 || d.Format != 1 {
@@ -843,7 +897,8 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request, p Peer) {
 	}
 	validKind := d.Kind == "segment" || d.Kind == "draft" ||
 		(d.Kind == "newline" && d.Payload == "\n")
-	if !uuidRE.MatchString(d.ID) || !uuidRE.MatchString(d.Segment) || d.Sequence == 0 || d.Sequence > 9007199254740991 || !validKind || d.Payload == "" || strings.ContainsRune(d.Payload, 0) {
+	if !uuidRE.MatchString(d.ID) || !uuidRE.MatchString(d.Segment) || d.Sequence == 0 || d.Sequence > 9007199254740991 || !validKind || d.Payload == "" || strings.ContainsRune(d.Payload, 0) ||
+		(d.Binding != "" && (d.InvocationID != "" || d.Kind == "newline")) {
 		fail(w, 400, "INVALID_REQUEST")
 		return
 	}
@@ -878,30 +933,32 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request, p Peer) {
 		fail(w, 503, "NOT_READY")
 		return
 	}
-	if s.focusedInput {
-		if !openDeskInvocationRE.MatchString(d.InvocationID) {
+	binding := s.fixedNativeBinding(p)
+	// A bound delivery can only use the confirmed fixed AX field in its own lane.
+	// Settle a stale binding before considering any other target mode.
+	bindingChanged := d.Binding != "" && (binding == nil || !binding.confirmed || targetBindingID(binding.id) != d.Binding)
+	if !bindingChanged {
+		invocationMode := s.focusedInput || s.openDeskAX
+		if (invocationMode && !openDeskInvocationRE.MatchString(d.InvocationID)) || (!invocationMode && d.InvocationID != "") {
 			fail(w, 400, "INVALID_REQUEST")
 			return
 		}
-	} else if s.openDeskAX {
-		if !openDeskInvocationRE.MatchString(d.InvocationID) {
-			fail(w, 400, "INVALID_REQUEST")
-			return
-		}
-		if s.externalActive(p.Epoch) && s.external.Document != d.InvocationID {
-			fail(w, 409, "ANCHOR_CONFLICT")
-			return
-		}
-		if !s.openDeskInvocationReady(p.Epoch, len(d.Payload)) {
+		switch {
+		case s.focusedInput:
+			// Capture is checked and consumed after the immutable ledger checks.
+		case s.openDeskAX:
+			if s.externalActive(p.Epoch) && s.external.Document != d.InvocationID {
+				fail(w, 409, "ANCHOR_CONFLICT")
+				return
+			}
+			if !s.openDeskInvocationReady(p.Epoch, len(d.Payload)) {
+				fail(w, 503, "NOT_READY")
+				return
+			}
+		case (s.openDesk || p.OpenDeskDocument != "") && !s.openDeskDeliveryReady(p, len(d.Payload)):
 			fail(w, 503, "NOT_READY")
 			return
 		}
-	} else if d.InvocationID != "" {
-		fail(w, 400, "INVALID_REQUEST")
-		return
-	} else if (s.openDesk || p.OpenDeskDocument != "") && !s.openDeskDeliveryReady(p, len(d.Payload)) {
-		fail(w, 503, "NOT_READY")
-		return
 	}
 	if d.Sequence <= p.Max {
 		for _, entry := range s.st.Entries {
@@ -913,8 +970,7 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request, p Peer) {
 		fail(w, 409, "STALE_SEQUENCE")
 		return
 	}
-	binding := s.native
-	claimsNativeID := s.focusedInput || s.openDeskAX || (!s.openDesk && binding != nil && binding.epoch == p.Epoch)
+	claimsNativeID := d.Binding != "" || s.focusedInput || s.openDeskAX || binding != nil
 	total := len(d.Payload)
 	for _, e := range s.st.Entries {
 		if e.Delivery.ID == d.ID && (claimsNativeID || e.isNativeDelivery() || e.isOpenDeskExternal() && e.Delivery.Sender == p.Sender) {
@@ -928,7 +984,7 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request, p Peer) {
 		fail(w, 507, "STORE_FULL")
 		return
 	}
-	if !s.focusedInput && !s.openDesk && binding != nil && binding.epoch == p.Epoch && !s.nativeReady(p.Epoch) {
+	if !bindingChanged && binding != nil && !binding.ready() {
 		// Focus or permission can be restored. Keep the ID and sequence reusable.
 		fail(w, 503, "NOT_READY")
 		return
@@ -938,7 +994,9 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request, p Peer) {
 	var keepField bool
 	var targetID string
 	var deadline time.Time
-	if s.focusedInput {
+	if bindingChanged {
+		rc.State, rc.Apply, rc.ErrorCode = "NOT_APPLIED", "REJECTED", "TARGET_BINDING_CHANGED"
+	} else if s.focusedInput {
 		captured, reason := s.takeFocusedCapture(p.Epoch, d.InvocationID)
 		if captured == nil {
 			rc.State, rc.Apply, rc.Reason = "NOT_APPLIED", "REJECTED", reason
@@ -950,7 +1008,7 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request, p Peer) {
 				}
 			}()
 		}
-	} else if !s.openDesk && binding != nil && binding.epoch == p.Epoch {
+	} else if binding != nil {
 		field, targetID = binding.field, binding.id
 	}
 	if field != nil {
@@ -963,19 +1021,26 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request, p Peer) {
 	n.Peers[p.Epoch] = p
 	n.Ordinal++
 	entry := Entry{Ordinal: n.Ordinal, Delivery: d, Receipt: rc}
-	if s.openDeskAX {
-		entry.ExternalSession = s.external.ID
-	} else if s.openDesk {
-		entry.OpenDeskDocument = p.OpenDeskDocument
-	} else if !s.focusedInput && s.externalActive(p.Epoch) {
-		entry.ExternalSession = s.external.ID
+	if !bindingChanged && !s.focusedInput && field == nil {
+		switch {
+		case s.openDeskAX:
+			entry.ExternalSession = s.external.ID
+		case s.isOpenDeskPanel():
+			entry.OpenDeskDocument = p.OpenDeskDocument
+		case s.externalActive(p.Epoch):
+			entry.ExternalSession = s.external.ID
+		}
 	}
 	n.Entries[k] = entry
 	if !s.commit(n) {
 		fail(w, 503, "NOT_READY")
 		return
 	}
-	if s.openDeskAX {
+	if bindingChanged {
+		send(w, http.StatusAccepted, entry.clientReceipt())
+		return
+	}
+	if s.openDeskAX && entry.ExternalSession != "" {
 		s.external.AcceptedDelivery = d.ID
 	}
 	if field != nil {
@@ -987,7 +1052,7 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request, p Peer) {
 			}
 			// Settlement failed. Acknowledge only the earlier durable claim.
 			s.nativeSettlementFailed = true
-			send(w, http.StatusAccepted, s.st.Entries[k].Receipt)
+			send(w, http.StatusAccepted, s.st.Entries[k].clientReceipt())
 			return
 		}
 		if s.focusedInput {
@@ -1008,7 +1073,7 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request, p Peer) {
 			return
 		}
 	}
-	send(w, 202, rc)
+	send(w, 202, s.st.Entries[k].clientReceipt())
 }
 func (s *Server) undo(w http.ResponseWriter, r *http.Request, p Peer, id string) {
 	var u Undo
@@ -1158,6 +1223,10 @@ func (s *Server) Local() http.Handler {
 		}
 		if externalRoute {
 			s.externalLocal(w, r)
+			return
+		}
+		if r.URL.Path == "/manage/commands" {
+			s.manageCommands(w, r)
 			return
 		}
 		if r.Method == "GET" && (r.URL.Path == "/state" || r.URL.Path == "/manage/state") {

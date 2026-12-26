@@ -20,7 +20,7 @@ import {TranscriptText} from './TranscriptText';
 import {ComputerSettings,ReceiverDiscoveryResults} from './ComputerSettings';
 import type {ReceiverCandidate} from './receiverDiscovery';
 import {ReceiverDeliveryPanel} from './ReceiverDeliveryPanel';
-import {captureFocusedTarget,isAppliedReceipt,isObsoletePendingPanelSegment,matchesReceiverLane,sameReceiverLane,type Delivery,type DeliveryAction,type ReceiverLane,type ReceiverPreview,type ReceiverTarget} from './receiverDelivery';
+import {awaitsReceiverReceipt,captureFocusedTarget,isAppliedReceipt,isObsoletePendingPanelSegment,matchesReceiverLane,sameReceiverLane,type Delivery,type DeliveryAction,type ReceiverLane,type ReceiverPreview,type ReceiverTarget} from './receiverDelivery';
 import {PANEL_WRITTEN,canRecoverDeliveryText,directCaptureStatus,directReceiverSendBlock,focusedNewlineStatus,focusedUndoStatus,receiverActionNeedsTarget,receiverDeliveryActions,receiverDeliveryStatus,receiverSendBlock} from './receiverDeliveryActions';
 import {inputTargetChoice,isLocalInputSelected,reconcilePanelChoice,receiverBindingProblem,receiverTransport,useReceiverConnection} from './useReceiverConnection';
 import {AppOverlay,OverlayPanel} from './AppOverlays';
@@ -348,7 +348,7 @@ function Main(){
   if(receiver.health?.directFocusedInput)return saved.current(null,lane,true);
   const previewForLane=preview&&sameReceiverLane(preview.lane,lane)?preview:null;
   const current=saved.current(previewForLane,lane??undefined,false,true);
-  const unresolved=(entry:Delivery|null)=>entry&&(entry.status!=='ACKED'||entry.receipt?.state==='RECEIVED');
+  const unresolved=(entry:Delivery|null)=>entry&&(entry.status!=='ACKED'||awaitsReceiverReceipt(entry));
   if(current.segment||unresolved(current.entry)||canRecoverDeliveryText(current.entry))return current;
   // Keep earlier pending deliveries visible without allowing recovery on the new pairing.
   const previous=saved.current(preview,preview?.lane,false);
@@ -388,7 +388,7 @@ function Main(){
    if(!result.directFocusedInput||result.newlyProved)reportDeliveryCue('computer',id,'receiverApplied',show,revision);
   }else if(canRecoverDeliveryText(result)){
    reportDeliveryCue('failed',id,'receiverRejected',show,revision);
-  }else if(!lookup){
+  }else if(!lookup&&result.receipt?.copyOnly!==true){
    reportDeliveryCue('pending',id,'receiverUnconfirmed',show,revision);
   }
  }
@@ -441,7 +441,7 @@ function Main(){
   let dispatchedId:string|undefined;
   try{
    const saved=local.receiver(), previous=saved.current(null,lane,direct).entry;
-   if(previous&&(!previous.receipt||['RECEIVED','APPLYING','UNKNOWN'].includes(previous.receipt.state))){
+   if(previous&&awaitsReceiverReceipt(previous)){
     rejectDraft('请先处理上次未确认的投递');return;
    }
    const fresh=await receiver.refresh(true);
@@ -1637,7 +1637,7 @@ function Main(){
  // Android clears the button's content description when its accessibilityValue is removed.
  const gestureActive=voiceHold==='record'||practice||checkingStart&&(motion.x!==0||motion.y!==0);
  const voicePaneAccessibilityLabel=androidVoice&&voiceHold?voicePaneLabel+', '+(checkingStart?caption:candidateText):voicePaneLabel;
- const waitingForReceipt=!!delivery.entry&&(!delivery.entry.receipt||['RECEIVED','APPLYING','UNKNOWN'].includes(delivery.entry.receipt.state));
+ const waitingForReceipt=!!delivery.entry&&awaitsReceiverReceipt(delivery.entry);
  const shortcutSurfaceEnabled=canUseFocusedShortcut()&&(showFocusedNewline||showFocusedUndo||canTapToRecord());
  const shortcutActions=[
   ...(showFocusedNewline?[{name:'newline' as const,label:t('换行')}]:[]),

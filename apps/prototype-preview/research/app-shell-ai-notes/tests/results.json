@@ -1,0 +1,67 @@
+{
+  "results": [
+    {
+      "test": "drawer-320",
+      "width": 235.31,
+      "pass": true
+    },
+    {
+      "test": "drawer-360",
+      "width": 264.91,
+      "pass": true
+    },
+    {
+      "test": "drawer-390",
+      "width": 287.11,
+      "pass": true
+    },
+    {
+      "test": "drawer-430",
+      "width": 316.72,
+      "pass": true
+    },
+    {
+      "test": "drawer-480",
+      "width": 320,
+      "pass": true
+    },
+    {
+      "test": "voice-bound-to-original-document",
+      "pass": true
+    },
+    {
+      "test": "create-edit-star-preview-history-trash-restore",
+      "pass": true
+    },
+    {
+      "test": "two-client-mock-sync-and-AI-candidate",
+      "pass": true
+    },
+    {
+      "test": "offline-conflict-preserves-both",
+      "pass": true
+    },
+    {
+      "test": "write-failure-retry-refresh",
+      "pass": true
+    },
+    {
+      "test": "web-no-overflow-1280",
+      "pass": true
+    },
+    {
+      "test": "web-no-overflow-1024",
+      "pass": true
+    },
+    {
+      "test": "web-no-overflow-768",
+      "pass": true
+    },
+    {
+      "test": "web-no-overflow-390",
+      "pass": true
+    }
+  ],
+  "pageErrors": [],
+  "boundary": "set_content + in-memory storage adapter, no real browser navigation or localStorage persistence"
+}

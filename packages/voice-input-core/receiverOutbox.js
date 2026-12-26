@@ -12,7 +12,10 @@ const transitions = {RECEIVED:['RECEIVED','APPLYING','APPLIED','NOT_APPLIED','UN
 const fail = reason => { throw Error(reason); };
 const receiptState = "json_extract(receipt, '$.state')";
 const provedAppliedReceipt = receiptState + " = 'APPLIED' AND json_extract(receipt, '$.applyStatus') = 'PROVED'";
-const unresolvedReceipt = "(receipt IS NULL OR " + receiptState + " IN ('RECEIVED','APPLYING','UNKNOWN'))";
+const copyOnlyReceipt = "coalesce(json_extract(receipt,'$.copyOnly'),0)=1";
+const unresolvedReceipt = "(receipt IS NULL OR (" + receiptState + " IN ('RECEIVED','APPLYING','UNKNOWN') AND NOT " + copyOnlyReceipt + "))";
+const heldForApplication = "(" + receiptState + "='RECEIVED' AND NOT " + copyOnlyReceipt +
+  " AND (?=1 OR json_extract(wire,'$.targetBindingId') IS NOT NULL))";
 const SCHEMA = `CREATE TABLE IF NOT EXISTS vi_receiver_lane (sender TEXT NOT NULL,target TEXT NOT NULL,epoch TEXT NOT NULL,pin TEXT NOT NULL,next_seq INTEGER NOT NULL,PRIMARY KEY(sender,target,epoch));
 CREATE TABLE IF NOT EXISTS vi_receiver_outbox (id TEXT PRIMARY KEY,sender TEXT NOT NULL,target TEXT NOT NULL,epoch TEXT NOT NULL,pin TEXT NOT NULL,seq INTEGER NOT NULL,wire TEXT NOT NULL,status TEXT NOT NULL,attempt TEXT UNIQUE,receipt TEXT,UNIQUE(sender,target,epoch,seq));
 CREATE TABLE IF NOT EXISTS vi_receiver_direct_input (id TEXT PRIMARY KEY, purpose TEXT, proved INTEGER NOT NULL DEFAULT 0);
@@ -37,11 +40,21 @@ function normalizedReceipt(r, d, directFocusedInput) {
   if (d.invocationId !== undefined) out.invocationId = d.invocationId;
   Object.assign(out,{receiptId:r.receiptId,revision:r.revision,state:r.state,applyStatus:r.applyStatus});
   if (typeof r.reason === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(r.reason)) out.reason = r.reason;
+  if (r.copyOnly !== undefined) {
+    if (r.copyOnly !== true || r.state !== 'RECEIVED' || r.applyStatus !== 'NOT_REQUESTED' ||
+        d.targetBindingId !== undefined || d.invocationId !== undefined || r.appliedAnchor !== undefined) fail('invalid-copy-only-receipt');
+    out.copyOnly = true;
+  }
+  if (r.errorCode === 'TARGET_BINDING_CHANGED') {
+    if (d.targetBindingId === undefined || r.state !== 'NOT_APPLIED' || r.appliedAnchor !== undefined) fail('invalid-binding-rejection');
+    out.errorCode = r.errorCode;
+  }
   if (r.appliedAnchor !== undefined) {
     const a = r.appliedAnchor;
     if (!a || !isId(a.documentId) || !Number.isSafeInteger(a.documentGeneration) || a.documentGeneration < 1 || !Number.isSafeInteger(a.revision) || a.revision < 1 || !Number.isSafeInteger(a.rangeStart) || a.rangeStart < 0 || !Number.isSafeInteger(a.rangeEnd) || a.rangeEnd <= a.rangeStart || a.rangeUnit !== 'utf8_bytes' || !isHash(a.rangeHash) || typeof a.targetRef !== 'string' || !a.targetRef.length || a.targetRef.length > 512) fail('invalid-anchor');
     // Current v1 adapters insert the exact UTF-8 payload; a plausible-looking
     // anchor for different text or length is not application proof.
+    if (d.targetBindingId !== undefined && (a.targetRef !== 'macos_ax' || a.documentId !== d.targetBindingId || a.documentGeneration !== 1)) fail('anchor-binding-conflict');
     if (['controlled-editor','vscode','macos_ax','opendesk-panel'].includes(a.targetRef) &&
         (a.rangeHash!==d.payloadHash||a.rangeEnd-a.rangeStart!==payloadSize(d.payload))) fail('anchor-payload-conflict');
     if (d.invocationId !== undefined && (a.documentId !== d.invocationId || a.targetRef !== 'macos_ax')) fail('anchor-invocation-conflict');
@@ -65,7 +78,7 @@ class ReceiverOutbox {
         db.exec("UPDATE vi_receiver_direct_input SET proved=1 WHERE id IN (SELECT id FROM vi_receiver_outbox WHERE " + receiptState + " IN ('APPLIED','UNDONE'))");
       }
       // Recover proved writes that older versions blocked after a failed query.
-      db.exec(`UPDATE vi_receiver_outbox SET status='ACKED' WHERE status='BLOCKED' AND attempt IS NULL AND ${provedAppliedReceipt}`);
+      db.exec(`UPDATE vi_receiver_outbox SET status='ACKED' WHERE status='BLOCKED' AND attempt IS NULL AND ((${provedAppliedReceipt}) OR ${copyOnlyReceipt})`);
     });
   }
   tx(fn) {
@@ -85,7 +98,8 @@ class ReceiverOutbox {
   }
   enqueue(input) {
     if (!input || !fields.slice(0,5).every(k=>isId(input[k])) || !isHash(input.pin) || !['segment','draft','newline'].includes(input.kind)) fail('invalid-delivery');
-    const {deliveryId,segmentId,senderId,targetDeviceId,pairingEpoch,pin,kind,payload,invocationId,directFocusedInput=false,purpose}=input;
+    const {deliveryId,segmentId,senderId,targetDeviceId,pairingEpoch,pin,kind,payload,invocationId,targetBindingId,directFocusedInput=false,purpose}=input;
+    if (targetBindingId !== undefined && (!isId(targetBindingId) || invocationId !== undefined)) fail('invalid-target-binding');
     if (typeof directFocusedInput !== 'boolean' || (directFocusedInput && invocationId === undefined)) fail('invalid-direct-input');
     const purposeKind = {voice:'segment',draft:'draft',newline:'newline'};
     if (purpose !== undefined && (!directFocusedInput || !Object.hasOwn(purposeKind,purpose) || purposeKind[purpose]!==kind)) fail('invalid-delivery-purpose');
@@ -96,7 +110,7 @@ class ReceiverOutbox {
     return this.tx(()=>{
       const old=this.get('SELECT * FROM vi_receiver_outbox WHERE id=?',deliveryId);
       const wire=sequence=>({version:1,deliveryId,segmentId,senderId,targetDeviceId,pairingEpoch,sequence,kind,formatVersion:1,payload,payloadHash,
-        ...(invocationId === undefined ? {} : {invocationId})});
+        ...(invocationId === undefined ? {} : {invocationId}), ...(targetBindingId === undefined ? {} : {targetBindingId})});
       if(old){
         const direct=this.directInput(deliveryId);
         if(old.pin!==pin||old.wire!==JSON.stringify(wire(old.seq))||!!direct!==directFocusedInput||(direct?.purpose??undefined)!==purpose)fail('delivery-conflict');
@@ -218,13 +232,20 @@ class ReceiverOutbox {
       const firstSend=action===(direct?'send-direct':'send')&&r.status==='PENDING';
       const lookup=action==='query'||(direct&&action==='retry');
       if(!(firstSend||(lookup&&(['UNCONFIRMED','BLOCKED'].includes(r.status)||refreshable||direct&&r.status==='PENDING'))||(!direct&&action==='retry'&&retryable)))fail('action-not-allowed');
-      // Direct invocations and receipt lookups survive unresolved earlier writes independently.
-      const head=!direct&&!lookup&&this.get("SELECT id FROM vi_receiver_outbox WHERE sender=? AND target=? AND epoch=? AND seq<? AND status!='ACKED' AND id NOT IN (SELECT id FROM vi_receiver_direct_input) LIMIT 1",r.sender,r.target,r.epoch,r.seq);
-      if(head)fail('sequence-blocked');
+      // Direct invocations and lookups keep their own dispatch rules. A fixed
+      // binding waits for application proof from an earlier held delivery.
+      const bound=JSON.parse(r.wire).targetBindingId===undefined?0:1;
+      if(!direct&&!lookup){
+        const head=this.get("SELECT id FROM vi_receiver_outbox WHERE sender=? AND target=? AND epoch=? AND seq<? " +
+          "AND (status!='ACKED' OR " + heldForApplication + ") AND (?=1 OR id NOT IN (SELECT id FROM vi_receiver_direct_input)) LIMIT 1",
+          r.sender,r.target,r.epoch,r.seq,bound,bound);
+        if(head)fail('sequence-blocked');
+      }
       // Refreshing an earlier ACKED row must not race a later send on this lane.
       if(this.get("SELECT id FROM vi_receiver_outbox WHERE sender=? AND target=? AND epoch=? AND status='DISPATCHING' LIMIT 1",r.sender,r.target,r.epoch))fail('lane-dispatching');
-      const other=this.get("SELECT id FROM vi_receiver_outbox WHERE target=? AND id!=? AND (sender!=? OR epoch!=?) AND status IN ('DISPATCHING','UNCONFIRMED','BLOCKED') LIMIT 1",r.target,id,r.sender,r.epoch);
-      if(other&&!direct&&!lookup)fail('target-unresolved');
+      if(!direct&&!lookup&&this.get("SELECT id FROM vi_receiver_outbox WHERE target=? AND (sender!=? OR epoch!=?) " +
+        "AND (status IN ('DISPATCHING','UNCONFIRMED','BLOCKED') OR " + heldForApplication + ") LIMIT 1",
+        r.target,r.sender,r.epoch,bound))fail('target-unresolved');
       if(this.get('SELECT count(*) AS n FROM vi_receiver_attempt').n>=30000)fail('attempt-capacity');
       this.run('INSERT INTO vi_receiver_attempt VALUES (?)',attemptId);
       this.run("UPDATE vi_receiver_outbox SET status='DISPATCHING',attempt=? WHERE id=? AND status=?",attemptId,id,r.status);
@@ -238,7 +259,7 @@ class ReceiverOutbox {
       // A failed receipt lookup or replay leaves the last proved write intact.
       this.run(`UPDATE vi_receiver_outbox SET status=CASE
         WHEN receipt IS NULL THEN 'UNCONFIRMED'
-        WHEN ${provedAppliedReceipt} THEN 'ACKED'
+        WHEN (${provedAppliedReceipt}) OR ${copyOnlyReceipt} THEN 'ACKED'
         ELSE 'BLOCKED' END, attempt=NULL WHERE id=? AND status='DISPATCHING' AND attempt=?`,id,attemptId);
       return this.inspect(id);
     });
@@ -254,8 +275,9 @@ class ReceiverOutbox {
       if(r.receipt){
         const prev=JSON.parse(r.receipt);
         const comparable={...next};
-        // Older local receipts omitted the optional reason.
+        // A newer receiver can add a reason or classify an existing inbox receipt.
         if(prev.reason===undefined)delete comparable.reason;
+        if(prev.copyOnly===undefined)delete comparable.copyOnly;
         if(next.receiptId!==prev.receiptId||next.revision<prev.revision||(next.revision===prev.revision&&JSON.stringify(comparable)!==r.receipt)||!transitions[prev.state].includes(next.state))fail('receipt-regression-or-conflict');
         if(direct&&prev.appliedAnchor&&next.appliedAnchor&&JSON.stringify(prev.appliedAnchor)!==JSON.stringify(next.appliedAnchor))fail('receipt-anchor-conflict');
       }

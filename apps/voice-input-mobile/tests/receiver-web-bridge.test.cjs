@@ -882,3 +882,17 @@ test('OpenDesk app adapter and CPace bridge agree on an invocation and original 
     await delay(1050);
     assert.deepEqual((await call('revoke', {}, session)).body, {localRevoked: true, remoteRevoked: true});
   });
+
+test('health exposes a fixed AX binding only for the matching ready target', () => {
+  const binding = {senderId: randomUUID(), targetDeviceId: randomUUID(), pairingEpoch: randomUUID()};
+  const target = {id: randomUUID(), kind: 'macos_ax', label: 'Test editor'};
+  const health = {version: 1, deviceId: binding.targetDeviceId, senderId: binding.senderId,
+    pairingEpoch: binding.pairingEpoch, receiveReady: true, applyReady: true, target, targetBindingId: target.id};
+  const view = body => bindingView({...binding}, {status: 200, body: {...health, ...body}});
+  assert.deepEqual(view({}).target, {...target, targetBindingId: target.id});
+  assert.equal(view({target: undefined}).target.targetBindingId, target.id);
+  assert.equal(view({targetBindingId: randomUUID()}).applyReady, false);
+  assert.equal(view({applyReady: false}).target.targetBindingId, undefined);
+  assert.equal(view({capabilities: {openDeskInvocation: true}}).target.targetBindingId, undefined);
+  assert.equal(view({capabilities: {directFocusedInput: true}}).target, null);
+});

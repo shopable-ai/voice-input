@@ -3,13 +3,13 @@ import {hash, uuid} from './core';
 declare function require(path: string): unknown;
 
 export type ReceiverLane = {senderId: string; targetDeviceId: string; pairingEpoch: string; pin: string};
-export type ReceiverTarget = {id: string; kind: string; label: string; bindingId?: string; invocationId?: string; issue?: string; directFocusedInput?: boolean};
+export type ReceiverTarget = {id: string; kind: string; label: string; bindingId?: string; targetBindingId?: string; invocationId?: string; issue?: string; directFocusedInput?: boolean};
 export type DeliveryAction = 'send' | 'query' | 'retry';
 export type DeliveryPurpose = 'voice' | 'draft' | 'newline';
 type DispatchAction = DeliveryAction | 'send-direct';
 type Wire = Omit<ReceiverLane, 'pin'> & {
   version: 1; deliveryId: string; segmentId: string; sequence: number; kind: 'segment' | 'draft' | 'newline';
-  formatVersion: 1; payload: string; payloadHash: string; invocationId?: string; bindingId?: string;
+  formatVersion: 1; payload: string; payloadHash: string; invocationId?: string; bindingId?: string; targetBindingId?: string;
 };
 export type AppliedAnchor = {
   documentId: string; documentGeneration: number; revision: number; rangeStart: number;
@@ -20,6 +20,8 @@ export type Receipt = {
   revision: number;
   invocationId?: string;
   reason?: string;
+  copyOnly?: true;
+  errorCode?: 'TARGET_BINDING_CHANGED';
   applyStatus: 'NOT_REQUESTED' | 'HELD' | 'IN_PROGRESS' | 'PROVED' | 'REJECTED' | 'UNCERTAIN' | 'CANCELLED' | 'UNDONE';
   state: 'RECEIVED' | 'APPLYING' | 'APPLIED' | 'NOT_APPLIED' | 'UNKNOWN' | 'CANCELLED' | 'UNDONE';
   appliedAnchor?: AppliedAnchor;
@@ -56,7 +58,7 @@ type Adapter = {
   };
 };
 type Outbox = {
-  enqueue: (input: ReceiverLane & {deliveryId: string; segmentId: string; kind: Wire['kind']; payload: string; invocationId?: string; directFocusedInput?: boolean; purpose?: DeliveryPurpose}) => Delivery;
+  enqueue: (input: ReceiverLane & {deliveryId: string; segmentId: string; kind: Wire['kind']; payload: string; invocationId?: string; targetBindingId?: string; directFocusedInput?: boolean; purpose?: DeliveryPurpose}) => Delivery;
   inspect: (id: string) => Delivery;
   uncertain: (id: string, attemptId: string) => Delivery;
   directLookup: (lane: ReceiverLane, afterSequence: number, purpose?: DeliveryPurpose) => {id: string; seq: number} | null;
@@ -103,8 +105,8 @@ export function isObsoletePendingPanelSegment(entry: Delivery | null, target: Re
     entry.target.bindingId === entry.target.id && target.bindingId === target.id && !sameReceiverTarget(entry.target, target);
 }
 
-function awaitsReceipt(entry: Delivery): boolean {
-  return !entry.receipt || ['RECEIVED', 'APPLYING', 'UNKNOWN'].includes(entry.receipt.state);
+export function awaitsReceiverReceipt(entry: Delivery): boolean {
+  return !entry.receipt || (entry.receipt.copyOnly !== true && ['RECEIVED', 'APPLYING', 'UNKNOWN'].includes(entry.receipt.state));
 }
 
 export class ReceiverDeliveryStore {
@@ -172,7 +174,7 @@ export class ReceiverDeliveryStore {
     const laneArgs = lane ? [lane.senderId, lane.targetDeviceId, lane.pairingEpoch, lane.pin] : [];
     if (segment && lane && !sameReceiverLane(segment.lane, lane)) segment = null;
     const outstanding = this.db.prepare(
-      "SELECT id FROM vi_receiver_outbox WHERE " + scope + " AND (status!='ACKED' OR json_extract(receipt,'$.state')='RECEIVED') ORDER BY rowid LIMIT 1"
+      "SELECT id FROM vi_receiver_outbox WHERE " + scope + " AND (status!='ACKED' OR (json_extract(receipt,'$.state')='RECEIVED' AND coalesce(json_extract(receipt,'$.copyOnly'),0)!=1)) ORDER BY rowid LIMIT 1"
     ).get(...laneArgs) as {id: string} | null;
     const existing = segment && this.db.prepare('SELECT id FROM vi_receiver_outbox WHERE id=? AND ' + scope).get(segment.id, ...laneArgs);
     if (outstanding) {
@@ -217,7 +219,7 @@ export class ReceiverDeliveryStore {
     const kind = segment.purpose === 'draft' ? 'draft' : segment.purpose === 'newline' ? 'newline' : 'segment';
     this.outbox.enqueue({senderId, targetDeviceId, pairingEpoch, pin, deliveryId: segment.id,
       segmentId: segment.id, kind, payload: segment.payload, invocationId: segment.target?.invocationId,
-      directFocusedInput: segment.directFocusedInput, purpose: segment.directFocusedInput ? segment.purpose : undefined});
+      targetBindingId: segment.target?.targetBindingId, directFocusedInput: segment.directFocusedInput, purpose: segment.directFocusedInput ? segment.purpose : undefined});
     return this.inspect(segment.id);
   }
 
@@ -235,7 +237,7 @@ export class ReceiverDeliveryStore {
     if (queued?.wire.deliveryId !== segment.id || queued.status !== 'PENDING' || queued.wire.payload !== segment.payload ||
         !sameReceiverTarget(target, queued.target)) return null;
     let entry = await this.dispatch(queued, 'send', transport);
-    if (entry.status === 'UNCONFIRMED' || entry.status === 'BLOCKED' || entry.receipt?.state === 'RECEIVED') {
+    if (entry.status === 'UNCONFIRMED' || entry.status === 'BLOCKED' || awaitsReceiverReceipt(entry)) {
       const changed = entry.panelChanged;
       entry = await this.dispatch(entry, 'query', transport);
       if (changed && !entry.receipt) entry = {...entry, panelChanged:true};
@@ -261,7 +263,7 @@ export class ReceiverDeliveryStore {
     if (!entry.directFocusedInput) throw Error('receiver-target-conflict');
     if (entry.status === 'PENDING') entry = await this.exchangeDelivery(id, 'send-direct', transport, signal);
     // An ambiguous POST may already have changed the target. Check the original ID once.
-    if (!signal?.aborted && awaitsReceipt(entry)) entry = await this.exchangeDelivery(id, 'query', transport, signal);
+    if (!signal?.aborted && awaitsReceiverReceipt(entry)) entry = await this.exchangeDelivery(id, 'query', transport, signal);
     return entry;
   }
 
@@ -416,5 +418,5 @@ export function sameReceiverLane(frozen: ReceiverLane, lane: ReceiverLane | null
 }
 
 export function sameReceiverTarget(frozen: ReceiverTarget, target: ReceiverTarget | undefined): boolean {
-  return !!target && frozen.id === target.id && frozen.kind === target.kind && frozen.invocationId === target.invocationId && frozen.bindingId === target.bindingId;
+  return !!target && frozen.id === target.id && frozen.kind === target.kind && frozen.invocationId === target.invocationId && frozen.bindingId === target.bindingId && frozen.targetBindingId === target.targetBindingId;
 }

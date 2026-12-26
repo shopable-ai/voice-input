@@ -531,3 +531,38 @@ test('a panel conflict is a diagnostic only, never proof, retry or a new deliver
     assert.notEqual(result.status,'ACKED');
   }
 });
+
+test('a copy-only receipt ends the wait and lets the next delivery use the same lane', async t => {
+  const {store, segment} = panelAutoFixture(t);
+  const first = store.enqueue({...segment, target: undefined});
+  const send = await store.dispatch(first, 'send', {async exchangeOnce(request) {
+    const {kind, payload, formatVersion, ...identity} = request.body;
+    return {attemptId: request.attemptId, verifiedPin: pin, status: 202,
+      receipt: {...identity, receiptId: id(39), revision: 1, state: 'RECEIVED', applyStatus: 'NOT_REQUESTED', copyOnly: true}};
+  }});
+  assert.equal(send.receipt.copyOnly, true);
+  assert.equal(isAppliedReceipt(send.receipt), false);
+  const next = {...segment, id: id(38)};
+  assert.deepEqual(store.current(next, segment.lane), {entry: null, segment: next});
+  const queued = store.enqueue(next);
+  assert.equal(queued.wire.sequence, first.wire.sequence + 1);
+  assert.equal(store.current(null, segment.lane).entry.wire.deliveryId, next.id);
+});
+
+test('a fixed AX compatibility target keeps its binding in the immutable wire', async t => {
+  const {store, segment} = panelAutoFixture(t);
+  const target = {id: id(40), targetBindingId: id(40), kind: 'macos_ax', label: 'Mac'};
+  const entry = store.enqueue({...segment, target});
+  assert.equal(entry.wire.targetBindingId, target.id);
+  assert.equal(entry.wire.invocationId, undefined);
+  const result = await store.dispatch(entry, 'send', {async exchangeOnce(request) {
+    const {kind, payload, formatVersion, targetBindingId, ...identity} = request.body;
+    assert.equal(targetBindingId, target.id);
+    assert.equal(request.body.bindingId, undefined);
+    return {attemptId: request.attemptId, verifiedPin: pin, status: 202,
+      receipt: {...identity, receiptId: id(41), revision: 1, state: 'NOT_APPLIED', applyStatus: 'REJECTED', errorCode: 'TARGET_BINDING_CHANGED'}};
+  }});
+  assert.equal(result.receipt.errorCode, 'TARGET_BINDING_CHANGED');
+  assert.equal(result.receipt.appliedAnchor, undefined);
+  assert.equal(result.wire.payload, segment.payload);
+});

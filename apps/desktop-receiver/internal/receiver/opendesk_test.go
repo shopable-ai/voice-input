@@ -92,7 +92,7 @@ func TestOpenDeskPairingPinsNewAndAcceptedDeliveries(t *testing.T) {
 	session := bindOpenDeskTest(x, doc, prefix, 8, 200)
 	health := object(t, x.remote("GET", "/v1/health", nil, 200))
 	target := health["target"].(map[string]any)
-	if health["applyReady"] != true || target["kind"] != "opendesk-panel" || target["label"] != "OpenDesk · 面板文稿" || target["id"] != doc {
+	if health["applyReady"] != true || health["targetBindingId"] != nil || target["kind"] != "opendesk-panel" || target["label"] != "OpenDesk · 面板文稿" || target["id"] != doc {
 		t.Fatal(health)
 	}
 	first := receipt(t, x.remote("POST", segmentPath, d, 202))
@@ -100,7 +100,7 @@ func TestOpenDeskPairingPinsNewAndAcceptedDeliveries(t *testing.T) {
 	newID := x.delivery(2, d.Payload)
 	x.remote("POST", segmentPath, newID, 503)
 	bindOpenDeskTest(x, other, prefix, 8, 409)
-	if got := receipt(t, x.remote("POST", segmentPath, d, 200)); got != first || got.State != "RECEIVED" {
+	if got := receipt(t, x.remote("POST", segmentPath, d, 200)); got != first || got.State != "RECEIVED" || got.CopyOnly {
 		t.Fatalf("unbind changed receipt: %+v", got)
 	}
 

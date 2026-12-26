@@ -1,4 +1,4 @@
-import {isAppliedReceipt,sameReceiverTarget, type Delivery, type DeliveryAction, type ReceiverPreview, type ReceiverTarget, type UndoResult} from './receiverDelivery';
+import {awaitsReceiverReceipt,isAppliedReceipt,sameReceiverTarget, type Delivery, type DeliveryAction, type ReceiverPreview, type ReceiverTarget, type UndoResult} from './receiverDelivery';
 
 export type ReceiverDeliverySnapshot = {entry: Delivery | null; segment: ReceiverPreview | null};
 export const PANEL_WRITTEN = '已写入面板文稿';
@@ -44,7 +44,7 @@ export function focusedUndoStatus(result: UndoResult): string {
 }
 
 export function focusedNewlineStatus(entry: Delivery): string {
-  if (!entry.receipt || ['RECEIVED', 'APPLYING', 'UNKNOWN'].includes(entry.receipt.state)) {
+  if (!entry.receipt || awaitsReceiverReceipt(entry)) {
     return '换行结果待查。再次使用「换行」可查询原操作。';
   }
   const reason = entry.receipt.reason;
@@ -98,6 +98,7 @@ export function canRecoverDeliveryText(entry: Delivery | null): boolean {
 }
 
 export function receiverDeliveryActions({entry, segment}: ReceiverDeliverySnapshot): readonly DeliveryAction[] {
+  if (entry?.receipt?.copyOnly === true) return [];
   if ((entry?.directFocusedInput || entry?.target?.kind === 'opendesk-panel') && canRecoverDeliveryText(entry)) return [];
   if (entry?.directFocusedInput) return entry.status === 'DISPATCHING' ||
     (entry.receipt && ['CANCELLED', 'UNDONE'].includes(entry.receipt.state)) ? [] : ['query'];
@@ -116,7 +117,7 @@ export function receiverDeliveryActions({entry, segment}: ReceiverDeliverySnapsh
 export function receiverDeliveryStatus({entry, segment}: ReceiverDeliverySnapshot, busy: boolean, pairingUnavailable: boolean,
   sendBlock?: string, targetProofRequired = false): string {
   if (busy || entry?.status === 'DISPATCHING') return '正在向电脑发送或查询…';
-  if (pairingUnavailable && (!entry || entry.status !== 'ACKED' || entry.receipt?.state === 'RECEIVED')) {
+  if (pairingUnavailable && (!entry || entry.status !== 'ACKED' || awaitsReceiverReceipt(entry))) {
     return entry ? '原配对已失效，已保留原投递。' : '原配对不可用。请检查电脑连接。';
   }
   if (entry?.panelChanged && !entry.receipt) return '电脑接收面板已更换。结果待查，请查询原投递。';
@@ -130,7 +131,7 @@ export function receiverDeliveryStatus({entry, segment}: ReceiverDeliverySnapsho
       if (entry.target?.kind === 'opendesk-panel') return isAppliedReceipt(entry.receipt)
         ? PANEL_WRITTEN : '电脑结果待查，已保留原投递。';
       return entry.target ? '已写入原接收目标' : targetProofRequired ? '电脑报告曾写入，原接收目标不可核验。' : '已应用到电脑文稿';
-    case 'RECEIVED': return targetProofRequired ? '电脑已接收，等待确认写入。' : '电脑已接收，等待应用证明。';
+    case 'RECEIVED': return entry.receipt.copyOnly === true ? '电脑已接收，仅供复制。' : targetProofRequired ? '电脑已接收，等待确认写入。' : '电脑已接收，等待应用证明。';
     case 'CANCELLED': return '电脑已取消写入';
     case 'UNDONE': return '电脑已撤销写入';
     case 'NOT_APPLIED':

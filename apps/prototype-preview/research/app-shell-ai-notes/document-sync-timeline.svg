@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="740" viewBox="0 0 1040 740">
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#417e68"/></marker></defs>
+<rect width="1040" height="740" fill="#f8faf9"/><g font-family="sans-serif" fill="#243b32">
+<text x="32" y="38" font-size="24" font-weight="bold">Voice Input R3.1 · 三条独立执行链</text>
+<text x="32" y="62" font-size="13" fill="#65796e">文档不在跨屏投递关键路径；以下为设计时序，不代表生产测试通过。</text>
+<g fill="white" stroke="#d4e2da"><rect x="24" y="82" width="992" height="298" rx="12"/><rect x="24" y="395" width="992" height="144" rx="12"/><rect x="24" y="554" width="992" height="164" rx="12"/></g>
+<g font-size="17" font-weight="bold"><text x="42" y="108">D1 跨屏输入 · 同目标 FIFO</text><text x="42" y="422">D2 当前稿 · 持久化恢复</text><text x="42" y="581">D3 SaaS 文档 · 显式保存</text></g>
+<g font-size="13" text-anchor="middle"><text x="130" y="136">手机</text><text x="390" y="136">ASR / 修复 / 排版</text><text x="650" y="136">目标 FIFO / outbox</text><text x="900" y="136">电脑编辑器</text></g>
+<g stroke="#becdc5" stroke-dasharray="4 5"><path d="M130 146V348M390 146V348M650 146V348M900 146V348"/></g>
+<g stroke="#417e68" stroke-width="1.6" marker-end="url(#arrow)" fill="none"><path d="M130 162H390"/><path d="M130 193H390"/><path d="M390 220H650"/><path d="M390 250H650"/><path d="M650 277H900"/><path d="M900 305H650"/><path d="M650 333H900"/></g>
+<g font-size="12" text-anchor="middle"><text x="260" y="157">段1 冻结目标/身份</text><text x="260" y="188">段2 可继续录音</text><text x="520" y="215">2先完成（等待1）</text><text x="520" y="245">1完成，持久化</text><text x="775" y="272">1 投递（核验焦点/权限）</text><text x="775" y="300">已证明成功</text><text x="775" y="328">2 按序投递</text></g>
+<text x="42" y="365" font-size="13" fill="#8b5a34">明确失败：同身份重试；UNKNOWN：核对回执，暂停同目标后续；不自动重发或提交。</text>
+<g fill="#e7f1eb" stroke="#bdd4c6"><rect x="48" y="445" width="208" height="56" rx="8"/><rect x="416" y="445" width="208" height="56" rx="8"/><rect x="784" y="445" width="208" height="56" rx="8"/><rect x="48" y="604" width="208" height="54" rx="8"/><rect x="416" y="604" width="208" height="54" rx="8"/><rect x="784" y="604" width="208" height="54" rx="8"/></g>
+<g font-size="13" text-anchor="middle"><text x="152" y="470">手机连续录音</text><text x="152" y="488">无电脑</text><text x="520" y="470">独立语音引擎</text><text x="520" y="488">排序 / 排版</text><text x="888" y="470">local-draft journal</text><text x="888" y="488">自动保存 / 启动恢复</text><text x="152" y="627">手机当前稿</text><text x="152" y="646">明确存为副本</text><text x="520" y="627">SaaS 服务端权威</text><text x="520" y="646">owner + revision</text><text x="888" y="627">Web 正文编辑</text><text x="888" y="646">自动保存</text></g>
+<g stroke="#417e68" stroke-width="1.6" marker-end="url(#arrow)"><path d="M256 473H416M624 473H784M256 631H416M624 621H784M784 641H624"/></g>
+<g font-size="12" text-anchor="middle"><text x="336" y="463">识别</text><text x="704" y="463">按序追加</text><text x="336" y="621">授权 / 创建</text><text x="704" y="615">读取</text><text x="704" y="654">条件保存</text></g>
+<text x="42" y="521" font-size="12">失败保留原文与当前稿；不因打开文档改变目标。</text><text x="42" y="698" font-size="12">失败或版本冲突：保留未确认文字、重试或导出；无需完整双向离线同步。</text>
+</g></svg>

@@ -1,0 +1,44 @@
+[
+  {
+    "id": "S1",
+    "mode": "hold",
+    "reference": "请把Markdown文档放到首页",
+    "speech": "请把 Markdown 文档放到首页"
+  },
+  {
+    "id": "S2",
+    "mode": "click",
+    "reference": "不要删除三份旧合同",
+    "speech": "不要删除三份旧合同"
+  },
+  {
+    "id": "S3",
+    "mode": "hold",
+    "reference": "请让李明记录会议纪要",
+    "speech": "请让李明记录会议纪要"
+  },
+  {
+    "id": "S4",
+    "mode": "click",
+    "reference": "把部署说明放到Kubernetes文档里，先别覆盖原文件",
+    "speech": "把部署说明放到 Kubernetes 文档里。先别覆盖原文件"
+  },
+  {
+    "id": "S5",
+    "mode": "hold",
+    "reference": "请核对预算和预案，周四下午三点二十分前发给李明，不要发到群里",
+    "speech": "请核对预算和预案。周四下午三点二十分前发给李明。不要发到群里"
+  },
+  {
+    "id": "S6",
+    "mode": "click",
+    "reference": "先备份Markdown文档，保留十二个标题和三份附录，不要移动原文件",
+    "speech": "先备份 Markdown 文档。保留十二个标题和三份附录。不要移动原文件"
+  },
+  {
+    "id": "S7",
+    "mode": "hold",
+    "reference": "请把Markdown文档放到首页",
+    "speech": "上轮中英混读样音，请把 Markdown 文档放到首页"
+  }
+]

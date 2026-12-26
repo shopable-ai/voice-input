@@ -1,0 +1,54 @@
+{
+  "secondsHold": 6.7,
+  "source": "physical Pixel microphone, acoustic TTS playback",
+  "before": {
+    "front": "com.openai.codex",
+    "newWindowFocused": true,
+    "focusedEditableRole": true,
+    "length": 5,
+    "range": {
+      "length": 0,
+      "start": 5
+    },
+    "matchesAllowed": 1
+  },
+  "during": {
+    "front": "com.openai.codex",
+    "newWindowFocused": true,
+    "focusedEditableRole": true,
+    "length": 5,
+    "range": {
+      "length": 0,
+      "start": 5
+    },
+    "matchesAllowed": 1
+  },
+  "receiptsDuring": 0,
+  "after": {
+    "front": "com.openai.codex",
+    "newWindowFocused": true,
+    "focusedEditableRole": true,
+    "length": 5,
+    "range": {
+      "length": 0,
+      "start": 5
+    },
+    "matchesAllowed": 1
+  },
+  "exactAppend": false,
+  "afterUnchanged": true,
+  "receipts": [
+    {
+      "sequence": 7,
+      "state": "UNKNOWN",
+      "applyStatus": "UNCERTAIN",
+      "reason": null,
+      "payloadHash": "5a787f8b45d15796f1f2c1c3e81135f6b99184a86c2753b3089d26cf1217ed16",
+      "revision": 1,
+      "deliveryDigest": "f192d0bd5331"
+    }
+  ],
+  "observedSecondsAfterRelease": 6.06,
+  "appReportsProved": false,
+  "appReportsRetention": false
+}

@@ -239,9 +239,16 @@ func focusReason(status inputStatus, fallback string) string {
 	}
 }
 
-func (s *Server) nativeReady(epoch string) bool {
+func (s *Server) fixedNativeBinding(p Peer) *nativeBinding {
 	b := s.native
-	return b != nil && b.epoch == epoch && b.confirmed && b.field.status() == inputReady
+	if s.focusedInput || s.openDesk || p.OpenDeskDocument != "" || b == nil || b.epoch != p.Epoch {
+		return nil
+	}
+	return b
+}
+
+func (b *nativeBinding) ready() bool {
+	return b != nil && b.confirmed && b.field.status() == inputReady
 }
 
 func (s *Server) bindNative(w http.ResponseWriter, r *http.Request) {

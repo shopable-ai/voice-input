@@ -44,7 +44,7 @@ func checkAXHealth(x *rig, id, label string, ready bool) {
 	x.t.Helper()
 	health := object(x.t, x.remote("GET", "/v1/health", nil, 200))
 	caps, _ := health["capabilities"].(map[string]any)
-	if caps["openDeskInvocation"] != true || caps["macos_ax"] != true || caps["receive"] != true || health["applyReady"] != ready {
+	if caps["openDeskInvocation"] != true || caps["macos_ax"] != true || caps["receive"] != true || health["applyReady"] != ready || health["targetBindingId"] != nil {
 		x.t.Fatalf("unexpected AX status: %+v", health)
 	}
 	target, scoped := health["target"]
@@ -94,6 +94,27 @@ func checkAXJob(t *testing.T, job map[string]any, d Delivery) {
 	}
 }
 
+func TestFixedDeliveryCannotReserveAnOpenDeskInvocation(t *testing.T) {
+	x := newOpenDeskExternalRig(t)
+	id, original := UUID(), "original"
+	session := bindAX(x, axBindBody(x, id, original, 1))
+	checkAXHealth(x, id, axTestLabel, true)
+	d := x.delivery(1, "queued for a fixed target")
+	d.Binding = targetBindingID(id) // Even an identical ID belongs to a different target mode.
+	r := receipt(t, x.remote("POST", segmentPath, d, http.StatusAccepted))
+	if r.State != "NOT_APPLIED" || r.Apply != "REJECTED" || r.ErrorCode != "TARGET_BINDING_CHANGED" || r.Anchor != nil || r.CopyOnly {
+		t.Fatalf("fixed delivery could fall back to OpenDesk: %+v", r)
+	}
+	checkNoAXJob(x, session, original, 1)
+	checkAXHealth(x, id, axTestLabel, true)
+
+	invoked := axDelivery(x, id, 2, "for the invocation")
+	if r := receipt(t, x.remote("POST", segmentPath, invoked, http.StatusAccepted)); r.State != "RECEIVED" || r.CopyOnly {
+		t.Fatalf("binding rejection interfered with OpenDesk delivery: %+v", r)
+	}
+	checkAXJob(t, pullExternalTest(x, session, original, 1, 200), invoked)
+}
+
 func TestOpenDeskExternalInvocationAThenB(t *testing.T) {
 	x := newOpenDeskExternalRig(t)
 	a, b := UUID(), UUID()
@@ -110,7 +131,7 @@ func TestOpenDeskExternalInvocationAThenB(t *testing.T) {
 	// Simulate losing both the initial send response and the ACK response.
 	x.remote("POST", segmentPath, dA, 202)
 	first := receipt(t, x.remote("GET", segmentPath+"/"+dA.ID, nil, 200))
-	if got := receipt(t, x.remote("POST", segmentPath, dA, 200)); got != first || first.InvocationID != a || first.State != "RECEIVED" {
+	if got := receipt(t, x.remote("POST", segmentPath, dA, 200)); got != first || first.InvocationID != a || first.State != "RECEIVED" || first.CopyOnly {
 		t.Fatalf("retry changed the accepted receipt: %+v / %+v", got, first)
 	}
 	secondForA := axDelivery(x, a, 2, "a second utterance")

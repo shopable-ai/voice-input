@@ -1,0 +1,50 @@
+Voice Input local regression excerpts, 2026-12-05 Asia/Shanghai
+
+go-race.log
+--- PASS: TestVoiceCommandSnapshotCapacityPreservesDelivery (0.05s)
+--- PASS: TestVoiceCommandHistoricalTemplates (0.00s)
+--- PASS: TestVoiceCommandLocalManagementAndOrdinaryDelivery (0.30s)
+--- PASS: TestVoiceCommandConfigInvalidAndCRUD (0.04s)
+
+process-smoke.log
+PASS actual process / TLS1.3 / trusted SPKI / wrong pin refused before credentials
+PASS trusted claim / explicit local approval / bound controlled document
+PASS actual receiver / local rule persistence and grant / non-executing preview / no LAN action route
+PASS 3 automatic durable document appends / CRLF / Markdown / duplicate retry
+PASS conditional undo / idempotent undo
+PASS manual edit preserved against stale undo
+PASS revocation / no further authenticated access
+PASS graceful independent process exit
+
+browser-manage.log
+360 PASS: real local management UI; no desktop effect
+768 PASS: real local management UI; no desktop effect
+1440 PASS: real local management UI; no desktop effect
+
+browser-preview.log
+360 PASS
+768 PASS
+1440 PASS
+
+vscode-core.log
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0
+
+outbox.log
+PASS immutable UTF-8 wire, exact hash, lane sequence and duplicate enqueue
+PASS reject NUL, lone surrogate, excess UTF-8 bytes and changed pin
+PASS single lane dispatcher, no out-of-order or duplicate dispatch
+PASS wrong pin, wrong target/hash, false APPLIED and stale attempt rejected
+PASS lost ACK: explicit query or same-ID retry, never silent replay
+PASS UNKNOWN blocks same lane and re-pair; independent computer allowed
+PASS transaction abort preserves payload and next sequence
+PASS real SIGKILL and SQLite reopen: unresolved attempt survives, no auto POST
+PASS refresh RECEIVED/APPLIED without replay, serialize lane, verify exact external anchor and undo status
+9 tests passed; real SQLite disk and child SIGKILL; no native/TLS/phone claims
+
+codex-readiness.log
+Codex running processes: 1
+Codex on-screen standard-layer windows: 1
+AX read access for this observer: true
+Matching new-conversation menu items: none observed

@@ -118,14 +118,18 @@ class VoiceReceiverNativeModule : Module() {
       }
     } else null
     val currentTarget = if (directFocusedInput) null else health?.optJSONObject("target")
-    val id = receiverText(currentTarget, "id")
-    val kind = receiverText(currentTarget, "kind")
-    val label = receiverText(currentTarget, "label")
+    val fixedBinding = if (!directFocusedInput && !openDeskInvocation && !panelDraft && applyReady) {
+      (health?.opt("targetBindingId") as? String)?.takeIf { uuid.matches(it) }
+    } else null
+    val id = receiverText(currentTarget, "id") ?: fixedBinding
+    val kind = receiverText(currentTarget, "kind") ?: fixedBinding?.let { "macos_ax" }
+    val label = receiverText(currentTarget, "label") ?: fixedBinding?.let { "Mac" }
     val target = if (id != null && kind != null && label != null) buildMap<String, String> {
       put("id", id)
       put("kind", kind)
       put("label", label)
       if (panelDraft && kind == "opendesk-panel" && uuid.matches(id)) put("bindingId", id)
+      if (kind == "macos_ax" && fixedBinding != null && id == fixedBinding) put("targetBindingId", fixedBinding)
       if (openDeskInvocation && kind == "macos_ax") {
         val issue = when (applyBlockReason) {
           "TARGET_NOT_FOUND" -> "focus-required"
@@ -146,7 +150,7 @@ class VoiceReceiverNativeModule : Module() {
       "deviceName" to binding.deviceName,
       "online" to (health != null),
       "receiveReady" to receiveReady,
-      "applyReady" to applyReady,
+      "applyReady" to (applyReady && (fixedBinding == null || target?.get("targetBindingId") == fixedBinding)),
       "capabilities" to mapOf("openDeskInvocation" to openDeskInvocation, "directFocusedInput" to directFocusedInput,
         "panelDraftV1" to panelDraft,
         "focusedInputCaptureV1" to binding.focusedInputCaptureV1,

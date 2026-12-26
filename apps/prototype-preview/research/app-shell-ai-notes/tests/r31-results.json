@@ -1,0 +1,57 @@
+{
+  "transport": "controlled set_content + shared storage adapter; direct localhost navigation blocked",
+  "results": [
+    {
+      "id": "mobile-home-drawer",
+      "result": "PASS"
+    },
+    {
+      "id": "mobile-home-screenshot",
+      "result": "PASS"
+    },
+    {
+      "id": "local-order-reload",
+      "result": "PASS"
+    },
+    {
+      "id": "computer-no-draft-write",
+      "result": "PASS"
+    },
+    {
+      "id": "known-failure-retry",
+      "result": "PASS"
+    },
+    {
+      "id": "unknown-query-not-retry",
+      "result": "PASS"
+    },
+    {
+      "id": "capture-gate-frozen-target",
+      "result": "PASS"
+    },
+    {
+      "id": "explicit-doc-promotion",
+      "result": "PASS"
+    },
+    {
+      "id": "web-create-autosave-preview-ai-reload",
+      "result": "PASS"
+    },
+    {
+      "id": "web-search-focus",
+      "result": "PASS"
+    },
+    {
+      "id": "responsive-9-widths",
+      "result": "PASS"
+    },
+    {
+      "id": "no-pageerrors",
+      "result": "PASS"
+    }
+  ],
+  "hashes": {
+    "mobile-preview.html": "c2f74f46c8b669368782f17d26533d6939e38729",
+    "web-preview.html": "4519a8ae2d9275e2286b184cf60633dbcd71c892"
+  }
+}

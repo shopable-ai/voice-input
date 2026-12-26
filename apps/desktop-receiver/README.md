@@ -128,6 +128,10 @@ Android 从「查找电脑」读取 Bonjour 公告里的实际端口。查找不
 
 目标须支持辅助功能选区写入和完整文本读回。密码、只读、无可编辑焦点和不兼容的控件会被拒绝。准确读回才返回 `APPLIED / PROVED`。若已提交写入但无法证明效果，返回 `UNKNOWN`，原投递可查询。单行框收到多行终稿时会拒绝。用于兼容旧版手机的固定 AX 绑定可通过 `-legacy-native-binding` 启用。OpenDesk 插件和 VS Code 适配器由各自的启动选项启用。
 
+固定 AX 目标可写时，`/v1/health` 的 `targetBindingId` 与 `target.id` 相同。发送端将该 ID 保留在原投递中。绑定变更后，旧投递返回 `NOT_APPLIED / REJECTED`，`errorCode` 为 `TARGET_BINDING_CHANGED`。已成功的固定目标投递以此 ID 作为 `appliedAnchor.documentId`。
+
+光标直写通过捕获接口取得 `target.invocationId`。OpenDesk 的单次调用目标在活动期间通过健康接口的 `target.id` 公布。两个入口都使用投递字段 `invocationId`，并省略 `targetBindingId`。回执中的 `copyOnly: true` 表示接收器已保存内容且不会安排写入。等待 OpenDesk 或 VS Code 适配器写入的记录省略该标志。
+
 ### OpenDesk 发行签名与身份恢复
 
 从仓库根目录运行发布打包脚本。签名时使用发布团队的十位 Team ID 和 Developer ID Application 身份，或者用同一指定要求预签名的原生 helper。团队和 helper identifier 要跨升级保持一致。打包会验证签名链和实际指定要求。

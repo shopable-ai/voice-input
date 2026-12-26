@@ -88,6 +88,17 @@ def run(binary):
         epoch = active["pairingEpoch"]
         admin("/bind", {"epoch": epoch, "revision": admin("/state")["document"]["revision"]})
         print("PASS trusted claim / explicit local approval / bound controlled document")
+        config = admin("/manage/commands")
+        assert len(config["rules"]) == 12 and all(not r["enabled"] and not r["grantEpoch"] for r in config["rules"])
+        rule = dict(next(r for r in config["rules"] if r["id"] == "legacy-google"), enabled=True)
+        admin("/manage/commands", {"op": "save", "revision": config["revision"], "id": rule["id"], "rule": rule})
+        config = admin("/manage/commands")
+        admin("/manage/commands", {"op": "grant", "revision": config["revision"], "id": rule["id"], "epoch": epoch})
+        config = admin("/manage/commands")
+        dry = admin("/manage/commands", {"op": "test", "revision": config["revision"], "text": "电脑指令，谷歌搜索中文 & x=1"})
+        assert dry["matched"] and not dry["executed"] and "www.google.com" in dry["target"]
+        call(endpoint + "/v1/voice-input/actions", "POST", {}, token, epoch, ctx, 404)
+        print("PASS actual receiver / local rule persistence and grant / non-executing preview / no LAN action route")
         parts = ["# 语音笔记\n\n", "- [ ] Hello 中文 🕊\r\n", "> **甲乙甲**\n"]
         records, receipts = [], []
         for seq, text in enumerate(parts, 1):

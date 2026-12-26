@@ -175,7 +175,7 @@ function bindingView(binding, reply) {
   if (!reason) binding.pairingEpoch = health.pairingEpoch;
   const online = !reason;
   const receiveReady = online && health.receiveReady;
-  const applyReady = receiveReady && health.applyReady;
+  let applyReady = receiveReady && health.applyReady;
   if (online) binding.directFocusedInput = health.capabilities?.directFocusedInput === true;
   const directFocusedInput = (online || ['offline', 'timeout', 'receiver-unavailable'].includes(reason)) && binding.directFocusedInput === true;
   const focusedInputCaptureV1 = online && directFocusedInput && health.capabilities.focusedInputCaptureV1 === true;
@@ -185,7 +185,12 @@ function bindingView(binding, reply) {
   const label = online && safeLabel(health.target?.label);
   const issue = online && (OPEN_DESK_TARGET_ISSUE.get(health.applyBlockReason) ?? health.target?.issue);
   const panelDraft = online && health.capabilities?.panelDraftV1 === true;
-  const target = id && kind && label ? { id, kind, label } : null;
+  const fixedBinding = !directFocusedInput && !openDeskInvocation && !panelDraft && applyReady && matches(UUID, health.targetBindingId)
+    ? health.targetBindingId : undefined;
+  const target = id && kind && label ? { id, kind, label }
+    : fixedBinding ? { id: fixedBinding, kind: 'macos_ax', label: 'Mac' } : null;
+  if (fixedBinding && target?.kind === 'macos_ax' && target.id === fixedBinding) target.targetBindingId = fixedBinding;
+  if (fixedBinding && target?.targetBindingId !== fixedBinding) applyReady = false;
   if (target && panelDraft && target.kind === 'opendesk-panel' && matches(UUID, target.id)) target.bindingId = target.id;
   const receiveBlockReason = panelDraft && !receiveReady &&
     ['receiver-paused', 'panel-draft-unbound'].includes(health.receiveBlockReason) ? health.receiveBlockReason : null;

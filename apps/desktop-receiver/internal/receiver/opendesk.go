@@ -60,7 +60,7 @@ func (s *Server) sendDeliveryReceipt(w http.ResponseWriter, key string, e Entry)
 		}
 		e = s.st.Entries[key]
 	}
-	send(w, http.StatusOK, e.Receipt)
+	send(w, http.StatusOK, e.clientReceipt())
 }
 
 // No pull committed an intent. This job can never be handed out again.
