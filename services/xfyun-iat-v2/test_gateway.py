@@ -9,7 +9,7 @@ from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 
-from gateway import Credentials, Gateway, request_gate
+from gateway import Credentials, Gateway, Transcript, UpstreamError, request_gate
 from probe import run_case
 
 
@@ -25,6 +25,14 @@ def event(seq, words, *, status=1, mode="apd", rg=None):
         body["rg"] = rg
     return {"header": {"code": 0, "status": status}, "payload": {"result": {"status": status,
             "text": base64.b64encode(json.dumps(body).encode()).decode()}}}
+
+
+INVALID_TERMINALS = {
+    "conflicting words": event(3, ["不应写入"], status=2),
+    "conflicting range": event(3, ["晚上"], status=2, mode="rpl", rg=[1, 1]),
+    "missing baseline": event(4, ["不应写入"], status=2, mode="rpl", rg=[1, 3]),
+    "self replacement": event(4, ["不应写入"], status=2, mode="rpl", rg=[4, 4]),
+}
 
 
 class BridgeTest(unittest.IsolatedAsyncioTestCase):
@@ -91,6 +99,11 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
                         await socket.send(json.dumps(event(1, ["迅飞"])))
                         await socket.send(json.dumps(event(2, ["讯飞"], mode="rpl", rg=[1, 1])))
                         await socket.send(json.dumps(event(1, ["旧结果"])))
+                    if self.scenario in INVALID_TERMINALS or self.scenario in ("stale terminal", "identical terminal"):
+                        await socket.send(json.dumps(event(1, ["明天"])))
+                        second = 3 if self.scenario in INVALID_TERMINALS else 2
+                        await socket.send(json.dumps(event(second, ["晚上"])))
+                        await socket.send(json.dumps(event(second, ["晚上"])))
                 if stage == 2:
                     if self.scenario == "partial_disconnect":
                         return
@@ -99,6 +112,15 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
                         return
                     if self.scenario == "silence":
                         await socket.send('{"header":{"code":0,"status":2}}')
+                    elif self.scenario in INVALID_TERMINALS:
+                        await socket.send(json.dumps(INVALID_TERMINALS[self.scenario]))
+                    elif self.scenario == "stale terminal":
+                        await socket.send(json.dumps(event(1, ["明天"], status=2)))
+                        await socket.send('{"header":{"code":0,"status":2},"payload":{"result":{"seq":1}}}')
+                        await socket.send(json.dumps(event(3, ["明天，晚上"], mode="rpl", rg=[1, 2])))
+                        await socket.send(json.dumps(event(4, ["明天，晚上。"], status=2, mode="rpl", rg=[1, 3])))
+                    elif self.scenario == "identical terminal":
+                        await socket.send(json.dumps(event(2, ["晚上"], status=2)))
                     else:
                         await socket.send(json.dumps(event(3, ["测试", "。"], status=2)))
                     return
@@ -181,6 +203,54 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
         chunks = [base64.b64decode(frame["audio"], validate=True) for frame in frames]
         self.assertEqual(list(map(len, chunks)), [1280] * 6 + [2, 0])
         self.assertEqual(b"".join(chunks), pcm + tail)
+
+    async def test_stale_numbered_terminals_cannot_seal_a_newer_preview(self):
+        self.scenario = "stale terminal"
+        async with connect(self.url) as client:
+            await self.start(client)
+            await client.send(bytes(1280))
+            self.assertEqual((await self.read(client))["text"], "明天")
+            self.assertEqual((await self.read(client))["text"], "明天晚上")
+            await client.send(STOP)
+            corrected = await self.read(client)
+            self.assertEqual((corrected["is_final"], corrected["text"]), (False, "明天，晚上"))
+            terminal = await self.read(client)
+            self.assertEqual((terminal["is_final"], terminal["text"], terminal["through_samples"]),
+                             (True, "明天，晚上。", 640))
+            with self.assertRaises(ConnectionClosed):
+                await self.read(client)
+
+    async def test_identical_latest_result_can_finish_after_stop(self):
+        self.scenario = "identical terminal"
+        async with connect(self.url) as client:
+            await self.start(client)
+            await client.send(bytes(1280))
+            self.assertEqual((await self.read(client))["text"], "明天")
+            self.assertEqual((await self.read(client))["text"], "明天晚上")
+            await client.send(STOP)
+            terminal = await self.read(client)
+            self.assertEqual((terminal["is_final"], terminal["text"]), (True, "明天晚上"))
+
+    def test_fully_superseded_range_cannot_append_another_version(self):
+        transcript = Transcript()
+        self.assertEqual(transcript.accept(json.dumps(event(1, ["明天晚上"]))), ("明天晚上", False))
+        self.assertEqual(transcript.accept(json.dumps(event(2, ["明天，晚上"], mode="rpl", rg=[1, 1]))),
+                         ("明天，晚上", False))
+        with self.assertRaises(UpstreamError):
+            transcript.accept(json.dumps(event(3, ["明天，晚上。"], status=2, mode="rpl", rg=[1, 1])))
+
+    async def test_inconsistent_revisions_fail_without_a_final(self):
+        for self.scenario in INVALID_TERMINALS:
+            with self.subTest(scenario=self.scenario):
+                async with connect(self.url) as client:
+                    await self.start(client)
+                    await client.send(bytes(1280))
+                    self.assertEqual((await self.read(client))["text"], "明天")
+                    self.assertEqual((await self.read(client))["text"], "明天晚上")
+                    await client.send(STOP)
+                    with self.assertRaises(ConnectionClosed) as closed:
+                        await self.read(client)
+                    self.assertEqual(closed.exception.rcvd.code, 1011)
 
     async def test_timer_jitter_does_not_accumulate_across_audio_frames(self):
         # Only the bridge sees this clock. WebSocket I/O and test timeouts stay real.

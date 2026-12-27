@@ -4,6 +4,8 @@
 
 ## 在应用里使用
 
+正式听写须满足 [P0 实时听写发布要求](../voice-input-product-requirements.md#p0-实时听写发布要求)。在线入口使用受信 WSS 网关或 Android 讯飞直连。保留的 HTTPS `/recognize` 地址仅供核对或更换，不能开启授权或录音。正式入口本轮没有新增整段兼容模式。
+
 1. 在「设置 → 语音服务 → 更改地址」填入可信网关，或点预设预填。点「取消」保留原服务和授权。核对地址、收音方及录音的处理位置，点「应用地址」后再开启「授权此识别服务」。04、05、07 和百度网关会把录音转交云端。个人词库只影响识别后的文字处理。
 2. 打开「设置 → 文字整理」，把「快速方案」改为「个人错词纠正」，打开「电脑直写时使用个人词库」。
 3. 在「个人词库 → 新增词条」填写别名、标准写法和可选的语境。示例用「马克当」对应「Markdown」，语境按行填「格式」「文档」。确认词条，点「保存整理设置」。
@@ -21,10 +23,10 @@
 
 | 编号 | 实现和用途 | 本轮验证范围 |
 | --- | --- | --- |
-| [01](../funasr-streaming.md) / [02](../voice-input-product-requirements.md#电脑直写的自动文字修复) / [12](../funasr-local.md) | 沿用流式原样、可选的文字模型修复与录后整段识别 | 01 有本机真实模型和仓库样音，既有自动修复与整段直写跑 Web 回归 |
+| [01](../funasr-streaming.md) / [02](../voice-input-product-requirements.md#电脑直写的自动文字修复) | 流式原样与可选的终稿文字修复 | 01 有本机真实模型和仓库样音。真机实麦另验 |
 | [04](../../services/xfyun-iat-v2/README.zh-CN.md) / [05](../../services/bailian-asr/README.zh-CN.md) / [07](../../services/doubao-asr/README.zh-CN.md) | 讯飞听写、百炼原样、豆包云端二遍各用独立网关 | 本机网关和模拟上游，真实云端的协议、质量、费用与时延均待验 |
 | [baidu](../../services/baidu-asr/README.zh-CN.md) | 百度语音识别。仅在配置独立的受信 WSS 网关后启用，服务端需配置凭据与服务权益 | 本设置专项使用本机适配器、测试证书和模拟上游。[独立云端探测](../../apps/voice-input-mobile/evidence/ego-baidu-asr-2026-12-24/acceptance.zh-CN.md)返回文字，但无法证明录音末尾覆盖，真实直写未放行 |
-| [08](../../services/funasr/two-pass.zh-CN.md) | FunASR 流式预览，停录后用离线模型识别整段 | 独立进程，本机模拟两遍结果。实跑还缺离线整段权重 |
+| [08](../../services/funasr/two-pass.zh-CN.md) / [12](../funasr-local.md) | 08 流式预览后重新识别整段，12 停录后识别。保留为独立实验和旧服务 | 正式听写不选用。客户端拒绝已声明的 08 地址和 HTTPS 整段路由 |
 | 18 / 18-C | 01 或云端流式识别后，在应用本地执行个人词库 | 01 用真实 S7 样音复测，18-C 通过 04 的模拟上游验证，无文字模型请求 |
 | [06](../../services/bailian-asr/README.zh-CN.md) | 独立的百炼轻润色对照服务 | 无独立原稿证明，排除在直写预设外 |
 | [13](../../services/qwen-realtime/README.zh-CN.md) / [14、15](../../services/omni-composition/README.zh-CN.md) | 双结果、单次整段成文和带原稿的成文对照 | 命令行离线检查和模拟测试，无手机成文入口、自动写入或真实云调用 |
@@ -36,10 +38,10 @@
 打包或启动 Expo 前设置 `EXPO_PUBLIC_VOICE_ASR_GATEWAYS`，值是以路线编号为键的 JSON。未设置时保留手填和已有发现流程。该变量会进入客户端，只放公开地址，密钥留在服务端。每个网关使用独立 WSS 地址，代理路径按对应服务说明配置。修改后重启开发服务或重建应用。下面的 `.example.test` 仅供隔离测试，不能直接用于手机。
 
 ~~~sh
-export EXPO_PUBLIC_VOICE_ASR_GATEWAYS='{"01":"wss://route-01.example.test/asr","04":"wss://route-04.example.test/asr","05":"wss://route-05.example.test/asr","07":"wss://route-07.example.test/asr","08":"wss://route-08.example.test/asr","baidu":"wss://route-baidu.example.test/asr"}'
+export EXPO_PUBLIC_VOICE_ASR_GATEWAYS='{"01":"wss://route-01.example.test/asr","04":"wss://route-04.example.test/asr","05":"wss://route-05.example.test/asr","07":"wss://route-07.example.test/asr","baidu":"wss://route-baidu.example.test/asr"}'
 ~~~
 
-没有部署的项目请从配置中删去。未配置 `baidu` 时不展示「百度语音识别」。预设不会自动选中或授权。网关要有客户端信任的证书，且代理路径应仅指向对应的语音适配器。应用会过滤非 WSS 预设、重复键、冲突地址以及 06、13、14、15 对照路线。已声明的冲突和对照地址也不能手填绕过。未登记的地址需自行确认实际处理方，客户端无法判断任意手填服务背后的实现。
+没有部署的项目请从配置中删去。未配置 `baidu` 时不展示「百度语音识别」。预设不会自动选中或授权。网关要有客户端信任的证书，且代理路径应仅指向对应的语音适配器。应用会过滤非 WSS 预设、重复键、冲突地址以及 06、08、13、14、15 对照路线。已声明的冲突和对照地址也不能手填绕过。未登记的 WSS 地址由部署方按 P0 门禁验证上游行为。仅凭握手无法证明服务会在录音中识别或停录时只收尾。
 
 授权绑定已应用地址、声明的服务标识和公开部署版本。切换地址、同址更换标识、手填地址转为预设或反向变化时，旧授权失效。升级时仅有开关、缺少收音方证明的旧配置会保留地址并关闭授权。回滚配置不会恢复已撤销的授权。
 

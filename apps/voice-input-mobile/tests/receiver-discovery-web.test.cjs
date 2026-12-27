@@ -6,7 +6,7 @@ const http = require('node:http');
 const { PassThrough } = require('node:stream');
 const { test } = require('node:test');
 const { RECEIVER_DISCOVERY_PATH, createReceiverDiscoveryWeb } = require('../scripts/receiver-discovery-web.cjs');
-const { candidateAddress, discoverReceivers, isReceiverAddress, newReceiverCandidates, normalizeReceiverAddressInput,
+const { candidateAddress, discoverReceivers, isReceiverAddress, normalizeReceiverAddressInput,
   receiverAddresses, receiverAddressForForm, receiverAddressForNative, receiverEndpoints, visibleReceiverCandidates } = require('../src/receiverDiscovery.ts');
 
 test('manual address accepts an HTTPS clipboard value and common Chinese keyboard punctuation', () => {
@@ -214,9 +214,9 @@ test('Bonjour SRV preserves 48448, distinct 48449 and the legacy fallback throug
   t.mock.method(globalThis,'fetch',async()=>Response.json(body));
   const directory = await discoverReceivers(new AbortController().signal);
   assert.deepEqual(directory,[legacy,a,b,moved]);
-  assert.deepEqual(visibleReceiverCandidates(directory),[a,b]);
-  assert.deepEqual(visibleReceiverCandidates(directory,{address:candidateAddress(a),deviceId:a.deviceId}),[b]);
-  assert.deepEqual(visibleReceiverCandidates([{...legacy,port:48449},legacy]),[legacy]);
+  assert.deepEqual(visibleReceiverCandidates(directory),[a,moved]);
+  assert.deepEqual(visibleReceiverCandidates(directory,[{address:candidateAddress(a),deviceId:a.deviceId}]),[moved]);
+  assert.deepEqual(visibleReceiverCandidates([{...legacy,port:48449},legacy]),[{...legacy,port:48449}]);
   console.info('synthetic DNS-SD',JSON.stringify({records,directory,rows:visibleReceiverCandidates(directory).map(candidateAddress)}));
 });
 
@@ -243,7 +243,7 @@ test('PC05 keeps all live addresses and port updates for the same Bonjour identi
   assert.ok(directory.every(pc => pc.deviceId === deviceId && pc.name === 'Mac'));
   assert.deepEqual(receiverAddresses(receiverEndpoints(directory).endpoints, deviceId), directory.map(candidateAddress));
   assert.equal(visibleReceiverCandidates(directory).length, 1);
-  assert.deepEqual(visibleReceiverCandidates(directory, { deviceId, address: '192.168.1.50:48448' }), []);
+  assert.deepEqual(visibleReceiverCandidates(directory, [{ deviceId, address: '192.168.1.50:48448' }]), []);
   assert.equal(dns.calls.length, 3);
 });
 
@@ -276,37 +276,38 @@ test('one candidate per device and no second row for the current pairing, includ
   const a = { name: 'Same Mac', host: 'a.local', port: 8443, deviceId: '12345678-90ab-4def-8123-123456789abc' };
   const b = { ...a, host: 'b.local', deviceId: 'fedcba98-7654-4321-8123-123456789abc' };
   const moved = { ...a, host: 'new-a.local', port: 8444 };
-  assert.deepEqual(newReceiverCandidates([a, moved, b]), [a, b]);
-  assert.deepEqual(newReceiverCandidates([moved, b], { deviceId: a.deviceId, address: 'a.local:8443' }), [b]);
+  assert.deepEqual(visibleReceiverCandidates([a, moved, b]), [a, b]);
+  assert.deepEqual(visibleReceiverCandidates([moved, b], [{ deviceId: a.deviceId, address: 'a.local:8443' }]), [b]);
   const legacy = { name: 'Other Mac', host: 'A.local', port: 8443 };
-  assert.deepEqual(newReceiverCandidates([legacy, b], { deviceId: a.deviceId, address: 'a.local:8443' }), [b]);
-  assert.deepEqual(newReceiverCandidates([legacy, a, moved, b]), [a, b]);
-  assert.deepEqual(newReceiverCandidates([a, legacy, b]), [a, b]);
+  assert.deepEqual(visibleReceiverCandidates([legacy, b], [{ deviceId: a.deviceId, address: 'a.local:8443' }]), [b]);
+  assert.deepEqual(visibleReceiverCandidates([legacy, a, moved, b]), [a, b]);
+  assert.deepEqual(visibleReceiverCandidates([a, legacy, b]), [a, b]);
   const alternateId = { ...b, host: a.host };
   for (const conflict of [[alternateId, a], [a, alternateId, legacy, a]]) {
-    assert.deepEqual(newReceiverCandidates(conflict), []);
+    assert.deepEqual(visibleReceiverCandidates(conflict), []);
     assert.deepEqual(visibleReceiverCandidates([...conflict, b]), [b]);
   }
   const target = { deviceId: a.deviceId, address: 'a.local:8443' };
-  assert.deepEqual(newReceiverCandidates([alternateId, a, b], target), [b]);
-  assert.deepEqual(newReceiverCandidates([alternateId], target), [alternateId]);
+  assert.deepEqual(visibleReceiverCandidates([alternateId, a, b], [target]), [b]);
+  assert.deepEqual(visibleReceiverCandidates([alternateId], [target]), [alternateId]);
 });
 
-test('keeps distinct IDs at different ports on one IP and collapses repeated or legacy advertisements', () => {
+test('displays one computer per IP and keeps the first eligible name and endpoint', () => {
   const first = { name: 'Mac', host: '192.168.1.50', port: 8443, deviceId: '12345678-90ab-4def-8123-123456789abc' };
-  const second = { ...first, port: 8444, deviceId: 'fedcba98-7654-4321-8123-123456789abc' };
+  const second = { ...first, name: 'Other Mac', port: 8444, deviceId: 'fedcba98-7654-4321-8123-123456789abc' };
   const otherHost = { ...first, host: '192.168.1.51', deviceId: '871462bd-9e81-42cb-be1e-3a2912da4583' };
   const duplicate = { ...first, port: 8445 };
-  assert.deepEqual(visibleReceiverCandidates([first, first, otherHost, duplicate, second]), [first, otherHost, second]);
-  assert.deepEqual(visibleReceiverCandidates([second, otherHost, first]), [second, otherHost, first]);
-  assert.deepEqual(visibleReceiverCandidates([{...first, deviceId:undefined}, first, second]), [first, second]);
+  assert.deepEqual(visibleReceiverCandidates([first, {...first, name: 'Later name'}, otherHost, duplicate, second]), [first, otherHost]);
+  assert.deepEqual(visibleReceiverCandidates([second, otherHost, first]), [second, otherHost]);
+  assert.deepEqual(visibleReceiverCandidates([{...first, deviceId:undefined}, first, second]), [first]);
   const target = { deviceId: first.deviceId, address: candidateAddress(first) };
-  assert.deepEqual(visibleReceiverCandidates([first, second, otherHost, duplicate], target), [second, otherHost]);
+  assert.deepEqual(visibleReceiverCandidates([first, second, otherHost, duplicate], [target]), [otherHost]);
+  assert.deepEqual(visibleReceiverCandidates([{...second, port:first.port}, otherHost], [target]), [otherHost]);
   const scoped = { name: 'IPv6', host: 'fe80::1%en0', port: 8443 };
-  const scopedSecond = { ...scoped, host: 'FE80::1%en0', port: 8444 };
+  const scopedSecond = { ...scoped, host: 'FE80:0:0:0:0:0:0:1%en0', port: 8444 };
   const otherScope = { ...scoped, host: 'fe80::1%en1' };
-  assert.deepEqual(visibleReceiverCandidates([scopedSecond, scoped, otherScope]), [scoped, otherScope]);
-  assert.equal(candidateAddress(scopedSecond), '[FE80::1%25en0]:8444');
+  assert.deepEqual(visibleReceiverCandidates([scopedSecond, scoped, otherScope]), [scopedSecond, otherScope]);
+  assert.equal(candidateAddress(scopedSecond), '[FE80:0:0:0:0:0:0:1%25en0]:8444');
 });
 
 test('rejects nonlocal browser origins and methods before launching discovery', async t => {

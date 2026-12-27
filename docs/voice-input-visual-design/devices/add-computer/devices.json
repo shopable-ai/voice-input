@@ -1,0 +1,41 @@
+{
+  "chromium-390x844": {
+    "ok": true,
+    "version": "160.0.8195.19",
+    "menus": {
+      "2": [
+        156,
+        155
+      ]
+    },
+    "writes": [],
+    "targets": [
+      {
+        "name": "测试电脑",
+        "width": 144,
+        "height": 44,
+        "hit": true
+      },
+      {
+        "name": "随行电脑",
+        "width": 144,
+        "height": 44,
+        "hit": true
+      },
+      {
+        "name": "添加或管理电脑",
+        "width": 144,
+        "height": 44,
+        "hit": true
+      }
+    ],
+    "management": "电脑连接",
+    "discovery": "发现的电脑",
+    "destination": "发往测试电脑",
+    "documents": {
+      "local": [],
+      "测试电脑": [],
+      "随行电脑": []
+    }
+  }
+}

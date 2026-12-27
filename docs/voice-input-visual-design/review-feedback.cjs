@@ -238,7 +238,7 @@ async function checkAudition(page,id,mobile) {
     await page.locator(root).evaluate(el=>el.scrollIntoView({block:'center'}));
   };
   const report={steps:[]};
-  const expected={local:[],cursor:[],panel:[]};
+  const expected={local:[],desk:[],laptop:[]};
   const snapshot=async (name,position,effect,mode='meow')=>{
     const state=await page.evaluate(()=>({
       mode:document.querySelector('#interaction').value,
@@ -246,7 +246,7 @@ async function checkAudition(page,id,mobile) {
       effect:document.querySelector('#effect').value,pattern:document.querySelector('#phone').dataset.effect,
       players:[...document.querySelectorAll('.player')].map(p=>
         [...p.querySelectorAll('.piece b,.piece span,.step,.listen,.nextSong')].map(el=>el.textContent)),
-      sources:trace.notes.length, drafts,live:!!capture,overlay:!document.querySelector('#overlay').hidden
+      sources:trace.notes.length, drafts:{local:localDraft, ...Object.fromEntries(computers.map(device => [device.id,device.received]))},live:!!capture,overlay:!document.querySelector('#overlay').hidden
     }));
     const controls=['云海晨光','第 1 首　'+position+' / 24 拍',mode==='meow'?'试听一声':'弹一拍','试听整曲','下一首'];
     assert.deepEqual(state.players,[controls,controls]);
@@ -261,7 +261,7 @@ async function checkAudition(page,id,mobile) {
   };
   await page.goto(url+'?feedback=meow');
   await prefs();
-  report.before=await page.evaluate(()=>drafts);
+  report.before=await page.evaluate(()=>({local:localDraft, ...Object.fromEntries(computers.map(device => [device.id,device.received]))}));
   assert.deepEqual(report.before,expected);
   await snapshot('ready',0,'star');
   assert.equal(await page.evaluate(()=>trace.openMs),undefined);
@@ -335,7 +335,8 @@ async function checkAudition(page,id,mobile) {
     assert.deepEqual(before.unexpected,[]);
     if(mobile) await press('#exit');
     await press('#hold'); await page.waitForTimeout(620);
-    const result=await page.evaluate(start=>({notes:trace.notes.slice(start),drafts,live:!!capture,
+    const result=await page.evaluate(start=>({notes:trace.notes.slice(start),
+      drafts:{local:localDraft, ...Object.fromEntries(computers.map(device => [device.id,device.received]))},live:!!capture,
       positions:[...document.querySelectorAll('.piece span')].map(el=>el.textContent)}),before.count);
     assert.deepEqual(result.notes.map(n=>n.pitch),[76]);
     assert.ok(result.notes[0].ended && !result.notes[0].stops.length);
@@ -372,7 +373,7 @@ async function checkAudition(page,id,mobile) {
   },{once:true,capture:true}));
   await press('#hold'); await page.waitForTimeout(620);
   expected.local.push({format:'plain',text:'等第一缕阳光照亮云海。'});
-  report.afterTap=await page.evaluate(()=>({drafts,live:!!capture,at:trace.stopTap}));
+  report.afterTap=await page.evaluate(()=>({drafts:{local:localDraft, ...Object.fromEntries(computers.map(device => [device.id,device.received]))},live:!!capture,at:trace.stopTap}));
   assert.deepEqual(report.afterTap.drafts,expected); assert.equal(report.afterTap.live,false);
   await page.screenshot({path:join(out,id+'-tap-stop.png')});
   const final=await page.evaluate(()=>trace);
@@ -433,7 +434,7 @@ async function check(page,mode,id) {
     await click('deviceList [data-device=desk]');
     assert.ok(await page.isHidden('#devicePicker'));
     assert.equal(await page.getAttribute('#computer','aria-pressed'),'true');
-    assert.deepEqual(await draft(),[]);
+    assert.deepEqual(await draft(),local);
   };
   const idle=async()=>assert.equal(await page.locator('#phone.live, #overlay:visible').count(),0);
   const read=()=>page.evaluate(()=>window.trace);
@@ -449,11 +450,11 @@ async function check(page,mode,id) {
       const offset=i*5;
       await choose(timbre);
       await click('studioTry');
-      await page.waitForFunction(n=>trace.signals[n]?.peak>0,offset);
+      await page.waitForFunction(n=>trace.signals?.[n]?.peak>0,offset);
       // Reset the instrument so the two measurements use identical samples.
       await choose('off'); await choose(timbre);
       await click('tap');
-      await page.waitForFunction(n=>trace.signals[n]?.peak>0,offset+1);
+      await page.waitForFunction(n=>trace.signals?.[n]?.peak>0,offset+1);
       await click('tap');
       await click('studioTry');
       await page.waitForFunction(n=>trace.notes.length===n,offset+3);
@@ -463,7 +464,7 @@ async function check(page,mode,id) {
       await page.waitForFunction(n=>trace.notes.length===n,offset+5);
       await move(0,-90); await page.mouse.up();
       await idle();
-      await page.waitForFunction(n=>trace.signals[n]?.peak!==undefined,offset+4);
+      await page.waitForFunction(n=>trace.signals?.[n]?.peak!==undefined,offset+4);
       const trace=await read(), notes=trace.notes.slice(offset), signals=trace.signals.slice(offset);
       assert.equal(notes[0].pitch,notes[1].pitch);
       assert.deepEqual(signals.map(s=>s.gain),[1,.25,1,.25,.25]);
@@ -509,8 +510,7 @@ async function check(page,mode,id) {
     assert.deepEqual(await draft(),local);
     assert.deepEqual((await read()).pulses,[]);
     await selectComputer(local);
-    await prefs(2); await page.selectOption('#computerMode','panel'); await click('exit');
-    assert.deepEqual(await draft(),[]); await click('local'); assert.deepEqual(await draft(),local);
+    await click('local'); assert.deepEqual(await draft(),local);
     await count(6);
     return;
   }
@@ -722,16 +722,19 @@ async function check(page,mode,id) {
   await count(13);
   assert.ok((await read()).notes.slice(11,13).every(n=>n.stops.some(s=>s.delay<.06)));
   await selectComputer(local);
-  await prefs(2); await page.check('#offline'); await click('exit');
+  await prefs(2); await page.click('#configuredComputers [data-device=desk] .configuredEdit');
+  await page.check('#offline'); await click('saveComputer'); await click('exit');
   assert.equal(await page.getAttribute('#computer','aria-pressed'),'true');
   await click('hold'); await wait(220); await idle(); await count(13);
-  assert.deepEqual(await draft(),[]); assert.match(await page.innerText('#choice'),/离线/);
-  await prefs(2); await page.uncheck('#offline'); await click('exit');
+  assert.deepEqual(await draft(),local); assert.match(await page.innerText('#choice'),/离线/);
+  assert.equal(await page.evaluate(() => computers[0].received.length),0);
+  await prefs(2); await page.click('#configuredComputers [data-device=desk] .configuredEdit');
+  await page.uncheck('#offline'); await click('saveComputer'); await click('exit');
   await page.tap('#tap'); await wait(180); await page.tap('#tap'); await idle(); await count(14);
   assert.deepEqual(await draft(),local);
-  await prefs(2); await page.selectOption('#computerMode','panel'); await click('exit');
-  assert.deepEqual(await draft(),[]);
+  assert.equal(await page.evaluate(() => computers[0].received.length),1);
   await press(); await wait(165); await page.mouse.up(); await wait(260); await idle(); await count(15);
+  assert.equal(await page.evaluate(() => computers[0].received.length),2);
   assert.deepEqual(await draft(),local); await click('local'); assert.deepEqual(await draft(),local);
   // Held Enter must not repeat-start, stop, or commit. The next fresh key
   // and a tab switch exercise cancellation and an interrupted audition.
@@ -752,10 +755,13 @@ for(const signal of ['SIGTERM','SIGINT']) process.once(signal,async()=>{
   try { await active?.close(); } finally { process.exit(130); }
 });
 (async()=>{
+  const modes = process.argv.includes('--cat') ? ['audition','cat'] :
+    process.argv.includes('--auditions-only') ? ['audition-320','audition-390'] :
+    ['levels','audition-320','audition-390','meow','timbre','desktop','quick','songs','normal','missing','slow','links'];
   for(const engine of [chromium,webkit]) {
     active=await engine.launch();
     try {
-      for(const mode of process.argv.includes('--cat') ? ['audition','cat'] : ['levels','audition-320','audition-390','meow','timbre','desktop','quick','songs','normal','missing','slow','links']) {
+      for(const mode of modes) {
         const id=engine.name()+'-'+mode, errors=[];
         const mobile=!['desktop','levels','timbre','cat','audition'].includes(mode);
         const viewport=!mobile?{width:1152,height:900}:['links','meow','audition-320'].includes(mode)?{width:320,height:568}:{width:390,height:844};

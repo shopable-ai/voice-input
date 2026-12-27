@@ -1,0 +1,30 @@
+
+> voice-input-mobile@0.1.0 android
+> python3 scripts/android_usb.py
+
+{
+  "result": "inventory-only",
+  "user": "0",
+  "foreground": "com.shopable.voiceinput.mobile.groupedqad6e11318ec664a54a2e13a7548548732",
+  "package_count": 2,
+  "packages": [
+    "com.shopable.voiceinput.mobile",
+    "com.shopable.voiceinput.mobile.groupedqad6e11318ec664a54a2e13a7548548732"
+  ]
+}
+
+Read-only installed package checks
+Pixel 5
+13
+
+com.shopable.voiceinput.mobile
+    versionCode=1 minSdk=24 targetSdk=36
+    versionName=0.1.0
+      firstInstallTime=2026-12-02 11:08:30
+f28c86ca9909cf7fd7a52706fcfd064d0bdfc13269f0f274821ac15f0cd5dbc8
+
+com.shopable.voiceinput.mobile.groupedqad6e11318ec664a54a2e13a7548548732
+    versionCode=20 minSdk=24 targetSdk=36
+    versionName=0.1.20
+      firstInstallTime=2026-12-05 19:04:27
+7d2ae0911d83fd52ea81d120f634cf631a224bbc1055056608b0bfc11cf0ffe5

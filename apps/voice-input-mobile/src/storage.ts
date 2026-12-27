@@ -24,7 +24,8 @@ export class Store {
  readonly refinement:SegmentRefinementStore;
  readonly nativeReview:NativeReviewStore;
  readonly androidRecordings:AndroidRecordingStore;
- readonly docId='local-draft';
+ private activeDraft='local-draft';
+ get docId(){return this.activeDraft}
  constructor(){
   this.db=openDatabaseSync('voice-input-mobile-r1.sqlite');
   try {
@@ -38,6 +39,11 @@ export class Store {
    this.journal=new LocalDraftJournal(adapter,hash,{render:renderAppend});
    this.journal.createDocument(this.docId);
    db.execSync("CREATE TABLE IF NOT EXISTS vi_settings (key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS vi_confirmation (operation_id TEXT PRIMARY KEY,text TEXT NOT NULL,format_intent TEXT NOT NULL,final_revision INTEGER NOT NULL); CREATE TRIGGER IF NOT EXISTS vi_confirmation_resolved AFTER UPDATE OF status ON vi_operation WHEN NEW.status <> 'PENDING' BEGIN DELETE FROM vi_confirmation WHERE operation_id=NEW.id; UPDATE vi_operation SET review_text=NULL,review_revision=NULL,review_reason=NULL WHERE id=NEW.id AND NEW.status='SKIPPED'; END;");
+   const active=db.getFirstSync<{value:string}>("SELECT value FROM vi_settings WHERE key='active-draft'");
+   if(active?.value==='local-test-draft'){
+    this.journal.document(active.value);
+    this.activeDraft=active.value;
+   }
    this.refinement=new SegmentRefinementStore(this.journal,hash,renderAppend);
    this.nativeReview=new NativeReviewStore(this.journal,renderAppend);
    this.androidRecordings=new AndroidRecordingStore(db,this.journal);
@@ -46,6 +52,20 @@ export class Store {
   try{this.resumeTrial()}catch{}
  }
  document():DocumentRow{return this.journal.document(this.docId)}
+ switchDraft(current:DocumentRow):DocumentRow{
+  const nextId=this.docId==='local-draft'?'local-test-draft':'local-draft';
+  // createDocument owns a transaction. Creating an empty second row cannot change the active document.
+  const next=this.journal.createDocument(nextId);
+  this.db.withTransactionSync(()=>{
+   const saved=this.db.getFirstSync<{value:string}>("SELECT value FROM vi_settings WHERE key='active-draft'");
+   const source=this.document();
+   if((saved?.value??'local-draft')!==this.docId||source.id!==current.id||source.generation!==current.generation||
+     source.revision!==current.revision||source.body!==current.body||this.pending().length)throw Error('draft-switch-conflict');
+   this.db.runSync("INSERT INTO vi_settings VALUES ('active-draft',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",nextId);
+  });
+  this.activeDraft=next.id;
+  return next;
+ }
  receiver():ReceiverDeliveryStore{
   if(!this.receiverStore){
    const db=this.db;
@@ -219,7 +239,13 @@ export class Store {
    this.automaticRefinement();
   });
  }
- edit(d:DocumentRow,body:string){return this.journal.edit(d.id,d.generation,d.revision,body)}
- clear(d:DocumentRow){return this.journal.clear(d.id,d.generation,d.revision)}
+ edit(d:DocumentRow,body:string){
+  if(d.id!==this.docId)throw Error('draft-switch-conflict');
+  return this.journal.edit(d.id,d.generation,d.revision,body);
+ }
+ clear(d:DocumentRow){
+  if(d.id!==this.docId)throw Error('draft-switch-conflict');
+  return this.journal.clear(d.id,d.generation,d.revision);
+ }
  close(){this.db.closeSync()}
 }

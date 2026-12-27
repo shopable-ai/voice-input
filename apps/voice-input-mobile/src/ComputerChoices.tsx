@@ -12,7 +12,7 @@ export function computerTitle({ name, alias }: Pick<PointingDevice, 'name' | 'al
 }
 
 export function computerDestination({ mode }: Pick<PointingDevice, 'mode'>) {
-  return mode === 'panel' ? '面板文稿' : mode === 'focused' ? '光标直写' : '未确认去向';
+  return mode ? '已确认电脑' : '请先手选电脑';
 }
 
 type Translate = (key: string) => string;
@@ -25,7 +25,7 @@ export type ComputerSelection = {
 
 function summary(device: PointingDevice, sound: boolean, t: Translate) {
   const label = cues.find(([value]) => value === device.cue)?.[1] ?? '手机提示';
-  return t(computerDestination(device)) + ' · ' + t(label) + (!sound && device.cue !== 'silent' ? t('（提示音已关闭）') : '');
+  return t(label) + (!sound && device.cue !== 'silent' ? t('（提示音已关闭）') : '');
 }
 
 export function ComputerChoices({ devices, selected, disabled, onSelect, onCue, sound, single, compact, t = key => key }: ComputerSelection & {
@@ -36,7 +36,7 @@ export function ComputerChoices({ devices, selected, disabled, onSelect, onCue, 
   return <View style={s.group} testID="computer-choices">
     {!compact && !single && <>
       <Text style={s.title}>{t('手选电脑')}</Text>
-      <Text style={s.note}>{t('逐台点选，确认面板或光标去向。手选后退出指向选机。')}</Text>
+      <Text style={s.note}>{t('手选电脑后退出指向选机。')}</Text>
       {devices.map(device => {
         const active = device.key === selected;
         const title = computerTitle(device);

@@ -10,7 +10,7 @@ const { writeMicrophoneTone } = require('./fixtures/microphone-tone.cjs');
 
 const origin = process.env.VOICE_WEB_ORIGIN ?? 'http://127.0.0.1:8082';
 const evidence = process.env.VOICE_GESTURE_EVIDENCE;
-const recognize = 'https://asr.example.test/recognize';
+const { streamUrl, installStreamingFixture, fixtureEvent, pcmWav } = require('./web-paired-gesture.acceptance.cjs');
 const stationaryMs = 1000;
 const settleMs = 320;
 const viewport = { width:390, height:844 };
@@ -49,6 +49,10 @@ async function open(t, { recording = false, vibration = true, hasTouch = false }
   t.after(() => context.close());
   await context.route(url => /^https?:$/.test(url.protocol) && url.origin !== origin, route => route.abort());
   await context.route('**/voice-input/receiver/binding', route => route.fulfill({ body:'null', contentType:'application/json' }));
+  const errors = [];
+  const sessions = await installStreamingFixture(context, origin, errors);
+  t.after(() => assert.deepEqual(errors, []));
+  if (!recording) t.after(() => assert.equal(sessions.length, 0, 'Practice never connects to ASR'));
   if (recording) await context.grantPermissions(['microphone'], { origin });
   await context.addInitScript(supportsVibration => {
     window.gestureAudit = { vibration:[], audio:[], microphones:0, tracks:[], captureTimeline:[], pointer:null, secondPointer:null };
@@ -117,12 +121,12 @@ async function open(t, { recording = false, vibration = true, hasTouch = false }
     // Use the unavailable microphone to isolate gesture practice from ASR refusal cues.
     const dialog = await settings(page);
     await button(dialog, '更改地址').click();
-    await dialog.getByRole('textbox', { name:'识别服务地址' }).fill(recognize);
+    await dialog.getByRole('textbox', { name:'识别服务地址' }).fill(streamUrl);
     await button(dialog, '应用地址').click();
     await dialog.getByRole('switch', { name:'授权此识别服务', exact:true }).click();
     await button(dialog, '关闭').click();
   }
-  return page;
+  return recording ? { page, sessions } : page;
 }
 
 async function settings(page) {
@@ -530,49 +534,32 @@ test('far double maps to its own beat length and a queued gesture cannot replay 
 });
 
 test('one recording follows the dual-ring trajectory, fast release uses its final coordinates, and cancellation keeps the draft', async t => {
-  const page = await open(t, { recording:true });
-  const uploads = [];
+  const { page, sessions } = await open(t, { recording:true });
   const transcripts = ['边界稳定轨迹', '松手帧最终坐标'];
-  await page.route(recognize, async route => {
-    if (route.request().method() === 'HEAD') {
-      await route.fulfill({status:405, headers: {'access-control-allow-origin': origin, allow:'POST'}});
-      return;
-    }
-    const request = route.request();
-    assert.equal(request.method(), 'POST');
-    const form = await new Response(request.postDataBuffer(), { headers:{ 'content-type':request.headers()['content-type'] } }).formData();
-    const audio = form.get('audio');
-    assert.ok(audio instanceof File && audio.type === 'audio/wav' && audio.size > 44);
-    const wav = Buffer.from(await audio.arrayBuffer());
-    assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
-    assert.equal(wav.toString('ascii', 8, 12), 'WAVE');
-    assert.equal(wav.readUInt16LE(20), 1, 'Linear PCM');
-    assert.equal(wav.readUInt16LE(22), 1, 'Mono');
-    const sampleRate = wav.readUInt32LE(24);
-    assert.equal(sampleRate, 16000);
-    assert.equal(wav.readUInt16LE(34), 16);
-    assert.equal(wav.toString('ascii', 36, 40), 'data');
-    const pcmBytes = wav.readUInt32LE(40);
-    assert.equal(pcmBytes, wav.length - 44);
-    assert.equal(pcmBytes % 2, 0);
+  const caption = page.getByTestId('voice-transcript');
+  async function preview(session, text) {
+    session.reply(text);
+    await caption.getByText(text, { exact:true }).waitFor();
+    assert.equal(session.timeline.stopMarkers, 0);
+  }
+  async function finish(session, transcript, number) {
+    await fixtureEvent(session.stop, 'stop marker');
+    assert.equal((await audit(page)).tracks.at(-1), 'ended', 'Capture releases before the terminal reply');
+    const pcm = session.audio();
     let peak = 0;
-    for (let offset = 44; offset < wav.length; offset += 2) peak = Math.max(peak, Math.abs(wav.readInt16LE(offset)));
-    assert.ok(peak > 200, 'WAV contains non-silent fake-device PCM');
-    const captureEnded = (await audit(page)).tracks.at(-1);
-    assert.equal(captureEnded, 'ended', 'Capture releases before submitting the WAV');
-    const transcript = transcripts[uploads.length];
-    assert.ok(transcript, 'Only the two releases should upload audio');
-    uploads.push({ bytes:wav.length, sampleRate, durationMs:pcmBytes / 2 / sampleRate * 1000, peak,
-      lang:form.get('lang'), captureStateAtUpload:captureEnded, stubbedFinal:transcript });
+    for (let offset = 0; offset < pcm.length; offset += 2) peak = Math.max(peak, Math.abs(pcm.readInt16LE(offset)));
+    assert.ok(peak > 200, 'Stream contains non-silent fake-device PCM');
     if (evidence) {
       mkdirSync(evidence, { recursive:true });
-      writeFileSync(join(evidence, 'web-fake-mic-' + uploads.length + '.wav'), wav);
+      writeFileSync(join(evidence, 'web-fake-mic-' + number + '.wav'), pcmWav(pcm));
     }
-    await route.fulfill({ headers:{ 'access-control-allow-origin':origin }, json:{ lang:'zh', is_final:true, text:transcript } });
-  });
+    session.reply(transcript, true);
+    await fixtureEvent(session.closed, 'completed connection to close');
+    Object.assign(session.timeline, { peak, durationMs:pcm.length / 32 });
+  }
   const dialog = await settings(page);
   await button(dialog, '更改地址').click();
-  await dialog.getByRole('textbox', { name:'识别服务地址' }).fill(recognize);
+  await dialog.getByRole('textbox', { name:'识别服务地址' }).fill(streamUrl);
   await button(dialog, '应用地址').click();
   await dialog.getByRole('switch', { name:'授权此识别服务' }).click();
   await button(dialog, '关闭').click();
@@ -581,6 +568,7 @@ test('one recording follows the dual-ring trajectory, fast release uses its fina
   await clock(page);
 
   async function startRecording() {
+    const index = sessions.length;
     const drag = await hold(page);
     for (let attempt = 0; attempt < 20 && assets(await audit(page)).at(-1) !== 'voice-start'; attempt++) {
       await page.clock.runFor(50);
@@ -589,16 +577,20 @@ test('one recording follows the dual-ring trajectory, fast release uses its fina
     assert.equal(assets(await audit(page)).at(-1), 'voice-start');
     await page.clock.runFor(700);
     await page.getByTestId('voice-transcript').getByText('录音中', { exact:true }).waitFor();
-    await delay(350); // AudioWorklet PCM is paced by the browser's real media clock.
+    assert.equal(sessions.length, index + 1);
+    const session = sessions[index];
+    await fixtureEvent(session.pcm, 'first PCM frame');
+    await delay(350); // Give the audio activity gate real PCM before partial replies.
     await page.clock.runFor(600);
     assert.equal((await audit(page)).tracks.at(-1), 'live');
-    return drag;
+    return { ...drag, session };
   }
 
   const draft = page.getByTestId('draft-pane');
   const rows = [];
   const near = ['solid', 'dashed'], far = ['solid', 'solid'], plain = ['dashed', 'dashed'];
   const drag = await startRecording();
+  await preview(drag.session, transcripts[0].slice(0, 4));
   for (const [dx, label, lines, cues] of [
     [45, /^H3/, near, ['near']], [80, /^H4/, far, ['far']], [69, /^H4/, far, []],
     [60, /^H3/, near, ['return']], [-45, /^H2/, near, []], [0, /默认档/, plain, ['return']], [-50, /^H2/, near, ['near']],
@@ -609,17 +601,19 @@ test('one recording follows the dual-ring trajectory, fast release uses its fina
     await page.clock.runFor(settleMs);
     const after = await audit(page);
     const calls = callsSince(before, after);
-    assert.equal(uploads.length, 0, 'The document commit waits for release');
+    assert.equal(drag.session.timeline.stopMarkers, 0, 'The same session keeps recording during the gesture');
     assert.equal(after.tracks.at(-1), 'live');
     assertHaptics(calls, cues, 'Haptics at movement ' + dx);
     assert.deepEqual(assets(calls), [], 'No speaker cue during capture');
     rows.push({ dx, candidate:state, calls });
   }
+  await preview(drag.session, transcripts[0]);
   await emptyDraft(page).waitFor();
   await page.mouse.up();
+  await finish(drag.session, transcripts[0], 1);
   await draft.getByText(transcripts[0], { exact:true }).waitFor();
   await page.clock.runFor(1500);
-  assert.equal(uploads.length, 1);
+  assert.equal(sessions.length, 1);
   await button(page, '编辑文稿').click();
   const source = page.getByRole('textbox', { name:'Markdown 源文', exact:true });
   const firstMarkdown = await source.inputValue();
@@ -627,18 +621,20 @@ test('one recording follows the dual-ring trajectory, fast release uses its fina
   await button(page, '保存文稿').click();
 
   const quick = await startRecording();
+  await preview(quick.session, transcripts[1]);
   const beforeQuick = await audit(page);
   await quick.move(-50);
   const lastMove = await showCandidate(page, /^H2/, near);
   await page.clock.runFor(20);
   assertQuiet(callsSince(beforeQuick, await audit(page)), 'Fast release happens before any temporary cue');
   await cdp.send('Input.dispatchMouseEvent', { type:'mouseReleased', button:'left', buttons:0, x:quick.x + 90, y:quick.y });
+  await finish(quick.session, transcripts[1], 2);
   await draft.getByText(transcripts[1], { exact:true }).waitFor();
   await page.clock.runFor(1500);
   const quickCalls = callsSince(beforeQuick, await audit(page));
   assert.deepEqual(gestures(quickCalls), []);
   assert.ok(patterns(quickCalls).every(pattern => !Object.values(webBeats).flat().includes(pattern)));
-  assert.equal(uploads.length, 2);
+  assert.equal(sessions.length, 2);
   assert.equal(await hasCapture(page), false);
 
   const cancel = await startRecording();
@@ -679,12 +675,15 @@ test('one recording follows the dual-ring trajectory, fast release uses its fina
   for (const [index, capture] of [1, 1, 2, 2, 3].entries()) {
     assert.ok(results[index][0] >= trackEnded(capture), 'Result playback follows its own capture end');
   }
-  assert.equal(uploads.length, 2, 'Cancel does not upload');
+  await fixtureEvent(cancel.session.closed, 'canceled connection to close');
+  assert.equal(sessions.length, 3);
+  assert.deepEqual(sessions.map(session => session.timeline.stopMarkers), [1, 1, 0]);
+  assert.deepEqual(cancel.session.timeline.events.map(event => event.kind), ['connect', 'init', 'first-pcm', 'close']);
   await button(page, '编辑文稿').click();
   const markdown = await source.inputValue();
   assert.equal(markdown, firstMarkdown + '\n#### ' + transcripts[1] + '\n');
   await screenshot(page, 'web-recording-final-markdown.png');
   save('web-recording.json', { rows, firstMarkdown, fastRelease:{ lastMove, releasedAt:[90, 0], calls:quickCalls },
     cancellation:{ jitterSamples:50, sampleMs:20, callsDuringJitter:cancelJitter, candidate:cancelState, candidateCalls:cancelCandidate, resultCalls:cancelResult },
-    uploads, markdown, finalAudit });
+    streaming:sessions.map(session => session.timeline), markdown, finalAudit });
 });

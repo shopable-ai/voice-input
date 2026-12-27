@@ -96,7 +96,7 @@ async function verifyLayout(page) {
 const controls = ['computer','local','reading','settings'];
 async function verifyHeader(page,side) {
   assert.equal(await page.locator('#target,#device,#targets').count(),0);
-  assert.deepEqual(await page.$$eval('header #destination[role=group] button:not(#devicePicker *)',els=>els.map(e=>e.id).sort()),['computer','local']);
+  assert.deepEqual(await page.$$eval('header #destination[role=group] button',els=>els.map(e=>e.id).sort()),['computer','local']);
   const row = await page.$$eval('header button:not(#devicePicker *)',els=>els.map(el=>{
     const {left,right,top,width,height}=el.getBoundingClientRect();
     const glyph=el.querySelector('svg > use')?.getBoundingClientRect();
@@ -132,69 +132,69 @@ async function verifyView(page,layout,hasDraft) {
   assert.equal(await page.isVisible('#summary'),summary);
 }
 const desk = '#deviceList [data-device=desk]';
-async function verifyDestination(page,selected,mode,{offline=false,expanded=false}={}) {
+async function verifyDestination(page,selected,{offline=false,expanded=false}={}) {
   for (const id of ['local','computer']) assert.equal(await page.getAttribute('#'+id,'aria-pressed'),String(id===selected),id);
   assert.equal(await page.getAttribute('#computer','aria-expanded'),String(expanded));
+  assert.equal(await page.getAttribute('#computer','aria-controls'),'devicePicker');
   assert.equal(await page.isVisible('#devicePicker'),expanded);
-  assert.equal(await page.inputValue('#computerMode'),mode);
+  assert.equal(await page.locator('#computerMode,#computerMenu').count(),0);
   assert.equal(await page.getAttribute('#local','aria-label'),'本地文稿');
-  const label = selected==='local' ? '选择或配对电脑' : (mode==='panel' ? '测试电脑 · 面板' : '测试电脑 · 光标')+(offline?'（离线）':'');
+  const label = selected==='local' ? (offline ? '选择或配对电脑' : '切换到测试电脑') : '测试电脑'+(offline?'（离线）':'');
   assert.equal(await page.getAttribute('#computer','aria-label'),label);
+  const title = await page.getAttribute('#computer','title');
+  if (selected==='local') assert.equal(title,label);
+  else assert.ok(title?.includes(label));
+  assert.equal(await page.textContent('#state'),selected==='local'?'轻点模拟录音':offline?'测试电脑离线':'发往测试电脑');
   assert.equal((await page.textContent('#computer')).trim(),'');
-  assert.deepEqual((await rect(page,'#computer')).slice(2),[54,44]);
-  assert.deepEqual((await rect(page,'#computer svg:first-child')).slice(2),[21,21]);
-  assert.deepEqual((await rect(page,'#computer .chevron')).slice(2),[14,14]);
+  assert.deepEqual((await rect(page,'#computer')).slice(2),[44,44]);
+  assert.equal(await page.locator('#computer svg').count(),1);
+  assert.equal(await page.getAttribute('#computer svg use','href'),'#screen');
+  assert.deepEqual((await rect(page,'#computer svg')).slice(2),[21,21]);
   if (expanded) {
+    assert.ok((await page.getAttribute('#devicePicker','aria-description'))?.includes(selected==='local'?'本地文稿':'测试电脑'));
     assert.equal(await page.innerText(desk),'测试电脑');
     assert.equal(await page.getAttribute(desk,'aria-pressed'),String(selected==='computer'));
     assert.equal(await page.getAttribute(desk,'aria-description'),
-      (offline?'离线':'在线')+' · '+(mode==='panel'?'面板文稿':'电脑光标处'));
+      offline?'离线':'在线');
     assert.equal(await page.isDisabled(desk),offline);
-  }
-  for (const attr of ['title','aria-description']) {
-    const hint = await page.getAttribute('#computer',attr);
-    assert.ok(hint?.trim() && hint!==label,attr);
   }
   assert.ok(await page.isHidden('#overlay'));
 }
-async function selectDestination(page,selected,mode,{key,from='local'}={}) {
-  if (selected==='computer') {
-    const before = await draft(page);
+async function selectDestination(page,selected,{key,from='local'}={}) {
+  const before = await draft(page), sent = await received(page);
+  if (selected==='local') await page.tap('#local');
+  else {
+    await verifyDestination(page,from);
     if (key) await page.keyboard.press(key);
     else await page.tap('#computer');
-    await verifyDestination(page,from,mode,{expanded:true});
-    assert.deepEqual(await draft(page),before);
+    // Arrows only browse. Enter and taps switch before a row is activated.
+    const browsing = key==='ArrowRight' || key==='ArrowDown';
+    await verifyDestination(page,browsing ? from : 'computer',{expanded:true});
     assert.equal(await page.locator(desk+':focus').count(),1);
     if (key) await page.keyboard.press('Enter');
-    else await page.tap(desk);
+    else await page.tap(from==='local' ? '#computer' : desk);
     assert.equal(await focus(page),'computer');
-  } else await page.tap('#local');
-  await verifyDestination(page,selected,mode);
+  }
+  await verifyDestination(page,selected);
+  assert.deepEqual(await draft(page),before);
+  assert.deepEqual(await received(page),sent);
 }
 async function openComputerSettings(page) {
   await page.tap('#settings');
-  assert.ok(await page.isHidden('#computerMode') && await page.isHidden('#offline'));
+  assert.ok(await page.isHidden('#offline'));
   await page.tap('#tabs button:nth-child(2)');
-  assert.ok(await page.isVisible('#panels select#computerMode'));
+  await page.tap('#configuredComputers [data-device=desk] .configuredEdit');
+  assert.equal(await page.locator('#codeForm select').count(),0);
   assert.ok(await page.isVisible('#panels #offline'));
 }
-async function setComputerMode(page,mode,selected,expectedDraft) {
-  await openComputerSettings(page);
-  await page.selectOption('#computerMode',mode);
-  // The active draft must already be correct before the drawer closes.
-  assert.deepEqual(await draft(page),expectedDraft);
-  await page.tap('#exit');
-  assert.equal(await focus(page),'settings');
-  await verifyDestination(page,selected,mode);
-  assert.deepEqual(await draft(page),expectedDraft);
-}
+const received = page => page.evaluate(() => computers[0].received.map(entry => entry.text));
 async function design(page,id,theme) {
   const visit = () => page.goto(preview+'?sample&theme='+theme);
   const shot = state => screen(page,id+'-'+state);
   await visit();
   assert.deepEqual(await draft(page),body);
   assert.equal(await page.textContent('h1'),title);
-  await verifyDestination(page,'local','cursor');
+  await verifyDestination(page,'local');
   await verifyView(page,'split',true);
   const info = {gear:await rect(page,'#settings'),mic:await rect(page,'#hold'),document:await rect(page,'#draft'),target:await rect(page,'#destination')};
   await verifyLayout(page);
@@ -220,9 +220,9 @@ async function design(page,id,theme) {
   assert.equal(await focus(page),'settings');
   assert.deepEqual(await draft(page),body);
   await page.locator('#computer').focus();
-  await selectDestination(page,'computer','cursor',{key:'Enter'});
+  await selectDestination(page,'computer',{key:'Enter'});
   await shot('targets');
-  await selectDestination(page,'local','cursor');
+  await selectDestination(page,'local');
   const move = await press(page);
   await verifyLocked(page,true);
   await page.waitForFunction(s=>document.querySelector('#caption').textContent===s, phrase);
@@ -269,41 +269,44 @@ async function routes(page,id) {
   await page.goto(preview+'?sample&theme=rose');
   const shot = state => screen(page,id+'-'+state);
   await verifyHeader(page,'left');
-  await verifyDestination(page,'local','cursor');
-  await setComputerMode(page,'panel','local',body);
-  await selectDestination(page,'computer','panel');
-  await shot('panel');
+  await verifyDestination(page,'local');
+  await selectDestination(page,'computer');
+  await shot('receiver');
   await page.tap('#tap');
   await page.tap('#tap');
-  assert.deepEqual(await draft(page),[...body,phrase]);
-  assert.equal(await page.innerText('#choice'),'已模拟写入电脑面板');
+  assert.deepEqual(await draft(page),body);
+  assert.deepEqual(await received(page),[phrase]);
+  assert.equal(await page.innerText('#choice'),'已模拟发送到测试电脑');
   assert.ok(await page.isHidden('#overlay'));
-  await shot('panel-result');
-  await setComputerMode(page,'cursor','computer',body);
+  await shot('stop-result');
   await openComputerSettings(page);
   await page.check('#offline');
+  await page.tap('#saveComputer');
   await page.click('#exit');
   await page.tap('#hold');
   assert.equal(await page.innerText('#choice'),'测试电脑离线');
-  await verifyDestination(page,'computer','cursor',{offline:true});
+  await verifyDestination(page,'computer',{offline:true});
   assert.deepEqual(await draft(page),body);
   await shot('offline');
   await openComputerSettings(page);
   await page.uncheck('#offline');
+  await page.tap('#saveComputer');
   await page.click('#exit');
   const move = await press(page);
   await move(0,108);
   await page.mouse.up();
-  assert.deepEqual(await draft(page),[...body,phrase+'\n\n']);
-  assert.equal(await page.innerText('#choice'),'已模拟写入电脑光标处');
-  assert.ok(await page.isHidden('#overlay'));
-  await shot('cursor-result');
-  await selectDestination(page,'local','cursor');
   assert.deepEqual(await draft(page),body);
-  await selectDestination(page,'computer','cursor');
-  assert.deepEqual(await draft(page),[...body,phrase+'\n\n']);
-  await setComputerMode(page,'panel','computer',[...body,phrase]);
-  await selectDestination(page,'local','panel');
+  const sent = [phrase,'如果天气好，就在海边多住一天。\n\n'];
+  assert.deepEqual(await received(page),sent);
+  assert.equal(await page.innerText('#choice'),'已模拟发送到测试电脑');
+  assert.ok(await page.isHidden('#overlay'));
+  await shot('hold-result');
+  await selectDestination(page,'local');
+  assert.deepEqual(await draft(page),body);
+  await selectDestination(page,'computer');
+  assert.deepEqual(await draft(page),body);
+  assert.deepEqual(await received(page),sent);
+  await selectDestination(page,'local');
   assert.deepEqual(await draft(page),body);
   await page.click('#settings');
   await page.click('#tabs button:nth-child(3)');
@@ -435,7 +438,7 @@ async function guidance(page,id) {
   };
   const readableAt = await reminderTime('readable');
   await verifyView(page,'full',false);
-  await verifyDestination(page,'local','cursor');
+  await verifyDestination(page,'local');
   await verifyLayout(page);
   await checkWave();
   await shot('reminder');
@@ -540,26 +543,28 @@ async function guidance(page,id) {
   await verifyLocked(page,false);
   assert.equal(await page.innerText('#choice'),'已取消本段');
   assert.deepEqual(await draft(page),['☐ '+text,'带上相机和三脚架。']);
-  await setComputerMode(page,'panel','local',['☐ '+text,'带上相机和三脚架。']);
   await page.tap('#reading');
   await verifyView(page,'text',true);
-  await selectDestination(page,'computer','panel');
-  await verifyView(page,'full',false);
-  assert.deepEqual(await draft(page),[]);
+  await selectDestination(page,'computer');
+  await verifyView(page,'full',true);
+  assert.deepEqual(await draft(page),['☐ '+text,'带上相机和三脚架。']);
+  assert.deepEqual(await received(page),[]);
   await openComputerSettings(page);
   await page.check('#offline');
+  await page.tap('#saveComputer');
   await page.tap('#exit');
   await page.tap('#tap');
   assert.equal(await hint(),'error');
   assert.equal(await page.innerText('#choice'),'测试电脑离线');
-  await verifyDestination(page,'computer','panel',{offline:true});
+  await verifyDestination(page,'computer',{offline:true});
   assert.deepEqual(await visible('footer,header'),['HEADER','FOOTER']);
-  assert.deepEqual(await draft(page),[]);
+  assert.deepEqual(await draft(page),['☐ '+text,'带上相机和三脚架。']);
+  assert.deepEqual(await received(page),[]);
   await shot('offline');
   await page.tap('#local');
-  await verifyDestination(page,'local','panel',{offline:true});
+  await verifyDestination(page,'local',{offline:true});
   await page.tap('#computer');
-  await verifyDestination(page,'local','panel',{offline:true,expanded:true});
+  await verifyDestination(page,'local',{offline:true,expanded:true});
   if (await page.isEnabled(desk)) await page.tap(desk);
   assert.equal(await page.getAttribute('#local','aria-pressed'),'true');
   assert.equal(await page.getAttribute('#computer','aria-pressed'),'false');
@@ -605,7 +610,7 @@ async function orbitStudy(page,id) {
     await page.goto(preview+'?theme='+skin);
     assert.deepEqual(await draft(page),[]);
     await verifyView(page,skin==='cloud'?'full':'split',false);
-    await verifyDestination(page,'local','cursor');
+    await verifyDestination(page,'local');
     icons=await verifyHeader(page,skin==='rose'?'left':'right');
   }
   await page.waitForFunction(()=>document.getAnimations().some(a=>a.animationName==='revolve' && a.currentTime>150));
@@ -681,8 +686,7 @@ async function orbitStudy(page,id) {
   await page.selectOption('#side','left'); await page.tap('#exit');
   await verifyHeader(page,'left'); assert.equal(await focus(page),'settings');
   const first='明早六点，去山顶看日出。';
-  await setComputerMode(page,'panel','local',[]);
-  await selectDestination(page,'computer','panel');
+  await selectDestination(page,'computer');
   await verifyHeader(page,'left');
   await page.tap('#tap'); await checkMovingSky(page);
   assert.deepEqual(await waveState(),['voice-level',false,'#stop']);
@@ -690,22 +694,13 @@ async function orbitStudy(page,id) {
   const live=await center('#caption');
   assert.ok(Math.abs(live[0]-(await center('#hold'))[0])<=2);
   await page.tap('#hold');
-  assert.deepEqual(await draft(page),[first]);
+  assert.deepEqual(await draft(page),[]);
+  assert.deepEqual(await received(page),[first]);
   assert.ok(await page.isHidden('#overlay'));
-  await verifyView(page,'full',true);
-  const written=await center('#summary');
-  assert.ok(written.every((v,i)=>Math.abs(v-live[i])<=2));
-  assert.equal(await page.innerText('#choice'),'已模拟写入电脑面板');
-  await shot('panel');
-  await setComputerMode(page,'cursor','computer',[]);
-  await verifyHeader(page,'left');
   await verifyView(page,'full',false);
-  await page.tap('#tap'); await page.tap('#tap');
-  assert.deepEqual(await draft(page),[first]);
-  assert.equal(await page.innerText('#choice'),'已模拟写入电脑光标处');
-  assert.ok(await page.isHidden('#overlay'));
-  await shot('cursor');
-  await selectDestination(page,'local','cursor');
+  assert.equal(await page.innerText('#choice'),'已模拟发送到测试电脑');
+  await shot('receiver');
+  await selectDestination(page,'local');
   await verifyHeader(page,'left');
   await verifyView(page,'full',false);
   assert.deepEqual(await draft(page),[]);
@@ -735,10 +730,10 @@ async function orbitStudy(page,id) {
   await verifyView(page,'full',true);
   await verifyMotion('running');
   assert.deepEqual(await draft(page),all);
-  await setComputerMode(page,'panel','local',all);
-  await selectDestination(page,'computer','panel');
+  await selectDestination(page,'computer');
   await verifyHeader(page,'left');
-  assert.deepEqual(await draft(page),[first]);
+  assert.deepEqual(await draft(page),all);
+  assert.deepEqual(await received(page),[first]);
   await page.goto(preview+'?sample'); assert.deepEqual(await draft(page),body);
   await page.evaluate(()=>{
     const phone=document.querySelector('#phone');
@@ -748,7 +743,8 @@ async function orbitStudy(page,id) {
   await verifyView(page,'full',true);
   assert.ok(await page.evaluate(()=>{
     const r=s=>document.querySelector(s).getBoundingClientRect();
-    return r('#summary').top>=r('header').bottom && r('#summary').bottom<r('.orbit').top && r('#tap').bottom<=innerHeight-18;
+    const toolbarBottom=Math.max(...Array.from(document.querySelectorAll('header button,#divider'),el=>el.getBoundingClientRect().bottom));
+    return r('#summary').top+.1>=toolbarBottom && r('#summary').bottom<r('.orbit').top && r('#tap').bottom<=innerHeight-18;
   }));
   await shot('safe');
   await page.tap('#settings'); await page.tap('#tabs button:nth-child(3)');
@@ -757,7 +753,7 @@ async function orbitStudy(page,id) {
   await page.tap('#tap');assert.equal(await page.evaluate(()=>document.getAnimations().length),0);
   await shot('still'); await page.keyboard.press('Escape');
   assert.deepEqual(await draft(page),body);
-  return {icons,live,written,shifts,periods,orbits:sky,segments:all.length};
+  return {icons,live,shifts,periods,orbits:sky,segments:all.length};
 }
 // Use the same file in phone and desktop viewports. No media permissions.
 async function layouts(page,id) {
@@ -795,8 +791,8 @@ async function layouts(page,id) {
   await slide(.43); await check('split');
   await slide(.85,true); await check('split');
   await checkSky(page,'running');
-  await selectDestination(page,'computer','cursor');
-  await selectDestination(page,'local','cursor');
+  await selectDestination(page,'computer');
+  await selectDestination(page,'local');
   const region=()=>page.$eval('#text',e=>[e.scrollTop,e.scrollHeight,e.clientHeight,getComputedStyle(e).scrollbarWidth]);
   const [top,content,view,bar]=await region();
   assert.ok(content>view && view>42 && top===0 && bar==='none',JSON.stringify([top,content,view,bar]));
@@ -853,11 +849,11 @@ async function layouts(page,id) {
   }
   await page.goto(preview);
   await page.focus('#local');
-  await selectDestination(page,'computer','cursor',{key:'ArrowRight'});
+  await selectDestination(page,'computer',{key:'ArrowRight'});
   await page.keyboard.press('ArrowLeft');
   assert.equal(await focus(page),'local');
-  await verifyDestination(page,'computer','cursor');
-  await page.keyboard.press('Enter'); await verifyDestination(page,'local','cursor');
+  await verifyDestination(page,'computer');
+  await page.keyboard.press('Enter'); await verifyDestination(page,'local');
   await page.tap('#divider'); await verifyView(page,'split',false);
   await page.tap('#tap'); await verifyLocked(page,true);
   await checkSky(page,'running');
@@ -867,8 +863,8 @@ async function layouts(page,id) {
   assert.ok(await page.isHidden('#overlay'));
   assert.equal(await page.innerText('#choice'),'已写入本地文稿');
   await shot('written');
-  await selectDestination(page,'computer','cursor'); assert.deepEqual(await draft(page),[]);
-  await selectDestination(page,'computer','cursor',{from:'computer'});
+  await selectDestination(page,'computer'); assert.deepEqual(await draft(page),['明早六点，去山顶看日出。']);
+  await selectDestination(page,'computer',{from:'computer'});
   await openComputerSettings(page);
   await shot('computer');
   await page.tap('#tabs button:nth-child(3)');
@@ -883,7 +879,7 @@ async function layouts(page,id) {
       assert.equal(await page.locator('#sparks use').first().getAttribute('href'),'#'+effect);
     }
     await page.tap('#exit');
-    await verifyView(page,'full',false);
+    await verifyView(page,'full',true);
     await shot(effect);
     await checkSky(page,'running',count);
     await press(page);
@@ -895,7 +891,7 @@ async function layouts(page,id) {
     await page.tap('#tabs button:nth-child(3)');
   }
   await page.tap('#exit');
-  assert.deepEqual(await draft(page),[]);
+  assert.deepEqual(await draft(page),['明早六点，去山顶看日出。']);
   return {segments:original.length,document:[content,view],thumbDelay};
 }
 async function desktop(page,id) {
@@ -937,6 +933,71 @@ async function desktop(page,id) {
   assert.deepEqual(await draft(page),['☐ 明早六点，去山顶看日出。']);
   return {mic};
 }
+async function simulation(page,id) {
+  await page.route(/^https?:/, route => route.abort());
+  await page.addInitScript(() => {
+    window.previewRecognitionCalls = [];
+    const unexpected = api => function () {
+      window.previewRecognitionCalls.push(api);
+      throw new Error(api + ' is outside the offline preview');
+    };
+    Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:unexpected('getUserMedia')}});
+    for (const api of ['MediaRecorder','SpeechRecognition','webkitSpeechRecognition','WebSocket']) window[api] = unexpected(api);
+  });
+  await page.goto(preview+'?feedback=off');
+  const disclosure = '预览不会打开麦克风，增量字幕来自预设句子，无法验证真实语音识别。';
+  const notice = page.locator('#panels #simulationNotice');
+  const assertNoBanner = async () => {
+    assert.ok(await notice.isHidden());
+    assert.doesNotMatch(await page.innerText('#phone'),/无法验证真实语音识别/);
+    assert.ok(await page.locator('#home').evaluate(home => {
+      const phone = home.parentElement;
+      const inset = parseFloat(getComputedStyle(phone).getPropertyValue('--safe-t'));
+      return Math.abs(home.getBoundingClientRect().top - phone.getBoundingClientRect().top - inset) < 1;
+    }), 'the home screen should start at the top safe inset');
+  };
+  await assertNoBanner();
+  for (const selector of ['#hold','#tap']) {
+    assert.ok((await page.getAttribute(selector,'aria-describedby')).split(/\s+/).includes('simulationNotice'));
+  }
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('#reminder')).visibility === 'hidden' &&
+    document.querySelector('#phone').dataset.hint === '',null,{timeout:8000});
+  await assertNoBanner();
+  await screen(page,id+'-idle');
+
+  const samples = ['明早六点，去山顶看日出。','带上相机和三脚架。'];
+  for (const [i, mode] of ['hold','tap'].entries()) {
+    const expected = samples[i];
+    if (mode === 'hold') await press(page);
+    else await page.click('#tap');
+    const partial = await page.textContent('#caption');
+    assert.ok(partial && expected.startsWith(partial) && partial.length < expected.length);
+    await page.waitForFunction(({expected,partial}) => {
+      const current = document.getElementById('caption').textContent;
+      return expected.startsWith(current) && current.length > partial.length && current.length < expected.length;
+    },{expected,partial});
+    await assertNoBanner();
+    assert.deepEqual(await draft(page),samples.slice(0,i));
+    await screen(page,id+'-'+mode);
+    if (mode === 'hold') await page.mouse.up();
+    else await page.click('#tap');
+    assert.deepEqual(await draft(page),samples.slice(0,i+1));
+    assert.equal(await page.textContent('#caption'),'');
+    await assertNoBanner();
+  }
+  await page.click('#reading');
+  assert.ok(await page.isHidden('#voice'));
+  await assertNoBanner();
+  await screen(page,id+'-text');
+  await page.click('#settings');
+  assert.ok(await notice.isVisible());
+  assert.equal(await notice.innerText(),disclosure);
+  await screen(page,id+'-settings');
+  await page.click('#exit');
+  await assertNoBanner();
+  assert.deepEqual(await page.evaluate(() => window.previewRecognitionCalls),[]);
+  return {notice:disclosure,segments:samples};
+}
 let active;
 for (const signal of ['SIGINT','SIGTERM']) process.once(signal,async()=>{
   try { await active?.close(); } finally { process.exit(130); }
@@ -947,7 +1008,8 @@ async function run(engine, cases) {
     report[engine.name()] = browser.version();
     const check = async ([width,theme,fn]) => {
       const id = theme+'-'+width;
-      const page = await browser.newPage({viewport:size(width),hasTouch:fn!==desktop,isMobile:fn!==desktop});
+      const mobile = width !== 1152;
+      const page = await browser.newPage({viewport:size(width),hasTouch:mobile,isMobile:mobile});
       page.setDefaultTimeout(5000);
       page.on('pageerror',err=>issues.push(String(err)));
       page.on('request',r=>{ if (r.url().startsWith('http')) issues.push(r.url()); });
@@ -964,8 +1026,11 @@ async function run(engine, cases) {
 (async () => {
   for (const engine of [chromium,webkit]) {
     const prefix=engine===chromium?'':'webkit-';
-    const cases=[[320,prefix+'layouts',layouts],[390,prefix+'layouts',layouts],[1152,prefix+'desk',desktop]];
-    if (!process.argv.includes('--layouts-only')) {
+    const simulationOnly = process.argv.includes('--simulation-only');
+    const layoutsOnly = process.argv.includes('--layouts-only');
+    const cases=simulationOnly ? [] : [[320,prefix+'layouts',layouts],[390,prefix+'layouts',layouts],[1152,prefix+'desk',desktop]];
+    if (!layoutsOnly) for (const width of [320,390,1152]) cases.push([width,prefix+'simulation',simulation]);
+    if (!simulationOnly && !layoutsOnly) {
       for(const w of [320,390]) {
         cases.push([w,prefix+'cloud',guidance],[w,prefix+'orbit',orbitStudy],[w,engine===chromium?'routes':'webkit',routes]);
         if(engine===chromium) cases.push([w,'simple',baseline],[w,'rose',design],[w,'aurora',design],[w,'touch',touch]);
@@ -974,6 +1039,6 @@ async function run(engine, cases) {
     await run(engine,cases);
   }
   assert.deepEqual(issues,[]);
-  writeFileSync(join(out,'layout.json'),JSON.stringify(report,Object.keys(report).concat(['gear','mic','document','target','drawer','close','white','tail','scroll','segments','commits','cancelled','icons','live','written','shifts','periods','orbits','t','bodies','mist','fadedAt','readingMs','fadeMs','thumbDelay']).sort(),2)+'\n');
+  writeFileSync(join(out,'layout.json'),JSON.stringify(report,Object.keys(report).concat(['gear','mic','document','target','drawer','close','white','tail','scroll','segments','notice','commits','cancelled','icons','live','written','shifts','periods','orbits','t','bodies','mist','fadedAt','readingMs','fadeMs','thumbDelay']).sort(),2)+'\n');
   console.log('Passed:',Object.keys(report));
 })().catch(e=>{console.error(e); process.exitCode=1;});

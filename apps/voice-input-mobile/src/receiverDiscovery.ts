@@ -50,34 +50,56 @@ export function receiverAddresses(endpoints: ReceiverCandidate[], deviceId: stri
   return endpoints.filter(candidate => candidate.deviceId === deviceId).map(candidateAddress).slice(0, maxCandidates);
 }
 
-export function newReceiverCandidates(candidates: ReceiverCandidate[], target?: { deviceId: string; address: string } | null): ReceiverCandidate[] {
-  const seen = new Set<string>();
-  return receiverEndpoints(candidates).endpoints.flatMap(candidate => {
-    const key = receiverCandidateKey(candidate);
-    const alreadyPaired = target && (candidate.deviceId ? candidate.deviceId === target.deviceId : key === target.address.toLowerCase());
-    if (alreadyPaired || seen.has(key)) return [];
-    seen.add(key);
-    return [candidate];
+type ComputerAddress = { deviceId: string; address: string };
+
+// Compare the advertised IP only. Keep an IPv6 scope because its address may
+// refer to a different interface. Never resolve hostnames or change an endpoint.
+function computerRowIP(address: string): string | undefined {
+  const host = address.replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
+  if (isIPv4(host)) return host;
+  if (!isIPv6(host)) return;
+  const [ip, scope] = host.split('%25');
+  const [left, right] = ip.split('::');
+  const groups = (part: string) => (part ? part.split(':') : []).flatMap(group => {
+    if (!group.includes('.')) return [parseInt(group, 16).toString(16)];
+    const [a, b, c, d] = group.split('.').map(Number);
+    return [(a * 256 + b).toString(16), (c * 256 + d).toString(16)];
+  });
+  const start = groups(left), end = groups(right ?? '');
+  return [...start, ...Array(Math.max(0, 8 - start.length - end.length)).fill('0'), ...end].join(':') + (scope ? '%' + scope : '');
+}
+
+function claimComputerRow(address: string, seen: Set<string>): boolean {
+  const ip = computerRowIP(address);
+  if (!ip) return true;
+  if (seen.has(ip)) return false;
+  seen.add(ip);
+  return true;
+}
+
+// Saved order wins. The retained rows still reference their original bindings.
+export function visibleConfiguredComputers<T extends ComputerAddress & { epoch?: string }>(records: T[]): T[] {
+  const identities = new Set<string>();
+  const ips = new Set<string>();
+  return records.filter(item => {
+    const key = JSON.stringify([item.deviceId, item.epoch]);
+    if (identities.has(key) || !claimComputerRow(item.address, ips)) return false;
+    identities.add(key);
+    return true;
   });
 }
 
-export function visibleReceiverCandidates(candidates: ReceiverCandidate[], target?: { deviceId: string; address: string } | null): ReceiverCandidate[] {
-  const visible = new Map<string, ReceiverCandidate>();
-  for (const candidate of newReceiverCandidates(candidates, target)) {
-    // Distinct receivers can share a host. Only legacy advertisements lack
-    // an identity and need the older one-port-per-host fallback.
-    if (candidate.deviceId) {
-      visible.set(candidate.deviceId, candidate);
-      continue;
-    }
-    const { host, port } = candidate;
-    const scopeStart = host.indexOf('%');
-    const key = scopeStart === -1 ? host.toLowerCase() : host.slice(0, scopeStart).toLowerCase() + host.slice(scopeStart);
-    const previous = visible.get(key);
-    // Prefer the lowest available port so a change in announcement order does not switch rows.
-    if (!previous || port < previous.port) visible.set(key, candidate);
-  }
-  return [...visible.values()];
+export function visibleReceiverCandidates(candidates: ReceiverCandidate[], known: ComputerAddress[] = []): ReceiverCandidate[] {
+  const ips = new Set<string>();
+  for (const row of visibleConfiguredComputers(known)) claimComputerRow(row.address, ips);
+  const seen = new Set(known.map(row => row.deviceId));
+  const knownAddresses = new Set(known.map(row => row.address.toLowerCase()));
+  return receiverEndpoints(candidates).endpoints.filter(candidate => {
+    const key = receiverCandidateKey(candidate);
+    if (seen.has(key) || (!candidate.deviceId && knownAddresses.has(key)) || !claimComputerRow(candidateAddress(candidate), ips)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 export function normalizeReceiverAddressInput(value: string): string {

@@ -1,0 +1,22 @@
+{
+  "state": {
+    "layout": "full",
+    "hint": "guide",
+    "visible": [
+      "cancel",
+      "list",
+      "todo",
+      "quote",
+      "bold",
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "nl",
+      "nn"
+    ]
+  },
+  "after": "guide",
+  "errors": [],
+  "source": "actual existing preview UI replay button, programmatically clicked; no mic"
+}

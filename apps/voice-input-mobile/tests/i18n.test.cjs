@@ -39,9 +39,9 @@ const messages=["本地存储读取失败","暂时打不开本地文稿。",draf
 messages.push('需要已授权的 WSS 或 HTTPS /recognize 服务','当前流式服务使用中文识别，请在设置中选择中文',
  '无法启动麦克风，请检查权限后重说','未检测到麦克风。连接设备后在设置中重试。','流式识别连接已中断，请重说','识别超时，请重说','识别未完成，请重说',
  '请填写有效的 WSS 或 HTTPS /recognize 地址。','授权此识别服务','WSS 实时显示中文转写。HTTPS /recognize 在录音结束后转写。最终文字直接保存到本地文稿。','本机调试地址');
-const directMessages=['松手完成','恢复语音段','正在识别本段…','录音超时，未保存本段','本段未能写入文稿'];
+const directMessages=['松手完成','恢复语音段','正在识别本段…','录音超时，未保存本段','本段未能写入文稿','停录前未识别到语音，请重说'];
 messages.push(...directMessages);
-messages.push('正在向电脑发送…','已写入面板文稿','已写入电脑输入框','已在电脑输入框换行','撤销上一句','↑ 上滑撤销上一句','已撤销电脑上的上一句');
+messages.push('正在向电脑发送…','撤销上一句','↑ 上滑撤销上一句','已撤销电脑上的上一句');
 messages.push('↓ 下滑换行','松手换行','正在请求电脑换行…','换行结果待查。再次使用「换行」可查询原操作。','请在 Mac 上回到上一句写入的原输入框。');
 messages.push('识别服务尚未配置','识别服务未授权','输入反馈','识别提示音','打开语音设置','原始转写已保存');
 messages.push('百度语音识别','撤回识别服务授权','撤回识别服务授权？','取消本段并撤回授权',
@@ -54,23 +54,35 @@ messages.push('正在查找电脑…','暂时无法查找电脑。请重试。',
  '发现的电脑','配对和发送暂不可用，当前写入本地文稿。');
 const receiverMessages=[
  '没有找到电脑。请确认两台设备在同一局域网且电脑已开启接收，再查找或手动填写地址。',
- '请输入电脑上「连接手机」显示的六位码。','例如 办公电脑','OpenDesk · 面板文稿',
- '这台电脑使用 OpenDesk 面板文稿。要在备忘录等应用的原光标处输入，请连接支持聚焦直写的接收器。',
+ '请输入电脑上「连接手机」显示的六位码。','例如 办公电脑','请对准电脑','请先手选电脑','已确认电脑',
+ '手选电脑后退出指向选机。','已写入电脑','电脑已完成写入','已在电脑换行','电脑接收设置已更改。结果待查，请查询原投递。',
  '刷新状态只检查连接，不发送文稿。',
- '松手或点「停止」后，本段自动写入面板文稿，不会写到其他应用的光标处。',
+ '松手或点「停止」后，终稿自动发送到这台电脑。',
 ];
 messages.push(...receiverMessages);
+const pointing=fs.readFileSync(path.join(__dirname,'../src/PointingSetup.tsx'),'utf8');
+const progress='对准{position} · 第 {attempt} 次（已采集 {count}/15）';
+const pointingMessages=[...new Set([...pointing.matchAll(/'([^'\n]*[\u3400-\u9fff][^'\n]*)'/g)]
+ .map(match=>match[1]).filter(key=>!key.startsWith(' ')))]; // Exclude suffixes matched against connection errors.
+assert.ok(pointingMessages.includes(progress));
+assert.doesNotMatch(pointing,/(?:accessibilityLabel|label|placeholder)="[^"]*[\u3400-\u9fff]|>[^<{\n]*[\u3400-\u9fff][^<{\n]*<\/Text>/);
+for(const locale of ['zh','en','ja']){
+ for(const key of pointingMessages){
+  const label=translate(locale,key);
+  assert.doesNotMatch(label,/去向|写入位置|面板|光标|电脑文稿|输入框|destination|panel|cursor|input field|送信先|パネル|カーソル|入力欄/i);
+  assert.deepEqual(label.match(/\{\w+\}/g),key.match(/\{\w+\}/g));
+ }
+}
 const counts='已配对 {count} 台 · 在线 {online} 台';
 const refreshed='已连接 {count} 台已配对电脑';
 const tried='已试指 {tried}/{total} 台。请核对结果，指错时先重新校准。';
-messages.push(tried,'指向选机','已启用','未启用','请先手选确认去向','未校准','已校准','已试指','校准方向','试指',
- '取消试指','关闭指向选机','确认启用','至少配对两台电脑后才能启用。','请为每台电脑确认去向并校准，再逐台试指。',
- '坐在平时的位置，用手机顶边指向电脑。试指只核对去向，不写入文字。','请先配对电脑，并手选确认各台的文字去向。');
+assert.ok(pointingMessages.includes(tried));
 messages.push(counts,refreshed,'手机 IP','已选','尚未配置电脑','没有发现其他电脑。','手动填写',
  '选择后会填入地址。请用电脑上的六位码配对。','先检查这个地址是否属于已配对电脑。',
- '已启用指向选机。手选电脑或本地文稿即可退出。','手选电脑','逐台点选，确认面板或光标去向。手选后退出指向选机。',
- '写入成功提示','展开','收起','手机提示','短音一','短音二','短音三','报电脑名','静音','未确认去向','光标直写',
+ '已启用指向选机。手选电脑或本地文稿即可退出。','手选电脑',
+ '写入成功提示','展开','收起','手机提示','短音一','短音二','短音三','报电脑名','静音',
  '（提示音已关闭）','提示音已关闭，可在偏好设置中开启。','电脑提示需接收器支持，启用后手机不再提示成功。报名字使用电脑端名称。');
+messages.push(...pointingMessages.filter(key=>!messages.includes(key)));
 for(const locale of ['zh','en','ja']){
  assert.deepEqual(translate(locale,counts).match(/\{\w+\}/g),['{count}','{online}']);
  assert.deepEqual(translate(locale,refreshed).match(/\{\w+\}/g),['{count}']);
@@ -79,7 +91,7 @@ for(const locale of ['zh','en','ja']){
  assert.equal(new Set(['手机提示','短音一','短音二','短音三','报电脑名','静音'].map(key=>translate(locale,key))).size,6);
 }
 for(const locale of ['zh','en','ja']){
- for(const message of receiverMessages)assert.doesNotMatch(translate(locale,message),/Mac|Windows|Wi-Fi|接收文字|Received text|受信テキスト|查看「面板文稿」|Check Panel draft|「パネルの下書き」で確認/i);
+ for(const message of receiverMessages)assert.doesNotMatch(translate(locale,message),/Mac|Windows|Wi-Fi|接收文字|Received text|受信テキスト|面板|光标|直写|电脑文稿|输入框|写入位置|panel|cursor|field|computer(?:’s|'s)? draft|パネル|カーソル|PC の下書き|入力欄/i);
  assert.match(translate(locale,'请在 Mac 的「隐私与安全性 → 辅助功能」中授权接收器。'),/Mac/);
  assert.match(translate(locale,'在 Mac 上聚焦要写入的可编辑输入框，然后按 ⌃⇧V。'),/Mac.*⌃⇧V/);
 }

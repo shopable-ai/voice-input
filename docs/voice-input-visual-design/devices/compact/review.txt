@@ -1,0 +1,16 @@
+Passed: [
+  'chromium',           'cloud-320',
+  'cloud-390',          'desk-1152',
+  'layouts-320',        'layouts-390',
+  'orbit-320',          'simple-320',
+  'routes-320',         'aurora-320',
+  'rose-320',           'touch-320',
+  'simple-390',         'routes-390',
+  'orbit-390',          'touch-390',
+  'aurora-390',         'rose-390',
+  'webkit',             'webkit-cloud-320',
+  'webkit-cloud-390',   'webkit-desk-1152',
+  'webkit-layouts-320', 'webkit-layouts-390',
+  'webkit-orbit-320',   'webkit-320',
+  'webkit-390',         'webkit-orbit-390'
+]

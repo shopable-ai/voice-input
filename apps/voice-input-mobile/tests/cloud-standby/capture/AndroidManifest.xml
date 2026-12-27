@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.yulian.cloudprobe">
+  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+  <application android:allowBackup="false" android:label="云海收音测试" android:theme="@android:style/Theme.Material.NoActionBar">
+    <activity android:name="com.shopable.voiceinput.mobile.CaptureProbe" android:exported="true"
+      android:excludeFromRecents="true" android:noHistory="true"/>
+    <activity android:name="com.shopable.voiceinput.mobile.CaptureProbe$Screen" android:exported="false"
+      android:excludeFromRecents="true" android:taskAffinity="dev.yulian.cloudprobe.capture"/>
+  </application>
+</manifest>

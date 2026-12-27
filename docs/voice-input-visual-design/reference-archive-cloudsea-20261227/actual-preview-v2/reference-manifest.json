@@ -1,0 +1,62 @@
+{
+  "source_head": "1bc8b581e548213abd093d9c4fd07c211fdd67e1",
+  "source_files": {
+    "preview.html": "be8cf860e1ce5bd246792cfe3d36b618529e0d8e91ca0385de44e8a850841ac8",
+    "preview.css": "ce426aa7fcdf6cabfdbc1db5ab7d3b6ef099b7eb680a5a2fb4399ce04dd75231",
+    "cloud.css": "2132fb59b5dfbbb78f0a6e48e26fbe723e524910221767efe6d5938abf44ab1d",
+    "preview.js": "0ae55cb92cf545910c47a9aa9ccf22a692add5849bb827ceb85a165607ace070",
+    "cloudsea/dawn.png": "d422759868702feba80875284ae0684ff9440cda38977ec82d6520147f0da758",
+    "cloudsea/orb.svg": "b14ac8ae215218d9128133557a980cff9cc38b0c9cccb8a1a76ac95815125f82"
+  },
+  "capture": "headless Chrome screenshot real current design preview; mock recognition; no mic; no external network",
+  "frames": [
+    {
+      "name": "01-full-idle.png",
+      "label": "01 全屏 · 无提示",
+      "sha256": "c9bcab1e0e4343f04e816d68176d51765dabcc8b6b356e468d6b8f526879c0a3",
+      "size": [
+        780,
+        1688
+      ]
+    },
+    {
+      "name": "02-full-guide-stable.png",
+      "label": "02 全屏 · 手势提示",
+      "sha256": "81bbc71e6fe1d95021c56aafc24f0f79d774f9f63ad2cfaa6d21177418526099",
+      "size": [
+        780,
+        1688
+      ]
+    },
+    {
+      "name": "03-full-todo.png",
+      "label": "03 全屏 · 听写选方向",
+      "sha256": "1e513b7ca22673fb4b3430a907b50963e52f8899cb374617de8d847c27086eaf",
+      "size": [
+        780,
+        1688
+      ]
+    },
+    {
+      "name": "04-half-idle.png",
+      "label": "04 半屏 · 待机",
+      "sha256": "39be3b2565cbb4d857f72a813ac5a1a75ed4de4abe2b36fe5edbc3ff3e6fec92",
+      "size": [
+        780,
+        1688
+      ]
+    },
+    {
+      "name": "05-half-todo.png",
+      "label": "05 半屏 · 听写选方向",
+      "sha256": "4d2da520fee563f2c5e49ff73fe0837051533a727a5768e4a2725a3e8acfe8c6",
+      "size": [
+        780,
+        1688
+      ]
+    }
+  ],
+  "board_sha256": "c6bf8e074da4930eb10da068c29d14f5ac41de57a80d079dab7e0788b796a32c",
+  "prompt_sha256": "5b1622d0f55a98076e50c6872477ce67d721f57940226fae0493e0a801e6b80e",
+  "supersedes": "仅本次旧视频帧档案，不改原库"
+}

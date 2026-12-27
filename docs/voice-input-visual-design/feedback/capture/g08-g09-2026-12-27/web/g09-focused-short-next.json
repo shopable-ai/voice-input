@@ -1,0 +1,152 @@
+{
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "target": {
+    "text": "前A嗯。B\n后",
+    "start": 4,
+    "end": 4
+  },
+  "control": {
+    "text": "对照字段 🟣\n"
+  },
+  "timeline": [
+    "focus-captured",
+    "first-pcm",
+    "asr-partial",
+    "asr-stop",
+    "asr-final",
+    "focus-captured",
+    "first-pcm",
+    "asr-partial",
+    "asr-partial",
+    "click-stop",
+    "asr-stop",
+    "asr-final",
+    "segment-post",
+    "receiver-write"
+  ],
+  "captures": 2,
+  "requests": [
+    {
+      "delivery": "9ee38b2cd120",
+      "kind": "segment",
+      "payload": "嗯。"
+    }
+  ],
+  "queries": [],
+  "writes": [
+    {
+      "delivery": "9ee38b2cd120",
+      "receipt": "e1f3ee148f25",
+      "state": "APPLIED",
+      "applyStatus": "PROVED",
+      "revision": 2
+    }
+  ],
+  "rejections": [],
+  "undoWrites": [],
+  "ui": {
+    "inputs": [
+      {
+        "type": "pointerdown",
+        "control": "hands-free",
+        "trusted": true,
+        "pointer": "mouse"
+      },
+      {
+        "type": "pointerup",
+        "control": "hands-free",
+        "trusted": true,
+        "pointer": "mouse"
+      }
+    ],
+    "captions": [
+      "嗯",
+      "正在向电脑发送…",
+      "已写入电脑输入框"
+    ],
+    "microphones": 2,
+    "pcm": [
+      {
+        "chunks": [
+          1920,
+          1920,
+          1280
+        ],
+        "stopped": true
+      },
+      {
+        "chunks": [
+          1920,
+          1920,
+          1920,
+          1920,
+          1920,
+          1920,
+          1920,
+          1920,
+          1920,
+          1920,
+          1920,
+          1920,
+          1920,
+          1920,
+          1920,
+          1920,
+          1920,
+          1920,
+          1920,
+          1920,
+          1920,
+          1920,
+          1920,
+          1920,
+          1920,
+          128
+        ],
+        "stopped": true
+      }
+    ],
+    "sounds": [
+      "voice-start",
+      "voice-stop",
+      "voice-start",
+      "voice-stop"
+    ],
+    "haptics": [
+      70,
+      50,
+      [
+        0,
+        120,
+        65,
+        120
+      ],
+      0,
+      70,
+      50
+    ]
+  },
+  "layout": {
+    "asr": {
+      "attempt": "ff0c920831f1",
+      "partials": [
+        {
+          "text": "实时草稿",
+          "afterPcmBytes": 13440
+        },
+        {
+          "text": "嗯",
+          "afterPcmBytes": 46080
+        }
+      ],
+      "beforeStopBytes": 46080,
+      "receivedBytes": 48128,
+      "tailBytes": 128,
+      "end": true,
+      "final": "嗯。"
+    }
+  }
+}

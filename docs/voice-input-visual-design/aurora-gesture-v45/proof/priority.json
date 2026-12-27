@@ -1,0 +1,689 @@
+{
+  "tests": [
+    {
+      "reduced": false,
+      "layout": "full",
+      "k": "todo",
+      "first": {
+        "t": 174,
+        "guide": "selected",
+        "active": [],
+        "labels": [
+          "todo"
+        ],
+        "chosen": "todo",
+        "trail": 0.658343,
+        "animations": 18,
+        "choice": "松手添加待办",
+        "poster": false
+      },
+      "settled": {
+        "t": 475,
+        "guide": "selected",
+        "active": [
+          "todo"
+        ],
+        "labels": [
+          "todo"
+        ],
+        "chosen": "todo",
+        "trail": 0,
+        "animations": 2,
+        "choice": "松手添加待办",
+        "poster": false
+      },
+      "center": {
+        "t": 975,
+        "guide": "guide",
+        "active": [],
+        "labels": [
+          "cancel",
+          "list",
+          "todo",
+          "quote",
+          "bold",
+          "h1",
+          "h2",
+          "h3",
+          "h4",
+          "nl",
+          "nn"
+        ],
+        "trail": 1,
+        "animations": 0,
+        "choice": "松手写入本地文稿",
+        "poster": false
+      },
+      "end": {
+        "t": 1486,
+        "guide": "off",
+        "active": [],
+        "labels": [],
+        "trail": 0,
+        "animations": 0,
+        "choice": "已取消",
+        "poster": false
+      },
+      "input": [
+        [
+          "pointerdown",
+          true,
+          0.10000002384185791
+        ],
+        [
+          "pointermove",
+          true,
+          127.2000000178814
+        ],
+        [
+          "pointermove",
+          true,
+          589.2000000178814
+        ],
+        [
+          "pointercancel",
+          true,
+          1154.800000011921
+        ]
+      ]
+    },
+    {
+      "reduced": false,
+      "layout": "full",
+      "k": "cancel",
+      "first": {
+        "t": 194,
+        "guide": "selected",
+        "active": [],
+        "labels": [
+          "cancel"
+        ],
+        "chosen": "cancel",
+        "trail": 0.936933,
+        "animations": 21,
+        "choice": "松手取消，滑回中心继续",
+        "poster": false
+      },
+      "settled": {
+        "t": 486,
+        "guide": "selected",
+        "active": [
+          "cancel"
+        ],
+        "labels": [
+          "cancel"
+        ],
+        "chosen": "cancel",
+        "trail": 0,
+        "animations": 2,
+        "choice": "松手取消，滑回中心继续",
+        "poster": false
+      },
+      "end": {
+        "t": 895,
+        "guide": "off",
+        "active": [],
+        "labels": [],
+        "trail": 0,
+        "animations": 0,
+        "choice": "已取消",
+        "poster": false
+      },
+      "input": [
+        [
+          "pointerdown",
+          true,
+          0
+        ],
+        [
+          "pointermove",
+          true,
+          143.69999998807907
+        ],
+        [
+          "pointerup",
+          true,
+          607.0999999940395
+        ]
+      ]
+    },
+    {
+      "reduced": false,
+      "layout": "split",
+      "k": "todo",
+      "first": {
+        "t": 177,
+        "guide": "selected",
+        "active": [],
+        "labels": [
+          "todo"
+        ],
+        "chosen": "todo",
+        "trail": 0.654017,
+        "animations": 18,
+        "choice": "松手添加待办",
+        "poster": false
+      },
+      "settled": {
+        "t": 484,
+        "guide": "selected",
+        "active": [
+          "todo"
+        ],
+        "labels": [
+          "todo"
+        ],
+        "chosen": "todo",
+        "trail": 0,
+        "animations": 2,
+        "choice": "松手添加待办",
+        "poster": false
+      },
+      "center": {
+        "t": 975,
+        "guide": "guide",
+        "active": [],
+        "labels": [
+          "cancel",
+          "list",
+          "todo",
+          "quote",
+          "bold",
+          "h1",
+          "h2",
+          "h3",
+          "h4",
+          "nl",
+          "nn"
+        ],
+        "trail": 1,
+        "animations": 0,
+        "choice": "松手写入本地文稿",
+        "poster": false
+      },
+      "end": {
+        "t": 1455,
+        "guide": "off",
+        "active": [],
+        "labels": [],
+        "trail": 0,
+        "animations": 0,
+        "choice": "已取消",
+        "poster": false
+      },
+      "input": [
+        [
+          "pointerdown",
+          true,
+          0
+        ],
+        [
+          "pointermove",
+          true,
+          134.5
+        ],
+        [
+          "pointermove",
+          true,
+          610.5999999940395
+        ],
+        [
+          "pointercancel",
+          true,
+          1141.0999999940395
+        ]
+      ]
+    },
+    {
+      "reduced": false,
+      "layout": "split",
+      "k": "cancel",
+      "first": {
+        "t": 210,
+        "guide": "selected",
+        "active": [],
+        "labels": [
+          "cancel"
+        ],
+        "chosen": "cancel",
+        "trail": 0.934042,
+        "animations": 21,
+        "choice": "松手取消，滑回中心继续",
+        "poster": false
+      },
+      "settled": {
+        "t": 521,
+        "guide": "selected",
+        "active": [
+          "cancel"
+        ],
+        "labels": [
+          "cancel"
+        ],
+        "chosen": "cancel",
+        "trail": 0,
+        "animations": 2,
+        "choice": "松手取消，滑回中心继续",
+        "poster": false
+      },
+      "end": {
+        "t": 902,
+        "guide": "off",
+        "active": [],
+        "labels": [],
+        "trail": 0,
+        "animations": 0,
+        "choice": "已取消",
+        "poster": false
+      },
+      "input": [
+        [
+          "pointerdown",
+          true,
+          0
+        ],
+        [
+          "pointermove",
+          true,
+          159.59999999403954
+        ],
+        [
+          "pointerup",
+          true,
+          644.9000000059605
+        ]
+      ]
+    },
+    {
+      "reduced": true,
+      "layout": "full",
+      "k": "todo",
+      "press": {
+        "t": 9,
+        "guide": "guide",
+        "active": [],
+        "labels": [
+          "cancel",
+          "list",
+          "todo",
+          "quote",
+          "bold",
+          "h1",
+          "h2",
+          "h3",
+          "h4",
+          "nl",
+          "nn"
+        ],
+        "trail": 1,
+        "animations": 0,
+        "choice": "松手写入本地文稿",
+        "poster": true
+      },
+      "first": {
+        "t": 48,
+        "guide": "selected",
+        "active": [
+          "todo"
+        ],
+        "labels": [
+          "todo"
+        ],
+        "chosen": "todo",
+        "trail": 0,
+        "animations": 0,
+        "choice": "松手添加待办",
+        "poster": true
+      },
+      "settled": {
+        "t": 313,
+        "guide": "selected",
+        "active": [
+          "todo"
+        ],
+        "labels": [
+          "todo"
+        ],
+        "chosen": "todo",
+        "trail": 0,
+        "animations": 0,
+        "choice": "松手添加待办",
+        "poster": true
+      },
+      "center": {
+        "t": 356,
+        "guide": "guide",
+        "active": [],
+        "labels": [
+          "cancel",
+          "list",
+          "todo",
+          "quote",
+          "bold",
+          "h1",
+          "h2",
+          "h3",
+          "h4",
+          "nl",
+          "nn"
+        ],
+        "trail": 1,
+        "animations": 0,
+        "choice": "松手写入本地文稿",
+        "poster": true
+      },
+      "end": {
+        "t": 685,
+        "guide": "off",
+        "active": [],
+        "labels": [],
+        "trail": 0,
+        "animations": 0,
+        "choice": "已取消",
+        "poster": true
+      },
+      "input": [
+        [
+          "pointerdown",
+          true,
+          0
+        ],
+        [
+          "pointermove",
+          true,
+          45.19999998807907
+        ],
+        [
+          "pointermove",
+          true,
+          339
+        ],
+        [
+          "pointercancel",
+          true,
+          395.59999999403954
+        ]
+      ]
+    },
+    {
+      "reduced": true,
+      "layout": "full",
+      "k": "cancel",
+      "press": {
+        "t": 7,
+        "guide": "guide",
+        "active": [],
+        "labels": [
+          "cancel",
+          "list",
+          "todo",
+          "quote",
+          "bold",
+          "h1",
+          "h2",
+          "h3",
+          "h4",
+          "nl",
+          "nn"
+        ],
+        "trail": 1,
+        "animations": 0,
+        "choice": "松手写入本地文稿",
+        "poster": true
+      },
+      "first": {
+        "t": 69,
+        "guide": "selected",
+        "active": [
+          "cancel"
+        ],
+        "labels": [
+          "cancel"
+        ],
+        "chosen": "cancel",
+        "trail": 0,
+        "animations": 0,
+        "choice": "松手取消，滑回中心继续",
+        "poster": true
+      },
+      "settled": {
+        "t": 335,
+        "guide": "selected",
+        "active": [
+          "cancel"
+        ],
+        "labels": [
+          "cancel"
+        ],
+        "chosen": "cancel",
+        "trail": 0,
+        "animations": 0,
+        "choice": "松手取消，滑回中心继续",
+        "poster": true
+      },
+      "end": {
+        "t": 639,
+        "guide": "off",
+        "active": [],
+        "labels": [],
+        "trail": 0,
+        "animations": 0,
+        "choice": "已取消",
+        "poster": true
+      },
+      "input": [
+        [
+          "pointerdown",
+          true,
+          0
+        ],
+        [
+          "pointermove",
+          true,
+          57.39999997615814
+        ],
+        [
+          "pointerup",
+          true,
+          351.5
+        ]
+      ]
+    },
+    {
+      "reduced": true,
+      "layout": "split",
+      "k": "todo",
+      "press": {
+        "t": 6,
+        "guide": "guide",
+        "active": [],
+        "labels": [
+          "cancel",
+          "list",
+          "todo",
+          "quote",
+          "bold",
+          "h1",
+          "h2",
+          "h3",
+          "h4",
+          "nl",
+          "nn"
+        ],
+        "trail": 1,
+        "animations": 0,
+        "choice": "松手写入本地文稿",
+        "poster": true
+      },
+      "first": {
+        "t": 56,
+        "guide": "selected",
+        "active": [
+          "todo"
+        ],
+        "labels": [
+          "todo"
+        ],
+        "chosen": "todo",
+        "trail": 0,
+        "animations": 0,
+        "choice": "松手添加待办",
+        "poster": true
+      },
+      "settled": {
+        "t": 324,
+        "guide": "selected",
+        "active": [
+          "todo"
+        ],
+        "labels": [
+          "todo"
+        ],
+        "chosen": "todo",
+        "trail": 0,
+        "animations": 0,
+        "choice": "松手添加待办",
+        "poster": true
+      },
+      "center": {
+        "t": 361,
+        "guide": "guide",
+        "active": [],
+        "labels": [
+          "cancel",
+          "list",
+          "todo",
+          "quote",
+          "bold",
+          "h1",
+          "h2",
+          "h3",
+          "h4",
+          "nl",
+          "nn"
+        ],
+        "trail": 1,
+        "animations": 0,
+        "choice": "松手写入本地文稿",
+        "poster": true
+      },
+      "end": {
+        "t": 653,
+        "guide": "off",
+        "active": [],
+        "labels": [],
+        "trail": 0,
+        "animations": 0,
+        "choice": "已取消",
+        "poster": true
+      },
+      "input": [
+        [
+          "pointerdown",
+          true,
+          0
+        ],
+        [
+          "pointermove",
+          true,
+          50.900000005960464
+        ],
+        [
+          "pointermove",
+          true,
+          327.80000001192093
+        ],
+        [
+          "pointercancel",
+          true,
+          363.80000001192093
+        ]
+      ]
+    },
+    {
+      "reduced": true,
+      "layout": "split",
+      "k": "cancel",
+      "press": {
+        "t": 8,
+        "guide": "guide",
+        "active": [],
+        "labels": [
+          "cancel",
+          "list",
+          "todo",
+          "quote",
+          "bold",
+          "h1",
+          "h2",
+          "h3",
+          "h4",
+          "nl",
+          "nn"
+        ],
+        "trail": 1,
+        "animations": 0,
+        "choice": "松手写入本地文稿",
+        "poster": true
+      },
+      "first": {
+        "t": 78,
+        "guide": "selected",
+        "active": [
+          "cancel"
+        ],
+        "labels": [
+          "cancel"
+        ],
+        "chosen": "cancel",
+        "trail": 0,
+        "animations": 0,
+        "choice": "松手取消，滑回中心继续",
+        "poster": true
+      },
+      "settled": {
+        "t": 345,
+        "guide": "selected",
+        "active": [
+          "cancel"
+        ],
+        "labels": [
+          "cancel"
+        ],
+        "chosen": "cancel",
+        "trail": 0,
+        "animations": 0,
+        "choice": "松手取消，滑回中心继续",
+        "poster": true
+      },
+      "end": {
+        "t": 636,
+        "guide": "off",
+        "active": [],
+        "labels": [],
+        "trail": 0,
+        "animations": 0,
+        "choice": "已取消",
+        "poster": true
+      },
+      "input": [
+        [
+          "pointerdown",
+          true,
+          0
+        ],
+        [
+          "pointermove",
+          true,
+          62.80000001192093
+        ],
+        [
+          "pointerup",
+          true,
+          347.59999999403954
+        ]
+      ]
+    }
+  ],
+  "errors": []
+}

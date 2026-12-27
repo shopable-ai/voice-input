@@ -1,0 +1,26 @@
+[
+  {
+    "ended": true,
+    "frameCount": 624,
+    "dropped": 0,
+    "duration": 24.96,
+    "resolution": [
+      390,
+      844
+    ],
+    "muted": true,
+    "error": null
+  },
+  {
+    "ended": true,
+    "frameCount": 192,
+    "dropped": 0,
+    "duration": 8,
+    "resolution": [
+      720,
+      1280
+    ],
+    "muted": true,
+    "error": null
+  }
+]

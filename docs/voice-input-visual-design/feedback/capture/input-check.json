@@ -1,0 +1,126 @@
+{
+  "browser": "148.0.7778.96",
+  "media": [
+    {
+      "asset": "voice-failure",
+      "start": 6079.735000014305,
+      "clock": 1798309942693,
+      "muted": false,
+      "volume": 1,
+      "active": true,
+      "liveTracks": 0,
+      "events": {
+        "playing": {
+          "afterMs": 85.37999999523163,
+          "time": 0.010761,
+          "duration": 0.39175
+        }
+      },
+      "signal": [
+        {
+          "time": 0.020941,
+          "peak": 0,
+          "hz": 23.4375
+        },
+        {
+          "time": 0.032746,
+          "peak": 0.000034539119951659814,
+          "hz": 6328.125
+        },
+        {
+          "time": 0.050759,
+          "peak": 0.007157450541853905,
+          "hz": 1125
+        },
+        {
+          "time": 0.070209,
+          "peak": 0.4337581396102905,
+          "hz": 890.625
+        }
+      ],
+      "resolved": true
+    }
+  ],
+  "vibrations": [],
+  "microphones": 3,
+  "inputs": [
+    {
+      "requested": {
+        "audio": {
+          "channelCount": {
+            "ideal": 1
+          },
+          "echoCancellation": {
+            "ideal": true
+          },
+          "noiseSuppression": {
+            "ideal": true
+          },
+          "advanced": [
+            {
+              "echoCancellation": "all"
+            }
+          ]
+        },
+        "video": false
+      },
+      "audio": 1,
+      "video": 0,
+      "echoCancellation": "all",
+      "noiseSuppression": true
+    },
+    {
+      "requested": {
+        "audio": {
+          "channelCount": {
+            "ideal": 1
+          },
+          "echoCancellation": {
+            "ideal": true
+          },
+          "noiseSuppression": {
+            "ideal": true
+          },
+          "advanced": [
+            {
+              "echoCancellation": "all"
+            }
+          ]
+        },
+        "video": false
+      },
+      "audio": 1,
+      "video": 0,
+      "echoCancellation": "all",
+      "noiseSuppression": true
+    },
+    {
+      "requested": {
+        "audio": {
+          "channelCount": {
+            "ideal": 1
+          },
+          "echoCancellation": {
+            "ideal": true
+          },
+          "noiseSuppression": {
+            "ideal": true
+          },
+          "advanced": [
+            {
+              "echoCancellation": "all"
+            }
+          ]
+        },
+        "video": false
+      },
+      "audio": 1,
+      "video": 0,
+      "echoCancellation": "all",
+      "noiseSuppression": true
+    }
+  ],
+  "screens": 0,
+  "pcmConnections": [],
+  "moves": []
+}

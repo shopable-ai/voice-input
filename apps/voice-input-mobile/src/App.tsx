@@ -20,7 +20,7 @@ import {ComputerSettings,ReceiverDiscoveryResults} from './ComputerSettings';
 import type {ReceiverCandidate} from './receiverDiscovery';
 import {ReceiverDeliveryPanel} from './ReceiverDeliveryPanel';
 import {awaitsReceiverReceipt,captureFocusedTarget,isAppliedReceipt,isObsoletePendingPanelSegment,matchesReceiverLane,sameReceiverLane,type Delivery,type DeliveryAction,type ReceiverLane,type ReceiverPreview,type ReceiverTarget} from './receiverDelivery';
-import {PANEL_WRITTEN,canRecoverDeliveryText,directCaptureStatus,directReceiverSendBlock,focusedNewlineStatus,focusedUndoStatus,receiverActionNeedsTarget,receiverDeliveryActions,receiverDeliveryStatus,receiverSendBlock} from './receiverDeliveryActions';
+import {PANEL_WRITTEN,RECEIVER_BINDING_CHANGED,canRecoverDeliveryText,directCaptureStatus,directReceiverSendBlock,focusedNewlineStatus,focusedUndoStatus,receiverActionNeedsTarget,receiverDeliveryActions,receiverDeliveryStatus,receiverSendBlock} from './receiverDeliveryActions';
 import {ComputerChoices} from './ComputerChoices';
 import {PointingSetup} from './PointingSetup';
 import {profileKey,pointingSet,pointedDevice,type PointingDevice,type ReceiverProfile} from './receiverProfiles';
@@ -32,7 +32,7 @@ import type {RecoveryRecording} from './androidRecoveryTypes';
 import {resolveLocale,translate,formatLabel,languageTags,type Locale} from './i18n';
 import {VoiceSettings,speechProtocol,speechRoute,STREAM_LANGUAGE,type MicrophoneRequest,type VoiceSettingsSection} from './VoiceSettings';
 import {ASR_CHECK_LIMIT_MS,prepareVoiceAsr} from './asrReadiness';
-import {lanIat,XFYUN_DIRECT_LABEL,XFYUN_DIRECT_SETUP,XFYUN_DIRECT_UNREACHABLE} from './asrRoute';
+import {BATCH_ASR_UNSUPPORTED,LIVE_ASR_REQUIRED,lanIat,XFYUN_DIRECT_LABEL,XFYUN_DIRECT_SETUP,XFYUN_DIRECT_UNREACHABLE} from './asrRoute';
 import {xfyunFailureMessage,xfyunFailureMessages,type PreparedAsrSocket} from './xfyunSocket';
 import {type Choice} from './refinement/segmentStore';
 import {CandidateReview,type TrialSegment} from './refinement/CandidateReview';
@@ -618,7 +618,7 @@ function Main(){
     if(next.segment)deliveryFocus.current='preview';
     else if(!receiverDeliveryActions(next).includes(action))deliveryFocus.current='receipt';
    }
-   if(result.status==='UNCONFIRMED'||(result.status==='BLOCKED'&&result.receipt?.state!=='APPLYING'))setDeliveryError(result.panelChanged?'电脑接收面板已更换。结果待查，请查询原投递。':'未能确认电脑回执。恢复连接后可查询原投递。');
+   if(result.status==='UNCONFIRMED'||(result.status==='BLOCKED'&&result.receipt?.state!=='APPLYING'))setDeliveryError(result.panelChanged?RECEIVER_BINDING_CHANGED:'未能确认电脑回执。恢复连接后可查询原投递。');
   }catch{
    const message='投递未完成，请检查电脑连接和本地投递记录。';
    setDeliveryError(message);
@@ -795,7 +795,7 @@ function Main(){
    }
    setView(v=>v.phase==='failed'&&(SERVICE_FAILURES.includes(v.message)||v.message===STREAM_LANGUAGE||
     (next.xfyunDirect&&v.message===NO_SPEECH)||
-    v.message==='需要已授权的 WSS 或 HTTPS /recognize 服务')?EMPTY:v);
+    v.message===LIVE_ASR_REQUIRED||v.message===BATCH_ASR_UNSUPPORTED)?EMPTY:v);
   }
   return true;
  }
@@ -933,7 +933,7 @@ function Main(){
   if(!sameReceiverLane(device.lane,chosen.binding)||!chosen.health?.receiveReady||!chosen.health.applyReady||
      !(device.mode==='panel'?device.panelKey&&authenticatedPanelKey(chosen)===device.panelKey:
        device.mode==='focused'&&chosen.health.directFocusedInput&&chosen.health.focusedInputCaptureV1)){
-   throw Error(name+' 的接收目标已变更，请手选确认去向。');
+   throw Error('电脑接收设置已更改，请重新手选这台电脑。');
   }
   return chosen;
  }
@@ -1184,8 +1184,9 @@ function Main(){
  },[offline,loadAttempt]);
  const offlineStatus=modelState==='ready'?'':modelState==='failed'?'离线模型不可用，检查存储空间后重试':'正在准备离线识别…';
  const asrSetupReason=offline?offlineStatus:directIat&&!directIat.revision?XFYUN_DIRECT_SETUP:activeAsrSettings.legacyUsbGrant?'请在语音服务中选择本机普通话':!activeRoute?(settings.endpoint?'当前地址无效':'识别服务尚未配置')
+  :activeRoute.kind==='http'?BATCH_ASR_UNSUPPORTED
   :!activeAsrSettings.authorized?directIat?'请在语音服务中允许录音直发讯飞':'识别服务未授权'
-  :activeRoute.kind==='stream'&&activeAsrSettings.lang!=='zh'?STREAM_LANGUAGE:'';
+  :activeAsrSettings.lang!=='zh'?STREAM_LANGUAGE:'';
  const setupReason=asrSetupReason||(permissionRequest==='no-device'?NO_MICROPHONE:permissionRequest==='failed'?'麦克风无法使用'
   :permissionRequest==='requesting'?'等待授权…':!permission||permissionRequest==='denied'?'麦克风未授权':'');
  useEffect(()=>{setAsrCaptureFailure('')},[asrSetupReason,activeAsrSettings.endpoint,offline]);
@@ -1342,7 +1343,8 @@ function Main(){
     if(lane){if(!panelDraftMode)setReceiverPreview(null);setDeliveryError(undefined);}
     setVoiceHold('record');setCandidate(format);return true;
    }
-   if(offline||controlled||!activeRoute)return record();
+   if(offline||controlled)return record();
+   if(activeRoute?.kind!=='stream')return false;
    const current=()=>pendingVoiceStart.current===start;
    function fail(error?:unknown){
     if(!current())return;
@@ -1613,10 +1615,13 @@ function Main(){
   if(!shortcutPointer.current)return;
   shortcutPointer.current=null;setShortcutCandidate(null);
  }
+ function canRestartDictation(){
+  return view.phase!=='failed'||view.message===NO_SPEECH||view.message==='识别未完成，请重说';
+ }
  function canTapToRecord(){
   if(auto)return !unavailable&&!receiverBlock&&!controlled;
   return !!(receiverSelected&&(voiceReceiverHealth?.directFocusedInput||panelDraftMode)&&!unavailable&&!receiverBlock&&
-   !receiverCaptureFailure&&!controlled&&!waitingForReceipt&&view.phase!=='failed');
+   !receiverCaptureFailure&&!controlled&&!waitingForReceipt&&canRestartDictation());
  }
  function beginFocusedSwipe(x:number,y:number,identifier?:number){
   const lane=receiver.binding;
@@ -1718,6 +1723,7 @@ function Main(){
   onResponderTerminationRequest:()=>true,onResponderTerminate:cancelPointer,
   onTouchStart:(e:GestureResponderEvent)=>{if(e.nativeEvent.touches.length>1&&pointer.current)cancelPointer()}};
  const nativeShortcutSwipe=isBrowser?{}:{onStartShouldSetResponder:()=>canUseFocusedShortcut(),
+  onTouchStart:(e:GestureResponderEvent)=>{if(e.nativeEvent.touches.length>1)cancelFocusedSwipe()},
   onResponderGrant:(e:GestureResponderEvent)=>{
    const {touches}=e.nativeEvent;
    if(touches.length===1)beginFocusedSwipe(touches[0].pageX,touches[0].pageY,touches[0].identifier);
@@ -1776,12 +1782,11 @@ function Main(){
   minHeight:Math.max(44,voiceActionSize.height),
  }:showSetup||recoveryAction?s.transcriptWithIcon:undefined;
  const showFinalCancel=busy&&view.phase==='finalizing'&&!['取消中…','正在保存录音…'].includes(view.message);
- const batchOnly=!offline&&!controlled&&activeRoute?.kind==='http';
- const idleCaption=offline?'按住说普通话，边说边看本机字幕':batchOnly?'按住说话，停录后整段转写':'按住说话，拖动选格式';
- const tapLocalDirect=!!directIat&&localSelected&&!offline&&!controlled&&!unavailable&&!busy&&!editing&&!sheet&&!confirmation&&
+ const idleCaption=offline?'按住说普通话，边说边看本机字幕':'按住说话，拖动选格式';
+ const tapLocalVoice=(offline||!!directIat)&&localSelected&&!controlled&&!unavailable&&!busy&&!editing&&!sheet&&!confirmation&&
   !waitingFinalAction&&!recognizingCount&&!showSetup&&!recoveryAction&&!deliveryCaption&&!asrCaptureFailure&&
-  (view.phase!=='failed'||view.message===NO_SPEECH);
- const idleVoice=!offline&&directIat?t(XFYUN_DIRECT_LABEL)+' · '+t(tapLocalDirect?'轻点这里录音，或按住麦克风说话':idleCaption):!offline&&lanIat&&settings.endpoint===lanIat.endpoint?t(lanIat.label)+' · '+t(idleCaption):t(idleCaption);
+  canRestartDictation();
+ const idleVoice=offline&&tapLocalVoice?t('本机普通话')+' · '+t('轻点这里录音，或按住麦克风说话'):!offline&&directIat?t(XFYUN_DIRECT_LABEL)+' · '+t(tapLocalVoice?'轻点这里录音，或按住麦克风说话':idleCaption):!offline&&lanIat&&settings.endpoint===lanIat.endpoint?t(lanIat.label)+' · '+t(idleCaption):t(idleCaption);
  const focusedCaption=!busy&&!practice&&deliveryCaption?t(deliveryCaption):'';
  const shortcutMessage=shortcutCandidate?(shortcutCandidate==='undo'?'松手撤销上一句':'松手换行'):shortcutFeedback;
  const shortcutCaption=receiverSelected&&!busy&&!practice&&shortcutMessage?t(shortcutMessage):'';
@@ -1789,7 +1794,6 @@ function Main(){
   ||(view.message==='正在识别，可继续录音'&&!recognizingCount));
  const showBackgroundRecognition=!busy&&recognizingCount>0&&(view.phase==='idle'||view.phase==='committed');
  const voiceCaption=showBackgroundRecognition?t('正在识别，可继续录音')
-  :batchOnly&&view.phase==='recording'?t('录音中，停录后整段转写')
   :staleRecoveryMessage?idleVoice:view.text||(view.message?t(view.message):idleVoice);
  const discardedPending=view.phase==='cancelled'&&view.message==='未确认段已放弃';
  const asrBlockedCaption=!receiverBlock&&!controlled&&!practice&&asrCaptureFailure&&(asrCaptureFailure===unavailable||asrUnreachable)
@@ -1802,14 +1806,15 @@ function Main(){
  const deliverySoundNote=deliveryAudioBlock&&(showPanelProof||focusedCaption&&caption===focusedCaption)?
   ' · '+t(deliveryAudioBlock==='computer'?'未确认电脑提示音，请检查接收器和音量。':deliveryAudioBlock==='unavailable'?'提示音播放失败。可到偏好设置试听。':feedbackAudioHint[deliveryAudioBlock]):'';
  const captionLabel=showPanelProof?caption+' · '+t(PANEL_WRITTEN)+deliverySoundNote:practiceReason?caption+' · '+t(practiceReason)
-  :view.phase==='recording'&&!batchOnly&&view.text?t('录音中')+' '+view.text:recordings!==null?caption+deliverySoundNote:undefined;
+  :view.phase==='recording'&&view.text?t('录音中')+' '+view.text:recordings!==null?caption+deliverySoundNote:undefined;
  const showTranscript=!!view.text&&caption===view.text;
  const androidVoice=Platform.OS==='android';
  const captionProps:React.ComponentProps<typeof Text>={
   testID:shortcutCaption?undefined:'voice-transcript-caption',accessibilityLiveRegion:shortcutCaption?'none':'polite',
   role:showPanelProof||recoveryAction||focusedCaption||asrBlockedCaption||view.phase==='failed'?'status':undefined,
   accessibilityLanguage:view.text&&!practice&&!focusedCaption&&!recoveryAction&&!asrBlockedCaption?undefined:language,
-  accessibilityLabel:androidVoice&&captionLabel===caption+deliverySoundNote?undefined:captionLabel,
+  // Android can keep a prior content description when the label is removed.
+  accessibilityLabel:captionLabel??(androidVoice?caption+deliverySoundNote:undefined),
  };
  const voicePaneLabel=t('语音操作区');
  // Android clears the button's content description when its accessibilityValue is removed.
@@ -1844,11 +1849,12 @@ function Main(){
     accessibilityLiveRegion={shortcutCandidate?'none':'polite'} role={shortcutCandidate?undefined:'status'}>{shortcutCaption}</Text>
   </View>}
  </>;
- const voiceTranscript=tapLocalDirect?<Pressable testID="voice-transcript" accessibilityRole="button" accessibilityLanguage={language}
+ const voiceTranscript=tapLocalVoice?<Pressable testID="voice-transcript" accessibilityRole="button" accessibilityLanguage={language}
   accessibilityHint={t('轻点这里录音，或按住麦克风说话')} style={s.transcriptSurface}
   onPress={()=>{
    const current=settingsRef.current;
-   if(current.xfyunDirect?.authorized&&isLocalInputSelected(liveReceiver.current,current))startVoice();
+   if((offline?current.offlineMandarin===true:!current.offlineMandarin&&current.xfyunDirect?.authorized)&&
+      isLocalInputSelected(liveReceiver.current,current))startVoice();
   }}>{transcriptBody}</Pressable>:<View ref={shortcutSurfaceEnabled?shortcutSwipeRef:undefined} testID="voice-transcript"
   pointerEvents={shortcutSurfaceEnabled?'auto':'none'} style={s.transcriptSurface} {...(shortcutSurfaceEnabled?nativeShortcutSwipe:{})}>
   {transcriptBody}
@@ -1895,6 +1901,21 @@ function Main(){
    }):devices;
  const canSendDraft=!!(receiver.binding&&!receiverReauthorize&&(directMode||receiver.health?.openDeskInvocation||((isBrowser||receiver.health?.panelDraftV1)&&receiver.health?.target))&&!receiverPreview&&(editing?edit:doc?.body)?.trim());
  const hasPendingDelivery=!!(receiverPreview||deliveryError||waitingForReceipt||delivery.entry?.receipt?.state==='NOT_APPLIED');
+ const testDraft=doc?.id==='local-test-draft';
+ const switchBlocked=!doc||!editing||edit!==doc.body||busy||!!pending.length||!!trialPending.length||!!recognizingCount||
+  hasPendingDelivery||deliveryBusy||receiverControlsLocked||receiver.working||!!sheet;
+ function switchDraft(){
+  const local=store.current;
+  if(!local||!doc||switchBlocked||controller.current?.busy||pendingVoiceStart.current||sendingReceiver.current||queuedFinals.current)return;
+  try{
+   const next=local.switchDraft(doc);
+   voiceInteraction.current++;
+   followDraftEnd.current=true;
+   setDoc(next);setEdit('');setEditing(false);setView(EMPTY);
+   setFocusedFeedback(undefined);setDraftDeliveryFeedback(undefined);setShortcutFeedback(undefined);
+   refresh();
+  }catch{notify('文稿未切换，请先处理未完成的操作。')}
+ }
  const canUseMenuShortcuts=canUseFocusedShortcut(true);
  function openDelivery(){
   if(editing&&!saveEdit())return;
@@ -1917,7 +1938,7 @@ function Main(){
    receiverMode={!receiverSelected||!receiver.binding?undefined:receiver.health?.status==='offline'?'offline':panelDraftMode?'panel':'focused'}
    choosingInput={offerOffline&&!localSelected}
    inputStatus={!auto&&!localSelected&&!controlled?(receiver.bindingLoading?CHECKING_COMPUTER:receiverSelected?(receiverBlock?'电脑待检查':undefined):receiver.target||pairingProblem?'电脑待检查':'电脑未配对'):undefined}
-   trialStatus={trialStatus} segmentsButtonRef={segmentsButton} onSegments={openSegments}
+   testDraft={testDraft} trialStatus={trialStatus} segmentsButtonRef={segmentsButton} onSegments={openSegments}
    onFull={toggleFull} moreButtonRef={moreButton} onMore={()=>{sheetOrigin.current='more';setSheet('more')}} devicesButtonRef={devicesToggle} onToggleDevices={toggleDevices}/>
   {error?<View style={s.storageAlert}>
    <Text accessibilityRole="alert" accessibilityLiveRegion="polite" accessibilityLanguage={language} style={[s.error,{flex:1}]}>{t(error)}</Text>
@@ -1927,8 +1948,13 @@ function Main(){
    {!full&&<>
     <View testID="draft-pane" style={[s.draft,{height:available?draftHeight:'40%'}]}>
     {editing?<><TextInput testID="draft-content" accessibilityLabel={t("Markdown 源文")} multiline value={edit} onChangeText={setEdit} style={s.editor} textAlignVertical="top" maxLength={1000000}/>
+     <View style={{flexDirection:'row',justifyContent:'space-between',flexWrap:'wrap'}}>
+     {Platform.OS==='android'&&<Pressable testID="switch-draft" accessibilityRole="button" accessibilityLanguage={language}
+      disabled={switchBlocked} accessibilityState={{disabled:switchBlocked}} style={[s.voiceAction,s.clearDraft,switchBlocked&&s.disabled]}
+      onPress={switchDraft}><Text style={s.link}>{t(testDraft?'返回日用文稿':'切换到测试文稿')}</Text></Pressable>}
      <Pressable ref={clearButton} accessibilityRole="button" accessibilityLanguage={language} disabled={busy||trialPending.length>0}
       style={[s.voiceAction,s.clearDraft]} onPress={clear}><Text style={s.cancelText}>{t('清空文稿')}</Text></Pressable>
+     </View>
     </>:<ScrollView ref={draftScroll} testID="draft-content" style={s.editor} contentContainerStyle={{paddingBottom:12}}
      onScroll={({nativeEvent:{contentOffset,layoutMeasurement,contentSize}})=>{
       followDraftEnd.current=contentOffset.y+layoutMeasurement.height>=contentSize.height-SPLIT_HIT_HEIGHT;
@@ -2102,7 +2128,7 @@ function Main(){
          disabled:busy||!doc||manual.working||manual.checking||deliveryBusy,onSelect:chooseComputer}:undefined}
         onRetryBridge={receiver.refreshByUser} deliveryBusy={deliveryBusy} onConfirmationChange={setConfirmingReceiverRevoke}/>
        {manual.multi&&!receiverManagementLocked&&<>
-        {devices.length>0&&<ComputerChoices t={t} compact devices={choiceDevices} single={devices.length===1&&!!manual.binding} selected={!auto&&receiverSelected&&manual.binding?profileKey(manual.binding):undefined}
+        {sheet==='settings'&&devices.length>0&&<ComputerChoices t={t} compact devices={choiceDevices} single={devices.length===1&&!!manual.binding} selected={!auto&&receiverSelected&&manual.binding?profileKey(manual.binding):undefined}
          sound={settings.voiceSound} disabled={busy||!doc||manual.working||manual.checking||deliveryBusy} onSelect={chooseComputer}
          onCue={(key,cue)=>{if(!saveProfile(key,{cue}))notify('设置保存失败')}}/>}
         {(devices.length>=2||auto)&&<PointingSetup t={t} devices={devices} enabled={auto}

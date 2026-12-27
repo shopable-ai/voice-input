@@ -1,0 +1,115 @@
+{
+  "cloud": {
+    "sameNodesAndRects": true,
+    "scene": "cloud",
+    "videoPaused": true,
+    "orb": true,
+    "sparks": 14
+  },
+  "polar": {
+    "sameNodesAndRects": true,
+    "scene": "polar",
+    "videoPaused": false,
+    "orb": false,
+    "sparks": 0
+  },
+  "devices": [
+    {
+      "w": 390,
+      "h": 844,
+      "full": {
+        "local": true,
+        "computer": true,
+        "reading": true,
+        "settings": true,
+        "divider": true,
+        "tap": true,
+        "hold": true
+      },
+      "split": {
+        "local": true,
+        "computer": true,
+        "reading": true,
+        "settings": true,
+        "divider": true,
+        "tap": true,
+        "hold": true
+      },
+      "settingsSwitch": true
+    },
+    {
+      "w": 375,
+      "h": 667,
+      "full": {
+        "local": true,
+        "computer": true,
+        "reading": true,
+        "settings": true,
+        "divider": true,
+        "tap": true,
+        "hold": true
+      },
+      "split": {
+        "local": true,
+        "computer": true,
+        "reading": true,
+        "settings": true,
+        "divider": true,
+        "tap": true,
+        "hold": true
+      },
+      "settingsSwitch": true
+    },
+    {
+      "w": 430,
+      "h": 932,
+      "full": {
+        "local": true,
+        "computer": true,
+        "reading": true,
+        "settings": true,
+        "divider": true,
+        "tap": true,
+        "hold": true
+      },
+      "split": {
+        "local": true,
+        "computer": true,
+        "reading": true,
+        "settings": true,
+        "divider": true,
+        "tap": true,
+        "hold": true
+      },
+      "settingsSwitch": true
+    },
+    {
+      "w": 360,
+      "h": 800,
+      "full": {
+        "local": true,
+        "computer": true,
+        "reading": true,
+        "settings": true,
+        "divider": true,
+        "tap": true,
+        "hold": true
+      },
+      "split": {
+        "local": true,
+        "computer": true,
+        "reading": true,
+        "settings": true,
+        "divider": true,
+        "tap": true,
+        "hold": true
+      },
+      "settingsSwitch": true
+    }
+  ],
+  "reduced": {
+    "paused": true,
+    "plate": true,
+    "animation": "none"
+  }
+}

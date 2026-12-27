@@ -1,0 +1,99 @@
+{
+  "browser": "159.0.8154.113",
+  "results": [
+    {
+      "id": "clean-echo-off",
+      "feedback": false,
+      "speechGain": 1,
+      "reference": "请把第七项改成23，林晓没有去海棠公园。",
+      "uploads": 1,
+      "before": "文稿为空",
+      "playback": {
+        "invoked": 1918.4849999845028,
+        "returned": 7596.514999985695
+      },
+      "uploadedDecode": {
+        "event": "<|Speech|>",
+        "raw_text": "请把第七项改成23，林晓没有去海棠公园。",
+        "vad_max": 0.999786,
+        "windows_ge_0.7": 141,
+        "tags": "<|zh|><|NEUTRAL|><|Speech|><|withitn|>",
+        "pcm16sha256": "cc61a9a46da6181aa49fcc701dfeff316ae7d50e0868c1200c58524ab929be24",
+        "durationSeconds": 6.048,
+        "peak": 3469
+      },
+      "response": "请把第七项改成23，林晓没有去海棠公园。",
+      "after": "请把第七项改成23，林晓没有去海棠公园。",
+      "timeline": {
+        "input": {
+          "requested": {
+            "audio": {
+              "channelCount": {
+                "ideal": 1
+              },
+              "echoCancellation": {
+                "ideal": true
+              },
+              "noiseSuppression": {
+                "ideal": true
+              },
+              "advanced": [
+                {
+                  "echoCancellation": "all"
+                }
+              ]
+            },
+            "video": false
+          },
+          "applied": {
+            "audio": {
+              "channelCount": {
+                "ideal": 1
+              },
+              "echoCancellation": false,
+              "noiseSuppression": {
+                "ideal": true
+              }
+            },
+            "video": false
+          },
+          "audio": 1,
+          "video": 0,
+          "label": "默认 - MacBook Air麦克风 (Built-in)",
+          "echoCancellation": false,
+          "noiseSuppression": true,
+          "autoGainControl": false
+        },
+        "pcm": 1823.5499999821186,
+        "release": {
+          "at": 7871.674999982119,
+          "state": "ended"
+        },
+        "media": [],
+        "screens": 0
+      },
+      "modalCount": 0,
+      "status": "请把第七项改成23，林晓没有去海棠公园。",
+      "decode": {
+        "event": "<|Speech|>",
+        "raw_text": "请把第七项改成23，林晓没有去海棠公园。",
+        "vad_max": 0.999786,
+        "windows_ge_0.7": 141,
+        "tags": "<|zh|><|NEUTRAL|><|Speech|><|withitn|>",
+        "pcm16sha256": "cc61a9a46da6181aa49fcc701dfeff316ae7d50e0868c1200c58524ab929be24",
+        "durationSeconds": 6.048,
+        "peak": 3469
+      },
+      "expectedTextMatched": true
+    }
+  ],
+  "mutations": [],
+  "bindingChecks": [
+    "/voice-input/receiver/binding"
+  ],
+  "consoleErrors": [],
+  "reference": "请把第七项改成23，林晓没有去海棠公园。",
+  "browserDspControl": "echo-off",
+  "beforeReload": "请把第七项改成23，林晓没有去海棠公园。",
+  "afterReload": "请把第七项改成23，林晓没有去海棠公园。"
+}

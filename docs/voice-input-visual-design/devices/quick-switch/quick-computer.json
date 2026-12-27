@@ -1,0 +1,1296 @@
+[
+  {
+    "engine": "chromium",
+    "version": "160.0.8195.19",
+    "width": 320,
+    "height": 568,
+    "images": [
+      "chromium-320-list.png",
+      "chromium-320-long-draft.png"
+    ],
+    "deliveries": [
+      {
+        "input": "hold",
+        "target": "desk",
+        "segment": {
+          "text": "明早六点，去山顶看日出。",
+          "format": "plain"
+        },
+        "counterpartBefore": {
+          "local": [],
+          "computers": {
+            "desk": [],
+            "laptop": []
+          }
+        },
+        "counterpartAfter": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": []
+          }
+        }
+      },
+      {
+        "input": "tap",
+        "target": "laptop",
+        "segment": {
+          "text": "明早六点，去山顶看日出。",
+          "format": "plain"
+        },
+        "counterpartBefore": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": []
+          }
+        },
+        "counterpartAfter": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "input": "tap",
+        "target": "local",
+        "segment": {
+          "text": "明早六点，去山顶看日出。",
+          "format": "plain"
+        },
+        "counterpartBefore": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ]
+          }
+        },
+        "counterpartAfter": {
+          "local": [
+            {
+              "text": "明早六点，去山顶看日出。",
+              "format": "plain"
+            }
+          ],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "toolbar": [
+      {
+        "side": "left",
+        "zones": [
+          {
+            "id": "local",
+            "x": 213.203125,
+            "y": 48.1875,
+            "w": 44,
+            "h": 44,
+            "hit": "local"
+          },
+          {
+            "id": "computer",
+            "x": 257.203125,
+            "y": 48.1875,
+            "w": 44,
+            "h": 44,
+            "hit": "computer"
+          },
+          {
+            "id": "reading",
+            "x": 68.796875,
+            "y": 48.1875,
+            "w": 44,
+            "h": 44,
+            "hit": "reading"
+          },
+          {
+            "id": "settings",
+            "x": 20.796875,
+            "y": 48.1875,
+            "w": 44,
+            "h": 44,
+            "hit": "settings"
+          },
+          {
+            "id": "divider",
+            "x": 112.796875,
+            "y": 48.1875,
+            "w": 98.390625,
+            "h": 44,
+            "hit": "divider"
+          }
+        ]
+      },
+      {
+        "side": "right",
+        "zones": [
+          {
+            "id": "local",
+            "x": 22.796875,
+            "y": 48.1875,
+            "w": 44,
+            "h": 44,
+            "hit": "local"
+          },
+          {
+            "id": "computer",
+            "x": 66.796875,
+            "y": 48.1875,
+            "w": 44,
+            "h": 44,
+            "hit": "computer"
+          },
+          {
+            "id": "reading",
+            "x": 211.203125,
+            "y": 48.1875,
+            "w": 44,
+            "h": 44,
+            "hit": "reading"
+          },
+          {
+            "id": "settings",
+            "x": 259.203125,
+            "y": 48.1875,
+            "w": 44,
+            "h": 44,
+            "hit": "settings"
+          },
+          {
+            "id": "divider",
+            "x": 112.796875,
+            "y": 48.1875,
+            "w": 98.390625,
+            "h": 44,
+            "hit": "divider"
+          }
+        ]
+      }
+    ],
+    "ok": true
+  },
+  {
+    "engine": "chromium",
+    "version": "160.0.8195.19",
+    "width": 390,
+    "height": 844,
+    "images": [
+      "chromium-390-single.png",
+      "chromium-390-local.png",
+      "chromium-390-stop-result.png",
+      "chromium-390-offline.png",
+      "chromium-390-same-name.png"
+    ],
+    "deliveries": [
+      {
+        "input": "hold",
+        "target": "desk",
+        "segment": {
+          "text": "明早六点，去山顶看日出。",
+          "format": "plain"
+        },
+        "counterpartBefore": {
+          "local": [],
+          "computers": {
+            "desk": [],
+            "laptop": []
+          }
+        },
+        "counterpartAfter": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": []
+          }
+        }
+      },
+      {
+        "input": "tap",
+        "target": "laptop",
+        "segment": {
+          "text": "明早六点，去山顶看日出。",
+          "format": "plain"
+        },
+        "counterpartBefore": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": []
+          }
+        },
+        "counterpartAfter": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "input": "tap",
+        "target": "local",
+        "segment": {
+          "text": "明早六点，去山顶看日出。",
+          "format": "plain"
+        },
+        "counterpartBefore": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ]
+          }
+        },
+        "counterpartAfter": {
+          "local": [
+            {
+              "text": "明早六点，去山顶看日出。",
+              "format": "plain"
+            }
+          ],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "toolbar": [
+      {
+        "side": "left",
+        "zones": [
+          {
+            "id": "local",
+            "x": 284.40625,
+            "y": 40.375,
+            "w": 44,
+            "h": 44,
+            "hit": "local"
+          },
+          {
+            "id": "computer",
+            "x": 328.40625,
+            "y": 40.375,
+            "w": 44,
+            "h": 44,
+            "hit": "computer"
+          },
+          {
+            "id": "reading",
+            "x": 63.59375,
+            "y": 40.375,
+            "w": 44,
+            "h": 44,
+            "hit": "reading"
+          },
+          {
+            "id": "settings",
+            "x": 15.59375,
+            "y": 40.375,
+            "w": 44,
+            "h": 44,
+            "hit": "settings"
+          },
+          {
+            "id": "divider",
+            "x": 140,
+            "y": 40.375,
+            "w": 110,
+            "h": 44,
+            "hit": "divider"
+          }
+        ]
+      },
+      {
+        "side": "right",
+        "zones": [
+          {
+            "id": "local",
+            "x": 17.59375,
+            "y": 40.375,
+            "w": 44,
+            "h": 44,
+            "hit": "local"
+          },
+          {
+            "id": "computer",
+            "x": 61.59375,
+            "y": 40.375,
+            "w": 44,
+            "h": 44,
+            "hit": "computer"
+          },
+          {
+            "id": "reading",
+            "x": 282.40625,
+            "y": 40.375,
+            "w": 44,
+            "h": 44,
+            "hit": "reading"
+          },
+          {
+            "id": "settings",
+            "x": 330.40625,
+            "y": 40.375,
+            "w": 44,
+            "h": 44,
+            "hit": "settings"
+          },
+          {
+            "id": "divider",
+            "x": 140,
+            "y": 40.375,
+            "w": 110,
+            "h": 44,
+            "hit": "divider"
+          }
+        ]
+      }
+    ],
+    "ok": true
+  },
+  {
+    "engine": "chromium",
+    "version": "160.0.8195.19",
+    "width": 1152,
+    "height": 900,
+    "deliveries": [
+      {
+        "input": "hold",
+        "target": "desk",
+        "segment": {
+          "text": "明早六点，去山顶看日出。",
+          "format": "plain"
+        },
+        "counterpartBefore": {
+          "local": [],
+          "computers": {
+            "desk": [],
+            "laptop": []
+          }
+        },
+        "counterpartAfter": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": []
+          }
+        }
+      },
+      {
+        "input": "tap",
+        "target": "laptop",
+        "segment": {
+          "text": "明早六点，去山顶看日出。",
+          "format": "plain"
+        },
+        "counterpartBefore": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": []
+          }
+        },
+        "counterpartAfter": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "input": "tap",
+        "target": "local",
+        "segment": {
+          "text": "明早六点，去山顶看日出。",
+          "format": "plain"
+        },
+        "counterpartBefore": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ]
+          }
+        },
+        "counterpartAfter": {
+          "local": [
+            {
+              "text": "明早六点，去山顶看日出。",
+              "format": "plain"
+            }
+          ],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "toolbar": [
+      {
+        "side": "left",
+        "zones": [
+          {
+            "id": "local",
+            "x": 467.328125,
+            "y": 68.375,
+            "w": 44,
+            "h": 44,
+            "hit": "local"
+          },
+          {
+            "id": "computer",
+            "x": 511.328125,
+            "y": 68.375,
+            "w": 44,
+            "h": 44,
+            "hit": "computer"
+          },
+          {
+            "id": "reading",
+            "x": 246.515625,
+            "y": 68.375,
+            "w": 44,
+            "h": 44,
+            "hit": "reading"
+          },
+          {
+            "id": "settings",
+            "x": 198.515625,
+            "y": 68.375,
+            "w": 44,
+            "h": 44,
+            "hit": "settings"
+          },
+          {
+            "id": "divider",
+            "x": 322.921875,
+            "y": 68.375,
+            "w": 110,
+            "h": 44,
+            "hit": "divider"
+          }
+        ]
+      },
+      {
+        "side": "right",
+        "zones": [
+          {
+            "id": "local",
+            "x": 200.515625,
+            "y": 68.375,
+            "w": 44,
+            "h": 44,
+            "hit": "local"
+          },
+          {
+            "id": "computer",
+            "x": 244.515625,
+            "y": 68.375,
+            "w": 44,
+            "h": 44,
+            "hit": "computer"
+          },
+          {
+            "id": "reading",
+            "x": 465.328125,
+            "y": 68.375,
+            "w": 44,
+            "h": 44,
+            "hit": "reading"
+          },
+          {
+            "id": "settings",
+            "x": 513.328125,
+            "y": 68.375,
+            "w": 44,
+            "h": 44,
+            "hit": "settings"
+          },
+          {
+            "id": "divider",
+            "x": 322.921875,
+            "y": 68.375,
+            "w": 110,
+            "h": 44,
+            "hit": "divider"
+          }
+        ]
+      }
+    ],
+    "ok": true
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "width": 320,
+    "height": 568,
+    "images": [
+      "webkit-320-list.png",
+      "webkit-320-long-draft.png"
+    ],
+    "deliveries": [
+      {
+        "input": "hold",
+        "target": "desk",
+        "segment": {
+          "text": "明早六点，去山顶看日出。",
+          "format": "plain"
+        },
+        "counterpartBefore": {
+          "local": [],
+          "computers": {
+            "desk": [],
+            "laptop": []
+          }
+        },
+        "counterpartAfter": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": []
+          }
+        }
+      },
+      {
+        "input": "tap",
+        "target": "laptop",
+        "segment": {
+          "text": "明早六点，去山顶看日出。",
+          "format": "plain"
+        },
+        "counterpartBefore": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": []
+          }
+        },
+        "counterpartAfter": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "input": "tap",
+        "target": "local",
+        "segment": {
+          "text": "明早六点，去山顶看日出。",
+          "format": "plain"
+        },
+        "counterpartBefore": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ]
+          }
+        },
+        "counterpartAfter": {
+          "local": [
+            {
+              "text": "明早六点，去山顶看日出。",
+              "format": "plain"
+            }
+          ],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "toolbar": [
+      {
+        "side": "left",
+        "zones": [
+          {
+            "id": "local",
+            "x": 213.203125,
+            "y": 48.1875,
+            "w": 44,
+            "h": 44,
+            "hit": "local"
+          },
+          {
+            "id": "computer",
+            "x": 257.203125,
+            "y": 48.1875,
+            "w": 44,
+            "h": 44,
+            "hit": "computer"
+          },
+          {
+            "id": "reading",
+            "x": 68.796875,
+            "y": 48.1875,
+            "w": 44,
+            "h": 44,
+            "hit": "reading"
+          },
+          {
+            "id": "settings",
+            "x": 20.796875,
+            "y": 48.1875,
+            "w": 44,
+            "h": 44,
+            "hit": "settings"
+          },
+          {
+            "id": "divider",
+            "x": 112.796875,
+            "y": 48.1875,
+            "w": 98.390625,
+            "h": 44,
+            "hit": "divider"
+          }
+        ]
+      },
+      {
+        "side": "right",
+        "zones": [
+          {
+            "id": "local",
+            "x": 22.796875,
+            "y": 48.1875,
+            "w": 44,
+            "h": 44,
+            "hit": "local"
+          },
+          {
+            "id": "computer",
+            "x": 66.796875,
+            "y": 48.1875,
+            "w": 44,
+            "h": 44,
+            "hit": "computer"
+          },
+          {
+            "id": "reading",
+            "x": 211.203125,
+            "y": 48.1875,
+            "w": 44,
+            "h": 44,
+            "hit": "reading"
+          },
+          {
+            "id": "settings",
+            "x": 259.203125,
+            "y": 48.1875,
+            "w": 44,
+            "h": 44,
+            "hit": "settings"
+          },
+          {
+            "id": "divider",
+            "x": 112.796875,
+            "y": 48.1875,
+            "w": 98.390625,
+            "h": 44,
+            "hit": "divider"
+          }
+        ]
+      }
+    ],
+    "ok": true
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "width": 390,
+    "height": 844,
+    "images": [
+      "webkit-390-single.png",
+      "webkit-390-local.png",
+      "webkit-390-stop-result.png",
+      "webkit-390-offline.png",
+      "webkit-390-same-name.png"
+    ],
+    "deliveries": [
+      {
+        "input": "hold",
+        "target": "desk",
+        "segment": {
+          "text": "明早六点，去山顶看日出。",
+          "format": "plain"
+        },
+        "counterpartBefore": {
+          "local": [],
+          "computers": {
+            "desk": [],
+            "laptop": []
+          }
+        },
+        "counterpartAfter": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": []
+          }
+        }
+      },
+      {
+        "input": "tap",
+        "target": "laptop",
+        "segment": {
+          "text": "明早六点，去山顶看日出。",
+          "format": "plain"
+        },
+        "counterpartBefore": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": []
+          }
+        },
+        "counterpartAfter": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "input": "tap",
+        "target": "local",
+        "segment": {
+          "text": "明早六点，去山顶看日出。",
+          "format": "plain"
+        },
+        "counterpartBefore": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ]
+          }
+        },
+        "counterpartAfter": {
+          "local": [
+            {
+              "text": "明早六点，去山顶看日出。",
+              "format": "plain"
+            }
+          ],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "toolbar": [
+      {
+        "side": "left",
+        "zones": [
+          {
+            "id": "local",
+            "x": 284.40625,
+            "y": 40.375,
+            "w": 44,
+            "h": 44,
+            "hit": "local"
+          },
+          {
+            "id": "computer",
+            "x": 328.40625,
+            "y": 40.375,
+            "w": 44,
+            "h": 44,
+            "hit": "computer"
+          },
+          {
+            "id": "reading",
+            "x": 63.59375,
+            "y": 40.375,
+            "w": 44,
+            "h": 44,
+            "hit": "reading"
+          },
+          {
+            "id": "settings",
+            "x": 15.59375,
+            "y": 40.375,
+            "w": 44,
+            "h": 44,
+            "hit": "settings"
+          },
+          {
+            "id": "divider",
+            "x": 140,
+            "y": 40.375,
+            "w": 110,
+            "h": 44,
+            "hit": "divider"
+          }
+        ]
+      },
+      {
+        "side": "right",
+        "zones": [
+          {
+            "id": "local",
+            "x": 17.59375,
+            "y": 40.375,
+            "w": 44,
+            "h": 44,
+            "hit": "local"
+          },
+          {
+            "id": "computer",
+            "x": 61.59375,
+            "y": 40.375,
+            "w": 44,
+            "h": 44,
+            "hit": "computer"
+          },
+          {
+            "id": "reading",
+            "x": 282.40625,
+            "y": 40.375,
+            "w": 44,
+            "h": 44,
+            "hit": "reading"
+          },
+          {
+            "id": "settings",
+            "x": 330.40625,
+            "y": 40.375,
+            "w": 44,
+            "h": 44,
+            "hit": "settings"
+          },
+          {
+            "id": "divider",
+            "x": 140,
+            "y": 40.375,
+            "w": 110,
+            "h": 44,
+            "hit": "divider"
+          }
+        ]
+      }
+    ],
+    "ok": true
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "width": 1152,
+    "height": 900,
+    "deliveries": [
+      {
+        "input": "hold",
+        "target": "desk",
+        "segment": {
+          "text": "明早六点，去山顶看日出。",
+          "format": "plain"
+        },
+        "counterpartBefore": {
+          "local": [],
+          "computers": {
+            "desk": [],
+            "laptop": []
+          }
+        },
+        "counterpartAfter": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": []
+          }
+        }
+      },
+      {
+        "input": "tap",
+        "target": "laptop",
+        "segment": {
+          "text": "明早六点，去山顶看日出。",
+          "format": "plain"
+        },
+        "counterpartBefore": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": []
+          }
+        },
+        "counterpartAfter": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "input": "tap",
+        "target": "local",
+        "segment": {
+          "text": "明早六点，去山顶看日出。",
+          "format": "plain"
+        },
+        "counterpartBefore": {
+          "local": [],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ]
+          }
+        },
+        "counterpartAfter": {
+          "local": [
+            {
+              "text": "明早六点，去山顶看日出。",
+              "format": "plain"
+            }
+          ],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "toolbar": [
+      {
+        "side": "left",
+        "zones": [
+          {
+            "id": "local",
+            "x": 467.328125,
+            "y": 68.375,
+            "w": 44,
+            "h": 44,
+            "hit": "local"
+          },
+          {
+            "id": "computer",
+            "x": 511.328125,
+            "y": 68.375,
+            "w": 44,
+            "h": 44,
+            "hit": "computer"
+          },
+          {
+            "id": "reading",
+            "x": 246.515625,
+            "y": 68.375,
+            "w": 44,
+            "h": 44,
+            "hit": "reading"
+          },
+          {
+            "id": "settings",
+            "x": 198.515625,
+            "y": 68.375,
+            "w": 44,
+            "h": 44,
+            "hit": "settings"
+          },
+          {
+            "id": "divider",
+            "x": 322.921875,
+            "y": 68.375,
+            "w": 110,
+            "h": 44,
+            "hit": "divider"
+          }
+        ]
+      },
+      {
+        "side": "right",
+        "zones": [
+          {
+            "id": "local",
+            "x": 200.515625,
+            "y": 68.375,
+            "w": 44,
+            "h": 44,
+            "hit": "local"
+          },
+          {
+            "id": "computer",
+            "x": 244.515625,
+            "y": 68.375,
+            "w": 44,
+            "h": 44,
+            "hit": "computer"
+          },
+          {
+            "id": "reading",
+            "x": 465.328125,
+            "y": 68.375,
+            "w": 44,
+            "h": 44,
+            "hit": "reading"
+          },
+          {
+            "id": "settings",
+            "x": 513.328125,
+            "y": 68.375,
+            "w": 44,
+            "h": 44,
+            "hit": "settings"
+          },
+          {
+            "id": "divider",
+            "x": 322.921875,
+            "y": 68.375,
+            "w": 110,
+            "h": 44,
+            "hit": "divider"
+          }
+        ]
+      }
+    ],
+    "ok": true
+  }
+]

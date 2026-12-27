@@ -10,8 +10,8 @@ export interface VoiceCapture extends Driver {
  readPcmFrame(frameBytes:number,flush:boolean):Uint8Array<ArrayBuffer>|null;
  isQuiet?():boolean;
  readonly finalizedBytes:number;
- batchFrames(uri:string):Promise<number>;
- recognizeBatch(config:AsrConfig,uri:string,signal:AbortSignal):Promise<string>;
+ batchFrames?(uri:string):Promise<number>;
+ recognizeBatch?(config:AsrConfig,uri:string,signal:AbortSignal):Promise<string>;
  cleanup():void;
 }
 // Adapter owns the native stream for one capture lease. No meter-as-audio,
@@ -134,10 +134,12 @@ export class WavDriver implements VoiceCapture {
  async recognizeBatch(config:AsrConfig,uri:string,signal:AbortSignal){
   // OfflineWorker accepts one decode at a time. Drain only the in-flight
   // window after stopping the mic, inside the controller's final deadline.
-  if(this.preview)await this.preview.close();
+  const preview=this.preview;
+  if(preview)await preview.close();
   if(signal.aborted)throw Error('cancelled');
   const final=this.offlineFinal;
-  return recognizeWav(config,uri,signal,final?.finish.bind(final));
+  if(!final)throw Error('offline-model-unavailable');
+  return recognizeWav(config,uri,signal,(pcm,abort)=>final.finish(pcm,abort,preview?.hadLiveCaption===true));
  }
  // Only after lease stop was verified or its failure is quarantined.
  cleanup(){

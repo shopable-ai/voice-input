@@ -1,0 +1,346 @@
+{
+  "files": {
+    "model": {
+      ".runtime/voice-mandarin/sensevoice-2024-07-17/model.int8.onnx": {
+        "expected": "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51",
+        "actual": "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51"
+      },
+      ".runtime/voice-mandarin/sensevoice-2024-07-17/silero_vad.onnx": {
+        "expected": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6",
+        "actual": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"
+      },
+      ".runtime/voice-mandarin/sensevoice-2024-07-17/tokens.txt": {
+        "expected": "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc",
+        "actual": "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc"
+      }
+    },
+    "source": {
+      "docs/voice-input-visual-design/preview.html": {
+        "expected": "1b563bdeeff3c9d746686f558168dd61282212be1c9f44e731a0838fadca04d0",
+        "actual": "ccdc2d8bca7b13f67dd17037663fa3f21dde1f2f0ae102ef306549a058d9b509"
+      },
+      "docs/voice-input-visual-design/preview.js": {
+        "expected": "aa2048c69555c50753c918fa0d4e9e6f8eb855985bbc22e16547440f69f8f475",
+        "actual": "f552837d468c191ac7407e3da1abb42b1dac0e998c85f74e1e7e342e5329a273"
+      },
+      "docs/voice-input-visual-design/preview.css": {
+        "expected": "a4a9c8d87baa3266ac214963bb2c4b3efb361af1ef4aaa9d97ce29d5fd589d83",
+        "actual": "c5b86d9456e81cc9a8dad282c6cbe81139dbe63e7e651bd5919203ad41e5e25b"
+      },
+      "docs/voice-input-visual-design/cloud.css": {
+        "expected": "2132fb59b5dfbbb78f0a6e48e26fbe723e524910221767efe6d5938abf44ab1d",
+        "actual": "2132fb59b5dfbbb78f0a6e48e26fbe723e524910221767efe6d5938abf44ab1d"
+      },
+      "docs/voice-input-visual-design/interaction.js": {
+        "expected": "d5cd5b08e87773b11c12ccd9bd05055d41617831e5e3bce3f55897c7516ff35d",
+        "actual": "d5cd5b08e87773b11c12ccd9bd05055d41617831e5e3bce3f55897c7516ff35d"
+      },
+      "docs/voice-input-visual-design/piano.js": {
+        "expected": "520f72dfe11852f7ce4d09f5e2f07fe6939dcbcaa72c2f34abb655482ad91fa4",
+        "actual": "520f72dfe11852f7ce4d09f5e2f07fe6939dcbcaa72c2f34abb655482ad91fa4"
+      },
+      "docs/voice-input-visual-design/meow.js": {
+        "expected": "6f854fa65dbfef90afd2ab22282d39684d0f778ac63a8358675a6babcbeb57e8",
+        "actual": "6f854fa65dbfef90afd2ab22282d39684d0f778ac63a8358675a6babcbeb57e8"
+      },
+      "docs/voice-input-visual-design/meow-data.js": {
+        "expected": "059d0a89b42c20e857ded2d2854e9201ee8b6dece0e204c6790288895780b66e",
+        "actual": "059d0a89b42c20e857ded2d2854e9201ee8b6dece0e204c6790288895780b66e"
+      },
+      "docs/voice-input-visual-design/review-feedback.cjs": {
+        "expected": "947578808919f1c141beaafb0fc2e0afea136ed14a5c7641bef6e809b85cf108",
+        "actual": "0ce87e3f8a4548418238865e8153c012ce8eccf16a1596faa8d5238fe0861502"
+      },
+      "apps/voice-input-mobile/src/voiceFeedback.ts": {
+        "expected": "aede31945b5b48e12fa3e9486d85e3a931b54d1d990e2c0fdf278d61ce68f3de",
+        "actual": "aede31945b5b48e12fa3e9486d85e3a931b54d1d990e2c0fdf278d61ce68f3de"
+      },
+      "apps/voice-input-mobile/src/browserCapture.ts": {
+        "expected": "5803ee5cf090494aa9cba914575175bee61a8869c8ae95937c92567b1ba5954e",
+        "actual": "5803ee5cf090494aa9cba914575175bee61a8869c8ae95937c92567b1ba5954e"
+      },
+      "apps/voice-input-mobile/src/VoiceSettings.tsx": {
+        "expected": "d03d1f9de7cfa5ee9e8a0584670649e157e79dc2c4fbf893c147a2c2b3538b0d",
+        "actual": "d03d1f9de7cfa5ee9e8a0584670649e157e79dc2c4fbf893c147a2c2b3538b0d"
+      },
+      "apps/voice-input-mobile/src/voiceRuntime.ts": {
+        "expected": "50891c03f450cfc1bd881735078e9480a4529402976faaca2fcf4d867270f0e0",
+        "actual": "50891c03f450cfc1bd881735078e9480a4529402976faaca2fcf4d867270f0e0"
+      },
+      "apps/voice-input-mobile/src/voiceRuntime.web.ts": {
+        "expected": "8e900f20004b64aa6d579dcc89589e631d87f2153f40ad9c3de549b3cc3acabb",
+        "actual": "8e900f20004b64aa6d579dcc89589e631d87f2153f40ad9c3de549b3cc3acabb"
+      },
+      "apps/voice-input-mobile/src/i18n.js": {
+        "expected": "1b3be7b6f3d6af57a9725fb09a9612a8173ba0798701a2c93fd512ec65b29858",
+        "actual": "1b3be7b6f3d6af57a9725fb09a9612a8173ba0798701a2c93fd512ec65b29858"
+      },
+      "apps/voice-input-mobile/modules/voice-recording-native/android/src/main/java/expo/modules/voicerecording/FeedbackAudioPolicy.kt": {
+        "expected": "f520e5fe0be09908fe4c5c95f581a8199f8188c872754b78370dc843132854e7",
+        "actual": "f520e5fe0be09908fe4c5c95f581a8199f8188c872754b78370dc843132854e7"
+      },
+      "apps/voice-input-mobile/modules/voice-recording-native/android/src/main/java/expo/modules/voicerecording/VoiceRecordingNativeModule.kt": {
+        "expected": "a79b5c9384e9aaf5f5f0ea05e041433dfe696fe4134a3a4d7de16bd05ffa850e",
+        "actual": "a79b5c9384e9aaf5f5f0ea05e041433dfe696fe4134a3a4d7de16bd05ffa850e"
+      },
+      "apps/voice-input-mobile/tests/AndroidFeedbackAudioPolicyTest.java": {
+        "expected": "d78a2be7cd71bce5d865bbb75f2c7afb907c7a1884983a270a1dafc57f8d31a8",
+        "actual": "d78a2be7cd71bce5d865bbb75f2c7afb907c7a1884983a270a1dafc57f8d31a8"
+      },
+      "apps/voice-input-mobile/tests/blind-feedback.test.cjs": {
+        "expected": "c194a75390d4808a1bd307a52e91c09b798bdf7420a8a3d571cc1b9507e2f349",
+        "actual": "c194a75390d4808a1bd307a52e91c09b798bdf7420a8a3d571cc1b9507e2f349"
+      },
+      "apps/voice-input-mobile/tests/web-feedback-audibility.acceptance.cjs": {
+        "expected": "4a06a5e7615da2c9cf467241f6f5dc7a069426f29d8cbe2e9866550e9b7d63c1",
+        "actual": "4a06a5e7615da2c9cf467241f6f5dc7a069426f29d8cbe2e9866550e9b7d63c1"
+      },
+      "apps/desktop/main.go": {
+        "expected": "c9492a01bcec57b8f998441ed331f1b24ee477daf757acbc3dde2a39dc9b213e",
+        "actual": "c9492a01bcec57b8f998441ed331f1b24ee477daf757acbc3dde2a39dc9b213e"
+      },
+      "apps/desktop/main_fyne.go": {
+        "expected": "fc84fd8f5a81c214af555a7726a868a5636baf9dc8e40dffbdc58b9fca246746",
+        "actual": "fc84fd8f5a81c214af555a7726a868a5636baf9dc8e40dffbdc58b9fca246746"
+      },
+      "apps/desktop/hotkey.go": {
+        "expected": "b0902fdd779294bb1b0231a4198de991f7e39ba07c3aba17988849d1ad3b7042",
+        "actual": "b0902fdd779294bb1b0231a4198de991f7e39ba07c3aba17988849d1ad3b7042"
+      },
+      "apps/desktop/streaming.go": {
+        "expected": "fc02743b0dbc0e021ca7bc37c171563026c55c2839e90cf48bc1cfa4197107fb",
+        "actual": "fc02743b0dbc0e021ca7bc37c171563026c55c2839e90cf48bc1cfa4197107fb"
+      },
+      "apps/desktop/audio/capture.go": {
+        "expected": "43adafd51b5dd2a5a8a4ff4de85acceddf8e467d33aba749dcc8be05cada7f7e",
+        "actual": "43adafd51b5dd2a5a8a4ff4de85acceddf8e467d33aba749dcc8be05cada7f7e"
+      },
+      "apps/desktop/audio/input.go": {
+        "expected": "057caa6024c6bb1bf7a5f4aa610688443289f39d8c2e3fa027633d420bebd77d",
+        "actual": "057caa6024c6bb1bf7a5f4aa610688443289f39d8c2e3fa027633d420bebd77d"
+      },
+      "apps/desktop/audio/input_test.go": {
+        "expected": "a654637b773206b7cef2dd23b4eeff2aeacd4b3848b8cf87d78b4aae1748f76a",
+        "actual": "a654637b773206b7cef2dd23b4eeff2aeacd4b3848b8cf87d78b4aae1748f76a"
+      },
+      "apps/desktop/config/config.go": {
+        "expected": "8bcecbd6baea996c3166727d1d144e447fb735d370657d4e742727e4dde42d4d",
+        "actual": "8bcecbd6baea996c3166727d1d144e447fb735d370657d4e742727e4dde42d4d"
+      },
+      "apps/desktop/config/config_test.go": {
+        "expected": "d68edd82262795130b502f5f84ee021bcda556b0c4863f8b798aa97d04e899a8",
+        "actual": "d68edd82262795130b502f5f84ee021bcda556b0c4863f8b798aa97d04e899a8"
+      }
+    },
+    "samples": {
+      "clean.aiff": {
+        "expected": "5c849924f76f35f206281361470bb560057f9fcc916b1c4ddce10f088d5f67ec",
+        "actual": "5c849924f76f35f206281361470bb560057f9fcc916b1c4ddce10f088d5f67ec"
+      },
+      "apps/voice-input-mobile/assets/sounds/gesture-cancel.wav": {
+        "expected": "507fcb5cd1fdc0a9043fccaf35e124d687310d9b26d6697bacb009665aee2fa4",
+        "actual": "507fcb5cd1fdc0a9043fccaf35e124d687310d9b26d6697bacb009665aee2fa4"
+      },
+      "apps/voice-input-mobile/assets/sounds/gesture-far.wav": {
+        "expected": "a633ffe27c6446a350cc4fb8fdb09ba93fbbb0d7a9d9bc5a4f4ac105ed0bfe73",
+        "actual": "a633ffe27c6446a350cc4fb8fdb09ba93fbbb0d7a9d9bc5a4f4ac105ed0bfe73"
+      },
+      "apps/voice-input-mobile/assets/sounds/gesture-near.wav": {
+        "expected": "20a57f190b93da4aa82e86b6db816d5385d8f9000d0d98a4b806258d4c84ea30",
+        "actual": "20a57f190b93da4aa82e86b6db816d5385d8f9000d0d98a4b806258d4c84ea30"
+      },
+      "apps/voice-input-mobile/assets/sounds/gesture-return.wav": {
+        "expected": "3f2b25dfe18acb3b080169fe777be09531694c188ec9bab4630c39a9b01eaa95",
+        "actual": "3f2b25dfe18acb3b080169fe777be09531694c188ec9bab4630c39a9b01eaa95"
+      },
+      "docs/voice-input-visual-design/feedback/gesture.wav": {
+        "expected": "2fafeafc3d9b5a90710877f77f8a9cdec949ed0d1bc51a1d11b144c6aff4cbea",
+        "actual": "2fafeafc3d9b5a90710877f77f8a9cdec949ed0d1bc51a1d11b144c6aff4cbea"
+      },
+      "docs/voice-input-visual-design/feedback/entry/gesture.wav": {
+        "expected": "860986ecf623fdf052f8b1e3af944fe0429df7e397d1d56ed00f73a5f67a40d5",
+        "actual": "860986ecf623fdf052f8b1e3af944fe0429df7e397d1d56ed00f73a5f67a40d5"
+      },
+      "docs/voice-input-visual-design/feedback/cat-voice/calls.wav": {
+        "expected": "3bbdbdc512b30cf318a1932c0296331df5191b4e17d4968316da66d157edc0dd",
+        "actual": "3bbdbdc512b30cf318a1932c0296331df5191b4e17d4968316da66d157edc0dd"
+      },
+      "docs/voice-input-visual-design/feedback/cat-voice/one.wav": {
+        "expected": "a08646973624ffa9835d2ea96df1f51208479a74fada8c69e9c7343a2510eae6",
+        "actual": "a08646973624ffa9835d2ea96df1f51208479a74fada8c69e9c7343a2510eae6"
+      },
+      "docs/voice-input-visual-design/feedback/cat-voice/song-1.wav": {
+        "expected": "4ca712ed09102051d75cca09e2ee1d1d138cb49a3a5985a511c4f7a19f60726a",
+        "actual": "4ca712ed09102051d75cca09e2ee1d1d138cb49a3a5985a511c4f7a19f60726a"
+      },
+      "docs/voice-input-visual-design/feedback/cat-voice/song-2.wav": {
+        "expected": "138d90f0bbd17ad2afe911da72a2f1af2a4c9f8f7355a2752aafc2f7227104ff",
+        "actual": "138d90f0bbd17ad2afe911da72a2f1af2a4c9f8f7355a2752aafc2f7227104ff"
+      },
+      "docs/voice-input-visual-design/feedback/cat-voice/song-3.wav": {
+        "expected": "abe2857a214578dabeba27b43aeafdc8d5b96e30d52f130195dc1a8e0c5cf98e",
+        "actual": "abe2857a214578dabeba27b43aeafdc8d5b96e30d52f130195dc1a8e0c5cf98e"
+      }
+    }
+  },
+  "historical": {
+    "clean": {
+      "1": "今天下午3点，我们一起去公园散步。",
+      "0.25": "今天下午3点，我们一起去公园散步。",
+      "0.0625": "今天下午3点，我们一起去公园散步。"
+    },
+    "mixed": [
+      {
+        "voiceGain": 1,
+        "feedbackGain": 1,
+        "total": 11,
+        "edits": {}
+      },
+      {
+        "voiceGain": 1,
+        "feedbackGain": 0.25,
+        "total": 11,
+        "edits": {}
+      },
+      {
+        "voiceGain": 0.25,
+        "feedbackGain": 1,
+        "total": 11,
+        "edits": {}
+      },
+      {
+        "voiceGain": 0.25,
+        "feedbackGain": 0.25,
+        "total": 11,
+        "edits": {}
+      },
+      {
+        "voiceGain": 0.0625,
+        "feedbackGain": 1,
+        "total": 11,
+        "edits": {
+          "calls_voice_0.0625_feedback_1": "每天下午3点，我们一起去公园散步。",
+          "song-1_voice_0.0625_feedback_1": "今天下午3点，我们一起去动物园散步。"
+        }
+      },
+      {
+        "voiceGain": 0.0625,
+        "feedbackGain": 0.25,
+        "total": 11,
+        "edits": {}
+      }
+    ],
+    "feedbackOnlyWithHan": 12,
+    "feedbackOnlyByCategory": {
+      "gesture": {
+        "total": 8,
+        "withHan": 2
+      },
+      "piano": {
+        "total": 4,
+        "withHan": 0
+      },
+      "cat": {
+        "total": 10,
+        "withHan": 10
+      }
+    },
+    "noSpeech": {
+      "total": 23,
+      "silenceText": "我。",
+      "silenceEvent": "<|BGM|>",
+      "maxVad": 0.547986,
+      "withWindowAtThreshold": 0
+    }
+  },
+  "features": {
+    "python": "3.9.6",
+    "torch": "2.8.0",
+    "torchaudio": "2.8.0",
+    "numpy": "2.0.2"
+  },
+  "decoder": {
+    "python": "3.11.14",
+    "macOS": "26.5.1",
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "soundfile": "0.13.1",
+    "onnxruntime": "1.24.3"
+  },
+  "pcm": {
+    "matched": 92,
+    "changedCases": []
+  },
+  "classification": "same-pcm-replay",
+  "rowDifferences": {},
+  "replay": {
+    "clean": {
+      "1": "今天下午3点，我们一起去公园散步。",
+      "0.25": "今天下午3点，我们一起去公园散步。",
+      "0.0625": "今天下午3点，我们一起去公园散步。"
+    },
+    "mixed": [
+      {
+        "voiceGain": 1,
+        "feedbackGain": 1,
+        "total": 11,
+        "edits": {}
+      },
+      {
+        "voiceGain": 1,
+        "feedbackGain": 0.25,
+        "total": 11,
+        "edits": {}
+      },
+      {
+        "voiceGain": 0.25,
+        "feedbackGain": 1,
+        "total": 11,
+        "edits": {}
+      },
+      {
+        "voiceGain": 0.25,
+        "feedbackGain": 0.25,
+        "total": 11,
+        "edits": {}
+      },
+      {
+        "voiceGain": 0.0625,
+        "feedbackGain": 1,
+        "total": 11,
+        "edits": {
+          "calls_voice_0.0625_feedback_1": "每天下午3点，我们一起去公园散步。",
+          "song-1_voice_0.0625_feedback_1": "今天下午3点，我们一起去动物园散步。"
+        }
+      },
+      {
+        "voiceGain": 0.0625,
+        "feedbackGain": 0.25,
+        "total": 11,
+        "edits": {}
+      }
+    ],
+    "feedbackOnlyWithHan": 12,
+    "feedbackOnlyByCategory": {
+      "gesture": {
+        "total": 8,
+        "withHan": 2
+      },
+      "piano": {
+        "total": 4,
+        "withHan": 0
+      },
+      "cat": {
+        "total": 10,
+        "withHan": 10
+      }
+    },
+    "noSpeech": {
+      "total": 23,
+      "silenceText": "我。",
+      "silenceEvent": "<|BGM|>",
+      "maxVad": 0.547986,
+      "withWindowAtThreshold": 0
+    }
+  }
+}

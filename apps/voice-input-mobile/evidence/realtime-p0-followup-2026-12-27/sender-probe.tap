@@ -1,0 +1,41 @@
+TAP version 13
+# (node:71425) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:71425) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# Subtest: release at 60,010 ms cannot bypass the delayed Android limit callback
+ok 1 - release at 60,010 ms cannot bypass the delayed Android limit callback
+  ---
+  duration_ms: 42.557083
+  type: 'test'
+  ...
+# {"elapsedMs":60010,"samples":960,"stopSent":false,"body":"","deliveryCallbacks":0}
+# Subtest: 0.5 s of quiet coverage cannot authorize decoding all voiced audio after stop
+ok 2 - 0.5 s of quiet coverage cannot authorize decoding all voiced audio after stop
+  ---
+  duration_ms: 43.433042
+  type: 'test'
+  ...
+# {"calls":[{"phase":"live","samples":175200}],"acceptedFinal":false}
+# Subtest: diagnostic: a manual WSS route can return its first text after stop
+ok 3 - diagnostic: a manual WSS route can return its first text after stop
+  ---
+  duration_ms: 13.955667
+  type: 'test'
+  ...
+# {"liveCaptions":0,"realtimeP0Passed":false,"final":"隔离终稿。","deliveryCallbacks":1,"samples":960}
+# Subtest: diagnostic: an identical uncovered WSS terminal can be ignored after stop
+ok 4 - diagnostic: an identical uncovered WSS terminal can be ignored after stop
+  ---
+  duration_ms: 5.937208
+  type: 'test'
+  ...
+# {"body":"","deliveryCallbacks":0,"recovery":["timeout"]}
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 845.7595

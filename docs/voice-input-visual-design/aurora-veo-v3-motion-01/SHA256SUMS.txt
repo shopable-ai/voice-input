@@ -1,0 +1,5 @@
+643ad8f4a3287133ebd2e566424f201b5b9b842e6c30322549ef0dbb51d48d87  README.md
+9a0efcbb45f535e2e21e8b4e5a7029748309fa6ac01b2588dd1853ccd8fe7b5f  checks.json
+909e79d5efa2e8f6940818d5df3e12b47f0defabd5215c39c3da72f47afabdb8  Veo-首帧提示词.txt
+8e794ede931c02cb32d4c1fee8db2b34f829697b9788ded5a016480b88b04c17  云舒-星轨极光-V3-Veo-单次试片-静音.mp4
+8c4ec7c14367be4e632c3bbbbf11db6778608cdd9bc6ec6b4628c09a3a78ad8b  云舒-Veo-原图与跨时刻对照.jpg

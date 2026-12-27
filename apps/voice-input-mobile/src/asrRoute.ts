@@ -1,4 +1,6 @@
-export type AsrRoute = {kind: 'http' | 'stream'; endpoint: string};
+export type AsrRoute = {kind: 'http'; endpoint: string} | {kind: 'stream'; endpoint: string};
+export const LIVE_ASR_REQUIRED = '请在语音服务中配置并授权 WSS 实时识别服务';
+export const BATCH_ASR_UNSUPPORTED = '此地址只支持录音后转写，请在语音服务中配置 WSS 实时识别地址';
 export const XFYUN_DIRECT_LABEL='讯飞直连';
 export const XFYUN_DIRECT_SETUP='请在语音服务中配置讯飞凭据';
 export const XFYUN_DIRECT_UNREACHABLE='未连上讯飞，请检查网络、凭据和 IP 白名单';
@@ -16,7 +18,7 @@ export function xfyunDirectRevision(endpoint:string){
 // discovery probes or permission are inferred from this list.
 const gateways = [
  ['01', 'FunASR'], ['04', '讯飞听写 V2.0'], ['05', '百炼语音消息（原样）'],
- ['07', '豆包二遍识别'], ['08', 'FunASR 二遍识别'], ['baidu', '百度语音识别'],
+ ['07', '豆包二遍识别'], ['baidu', '百度语音识别'],
 ] as const;
 
 function parseRoute(value: string, allowUsbLoopback = false): AsrRoute {
@@ -71,7 +73,8 @@ export function asrDeployments(configuration?: string) {
   try {
    const {kind, endpoint} = parseRoute(address);
    const key = destination(endpoint);
-   if (seen.has(key) || ['06','13','14','15'].includes(id)) blocked.add(key);
+   // 08 runs a second full decode after stop, so it is a comparison route.
+   if (seen.has(key) || ['06','08','13','14','15'].includes(id)) blocked.add(key);
    seen.add(key);
    if (kind === 'stream') addresses.set(id, endpoint);
   } catch { /* Leave invalid deployments out of the address picker. */ }

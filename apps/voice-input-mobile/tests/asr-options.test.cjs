@@ -187,18 +187,38 @@ test('No presets, invalid old settings and untrusted drafts never authorize or d
 });
 
 test('Only configured routes are listed and cloud processing is disclosed before applying', () => {
-  const ids = ['01','04','05','07','08','baidu'];
+  const ids = ['01','04','05','07','baidu'];
   const presets = Object.fromEntries(ids.map(id => [id, first + '/' + id]));
   const app = setup({endpoint:'', authorized:false}, presets);
   assert.deepEqual(app.api.gatewayChoices.map(choice => choice.id), ids);
   for (const id of ids) {
     const text = app.tap('asr-gateway-' + id);
     assert.equal(app.find('识别服务地址').value, presets[id]);
-    assert.equal(text.includes('转交云端'), !['01','08'].includes(id));
+    assert.equal(text.includes('转交云端'), id !== '01');
     assert.equal(app.find('授权此识别服务'), undefined);
     app.tap('取消');
   }
   assert.deepEqual(app.writes, []);
+});
+
+test('Declared FunASR two-pass service cannot be selected or applied by address', () => {
+  const app = setup({endpoint:'', authorized:false}, {'08': second});
+  assert.deepEqual(app.api.gatewayChoices, []);
+  assert.throws(() => app.api.asrRoute(second.replace('/asr', ':443/asr/')), /ambiguous-asr-destination/);
+});
+
+test('A legacy batch address can be read or replaced but cannot receive a new grant', () => {
+  const legacy = 'https://speech.example.test:9443/recognize';
+  const app = setup({endpoint:legacy, authorized:false});
+  assert.equal(app.find('asr-protocol').text, 'HTTPS /recognize · 无法用于实时听写');
+  assert.equal(app.find('授权此识别服务').disabled, true);
+  app.tap('更改地址'); app.find('识别服务地址').onChangeText(first); app.render(); app.tap('应用地址');
+  assert.equal(app.find('授权此识别服务').disabled, false);
+  assert.deepEqual(app.writes, [{endpoint:first, authorized:false}]);
+  const existing = setup({endpoint:legacy, authorized:true});
+  assert.equal(existing.find('授权此识别服务').disabled, false);
+  existing.find('授权此识别服务').onValueChange(false); existing.render();
+  assert.equal(existing.find('授权此识别服务').disabled, true);
 });
 
 test('Switching manual LAN → remote → iFLYTEK preserves the applied custom address, not drafts or grants', async t => {
@@ -207,7 +227,7 @@ test('Switching manual LAN → remote → iFLYTEK preserves the applied custom a
   t.after(() => db.close());
   db.exec('CREATE TABLE vi_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
   const origin = 'https://voice.local:18769';
-  const a = 'wss://192.168.10.20:19467/custom/asr', b = 'https://speech.example.test:9443/recognize';
+  const a = 'wss://192.168.10.20:19467/custom/asr', b = 'wss://speech.example.test:9443/live';
   const pairing = {receiverAutoSendEpoch:'paired-01', localInputPairingEpoch:null, localInputUnpaired:false};
   let app = setup({...pairing, offlineMandarin:false, endpoint:a, authorized:true}, {}, origin);
   const storage = {};
@@ -272,7 +292,6 @@ test('Only the exact iFLYTEK preset checks processor and revision, other routes 
   const modules = {'./asrRoute':api, './asrDiscovery':discovery, 'expo/fetch':{fetch:async (url, options) => {
     assert.equal(options.body,undefined); assert.equal(options.redirect,'error'); seen.push(url);
     if (url.startsWith(origin)) return Response.json(status);
-    if (url === b) return {status:405,url,headers:new Headers({allow:'OPTIONS, POST'})};
     return {status:404};
   }}};
   source('asrDiscovery.ts')(discovery, key => modules[key] || {}, {env:{}});
@@ -284,8 +303,8 @@ test('Only the exact iFLYTEK preset checks processor and revision, other routes 
     {compilerOptions:{target:ts.ScriptTarget.ES2022, module:ts.ModuleKind.CommonJS}}).outputText);
   load(readiness, key => modules[key], mockSocket);
   const prepare = endpoint => readiness.prepareVoiceAsr(api.asrRoute(endpoint), new AbortController().signal, 'android');
-  await prepare(first); await prepare(b); await assert.rejects(prepare('wss://down.test/path'), /unreachable/);
-  assert.deepEqual(seen, ['https://speech.example.test:8443/voice-input/asr-health.json',b]);
+  await prepare(first); await assert.rejects(prepare(b), /requires-live-stream/); await assert.rejects(prepare('wss://down.test/path'), /unreachable/);
+  assert.deepEqual(seen, []);
   assert.deepEqual(sockets, [first,'wss://down.test/path']);
   const pinned = api.lanIat.endpoint;
   await prepare(pinned); assert.equal(seen.at(-1),origin + '/voice-input/asr-health.json');

@@ -1,9 +1,9 @@
 'use strict';
-// Offline design study. Each destination has a separate in-memory sample.
+// Offline design study. Computer deliveries are simulated and never shown as drafts.
 const $ = id => document.getElementById(id);
 const phone = $('phone');
 const params = new URLSearchParams(location.search);
-// Select a mode without opening an audio device until the first gesture.
+// Feedback audio is playback only. This page has no microphone input.
 const feedbackMode = params.get('feedback');
 $('interaction').value = ['meow','off','haptic'].includes(feedbackMode) ? feedbackMode : 'piano';
 let interaction;
@@ -21,16 +21,17 @@ if (params.get('sample') === 'long') base.push(
   '天黑前沿原路回来。要是云散了，就在石桥边多留十分钟，等灯塔亮起来。',
   '周日不设闹钟，醒了再决定什么时候出发。',
   '回家之前，给外婆寄一张明信片。');
-const newDraft = () => base.map(text => ({text}));
-function pairedDevice(id, name, icon, mode = 'cursor') {
-  return {id, name, icon, mode, offline:false, cursor:newDraft(), panel:newDraft()};
+const localDraft = base.map(text => ({text}));
+function pairedDevice(id, name, address) {
+  return {id, name, address, offline:false, received:[]};
 }
-const available = [pairedDevice('desk','测试电脑','screen'), pairedDevice('laptop','随行电脑','laptop','panel'),
-  pairedDevice('study','书房电脑','screen')];
-const computers = params.get('paired') === '0' ? [] : available.slice(0,2);
-let computer = computers[0];
-// Changing the device swaps both computer documents, never the phone document.
-const drafts = {local:newDraft(), get cursor() { return computer?.cursor; }, get panel() { return computer?.panel; }};
+const study = {id:'study', name:'书房电脑', address:'192.168.1.103:8088'};
+const computers = [
+  pairedDevice('desk','测试电脑','192.168.1.101:8088'),
+  pairedDevice('laptop','随行电脑','192.168.1.102:8088')
+].slice(0, params.get('paired') === '0' ? 0 : params.get('paired') === '1' ? 1 : 2);
+let manualDeviceId = 0;
+let computer; // Retained when the user returns to the local draft.
 const phrases = emptyStart ? ['明早六点，去山顶看日出。', '带上相机和三脚架。', '等第一缕阳光照亮云海。'] :
   ['回来的路上，去花店买一束玫瑰。', '如果天气好，就在海边多住一天。', '还想去看看清晨的潮汐。'];
 const names = {plain:'普通文字', h1:'一级标题 H1', h2:'二级标题 H2', h3:'三级标题 H3', h4:'四级标题 H4',
@@ -43,7 +44,7 @@ let launcher = null;
 let hintTimer;
 let firstLookPending = true;
 
-// Only one timed layer. A new press supersedes the intro or the last receipt.
+// Only one timed voice hint. A new press supersedes the intro or the last receipt.
 // The active gesture, transcript, timer, stop control and errors have no timeout.
 function hint(kind, duration, onEnd) {
   clearTimeout(hintTimer);
@@ -105,7 +106,7 @@ function syncControls() {
   }
   const sample = new URLSearchParams({theme:$('skin').value, side:$('side').value,
     layout:$('layout').value, effect:$('effect').value, feedback:$('interaction').value});
-  if (params.get('paired') === '0') sample.set('paired','0');
+  if (['0','1'].includes(params.get('paired'))) sample.set('paired',params.get('paired'));
   if (emptyStart) {
     sample.set('sample','long');
     if ($('layout').value === 'full') sample.set('layout','split');
@@ -181,7 +182,7 @@ text.onscroll = () => {
   thumbTimer = setTimeout(hideThumb, 650);
 };
 function showDraft() {
-  const entries = drafts[dest];
+  const entries = localDraft;
   const empty = !entries.length;
   $('draft').classList.toggle('empty', empty);
   $('summary').hidden = empty;
@@ -199,21 +200,46 @@ function showDraft() {
   text.onscroll();
 }
 function blocked() { return dest !== 'local' && computer.offline; }
-function destination() { return {local:'本地文稿', panel:'电脑面板', cursor:'电脑光标处'}[dest]; }
-function modeName(device) { return device.mode === 'panel' ? '面板' : '光标'; }
+function deviceIndex(device) {
+  const sameName = computers.filter(item => item.name === device.name);
+  return sameName.length > 1 ? sameName.indexOf(device) + 1 : 0;
+}
+function deviceLabel(device) {
+  const index = deviceIndex(device);
+  return device.name + (index ? ' ' + index : '');
+}
+function deliveryAction() { return dest === 'local' ? '写入本地文稿' : '发送到' + deviceLabel(computer); }
+function quickComputer() {
+  if (dest !== 'local') return;
+  // Only a first visit may use list order. Never substitute for a remembered receiver.
+  const candidate = computer ?? computers.find(device => !device.offline);
+  if (candidate && computers.includes(candidate) && !candidate.offline) return candidate;
+}
+function updateIdleVoice() {
+  const local = dest === 'local';
+  $('state').textContent = local ? '轻点模拟录音' : blocked() ? deviceLabel(computer) + '离线' : '发往' + deviceLabel(computer);
+  $('tap').setAttribute('aria-describedby', local ? 'simulationNotice' : 'simulationNotice state');
+  $('hold').setAttribute('aria-describedby', local ? 'simulationNotice gestures' : 'simulationNotice gestures state');
+}
 function ready() {
   hint(blocked() ? 'error' : '');
   const local = dest === 'local';
   const button = $('computer');
+  const shortcut = quickComputer();
+  phone.dataset.destination = dest;
   $('local').setAttribute('aria-pressed', local);
   button.setAttribute('aria-pressed', !local);
   button.classList.toggle('offline', blocked());
-  button.querySelector('use').setAttribute('href', '#' + (local ? 'screen' : computer.icon));
-  const label = local ? '选择或配对电脑' : computer.name + ' · ' + modeName(computer) + (computer.offline ? '（离线）' : '');
-  button.title = local ? '查看电脑列表与配对选项' : label + '，点按切换或配对电脑';
+  const label = local ? (shortcut ? '切换到' + deviceLabel(shortcut) : '选择或配对电脑') :
+    deviceLabel(computer) + (computer.offline ? '（离线）' : '');
+  button.title = !local ? label + '，点按查看电脑列表' : label;
   button.setAttribute('aria-label', label);
-  $('choice').textContent = blocked() ? computer.name + '离线' : '按住说话';
-  $('outcome').textContent = blocked() ? '请检查电脑连接或切换到本地文稿' : '松手写入' + destination() + '　·　上滑取消';
+  if (shortcut && computers.length > 1) button.setAttribute('aria-description','也可从展开的电脑列表换机');
+  else button.removeAttribute('aria-description');
+  updateIdleVoice();
+  $('choice').textContent = blocked() ? deviceLabel(computer) + '离线' : local ? '按住说话' : '下一段发往' + deviceLabel(computer);
+  $('outcome').textContent = blocked() ? '请检查电脑连接或切换到本地文稿' :
+    (local ? '松手写入本地文稿' : '按住说话') + '　·　上滑取消';
 }
 function chooseDestination(next, device = computer) {
   if (capture || drag) return;
@@ -221,69 +247,97 @@ function chooseDestination(next, device = computer) {
   computer = device;
   dest = next;
   ready();
-  if ($('voice').hidden && !drafts[dest].length) setLayout(voiceLayout);
-  showDraft();
+  if ($('voice').hidden && (dest !== 'local' || !localDraft.length)) setLayout(voiceLayout);
 }
 
-// Opening the list is a disclosure, not a change of destination.
 const picker = $('devicePicker');
+const deviceList = $('deviceList');
+let pickerTimer, timedPicker = false;
+function schedulePickerClose() {
+  clearTimeout(pickerTimer);
+  if (timedPicker) pickerTimer = setTimeout(closePicker, 5000);
+}
+function setPickerExpanded(open) {
+  timedPicker = false;
+  clearTimeout(pickerTimer);
+  picker.hidden = !open;
+  $('computer').setAttribute('aria-expanded', String(open));
+}
 function closePicker(restore = true) {
   if (picker.hidden) return;
-  picker.hidden = $('pickerBackdrop').hidden = true;
-  $('computer').setAttribute('aria-expanded', 'false');
+  setPickerExpanded(false);
   if (restore) $('computer').focus({preventScroll:true});
 }
-function openPicker(added) {
+function openPicker(autoClose = false) {
   if (capture || drag || launcher) return;
   dismissIntro();
-  const route = dest === 'local' ? '本地文稿' : computer.name;
-  picker.setAttribute('aria-description', (added ? '已配对' + added.name + '。' : '') + '当前去向为' + route + '，点选后切换。');
+  const route = dest === 'local' ? '本地文稿' : deviceLabel(computer);
+  const unavailable = dest === 'local' && computer?.offline ? '上次选择的' + deviceLabel(computer) + '离线。' : '';
+  picker.setAttribute('aria-description', '当前去向为' + route + '，点选后切换。' + unavailable);
   $('deviceNotice').textContent = computers.length ? '' : '暂无已配对电脑';
-  $('deviceList').replaceChildren(...computers.map(device => {
+  deviceList.replaceChildren(...computers.map(device => {
     const row = $('deviceItem').content.firstElementChild.cloneNode(true);
     row.dataset.device = device.id;
     row.setAttribute('aria-pressed', device === computer && dest !== 'local');
     row.disabled = device.offline;
     row.querySelector('b').textContent = device.name;
-    const detail = (device.offline ? '离线' : '在线') + ' · ' + (device.mode === 'panel' ? '面板文稿' : '电脑光标处');
+    const index = deviceIndex(device);
+    const badge = row.querySelector('.deviceIndex');
+    badge.hidden = !index;
+    badge.textContent = index || '';
+    const detail = (device.offline ? '离线' : '在线') + (index ? '，' + device.address : '');
     row.setAttribute('aria-description', detail);
-    row.title = device.name + ' · ' + detail;
+    row.title = deviceLabel(device) + ' · ' + detail;
     row.onclick = () => {
-      chooseDestination(device.mode, device);
+      chooseDestination('computer', device);
       closePicker();
     };
     return row;
   }));
-  picker.hidden = $('pickerBackdrop').hidden = false;
-  $('computer').setAttribute('aria-expanded','true');
-  picker.scrollTop = 0;
-  const preferred = !added && blocked() ? $('manageComputers') :
-    picker.querySelector('[data-device="'+(added || computer)?.id+'"]:enabled');
+  setPickerExpanded(true);
+  $('draft').style.setProperty('--picker-cut', (picker.offsetHeight + 14) + 'px');
+  deviceList.scrollTop = 0;
+  const preferred = computer?.offline ? $('manageComputers') :
+    picker.querySelector('[data-device="'+computer?.id+'"]:enabled');
   (preferred || picker.querySelector('button:enabled')).focus();
+  timedPicker = autoClose && dest === 'computer' && !blocked();
+  schedulePickerClose();
 }
+// Let people finish pointing or scrolling. Keyboard navigation has no deadline.
+picker.onpointerenter = () => clearTimeout(pickerTimer);
+picker.onpointerleave = schedulePickerClose;
 $('local').onclick = () => { closePicker(false); chooseDestination('local'); };
-$('computer').onclick = () => picker.hidden ? openPicker() : closePicker();
-$('pickerBackdrop').onclick = () => closePicker();
-// Keep the button and non-modal list together when focus moves between them.
+$('computer').onclick = e => {
+  if (!picker.hidden) return closePicker();
+  const shortcut = quickComputer();
+  if (shortcut) {
+    chooseDestination('computer', shortcut);
+    if (computers.length === 1) return;
+  }
+  openPicker(e.detail > 0);
+};
 function outsidePicker(e) {
-  if (!picker.hidden && !picker.contains(e.target) && !$('computer').contains(e.target) && e.target !== $('pickerBackdrop')) closePicker(false);
+  if (!picker.hidden && !picker.contains(e.target) && !e.target.closest('#computer')) closePicker(false);
 }
 document.addEventListener('focusin', outsidePicker);
 document.addEventListener('pointerdown', outsidePicker);
 picker.onkeydown = e => {
-  if (!['ArrowUp','ArrowDown','Home','End'].includes(e.key)) return;
+  timedPicker = false;
+  clearTimeout(pickerTimer);
+  if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key)) return;
   e.preventDefault();
   const rows = [...picker.querySelectorAll('button:enabled')];
   const index = rows.indexOf(document.activeElement);
-  const next = {Home:0, End:rows.length-1, ArrowUp:index-1, ArrowDown:index+1}[e.key];
+  const next = {Home:0, End:rows.length-1, ArrowUp:index-1, ArrowLeft:index-1, ArrowDown:index+1, ArrowRight:index+1}[e.key];
   rows[(next+rows.length)%rows.length].focus();
 };
 $('destination').onkeydown = e => {
-  if (!['ArrowLeft','ArrowRight'].includes(e.key) && !(e.key === 'ArrowDown' && e.target === $('computer'))) return;
+  if (!['ArrowLeft','ArrowRight'].includes(e.key) &&
+      !(e.key === 'ArrowDown' && e.target.id === 'computer')) return;
   e.preventDefault();
-  const button = $(e.key === 'ArrowLeft' ? 'local' : 'computer');
+  const button = e.key === 'ArrowDown' ? e.target : $(e.key === 'ArrowLeft' ? 'local' : 'computer');
   button.focus();
-  if (button === $('computer') && picker.hidden) openPicker();
+  if (button !== $('local') && picker.hidden) openPicker();
 };
 
 const divider = $('divider');
@@ -304,7 +358,7 @@ function setLayout(mode) {
   $('reading').querySelector('use').setAttribute('href', reading ? (voiceLayout === 'split' ? '#split' : '#voiceView') : '#paper');
   divider.title = mode === 'split' ? '上拖全屏语音，下拖纯文本' : (reading ? '返回半屏语音' : '下拉展开文稿');
   divider.setAttribute('aria-label', (mode === 'split' ? '全屏语音' : '半屏语音') + '，' + divider.title);
-  if (previous === 'full') text.scrollTop = mode === 'split' && drafts[dest].length > base.length ? text.scrollHeight : 0;
+  if (previous === 'full') text.scrollTop = mode === 'split' && localDraft.length > base.length ? text.scrollHeight : 0;
   text.onscroll();
   syncControls();
   if (reading) dismissIntro();
@@ -424,18 +478,19 @@ function tab(index) {
   $('panels').scrollTop = 0;
 }
 Array.from($('tabs').children).forEach((el,i) => { el.onclick = () => tab(i); });
-function openDrawer(index = 0, source = $('settings')) {
+function openDrawer() {
   if (capture || drag) return;
   closePicker(false);
   dismissIntro();
-  launcher = source;
-  tab(index);
+  launcher = $('settings');
+  tab(0);
   $('home').inert = document.querySelector('.studio').inert = true;
   $('overlay').hidden = false;
   $('exit').focus({preventScroll:true});
 }
 function closeDrawer() {
   gestureFeedback('silence');
+  hideConnectionForm();
   $('overlay').hidden = true;
   $('home').inert = document.querySelector('.studio').inert = false;
   launcher.focus({preventScroll:true});
@@ -446,93 +501,260 @@ $('settings').onclick = () => openDrawer();
 $('exit').onclick = closeDrawer;
 $('overlay').onclick = e => { if (e.target === $('overlay')) closeDrawer(); };
 
-// Editing a paired computer never selects it as the next destination.
-const editing = () => computers[$('editComputer').selectedIndex];
-function showDeviceSettings() {
-  const device = editing();
-  $('computerMode').value = device.mode;
-  $('offline').checked = device.offline;
-  $('connectionInfo').textContent = '下一段去向  ·  ' + (dest === 'local' ? '本地文稿' :
-    computer.name + ' · ' + modeName(computer) + (blocked() ? '（离线）' : ''));
+// Both connection entrances share one form and list. Discovery is always simulated.
+let connectionForm;
+function item(tag, className, content) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (content) el.textContent = content;
+  return el;
+}
+function connectionIcon(name) {
+  const svg = document.createElementNS(svgNS, 'svg');
+  const use = document.createElementNS(svgNS, 'use');
+  svg.setAttribute('aria-hidden','true');
+  use.setAttribute('href','#'+name);
+  svg.append(use);
+  return svg;
+}
+function updateConnections() {
+  const online = computers.filter(device => !device.offline).length;
+  $('configuredCount').textContent = computers.length + ' 台 · ' + online + ' 台在线';
+  $('refreshComputers').hidden = !computers.length;
+  $('connectionInfo').textContent = '下一段去向 · ' + (dest === 'local' ? '本地文稿' :
+    computer.name + (blocked() ? '（离线）' : ''));
+}
+function renderConfiguredComputers() {
+  updateConnections();
+  $('configuredComputers').replaceChildren(...(computers.length ? computers.map(device => {
+    const row = item('div','configuredRow');
+    row.dataset.device = device.id;
+    const selected = dest !== 'local' && device === computer;
+    row.classList.toggle('currentComputer', selected);
+    const target = item('button','configuredTarget');
+    target.type = 'button';
+    target.disabled = device.offline;
+    target.setAttribute('aria-pressed', selected);
+    target.setAttribute('aria-description', device.offline ? '离线' : '在线');
+    const summary = item('span','configuredSummary');
+    summary.append(item('strong','',device.name), item('span','deviceAddress',device.address));
+    const icon = connectionIcon('screen');
+    if (device.offline) {
+      const slash = document.createElementNS(svgNS, 'path');
+      slash.setAttribute('d','M3 3l18 18');
+      icon.append(slash);
+    }
+    target.append(icon, summary);
+    target.onclick = () => {
+      chooseDestination('computer', device);
+      $('connectionStatus').textContent = '';
+      renderConfiguredComputers();
+      currentDeviceControl(device, '.configuredTarget')?.focus({preventScroll:true});
+    };
+    const edit = item('button','configuredEdit');
+    edit.type = 'button';
+    edit.title = '编辑 ' + device.name;
+    edit.setAttribute('aria-label',edit.title);
+    edit.setAttribute('aria-controls','codeForm');
+    edit.setAttribute('aria-expanded',connectionForm?.device === device);
+    edit.append(connectionIcon('pencil'));
+    edit.onclick = () => showConnectionForm(edit, device);
+    row.append(target, edit);
+    return row;
+  }) : [item('p','connectionEmpty','暂无电脑，可查找电脑或手动添加，也可继续使用本地文稿。')]));
+}
+function currentDeviceControl(device, selector) {
+  return $('configuredComputers').querySelector('[data-device="'+ device.id +'"] ' + selector);
+}
+function markEditing(device) {
+  for (const row of $('configuredComputers').children) {
+    row.querySelector('.configuredEdit')?.setAttribute('aria-expanded', row.dataset.device === device?.id);
+  }
+}
+function hideConnectionForm() {
+  connectionForm = null;
+  $('codeForm').hidden = true;
+  markEditing();
 }
 function showConnections() {
-  $('pairing').hidden = true;
-  $('knownComputers').hidden = false;
-  $('editComputer').replaceChildren(...computers.map(d => new Option(d.name,d.id)));
-  $('deviceOptions').hidden = !computers.length;
-  if (!computers.length) {
-    $('connectionInfo').textContent = '暂无配对，下一段留在本地。';
+  hideConnectionForm();
+  $('connectionStatus').textContent = '';
+  renderConfiguredComputers();
+}
+function openConnectionSheet() {
+  if (capture || drag || launcher) return;
+  closePicker(false);
+  dismissIntro();
+  gestureFeedback('silence');
+  launcher = $('manageComputers');
+  $('home').inert = document.querySelector('.studio').inert = true;
+  $('connectionSlot').append($('connections'));
+  showConnections();
+  $('connectionOverlay').hidden = false;
+  $('connectionSlot').scrollTop = 0;
+  $('closeConnection').focus({preventScroll:true});
+}
+function closeConnectionSheet() {
+  closeScan(false);
+  hideConnectionForm();
+  $('connectionOverlay').hidden = true;
+  $('connectionPane').append($('connections'));
+  $('home').inert = document.querySelector('.studio').inert = false;
+  const source = launcher;
+  launcher = null;
+  openPicker();
+  source.focus({preventScroll:true});
+}
+$('manageComputers').onclick = openConnectionSheet;
+$('closeConnection').onclick = closeConnectionSheet;
+$('refreshComputers').onclick = () => {
+  renderConfiguredComputers();
+  const online = computers.filter(device => !device.offline).length;
+  $('connectionStatus').textContent = '模拟状态已刷新 · ' + online + ' 台在线，' + (computers.length-online) + ' 台离线';
+};
+
+const connectionSurface = () => $('connectionOverlay').hidden ? $('overlay') : $('connectionOverlay');
+function closeScan(restore = true) {
+  if ($('scanOverlay').hidden) return;
+  $('scanOverlay').hidden = true;
+  connectionSurface().inert = false;
+  if (restore) $('findComputer').focus();
+}
+function openScan() {
+  const rescanning = !$('scanOverlay').hidden;
+  const paired = computers.some(device => device.id === study.id || addressHost(device.address) === addressHost(study.address));
+  const row = item('button','scanCandidate');
+  row.type = 'button';
+  row.dataset.device = study.id;
+  row.disabled = paired;
+  const details = item('span','scanDetails');
+  details.append(item('strong','',study.name), item('small','',study.address));
+  row.append(details, item('span','scanSelect',paired ? '已配置' : '选择'));
+  row.onclick = () => {
+    closeScan(false);
+    showConnectionForm($('findComputer'), null, study);
+  };
+  $('nearby').replaceChildren(row);
+  $('scanCount').textContent = (rescanning ? '已重新查找 · ' : '') + '模拟发现 1 台';
+  connectionSurface().inert = true;
+  $('scanOverlay').hidden = false;
+  $(rescanning ? 'rescan' : 'closeScan').focus({preventScroll:true});
+}
+$('findComputer').onclick = $('rescan').onclick = openScan;
+$('closeScan').onclick = () => closeScan();
+$('manualComputer').onclick = () => showConnectionForm($('manualComputer'));
+$('scanManual').onclick = () => { closeScan(false); showConnectionForm($('findComputer')); };
+for (const [id, close] of [['scanOverlay',closeScan],['connectionOverlay',closeConnectionSheet]]) {
+  const overlay = $(id);
+  let backdropPressed = false;
+  overlay.onpointerdown = e => { backdropPressed = e.target === overlay; };
+  overlay.onclick = e => { if (backdropPressed && e.target === overlay) close(); };
+}
+
+function showConnectionForm(source, device = null, candidate = null) {
+  connectionForm = {source, device, candidate};
+  $('deviceFormTitle').textContent = device ? '编辑电脑' : '新增电脑';
+  $('saveComputer').textContent = device ? '保存修改' : '配对';
+  $('deviceAddress').value = (device || candidate)?.address ?? '';
+  $('deviceName').value = (device || candidate)?.name ?? '';
+  $('deviceName').hidden = $('deviceNameLabel').hidden = Boolean(candidate);
+  $('discoveredName').hidden = $('discoveredNameLabel').hidden = !candidate;
+  $('discoveredName').textContent = candidate?.name ?? '';
+  $('pairCode').value = $('codeError').textContent = $('connectionStatus').textContent = '';
+  clearConnectionError();
+  $('pairFields').hidden = $('codeHint').hidden = Boolean(device);
+  $('deviceOptions').hidden = !device;
+  $('offline').checked = Boolean(device?.offline);
+  markEditing(device);
+  $('codeForm').hidden = false;
+  $('codeForm').scrollIntoView({block:'nearest'});
+  $(candidate ? 'pairCode' : 'deviceAddress').focus();
+}
+function cancelConnectionForm() {
+  const {source, device} = connectionForm;
+  hideConnectionForm();
+  (device ? currentDeviceControl(device, '.configuredEdit') : source)?.focus();
+}
+$('cancelPair').onclick = cancelConnectionForm;
+function clearConnectionError() {
+  $('codeError').textContent = '';
+  for (const id of ['deviceAddress','deviceName','pairCode']) $(id).removeAttribute('aria-invalid');
+}
+$('codeForm').oninput = clearConnectionError;
+function connectionError(id, message) {
+  clearConnectionError();
+  $(id).setAttribute('aria-invalid','true');
+  $('codeError').textContent = message;
+  $(id).focus();
+}
+function addressHost(address) { return address.split(':')[0]; }
+function enteredAddress() {
+  const value = $('deviceAddress').value.trim().toLowerCase();
+  const match = /^([a-z\d-]+(?:\.[a-z\d-]+)*):(\d{1,5})$/.exec(value);
+  const port = Number(match?.[2]);
+  if (!match || port < 1 || port > 65535 ||
+      (/^[\d.]+$/.test(match[1]) && !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(match[1])) ||
+      (/^[\d.]+$/.test(match[1]) && match[1].split('.').some(part => Number(part) > 255))) {
+    connectionError('deviceAddress','请输入有效的主机名或 IPv4 地址及端口。');
     return;
   }
-  if (computer) $('editComputer').value = computer.id;
-  showDeviceSettings();
+  const host = /^[\d.]+$/.test(match[1]) ? match[1].split('.').map(Number).join('.') : match[1];
+  const address = host + ':' + port;
+  if (computers.some(device => device !== connectionForm.device && addressHost(device.address) === host)) {
+    connectionError('deviceAddress','该地址已配置，请编辑原电脑。');
+    return;
+  }
+  return address;
 }
-$('editComputer').onchange = showDeviceSettings;
-$('computerMode').onchange = $('offline').onchange = () => {
-  const device = editing();
-  device.mode = $('computerMode').value;
-  device.offline = $('offline').checked;
-  if (device === computer) chooseDestination(dest === 'local' ? dest : device.mode);
-  showDeviceSettings();
-};
-$('manageComputers').onclick = () => openDrawer(1, $('computer'));
-let pairFromList;
-$('pairComputer').onclick = () => { openDrawer(1, $('computer')); startPairing(true); };
-$('findComputer').onclick = () => startPairing(false);
-function startPairing(fromList) {
-  pairFromList = fromList;
-  $('knownComputers').hidden = $('codeForm').hidden = true;
-  $('pairing').hidden = false;
-  $('codeError').textContent = $('pairCode').value = '';
-  $('panels').scrollTop = 0;
-  const paired = computers.some(d => d.id === 'study');
-  $('nearby').hidden = paired;
-  $('pairing').querySelector('p').textContent = paired ? '附近的模拟电脑都已配对。' : '模拟配对，当前去向不变。';
-  (paired ? $('cancelPair') : $('nearby').querySelector('button')).focus();
-}
-$('nearby').querySelector('button').onclick = () => {
-  $('codeForm').hidden = false;
-  $('pairCode').focus();
-};
-$('cancelPair').onclick = () => {
-  if (pairFromList) {
-    closeDrawer();
-    openPicker();
-  } else {
-    showConnections();
-    $('findComputer').focus();
+$('checkComputerAddress').onclick = () => {
+  if (enteredAddress()) {
+    clearConnectionError();
+    $('codeError').textContent = '地址格式有效。预览未实际连接。';
   }
 };
-$('pairCode').oninput = () => { $('codeError').textContent = ''; };
 $('codeForm').onsubmit = e => {
   e.preventDefault();
-  if ($('pairCode').value !== $('codeHint').querySelector('b').textContent) {
-    $('codeError').textContent = '配对码有误，请按演示码重试。';
-    $('pairCode').focus();
+  const address = enteredAddress();
+  if (!address) return;
+  const {device, candidate} = connectionForm;
+  const name = (candidate?.name ?? $('deviceName').value).trim();
+  if (!name) return connectionError('deviceName','请输入电脑名称。');
+  if (!device && $('pairCode').value !== $('codeHint').querySelector('b').textContent) {
+    connectionError('pairCode','配对码有误，请按演示码重试。');
     $('pairCode').select();
     return;
   }
-  if (computers.some(d => d.id === 'study')) return;
-  const added = available.find(device => device.id === 'study');
-  computers.push(added);
-  closeDrawer();
-  openPicker(added);
+  const existingStudy = computers.some(computer => computer.id === study.id);
+  const isStudy = !existingStudy && (candidate === study || address === study.address);
+  const saved = device || pairedDevice(isStudy ? study.id : 'manual-' + (++manualDeviceId), name, address);
+  if (device) {
+    Object.assign(device, {name, address, offline:$('offline').checked});
+  } else computers.push(saved);
+  ready();
+  hideConnectionForm();
+  renderConfiguredComputers();
+  $('connectionStatus').textContent = (device ? '已保存 ' : '已配对 ') + saved.name + ' · 模拟';
+  currentDeviceControl(saved, '.configuredEdit').focus();
 };
 
 document.addEventListener('keydown', e => {
-  if (e.repeat && ['Enter',' '].includes(e.key) && e.target.closest('.player button,#hold,#tap,#destination,#devicePicker')) {
+  if (e.repeat && ['Enter',' '].includes(e.key) && e.target.closest('.player button,#hold,#tap,#destination,#devicePicker,.connectionOverlay button,#connections button')) {
     e.preventDefault();
     return;
   }
   if (e.key === 'Escape') {
-    if (!picker.hidden) closePicker();
+    if (!$('scanOverlay').hidden) closeScan();
+    else if (connectionForm && !$('codeForm').closest('[hidden]')) cancelConnectionForm();
+    else if (!$('connectionOverlay').hidden) closeConnectionSheet();
+    else if (!picker.hidden) closePicker();
     else if (drag) endDrag();
     else if (launcher) closeDrawer();
     else if (capture) finish(true);
     else if ($('voice').hidden) $('reading').click();
   }
   if (!launcher || e.key !== 'Tab') return;
-  const controls = [...$('dialog').querySelectorAll('button,select,input,a')].filter(el => !el.disabled && el.getClientRects().length);
+  const dialog = !$('scanOverlay').hidden ? $('scanSheet') : !$('connectionOverlay').hidden ? $('connectionSheet') : $('dialog');
+  const controls = [...dialog.querySelectorAll('button,select,input,a')].filter(el => !el.disabled && el.getClientRects().length);
   const first = controls[0], last = controls.at(-1);
   if (e.shiftKey ? document.activeElement === first : document.activeElement === last) {
     e.preventDefault();
@@ -568,14 +790,14 @@ function feedback() {
   phone.classList.toggle('cancelling', format === 'cancel');
   const tier = far[sector] ? (capture.far ? '远档 · ' : '近档 · ') : '';
   if (format === 'plain') {
-    $('choice').textContent = (pointer === null ? '点「停止」写入' : '松手写入') + destination();
+    $('choice').textContent = (pointer === null ? '点「停止」' : '松手') + deliveryAction();
     $('outcome').textContent = pointer === null ? '' : '滑动选格式　·　上滑取消';
   } else if (phone.classList.contains('cloud')) {
     $('choice').textContent = releaseActions[format] || '松手设为' + names[format];
     $('outcome').textContent = '';
   } else {
     $('choice').textContent = tier + names[format];
-    $('outcome').textContent = format === 'cancel' ? releaseActions.cancel : '松手写入' + destination();
+    $('outcome').textContent = format === 'cancel' ? releaseActions.cancel : '松手' + deliveryAction();
   }
   const brief = /^h[1-4]$/.test(format) ? format.toUpperCase() : names[format];
   $('cue').textContent = format === 'plain' ? '' : tier + brief;
@@ -587,7 +809,7 @@ function tick() {
   const seconds = Math.floor(ms/1000);
   const pad = n => String(n).padStart(2,'0');
   const clock = pad(Math.floor(seconds/60)) + ':' + pad(seconds%60);
-  const value = (capture.pointer === null ? '停止' : '听写中') + '　' + clock;
+  const value = (capture.pointer === null ? '停止' : '模拟听写') + '　' + clock;
   if ($('state').textContent !== value) $('state').textContent = value;
   const text = capture.phrase.slice(0,1+Math.floor(ms/220));
   // The preview has no audio input. Ease back at punctuation and after speech.
@@ -595,13 +817,16 @@ function tick() {
   if ($('caption').textContent !== text) $('caption').textContent = text;
 }
 function begin(e) {
-  if (capture || launcher || drag || !picker.hidden || $('voice').hidden) return;
+  if (capture || launcher || drag || $('voice').hidden) return;
+  closePicker(false);
   if (blocked()) { ready(); return; }
   if (e) $('hold').setPointerCapture(e.pointerId);
   const room = phone.getBoundingClientRect().bottom - (e?.clientY || 0) - 8;
+  const receiver = dest === 'local' ? null : computer;
+  const count = receiver ? receiver.received.length : localDraft.length - base.length;
   capture = {pointer:e?.pointerId ?? null, x:e?.clientX, y:e?.clientY, start:performance.now(),
     down:Math.min(100,Math.max(56,Math.floor(room))), format:'plain', sector:null,
-    phrase:phrases[(drafts[dest].length-base.length)%phrases.length], timer:setInterval(tick,100)};
+    receiver, phrase:phrases[count%phrases.length], timer:setInterval(tick,100)};
   phone.classList.add('live');
   phone.classList.toggle('held', !!e);
   hint('guide', 2000);
@@ -609,6 +834,8 @@ function begin(e) {
   for (const id of ['settings','local','computer','divider','summary','reading']) $(id).disabled = true;
   $('tap').disabled = Boolean(e);
   $('tap').removeAttribute('aria-label');
+  $('tap').setAttribute('aria-describedby','simulationNotice');
+  $('hold').setAttribute('aria-describedby','simulationNotice gestures');
   if (!e) {
     $('glyph').setAttribute('href','#stop');
     $('hold').setAttribute('aria-label','停止');
@@ -619,7 +846,7 @@ function begin(e) {
 }
 function finish(cancel) {
   if (!capture) return;
-  const {format,phrase,timer} = capture;
+  const {format,phrase,timer,receiver} = capture;
   const cancelled = cancel || format === 'cancel';
   gestureFeedback(cancelled ? 'silence' : 'release');
   capture = null;
@@ -631,20 +858,27 @@ function finish(cancel) {
   for (const id of ['settings','local','computer','divider','summary','reading','tap']) $(id).disabled = false;
   $('glyph').setAttribute('href','#mic');
   $('hold').setAttribute('aria-label','按住说话');
-  $('state').textContent = '轻点录音';
+  updateIdleVoice();
   $('tap').setAttribute('aria-label','轻点模拟录音');
   $('cue').textContent = '';
   $('caption').textContent = '';
   if (cancelled) {
     $('choice').textContent = '已取消本段';
-    $('outcome').textContent = phone.classList.contains('cloud') ? '' : '没有写入' + destination();
+    $('outcome').textContent = phone.classList.contains('cloud') ? '' :
+      receiver ? '未发送到' + deviceLabel(receiver) : '没有写入本地文稿';
     return;
   }
   const prefix = {list:'• ',todo:'☐ '}[format] || '';
   const suffix = {nl:'\n',nn:'\n\n'}[format] || '';
-  drafts[dest].push({text:prefix + phrase + suffix,format});
-  showDraft();
-  $('choice').textContent = (dest === 'local' ? '已写入' : '已模拟写入') + destination();
+  const segment = {text:prefix + phrase + suffix,format};
+  if (receiver) {
+    receiver.received.push(segment);
+    $('choice').textContent = '已模拟发送到' + deviceLabel(receiver);
+  } else {
+    localDraft.push(segment);
+    showDraft();
+    $('choice').textContent = '已写入本地文稿';
+  }
   $('outcome').textContent = phone.classList.contains('cloud') ? '' : names[format] + '　·　按住继续';
 }
 $('tap').onclick = () => capture ? finish(false) : begin();

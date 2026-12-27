@@ -21,7 +21,7 @@ module.exports = async (page,url,out,id)=>{
   const choose=value=>click('#feedbackModes [data-value='+value+']');
   const read=()=>page.evaluate(()=>trace.notes.map(({energy,...note})=>note));
   const positions=()=>page.locator('.piece span').allTextContents();
-  const documents=()=>page.evaluate(()=>drafts);
+  const documents=()=>page.evaluate(()=>({local:localDraft, ...Object.fromEntries(computers.map(device => [device.id,device.received]))}));
   const data={scores:[],interruptions:{}};
   await page.goto(url+'?feedback=meow&effect=paw');
   for (let i=0;i<2;i++) {
@@ -124,7 +124,7 @@ module.exports = async (page,url,out,id)=>{
   const notes=await read(); assert.equal(notes.length,count+1);
   assert.ok(notes[count-1].stops.length); assert.equal(notes[count].pitch,76);
   data.handoff=await documents();
-  assert.deepEqual(data.handoff,{local:[{text:'明早六点，去山顶看日出。',format:'plain'}],panel:[],cursor:[]});
+  assert.deepEqual(data.handoff,{local:[{text:'明早六点，去山顶看日出。',format:'plain'}],desk:[],laptop:[]});
   await shot('handoff');
   assert.deepEqual(await page.evaluate(()=>trace.pulses),[]);
   assert.equal(await page.evaluate(()=>trace.micRequests),0);
@@ -141,7 +141,7 @@ module.exports = async (page,url,out,id)=>{
   assert.deepEqual(data.six,[66,69,76,74,71,69]);
   data.documents=await documents();
   assert.deepEqual(data.documents,{local:[{text:'☐ 明早六点，去山顶看日出。',format:'todo'},
-    {text:'带上相机和三脚架。',format:'plain'}],panel:[],cursor:[]});
+    {text:'带上相机和三脚架。',format:'plain'}],desk:[],laptop:[]});
   assert.equal(await page.locator('#phone.live, #overlay:visible').count(),0);
   await shot('six');
   await click('#computer');
@@ -150,9 +150,10 @@ module.exports = async (page,url,out,id)=>{
   assert.ok(await page.isHidden('#devicePicker'));
   assert.equal(await page.getAttribute('#computer','aria-pressed'),'true');
   await click('#settings'); await click('#tabs button:nth-child(2)');
-  await page.check('#offline'); await click('#exit');
+  await click('#configuredComputers [data-device=desk] .configuredEdit');
+  await page.check('#offline'); await click('#saveComputer'); await click('#exit');
   assert.equal(await page.getAttribute('#computer','aria-pressed'),'true');
-  assert.equal(await page.getAttribute('#computer','aria-label'),'测试电脑 · 光标（离线）');
+  assert.equal(await page.getAttribute('#computer','aria-label'),'测试电脑（离线）');
   await click('#hold'); await click('#tap'); await wait(320);
   assert.equal(await page.locator('#phone.live, #overlay:visible, #devicePicker:visible').count(),0);
   assert.equal(await page.innerText('#choice'),'测试电脑离线');
@@ -192,7 +193,7 @@ module.exports = async (page,url,out,id)=>{
   data.sweep={pitches:swept.map(note=>note.pitch),documents:await documents(),
     cancelMs:swept.at(-1).stops.at(-1)?.at-await page.evaluate(()=>trace.moves.at(-1))};
   assert.deepEqual(data.sweep.pitches,[66,69,76]);
-  assert.deepEqual(data.sweep.documents,{local:[],panel:[],cursor:[]});
+  assert.deepEqual(data.sweep.documents,{local:[],desk:[],laptop:[]});
   assert.ok(data.sweep.cancelMs>=0 && data.sweep.cancelMs<=60);
   assert.equal(await page.locator('#phone.live, #overlay:visible').count(),0);
   await shot('cancel');

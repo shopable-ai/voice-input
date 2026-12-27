@@ -97,7 +97,7 @@ function observe(scenario) {
   };
   window.readClock = () => context?.currentTime;
   function switching() {
-    log.switch = {at:now(),clock:context.currentTime,peaks:meters.map(read=>read()), drafts:structuredClone(drafts)};
+    log.switch = {at:now(),clock:context.currentTime,peaks:meters.map(read=>read()), drafts:structuredClone({local:localDraft, ...Object.fromEntries(computers.map(device => [device.id,device.received]))})};
   }
   if(['queued','stop','next','haptic','off','tab','exit','blur','background'].includes(scenario)) {
     window.interruptQueued=()=>{
@@ -141,7 +141,7 @@ async function exercise(page,mobile,scenario,id,report) {
   };
   const capture = async name=>{
     const snap = report[name] = await page.evaluate(()=>({
-      at:performance.now(), clock:readClock(), sources:recovery.notes.length, drafts,
+      at:performance.now(), clock:readClock(), sources:recovery.notes.length, drafts:{local:localDraft, ...Object.fromEntries(computers.map(device => [device.id,device.received]))},
       live:document.querySelector('#phone').classList.contains('live'),
       mode:document.querySelector('#interaction').value,
       overlay:!document.querySelector('#overlay').hidden,
@@ -151,7 +151,7 @@ async function exercise(page,mobile,scenario,id,report) {
         hint:el.querySelector('small').textContent, position:el.querySelector('.piece span').textContent,
         listen:el.querySelector('.listen').textContent}))
     }));
-    assert.deepEqual(snap.drafts,{local:[], panel:[], cursor:[]});
+    assert.deepEqual(snap.drafts,{local:[], desk:[], laptop:[]});
     assert.equal(snap.live,false);
     assert.equal(snap.mode,snap.selected);
     assert.deepEqual(snap.players[0],snap.players[1]);
@@ -174,8 +174,8 @@ async function exercise(page,mobile,scenario,id,report) {
     await shot('unavailable');
     if(prefs) await press('#exit');
     await press('#tap'); await press('#hold'); await page.waitForTimeout(620);
-    report.dictation=await page.evaluate(()=>({drafts,live:!!capture}));
-    assert.deepEqual(report.dictation,{live:false,drafts:{local:[{text:'明早六点，去山顶看日出。',format:'plain'}],cursor:[],panel:[]}});
+    report.dictation=await page.evaluate(()=>({drafts:{local:localDraft, ...Object.fromEntries(computers.map(device => [device.id,device.received]))},live:!!capture}));
+    assert.deepEqual(report.dictation,{live:false,drafts:{local:[{text:'明早六点，去山顶看日出。',format:'plain'}],desk:[],laptop:[]}});
     await shot('dictation');
   } else if(scenario==='failure') {
     await press(root+' .step');

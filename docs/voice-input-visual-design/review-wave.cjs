@@ -125,10 +125,10 @@ async function check(browser, mode) {
       const sample = await page.evaluate(()=>({
         choice:document.querySelector('#choice').textContent,
         text:[...document.querySelectorAll('#text p')].map(p=>p.textContent),
-        drafts:Object.fromEntries(Object.entries(drafts).map(([key,rows])=>[key,rows.map(r=>r.text)])),
+        drafts:Object.fromEntries(Object.entries({local:localDraft, ...Object.fromEntries(computers.map(device => [device.id,device.received]))}).map(([key,rows])=>[key,rows.map(r=>r.text)])),
         overlay:!document.querySelector('#overlay').hidden
       }));
-      assert.deepEqual(sample,{choice,text:expected,drafts:{local:expected,panel:[],cursor:[]},overlay:false});
+      assert.deepEqual(sample,{choice,text:expected,drafts:{local:expected,desk:[],laptop:[]},overlay:false});
       snapshots.push(sample);
     }
     await tap.tap();

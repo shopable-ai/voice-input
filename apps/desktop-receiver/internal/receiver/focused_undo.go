@@ -32,20 +32,25 @@ func (s *Server) clearFocusedUndo(epoch string) {
 }
 
 func (s *Server) recordFocusedEdit(key string, d Delivery, rc Receipt, field nativeField) bool {
+	// Any pending write, including a draft, can still change the field.
+	// Drop the live proof so undo checks the pairing's durable receipts.
+	if rc.State == "UNKNOWN" {
+		s.clearFocusedUndo(d.Epoch)
+		return false
+	}
+	if rc.State != "APPLIED" {
+		return false
+	}
 	focused, ok := field.(conditionalUndoField)
 	switch d.Kind {
 	case "segment":
-		if rc.State == "UNKNOWN" || rc.State == "APPLIED" {
-			s.clearFocusedUndo(d.Epoch)
-		}
-		if rc.State == "APPLIED" && ok {
+		s.clearFocusedUndo(d.Epoch)
+		if ok {
 			s.focusedUndoEdits[d.Epoch] = focusedUndoEdit{key, focused}
 			return true
 		}
 	case "newline":
-		if rc.State == "UNKNOWN" {
-			s.clearFocusedUndo(d.Epoch)
-		} else if previous, exists := s.focusedUndoEdits[d.Epoch]; exists && rc.State == "APPLIED" && ok {
+		if previous, exists := s.focusedUndoEdits[d.Epoch]; exists && ok {
 			previous.field.rebaseUndoAfterNewline(focused)
 		}
 	}

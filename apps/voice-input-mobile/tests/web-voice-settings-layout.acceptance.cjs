@@ -17,6 +17,17 @@ const normal = {width:390,height:844}, compact = {width:320,height:568};
 const role = (root,type,name) => root.getByRole(type,{name,exact:true});
 const button = (root,name) => role(root,'button',name);
 const textbox = (root,name) => role(root,'textbox',name);
+const computerStatus = (row,status) => row.getByTestId('configured-computer-icon').and(row.locator('[data-status="'+status+'"]'));
+const computerDrawerTail = panel => panel.getByTestId('input-checks').getByRole('button').last();
+async function checkComputerRow(row,id,maxHeight=50) {
+  const name=row.getByTestId('computer-row-name'),address=row.getByTestId('computer-row-address');
+  const [rowBox,nameBox,addressBox]=await Promise.all([row.boundingBox(),name.boundingBox(),address.boundingBox()]);
+  const visible={name:await name.innerText(),address:await address.innerText(),text:await row.innerText(),rowBox,nameBox,addressBox};
+  const overlap=Math.min(nameBox.y+nameBox.height,addressBox.y+addressBox.height)-Math.max(nameBox.y,addressBox.y);
+  check(id,'电脑名称和地址同一行，无额外选择图标',visible.name===binding.deviceName && visible.address===binding.address &&
+    visible.text.replace(/\s+/g,'')===binding.deviceName+binding.address && rowBox.height>=48 && rowBox.height<=maxHeight &&
+    nameBox.x+nameBox.width<=addressBox.x && overlap>0 && !await row.getByTestId('computer-selected-marker').count(),visible,[id]);
+}
 const draft = '# 设置验收\n\n'+Array.from({length:32},(_,i)=>'原稿保持 · '+(i+1)).join('\n');
 const service = 'wss://asr.layout.invalid/stream';
 const binding = {state:'ACTIVE',online:true,receiveReady:true,applyReady:true,target:null,reason:null,
@@ -276,14 +287,23 @@ async function shortStates(label,size,paired=false) {
   }
   const id=label+'-pc',panel=await open('打开设置',id);
   await button(panel,'电脑连接').tap();
-  const last=panel.getByTestId(paired?'configured-computer':'configured-computer-empty');
-  if (paired) await last.getByTestId('configured-computer-icon').and(last.locator('[aria-label="'+(fixture.online?'在线':'离线')+'"]')).waitFor();
-  await checkTaps(panel,await measure(panel,last,id,tabs[1]),id);
+  const row=panel.getByTestId(paired?'configured-computer':'configured-computer-empty');
+  await row.waitFor();
+  if (paired) {
+    await computerStatus(row,fixture.online?'online':'offline').waitFor();
+    await checkComputerRow(row,id);
+  }
+  await checkTaps(panel,await measure(panel,computerDrawerTail(panel),id,tabs[1]),id);
   const sheet=await open('更多操作',label+'-sheet');
   const item=sheet.getByTestId(paired?'configured-computer':'configured-computer-empty');
   if (paired) {
-    const status=fixture.online?'在线':'离线';await item.getByTestId('configured-computer-icon').and(item.locator('[aria-label="'+status+'"]')).waitFor();
-    check(label+'-health','设备状态为'+status+'，无投递操作',!await sheet.getByTestId('open-receiver-delivery').count(),await item.textContent(),[label+'-sheet']);
+    const status=fixture.online?'在线':'离线';await computerStatus(item,fixture.online?'online':'offline').waitFor();
+    const destination=item.getByTestId('destination-computer');
+    const labelText=await destination.getAttribute('aria-label');
+    await checkComputerRow(item,label+'-sheet');
+    check(label+'-health','读屏包含完整电脑名称、地址及状态，无投递操作',
+      labelText.includes([binding.deviceName,binding.address,status].join(' · ')) &&
+      !await sheet.getByTestId('open-receiver-delivery').count(),labelText,[label+'-sheet']);
   }
   const m=await measure(sheet,item,label+'-sheet');
   if(label==='normal') await tabCycle(sheet,'sheet-tabs');
@@ -297,7 +317,7 @@ async function longDrawer() {
   await pane.evaluate(el=>el.scrollTop=0);
   await measure(panel,last,'long',tabs[0],true);
   await button(panel,'电脑连接').tap();
-  await measure(panel,panel.getByTestId('configured-computer-empty'),'reset-short',tabs[1]);
+  await measure(panel,computerDrawerTail(panel),'reset-short',tabs[1]);
   await button(panel,'语音服务').tap(); await frames();
   const pos=await pane.evaluate(el=>el.scrollTop);
   check('long-reset','切回语音服务回到顶部',pos===0,pos,[await shot('reset-long')]);
@@ -419,8 +439,9 @@ async function pair() {
   const endpoint=await page.getByTestId('active-asr-address').textContent();
   check('cold-asr','重开保留已授权地址',authorization&&endpoint===service,{authorization,endpoint},[await shot('cold-asr')]);
   await button(drawer,'电脑连接').tap();const row=drawer.getByTestId('configured-computer');
-  await row.getByText('离线',{exact:true}).waitFor();
-  check('cold-device','保留原设备和地址，未触发撤销', (await row.textContent()).includes(binding.address)&& !run.requests.includes('revoke'),await row.textContent(),[await shot('cold-device')]);
+  await computerStatus(row,'offline').waitFor();
+  const destination=await row.getByTestId('destination-computer').getAttribute('aria-label');
+  check('cold-device','保留原设备和地址，未触发撤销', destination.includes(binding.address)&& !run.requests.includes('revoke'),destination,[await shot('cold-device')]);
   await close(drawer,'cold','打开设置');save();
 }
 async function bigText() {
@@ -435,7 +456,8 @@ async function bigText() {
       const sizes=text.map(n=>{const style=getComputedStyle(n);return [parseFloat(style.fontSize),parseFloat(style.lineHeight)]});
       text.forEach((n,i)=>{n.style.fontSize=2*sizes[i][0]+'px';if(Number.isFinite(sizes[i][1]))n.style.lineHeight=2*sizes[i][1]+'px'});
     });
-    const result=await measure(dialog,card,id,tabs[1]);
+    const result=await measure(dialog,drawer?computerDrawerTail(dialog):card,id,tabs[1]);
+    await checkComputerRow(card,id,56);
     const edit=result.keys.find(k=>k.name==='编辑电脑');
     check(id+'-edit','放大后末项编辑控件仍可达',edit.top>=result.pane.top && edit.bottom<=result.pane.bottom+1 && edit.width>=44&&edit.height>=44,edit,[id]);
     await close(dialog,id,entry);

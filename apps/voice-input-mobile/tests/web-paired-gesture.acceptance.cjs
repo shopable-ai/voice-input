@@ -1,6 +1,6 @@
 // From apps/voice-input-mobile, start Expo with: npm run web -- 8356 8357
 // With Playwright and Chromium available (NODE_PATH works, VOICE_BROWSER_CHANNEL=chrome selects system Chrome):
-// VOICE_PAIRED_EVIDENCE=evidence/real-voice-2026-12-03/paired-web/final node tests/web-paired-gesture.acceptance.cjs
+// node tests/web-paired-gesture.acceptance.cjs writes evidence to a new temporary directory.
 // VOICE_WEB_ORIGIN overrides the Expo URL. The HTML server uses a separate ephemeral loopback port.
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
@@ -12,12 +12,11 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { chromium } = require('playwright');
 
 const expo = new URL(process.env.VOICE_WEB_ORIGIN ?? 'http://127.0.0.1:8356');
-const recognize = 'https://paired-asr.example.test/recognize';
 const streamUrl = 'wss://paired-asr.example.test/online';
 const viewports = [{ width:390, height:844 }, { width:320, height:568 }, { width:844, height:390 }];
 const coverage = [
-  { case:'Live H2 subtitle', html:'Built-in mock text while held', expo:'Fake browser microphone, PCM and two intercepted FunASR WSS deltas before mouse release' },
-  { case:'Old failed recognition', html:'Delayed failure arrives during the next H2 hold', expo:'Second capture is gated while the earlier request awaits a result; concurrent old-result UI unverified' },
+  { case:'Live H2 subtitle', html:'Built-in mock text while held', expo:'Fake browser microphone, PCM and two intercepted FunASR WSS snapshots before mouse release' },
+  { case:'Old failed recognition', html:'Delayed failure arrives during the next H2 hold', expo:'Second capture is gated while the earlier stream awaits a final result; concurrent old-result UI unverified' },
   { case:'Old unknown outcome', html:'Unverified by this replay', expo:'Unverified by this replay' },
   { case:'Pending H2 recovery', html:'Mock local save failure and explicit retry after reload', expo:'Injected first local write failure; recover persisted recognized text through the Web UI after reload' },
   { case:'Pending native recording recovery', html:'Unverified', expo:'Unverified: saved PCM, native recovery and physical-device behavior require the separate Android run' },
@@ -47,7 +46,7 @@ const ringExtrema = {
 const id = (page, name) => page.getByTestId(name);
 const button = (scope, name) => scope.getByRole('button', { name, exact:true });
 
-// Keep fixture traffic in Chromium. The browser still creates and uploads its PCM WAV.
+// Capture trusted input, playback and microphone state without replacing the app controller.
 async function installAudit(context) {
   await context.addInitScript(() => {
     const audit = window.pairedAudit = { events:[], audio:[], haptics:[], microphones:0, tracks:[], pointer:null };
@@ -140,30 +139,55 @@ async function configureExpo(page, endpoint) {
   await settings.waitFor({ state:'hidden' });
 }
 
-// Bridge the production browser WebSocket to a FunASR protocol peer inside Playwright.
-// The fixture leaves the real AudioWorklet and the app's recognition controller in the path.
-async function installStreamingFixture(context, errors) {
-  const socketOrigin = expo.origin.replace(/^http/, 'ws');
+// Shared by the three gesture suites. Playwright is the FunASR peer and no PCM reaches a speech service.
+async function installStreamingFixture(context, origin, errors) {
+  const socketOrigin = origin.replace(/^http/, 'ws');
   await context.routeWebSocket(url => url.origin !== socketOrigin, socket => {
     errors.push('Unexpected WebSocket: ' + socket.url());
     socket.close();
   });
-  const timeline = { connections:0, init:null, pcmFrames:0, pcmBytes:0, stopMarkers:0, events:[] };
-  const pcm = Promise.withResolvers(), stop = Promise.withResolvers();
-  let peer;
-  const mark = (kind, extra = {}) => timeline.events.push({ kind, ms:Math.round(performance.now()), ...extra });
+  await context.route(url => /\/recognize\/?$/.test(url.pathname), async route => {
+    errors.push('Unexpected batch recognition: ' + route.request().url());
+    await route.abort();
+  });
+  const sessions = [];
   await context.routeWebSocket(streamUrl, socket => {
-    timeline.connections++;
-    peer = socket;
+    const timeline = { init:null, pcmFrames:0, pcmBytes:0, stopMarkers:0, events:[] };
+    const frames = [];
+    const pcm = Promise.withResolvers(), stop = Promise.withResolvers(), closed = Promise.withResolvers();
+    let didClose = false;
+    const mark = (kind, extra = {}) => timeline.events.push({ kind, ms:performance.now(), ...extra });
+    sessions.push({ timeline, pcm:pcm.promise, stop:stop.promise, closed:closed.promise, audio:() => Buffer.concat(frames),
+      reply(text, final = false) {
+        assert.ok(timeline.init && timeline.pcmFrames, 'Respond to an active PCM stream');
+        assert.equal(timeline.stopMarkers, final ? 1 : 0);
+        assert.ok(!timeline.events.some(event => ['final', 'failure', 'close'].includes(event.kind)));
+        mark(final ? 'final' : 'partial', { text });
+        socket.send(JSON.stringify({ mode:'online', wav_name:timeline.init.wav_name, text_mode:'snapshot', text, is_final:final,
+          ...(final ? { through_samples:timeline.pcmBytes / 2 } : {}) }));
+      },
+      fail() {
+        assert.equal(timeline.stopMarkers, 1);
+        mark('failure');
+        socket.close({ code:1011, reason:'Fixture failed before final' });
+      },
+    });
     mark('connect');
+    socket.onClose(() => {
+      if (didClose) return;
+      didClose = true;
+      mark('close');
+      closed.resolve();
+    });
     socket.onMessage(message => {
       try {
         if (typeof message !== 'string') {
           assert.ok(timeline.init && !timeline.stopMarkers, 'PCM outside capture');
           assert.ok(message.byteLength > 0 && message.byteLength <= 1920 && message.byteLength % 2 === 0);
-          timeline.pcmFrames++;
+          assert.equal(frames.at(-1)?.byteLength ?? 1920, 1920, 'Only the final PCM frame may be short');
+          frames.push(message);
           timeline.pcmBytes += message.byteLength;
-          if (timeline.pcmFrames === 1) mark('first-pcm', { bytes:message.byteLength });
+          if (++timeline.pcmFrames === 1) mark('first-pcm', { bytes:message.byteLength });
           pcm.resolve();
           return;
         }
@@ -171,6 +195,7 @@ async function installStreamingFixture(context, errors) {
         if (control.is_speaking === true) {
           assert.equal(timeline.init, null);
           assert.ok(typeof control.wav_name === 'string' && control.wav_name.length);
+          assert.ok(!sessions.some(session => session.timeline.init?.wav_name === control.wav_name), 'Fresh attempt ID');
           assert.deepEqual(control, { mode:'online', is_speaking:true, wav_name:control.wav_name,
             wav_format:'pcm', audio_fs:16000, chunk_size:[5, 10, 5], chunk_interval:10, text_mode:'snapshot' });
           timeline.init = control;
@@ -188,11 +213,17 @@ async function installStreamingFixture(context, errors) {
       }
     });
   });
-  return { timeline, pcm:pcm.promise, stop:stop.promise, reply(text, final = false) {
-    assert.equal(timeline.stopMarkers, final ? 1 : 0);
-    mark(final ? 'final' : 'partial', { text });
-    peer.send(JSON.stringify({ mode:'online', wav_name:timeline.init.wav_name, text, is_final:final }));
-  } };
+  return sessions;
+}
+
+function pcmWav(pcm) {
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0); header.writeUInt32LE(36 + pcm.length, 4); header.write('WAVEfmt ', 8);
+  header.writeUInt32LE(16, 16); header.writeUInt16LE(1, 20); header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(16000, 24); header.writeUInt32LE(32000, 28);
+  header.writeUInt16LE(2, 32); header.writeUInt16LE(16, 34);
+  header.write('data', 36); header.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([header, pcm]);
 }
 
 async function fixtureEvent(event, label) {
@@ -208,9 +239,10 @@ async function runSurface(browser, viewport, surface, url, directory, pairedTran
   const html = surface === 'html';
   const context = await browser.newContext({ viewport, deviceScaleFactor:1, locale:'zh-CN', hasTouch:true,
     reducedMotion:'no-preference', serviceWorkers:'block' });
-  const rows = [], checks = [], errors = [], uploads = [];
+  const rows = [], checks = [], errors = [];
+  let sessions = [];
   const transcripts = {};
-  let fixture, streaming;
+  let fixture;
   const check = (name, expected, actual) => {
     let pass = true;
     try { assert.deepEqual(actual, expected); } catch { pass = false; }
@@ -220,37 +252,13 @@ async function runSurface(browser, viewport, surface, url, directory, pairedTran
     await context.route('**/*', route => new URL(route.request().url()).origin === new URL(url).origin
       ? route.continue() : route.abort());
     if (!html) {
-      streaming = await installStreamingFixture(context, errors);
+      sessions = await installStreamingFixture(context, expo.origin, errors);
       await context.grantPermissions(['microphone'], { origin:expo.origin });
       await context.route('**/voice-input/receiver/binding', route => route.fulfill({ json:null }));
-      await context.route(recognize, async route => {
-        try {
-          const request = route.request();
-          const headers = { 'access-control-allow-origin':expo.origin };
-          if (request.method() === 'HEAD') {
-            await route.fulfill({status:405, headers: {'access-control-allow-origin': expo.origin, allow:'POST'}});
-            return;
-          }
-          if (request.method() === 'OPTIONS') {
-            await route.fulfill({ headers:{ ...headers, 'access-control-allow-methods':'POST',
-              'access-control-allow-headers':request.headers()['access-control-request-headers'] ?? '' }, status:204 });
-            return;
-          }
-          assert.equal(request.method(), 'POST');
-          assert.ok(fixture, 'Unexpected recognition request');
-          const active = fixture;
-          const form = await new Response(request.postDataBuffer(), { headers:{ 'content-type':request.headers()['content-type'] } }).formData();
-          const wav = form.get('audio');
-          const header = Buffer.from(await wav.slice(0, 12).arrayBuffer());
-          uploads.push({ name:active.name, bytes:wav.size, type:wav.type, riff:header.toString('ascii', 0, 4),
-            wave:header.toString('ascii', 8, 12), lang:form.get('lang') });
-          await active.gate;
-          await route.fulfill({ headers, status:active.fail ? 503 : 200,
-            json:active.fail ? { error:'fixture failure' } : { lang:'zh', is_final:true, text:active.text } });
-        } catch (error) {
-          errors.push('Recognition fixture: ' + error.message);
-          await route.abort().catch(() => {});
-        }
+    } else {
+      await context.routeWebSocket('**/*', socket => {
+        errors.push('Unexpected prototype WebSocket: ' + socket.url());
+        socket.close();
       });
     }
     await installAudit(context);
@@ -354,7 +362,7 @@ async function runSurface(browser, viewport, surface, url, directory, pairedTran
       const box = state.geometry.candidate;
       check(name + ' / candidate inside viewport', true, !!box && box.x >= -1 && box.y >= -1 &&
         box.x + box.width <= viewport.width + 1 && box.y + box.height <= viewport.height + 1);
-      check(name + ' / no recognition upload while held', before.uploads, uploads.length);
+      check(name + ' / no stream stop while held', before.stops, stoppedStreams());
       check(name + ' / capture source', !html, state.tracks.includes('live'));
       return state;
     }
@@ -369,35 +377,45 @@ async function runSurface(browser, viewport, surface, url, directory, pairedTran
     }
 
     async function arm(name, { wait = false, fail = false } = {}) {
-      fixture = { name, text:pairedTranscripts[name] ?? '配对轨迹 ' + name, fail, gate:Promise.resolve(), release:() => {} };
-      if (wait) fixture.gate = new Promise(resolve => { fixture.release = resolve; });
+      fixture = { name, text:pairedTranscripts[name] ?? '配对轨迹 ' + name, sessionIndex:sessions.length };
       if (html) await page.evaluate(options => window.__voiceR23.setNext(options), {
         asr:wait ? steps.htmlAsrDelayMs : 0, asrFail:fail,
       });
     }
 
-    async function recognized(name, drag, format, before, { wait = false, fail = false, stream = false, at, onWaiting } = {}) {
-      const transcript = html ? await page.locator('#tempText').innerText() : fixture.text;
+    async function preview(text = fixture.text) {
+      const stream = sessions[fixture.sessionIndex];
+      assert.ok(stream, 'The hold opens one recognition connection');
+      await fixtureEvent(stream.pcm, 'first PCM frame');
+      stream.reply(text);
+      await caption.getByText(text, { exact:true }).waitFor();
+      return stream;
+    }
+
+    async function recognized(name, drag, format, before, { wait = false, fail = false, alreadyPreviewed = false, at, onWaiting, preparedText } = {}) {
+      const transcript = preparedText ?? (html ? await page.locator('#tempText').innerText() : fixture.text);
+      const stream = html ? null : alreadyPreviewed ? sessions[fixture.sessionIndex] : await preview();
+      if (stream) stream.timeline.name = name;
       transcripts[name] = transcript;
       const input = { origin:[drag.x, drag.y], releaseOffset:at ?? null, format };
       if (at) await drag.releaseAt(...at);
       else await drag.release();
-      try {
-        if (wait) {
-          if (html) await page.waitForFunction(() => window.__voiceR23.rows.at(-1)?.state === 'asr');
-          else await page.getByText('正在识别本段…', { exact:true }).waitFor();
-          const state = await sample(name + '-waiting', true, input);
-          if (!html) rows.at(-1).waitingLabel = await page.getByText('正在识别本段…', { exact:true }).innerText();
-          check(name + ' / visible waiting status', true, html ? state.recognitionChip === '模拟转写中' : rows.at(-1).waitingLabel === '正在识别本段…');
-          check(name + ' / no write while waiting', before.draft, state.draft);
-          check(name + ' / captured pointer released while waiting', false, state.capture);
-          if (stream && !html) {
-            await fixtureEvent(streaming.stop, 'stop marker');
-            streaming.reply('', true);
-          }
-          if (onWaiting) await onWaiting();
-        }
-      } finally { fixture.release(); }
+      if (wait) {
+        if (html) await page.waitForFunction(() => window.__voiceR23.rows.at(-1)?.state === 'asr');
+        else await page.getByText('正在识别本段…', { exact:true }).waitFor();
+        const state = await sample(name + '-waiting', true, input);
+        if (!html) rows.at(-1).waitingLabel = await page.getByText('正在识别本段…', { exact:true }).innerText();
+        check(name + ' / visible waiting status', html ? '模拟转写中' : '正在识别本段…', html ? state.recognitionChip : rows.at(-1).waitingLabel);
+        check(name + ' / no write while waiting', before.draft, state.draft);
+        check(name + ' / captured pointer released while waiting', false, state.capture);
+        if (onWaiting) await onWaiting();
+      }
+      if (stream) {
+        await fixtureEvent(stream.stop, 'stop marker');
+        check(name + ' / microphone released before terminal reply', false, (await inspect(page, html)).tracks.includes('live'));
+        if (fail) stream.fail();
+        else stream.reply(transcript, true);
+      }
       if (html) {
         await page.waitForFunction(fail => window.__voiceR23.rows.at(-1)?.state === (fail ? 'asrFailed' : 'local'), fail);
       } else {
@@ -415,13 +433,14 @@ async function runSurface(browser, viewport, surface, url, directory, pairedTran
       const suffix = format === 'plain' ? (before.markdown && !before.markdown.endsWith('\n') ? ' ' : '') + transcript
         : leading + '#'.repeat(Number(format[1])) + ' ' + transcript + '\n';
       check(name + ' / exact Markdown', fail ? before.markdown : before.markdown + suffix, markdown);
-      check(name + ' / batch recognition requests', html || stream ? before.uploads : before.uploads + 1, uploads.length);
+      check(name + ' / one session and stop marker', [before.sessions + Number(!html), before.stops + Number(!html)], [sessions.length, stoppedStreams()]);
       return markdown;
     }
 
+    const stoppedStreams = () => sessions.filter(session => session.timeline.stopMarkers).length;
     async function baseline() {
       const markdown = await readMarkdown();
-      return { ...await inspect(page, html), markdown, uploads:uploads.length };
+      return { ...await inspect(page, html), markdown, sessions:sessions.length, stops:stoppedStreams() };
     }
 
     async function stopped(name, before, full = false) {
@@ -436,7 +455,8 @@ async function runSurface(browser, viewport, surface, url, directory, pairedTran
         await draft.waitFor();
       }
       check(name + ' / exact Markdown preserved', before.markdown, await readMarkdown());
-      check(name + ' / no recognition upload', before.uploads, uploads.length);
+      check(name + ' / no stream stop on cancellation', before.stops, stoppedStreams());
+      if (!html) await fixtureEvent(sessions.at(-1).closed, 'canceled connection to close');
       check(name + ' / no delivery', html ? 0 : null, state.deliveries);
       check(name + ' / no live microphone', false, state.tracks.includes('live'));
     }
@@ -449,29 +469,24 @@ async function runSurface(browser, viewport, surface, url, directory, pairedTran
     const heldH2 = sweep.at(-1);
     await moveAndCheck(first, heldH2, initial);
     if (!html) {
-      await fixtureEvent(streaming.pcm, 'first PCM frame');
-      const text = fixture.text;
-      const split = Math.floor(text.length / 2);
-      streaming.reply(text.slice(0, split));
-      await caption.getByText(text.slice(0, split), { exact:true }).waitFor();
-      await sample('h2-first-stream-delta');
-      streaming.reply(text.slice(split));
-      await caption.getByText(text, { exact:true }).waitFor();
+      await preview(fixture.text.slice(0, Math.floor(fixture.text.length / 2)));
+      await sample('h2-first-stream-snapshot');
+      await preview();
     }
     const subtitle = await sample('h2-live-subtitle', true, { origin:[first.x, first.y], offset:heldH2.slice(1, 3), format:'h2' });
     check('H2 subtitle / visible alongside candidate', true, labels.h2.test(subtitle.candidate) && Boolean(subtitle.transcript));
     check('H2 subtitle / pointer still captured', true, subtitle.capture);
     check('H2 subtitle / draft unchanged', initial.draft, subtitle.draft);
     if (!html) {
-      check('H2 subtitle / both deltas assembled before release', fixture.text, subtitle.transcript);
-      check('H2 subtitle / transport still recording', 0, streaming.timeline.stopMarkers);
+      check('H2 subtitle / second snapshot shown before release', fixture.text, subtitle.transcript);
+      check('H2 subtitle / transport still recording', 0, sessions[0].timeline.stopMarkers);
       check('H2 subtitle / microphone still live', true, subtitle.tracks.includes('live'));
     }
-    await recognized('h2', first, 'h2', initial, { wait:true, stream:true });
+    await recognized('h2', first, 'h2', initial, { wait:true, alreadyPreviewed:true });
     if (!html) {
-      check('H2 streaming / ordered single session', ['connect', 'init', 'first-pcm', 'partial', 'partial', 'stop', 'final'],
-        streaming.timeline.events.map(event => event.kind));
-      await configureExpo(page, recognize);
+      await fixtureEvent(sessions[0].closed, 'completed connection to close');
+      check('H2 streaming / ordered single session', ['connect', 'init', 'first-pcm', 'partial', 'partial', 'stop', 'final', 'close'],
+        sessions[0].timeline.events.map(event => event.kind));
     }
 
     const beforeCancel = await baseline();
@@ -489,8 +504,10 @@ async function runSurface(browser, viewport, surface, url, directory, pairedTran
     await arm('fast-h4');
     const fast = await hold();
     await delay(steps.minimumPcmMs);
+    if (!html) await preview();
+    const fastText = html ? await page.locator('#tempText').innerText() : fixture.text;
     await moveAndCheck(fast, ['before-coordinate-release', -50, 0, 'h2', false], beforeFast, 0);
-    await recognized('fast-h4', fast, 'h4', beforeFast, { at:[90, 0] });
+    await recognized('fast-h4', fast, 'h4', beforeFast, { at:[90, 0], alreadyPreviewed:true, preparedText:fastText });
 
     const beforePlain = await baseline();
     await arm('center-return');
@@ -586,9 +603,15 @@ async function runSurface(browser, viewport, surface, url, directory, pairedTran
     const pending = await hold();
     await delay(steps.minimumPcmMs);
     await moveAndCheck(pending, ['pending-h2-hold', -50, 0, 'h2', false], beforeRecovery);
+    const pendingStream = html ? null : await preview();
+    if (pendingStream) pendingStream.timeline.name = 'pending-h2';
     const pendingText = html ? await page.locator('#tempText').innerText() : fixture.text;
     transcripts['pending-h2'] = pendingText;
     await pending.release();
+    if (pendingStream) {
+      await fixtureEvent(pendingStream.stop, 'pending H2 stop marker');
+      pendingStream.reply(pendingText, true);
+    }
     const recoveryButton = html ? page.locator('#openPendingSegments') : button(page, '恢复语音段');
     if (html) await page.waitForFunction(() => window.__voiceR23.rows.at(-1)?.state === 'localFailed');
     else {
@@ -616,8 +639,12 @@ async function runSurface(browser, viewport, surface, url, directory, pairedTran
     check('CDP release before 70 ms feedback window', true, fastReleaseMs !== null && fastReleaseMs < 70);
     check('trusted browser touch cancellation', true, audit.some(event => event.type === 'pointercancel' && event.trusted && event.pointerType === 'touch'));
     check('trusted secondary touch', true, audit.some(event => event.type === 'pointerdown' && event.trusted && event.pointerType === 'touch' && !event.primary));
-    check('recognition request order', html ? [] : ['fast-h4', 'center-return', 'asr-error', 'pending-h2'], uploads.map(item => item.name));
-    check('valid WAV uploads', true, uploads.every(wav => wav.bytes > 44 && wav.type === 'audio/wav' && wav.riff === 'RIFF' && wav.wave === 'WAVE'));
+    for (const session of sessions) await fixtureEvent(session.closed, 'recognition connection to close');
+    const finalized = sessions.filter(session => session.timeline.stopMarkers);
+    check('stream stop order', html ? [] : ['h2', 'fast-h4', 'center-return', 'asr-error', 'pending-h2'],
+      finalized.map(session => session.timeline.name));
+    check('all normal releases streamed non-silent PCM', true, finalized.every(session => session.audio().some(byte => byte !== 0)));
+    check('one WSS connection per recording including canceled holds', html ? 0 : 10, sessions.length);
     check('microphone mode and count', html ? 0 : 10, await page.evaluate(() => window.pairedAudit.microphones));
     if (!html) check('no gesture audio during recording', [], (await inspect(page, html)).webAudio.filter(call => call.asset.startsWith('gesture-')));
 
@@ -646,18 +673,17 @@ async function runSurface(browser, viewport, surface, url, directory, pairedTran
     rows.at(-1).markdown = await readMarkdown();
     check('pending H2 / exact single write survives second reload', recovered, rows.at(-1).markdown);
     check('pending H2 / recovery action cleared', false, await recoveryButton.isVisible());
-    check('pending H2 / no extra recognition during recovery', html ? 0 : 4, uploads.length);
+    check('pending H2 / no extra recognition during recovery', beforeRecovery.sessions + Number(!html), sessions.length);
     check('uncaught errors', [], errors);
-    return { surface, url, rows, checks, uploads, streaming:streaming?.timeline, events:audit, errors, transcripts, fastReleaseMs };
+    return { surface, url, rows, checks, streaming:sessions.map(session => session.timeline), events:audit, errors, transcripts, fastReleaseMs };
   } catch (error) {
     errors.push(error.stack);
     check('surface completed', true, false);
     const page = context.pages()[0];
     if (page) await page.screenshot({ path:join(directory, surface + '-harness-error.png'), timeout:3000 }).catch(() => {});
     const events = page ? await page.evaluate(() => window.pairedAudit?.events).catch(() => null) : null;
-    return { surface, url, rows, checks, uploads, streaming:streaming?.timeline, events, errors, transcripts };
+    return { surface, url, rows, checks, streaming:sessions.map(session => session.timeline), events, errors, transcripts };
   } finally {
-    fixture?.release();
     await context.close();
   }
 }
@@ -713,7 +739,7 @@ async function main() {
         '--use-file-for-fake-audio-capture=' + join(__dirname,'../evidence/web-voice-quality-latency-2026-12-04/samples/S5.wav')] });
     const results = [];
     const report = { browser:browser.version(), startedAt:new Date().toISOString(), htmlSha256:sha256(source), expoWorkingTreeSha256, coverage,
-      inputs:{ ...steps, html:'Built-in simulated capture and recognition fixtures', expo:'Chromium fake audio with intercepted FunASR WSS and batch HTTPS',
+      inputs:{ ...steps, html:'Built-in simulated capture and recognition fixtures', expo:'Chromium fake audio with intercepted FunASR WSS',
         viewportUnits:'CSS pixels', deviceScaleFactor:1, locale:'zh-CN' }, results };
     for (const viewport of viewports) {
       const name = viewport.width + 'x' + viewport.height;
@@ -747,4 +773,5 @@ async function main() {
   }
 }
 
-main().catch(error => { console.error(error); process.exitCode = 1; });
+module.exports = { streamUrl, installStreamingFixture, fixtureEvent, pcmWav };
+if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });

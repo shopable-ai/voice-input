@@ -11,6 +11,8 @@ const { setImmediate: settle } = require('node:timers/promises');
 const { test } = require('node:test');
 const ts = require('typescript');
 
+const http = { fetch: () => assert.fail('unexpected HTTP in direct voice tests') };
+
 function loadController() {
   const load = Module._load;
   const compileTs = Module._extensions['.ts'];
@@ -18,7 +20,7 @@ function loadController() {
     'react-native': { Platform: { OS: 'android' } },
     'expo-crypto': { randomUUID },
     'expo-modules-core': {},
-    'expo/fetch': { fetch: () => assert.fail('HTTP belongs to the fake WAV driver') },
+    'expo/fetch': http,
     'expo-file-system': {},
   };
   Module._load = function (request, ...args) {
@@ -51,7 +53,8 @@ const { translate } = require('../src/i18n');
 const { capturePlan } = require('../src/refinement/segmentStore');
 const INITIAL_DRAFT = '# 已有文稿';
 const WAV_URI = 'file:///fake-wav';
-const ENDPOINTS = { stream: 'wss://asr.example.test', wav: 'https://asr.example.test/recognize' };
+const STREAM_ENDPOINT = 'wss://asr.example.test/stream';
+const LEGACY_ENDPOINT = 'https://asr.example.test/recognize';
 
 test('only settled zero-write text is copyable, with no replay on panel or focused recovery', () => {
   const rejected = {state:'NOT_APPLIED', applyStatus:'REJECTED'};
@@ -206,13 +209,12 @@ function fakeStore() {
   };
 }
 
-function fakeWavDriver(samples) {
+function fakeCaptureDriver(samples) {
   const pcm = new Uint8Array(samples * 2);
   let offset = 0;
   return {
     finalizedBytes: 0,
     stops: 0,
-    requests: [],
     async prepare(signal) {
       this.captureSignal = signal;
       return true;
@@ -237,22 +239,15 @@ function fakeWavDriver(samples) {
       offset += frame.byteLength;
       return frame;
     },
-    async batchFrames(uri) {
-      assert.equal(uri, WAV_URI);
-      return samples;
-    },
-    recognizeBatch(settings, uri, signal) {
-      assert.equal(uri, WAV_URI);
-      assert.equal(settings.endpoint, ENDPOINTS.wav);
-      // Keep the transport pending across abort so a late HTTP reply can be injected.
-      return new Promise((answer, fail) => this.requests.push({ answer, fail, signal }));
-    },
   };
 }
 
-function harness(t, route, { samples = 962, feedback = false } = {}) {
+function harness(t, { samples = 962, feedback = false, offline = false } = {}) {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
   t.mock.method(performance, 'now', () => Date.now());
+  const rejectHttp = () => assert.fail('speech must not fall back to HTTP');
+  const nativeFetch = t.mock.method(http, 'fetch', rejectHttp);
+  const webFetch = t.mock.method(globalThis, 'fetch', rejectHttp);
   const sockets = [];
   const webSocket = Object.getOwnPropertyDescriptor(globalThis, 'WebSocket');
   globalThis.WebSocket = class Socket {
@@ -260,8 +255,12 @@ function harness(t, route, { samples = 962, feedback = false } = {}) {
     static OPEN = 1;
     readyState = Socket.CONNECTING;
     control = [];
+    pcmBytes = 0;
 
-    constructor() { sockets.push(this); }
+    constructor(endpoint) {
+      assert.equal(endpoint, STREAM_ENDPOINT);
+      sockets.push(this);
+    }
 
     open() {
       this.readyState = Socket.OPEN;
@@ -271,18 +270,25 @@ function harness(t, route, { samples = 962, feedback = false } = {}) {
 
     send(payload) {
       if (typeof payload === 'string') this.control.push(JSON.parse(payload));
+      else this.pcmBytes += payload.byteLength;
     }
 
     close() { this.readyState = 3; }
 
-    reply(text, isFinal = true) {
+    reply(text, isFinal = true, fields = {}) {
       // Exercise a callback already queued when the socket handlers were detached.
       this.receive({ data: JSON.stringify({ mode: 'online', wav_name: this.control[0].wav_name,
-        text, is_final: isFinal }) });
+        text, is_final: isFinal, ...fields }) });
     }
   };
 
-  const driver = fakeWavDriver(samples);
+  const driver = fakeCaptureDriver(samples);
+  if (offline) {
+    driver.batchFrames = async uri => {
+      assert.equal(uri, WAV_URI);
+      return samples;
+    };
+  }
   const store = fakeStore();
   const views = [], cues = [], barriers = [];
   const controller = new LocalVoiceController(store, driver, view => views.push(view), () => {},undefined,feedback?{emit:e=>cues.push(e),holdCapture:async()=>{barriers.push('held')},releaseCapture:()=>barriers.push('released')}:undefined);
@@ -292,23 +298,30 @@ function harness(t, route, { samples = 962, feedback = false } = {}) {
     } finally {
       Object.defineProperty(globalThis, 'WebSocket', webSocket);
     }
+    assert.equal(nativeFetch.mock.callCount(), 0);
+    assert.equal(webFetch.mock.callCount(), 0);
+    if (offline) assert.deepEqual(sockets, []);
   });
   const view = () => views.at(-1);
-  const settings = { endpoint: ENDPOINTS[route], lang: 'zh', authorized: true, uiLocale: 'system',
+  const settings = { endpoint: offline ? '' : STREAM_ENDPOINT, lang: 'zh', authorized: !offline, uiLocale: 'system',
+    ...(offline ? { offlineMandarin: true } : {}),
     haptic: true, guide: true, farDouble: false, split: 0.4, localRefinement: false };
 
-  async function record(partial, onPreview, invocation) {
-    assert.equal(controller.begin(settings, onPreview, invocation), true);
+  async function record(partial, onPreview, invocation, onFinal) {
+    const before = sockets.length;
+    const gate = onFinal ? { check: () => undefined, blocked: () => assert.fail('unexpected receiver block') } : undefined;
+    assert.equal(controller.begin(settings, onPreview, invocation, onFinal, gate), true);
     await settle();
     assert.equal(view().phase, 'recording', view().message);
+    assert.equal(sockets.length, before + 1);
     const socket = sockets.at(-1);
-    if (route === 'stream') {
-      socket.open();
-      if (partial !== undefined) {
-        socket.reply(partial, false);
-        assert.equal(view().phase, 'recording');
-        assert.equal(view().text, partial);
-      }
+    socket.open();
+    assert.equal(socket.control[0].is_speaking, true);
+    assert.equal(socket.pcmBytes, Math.floor(samples * 2 / 1920) * 1920, 'complete PCM frames are sent while held');
+    if (partial !== undefined) {
+      socket.reply(partial, false);
+      assert.equal(view().phase, 'recording');
+      assert.equal(view().text, partial);
     }
     return socket;
   }
@@ -316,11 +329,8 @@ function harness(t, route, { samples = 962, feedback = false } = {}) {
   function waiting(socket) {
     assert.equal(view().phase, 'finalizing');
     assert.equal(controller.busy, true);
-    if (route === 'wav') {
-      const request = driver.requests.at(-1);
-      assert.ok(request, 'WAV recognition starts after capture stops');
-      return request;
-    }
+    assert.equal(sockets.at(-1), socket, 'release keeps the recording socket');
+    assert.equal(socket.pcmBytes, samples * 2, 'release flushes the remaining PCM on that socket');
     assert.deepEqual(socket.control.filter(frame => frame.is_speaking === false), [{ is_speaking: false }]);
     return { answer: text => socket.reply(text), fail: () => socket.onerror() };
   }
@@ -336,7 +346,7 @@ function harness(t, route, { samples = 962, feedback = false } = {}) {
     assert.deepEqual(store.pending(), []);
   }
 
-  return { controller, driver, store, views, record, waiting, untouched, ended, view, cues, barriers, settings };
+  return { controller, driver, store, views, record, waiting, untouched, ended, view, cues, barriers, settings, sockets };
 }
 
 test('focused input gives localized recovery instructions when the Mac has no writable target', () => {
@@ -402,7 +412,7 @@ test('direct Mac input keeps the reviewed UUID and gives recovery guidance in al
 });
 
 test('computer input previews only final text without a journal reservation', async t => {
-  const h = harness(t, 'stream');
+  const h = harness(t);
   const previews = [];
   const collect = segment => previews.push(segment);
   for (let index = 0; index < 2; index++) {
@@ -434,7 +444,7 @@ test('computer input previews only final text without a journal reservation', as
 });
 
 test('a focused single-line preview has no added newline and an explicit newline format keeps it', async t => {
-  const h = harness(t, 'stream');
+  const h = harness(t);
   const payloads = [];
   const collect = segment => payloads.push(segment.payload);
   for (const [format, invocation] of [['plain', true], ['nl', true], ['plain', false]]) {
@@ -500,145 +510,257 @@ test('only an explicitly queued preview survives restart and retains its lane af
   assert.deepEqual(remoteFile, [segment.payload]);
 });
 
-for (const route of Object.keys(ENDPOINTS)) {
-  test(route + ' commits only the final, locks format, and keeps equal recordings distinct', async t => {
-    const h = harness(t, route);
-    const preview = '语音字幕';
-    const finalDelta = '，完整终稿。';
-    const raw = route === 'stream' ? preview + finalDelta : '  完整终稿。  ';
-    const reply = route === 'stream' ? finalDelta : raw;
-    for (let index = 0; index < 2; index++) {
-      const socket = await h.record(preview);
-      assert.equal(h.store.commits.length, index);
-      h.controller.setFormat('bold');
+test('begin refuses authorized HTTPS /recognize before capture, reservation, or delivery', async t => {
+  const h = harness(t, { feedback: true });
+  const capture = ['prepare', 'configure', 'start', 'stop', 'cleanup'].map(name => t.mock.method(h.driver, name));
+  const reserve = t.mock.method(h.store.journal, 'reserve');
+  const gate = { check: t.mock.fn(), blocked: t.mock.fn() };
+  const deliver = t.mock.fn();
+  const settings = { ...h.settings, endpoint: LEGACY_ENDPOINT };
+  assert.equal(h.controller.begin(settings), false);
+  assert.equal(h.controller.begin(settings, undefined, false, deliver, gate), false);
+  await settle();
+  await h.controller.finish('plain');
+  h.ended('failed');
+  assert.match(h.view().message, /WSS/);
+  assert.ok(h.views.every(view => view.phase === 'failed'));
+  assert.ok(h.cues.every(cue => cue.kind === 'failed'));
+  assert.deepEqual(h.barriers, []);
+  assert.deepEqual(h.sockets, []);
+  for (const spy of [...capture, reserve, gate.check, gate.blocked, deliver]) assert.equal(spy.mock.callCount(), 0);
+  assert.equal(h.store.document().next_seq, 1);
+  h.untouched();
+});
+
+test('WSS commits only the final, locks format, and keeps equal recordings distinct', async t => {
+  const h = harness(t);
+  const preview = '  语音字幕';
+  const finalDelta = '，完整终稿。  ';
+  const raw = preview + finalDelta;
+  for (let index = 0; index < 2; index++) {
+    const socket = await h.record(preview);
+    assert.equal(h.store.commits.length, index);
+    h.controller.setFormat('bold');
+    const finished = h.controller.finish('h2');
+    h.controller.setFormat('list');
+    const duplicateFinish = h.controller.finish('quote');
+    await settle();
+    const result = h.waiting(socket);
+    assert.equal(h.store.commits.length, index, 'preview and release cannot commit alone');
+    assert.equal(h.driver.stops, index + 1);
+    result.answer(finalDelta);
+    result.answer('重复终稿');
+    await Promise.all([finished, duplicateFinish]);
+    await h.controller.finish('h1');
+    h.ended('committed');
+    assert.equal(h.store.commits.length, index + 1);
+    const { candidate, context } = h.store.commits[index];
+    assert.equal(candidate.text, raw);
+    assert.equal(candidate.formatIntent, 'h2');
+    assert.equal(context.identity.formatIntent, 'h2');
+    assert.equal(context.identity.segmentId, candidate.operationId);
+    assert.equal(context.identity.sequence, index + 1);
+    assert.equal(context.identity.documentVersion, 7 + index);
+  }
+  const [first, second] = h.store.commits;
+  assert.notEqual(first.candidate.operationId, second.candidate.operationId);
+  assert.notEqual(first.context.identity.attemptId, second.context.identity.attemptId);
+  assert.equal(h.views.filter(v => v.phase === 'committed').length, 2);
+  assert.equal(h.views.some(v => v.phase === 'awaiting_confirmation'), false);
+  assert.equal(h.store.document().body, INITIAL_DRAFT + ('\n\n## ' + raw.trim()).repeat(2) + '\n');
+});
+
+test('WSS can cancel while waiting and ignores the old final during the next recording', async t => {
+  const h = harness(t);
+  const socket = await h.record('仅供预览');
+  const finished = h.controller.finish('h2');
+  await settle();
+  const result = h.waiting(socket);
+  await h.controller.finish('cancel');
+  await finished;
+  h.ended('cancelled');
+  assert.equal(socket.readyState, 3);
+  await h.record();
+  result.answer('已取消段的旧终稿');
+  await settle();
+  assert.equal(h.view().phase, 'recording');
+  h.untouched();
+  await h.controller.cancel();
+  h.ended('cancelled');
+});
+
+test('WSS delivers the corrected snapshot from the recording socket only after its stop marker', async t => {
+  const h = harness(t);
+  const delivered = [];
+  const socket = await h.record(undefined, undefined, true, segment => delivered.push(segment));
+  const held = { text_mode: 'snapshot', through_samples: socket.pcmBytes / 2 };
+  socket.reply('迅飞', false, held);
+  socket.reply('讯飞', false, held);
+  assert.equal(h.view().text, '讯飞');
+  const finished = h.controller.finish('plain');
+  await settle();
+  h.waiting(socket);
+  h.untouched();
+  assert.deepEqual(delivered, []);
+  const coverage = { text_mode: 'snapshot', through_samples: socket.pcmBytes / 2 };
+  socket.reply('讯飞识别完成。', true, coverage);
+  socket.reply('重复终稿', true, coverage);
+  await finished;
+  h.ended('committed');
+  assert.deepEqual(delivered.map(segment => segment.payload), ['讯飞识别完成。']);
+  assert.equal(h.store.commits.length, 1);
+  assert.equal(h.store.commits[0].candidate.text, '讯飞识别完成。');
+});
+
+for (const fault of ['transport failure', 'early snapshot final', 'wrong utterance final']) {
+  test('WSS ' + fault + ' cannot commit, deliver, or fall back to batch', async t => {
+    const samples = fault === 'early snapshot final' ? 960 : 962;
+    const h = harness(t, { samples });
+    // Native still exposes a local batch API. A stream failure must never call it.
+    h.driver.batchFrames = t.mock.fn(async () => samples);
+    h.driver.recognizeBatch = t.mock.fn(async () => '意外的整段转写');
+    const deliver = t.mock.fn();
+    const socket = await h.record(undefined, undefined, false, deliver);
+    const snapshot = (sampleCount, fields) => ({ text_mode: 'snapshot', through_samples: sampleCount, ...fields });
+    socket.reply('识别中断前的字幕', false, snapshot(socket.pcmBytes / 2));
+    assert.equal(h.view().text, '识别中断前的字幕');
+    h.untouched();
+    assert.equal(deliver.mock.callCount(), 0);
+    if (fault === 'early snapshot final') {
+      assert.ok(socket.control.every(frame => frame.is_speaking !== false));
+      socket.reply('停录前的提前终稿', true, snapshot(socket.pcmBytes / 2));
+      await h.controller.finish('h2');
+      assert.ok(socket.control.every(frame => frame.is_speaking !== false));
+    } else {
       const finished = h.controller.finish('h2');
-      h.controller.setFormat('list');
-      const duplicateFinish = h.controller.finish('quote');
       await settle();
       const result = h.waiting(socket);
-      assert.equal(h.store.commits.length, index, 'preview and release cannot commit alone');
-      assert.equal(h.driver.stops, index + 1);
-      if (route === 'wav') assert.equal(h.driver.requests.length, index + 1);
-      result.answer(reply);
-      result.answer('重复终稿');
-      await Promise.all([finished, duplicateFinish]);
-      await h.controller.finish('h1');
-      h.ended('committed');
-      assert.equal(h.store.commits.length, index + 1);
-      const { candidate, context } = h.store.commits[index];
-      assert.equal(candidate.text, raw);
-      assert.equal(candidate.formatIntent, 'h2');
-      assert.equal(context.identity.formatIntent, 'h2');
-      assert.equal(context.identity.segmentId, candidate.operationId);
-      assert.equal(context.identity.sequence, index + 1);
-      assert.equal(context.identity.documentVersion, 7 + index);
-    }
-    const [first, second] = h.store.commits;
-    assert.notEqual(first.candidate.operationId, second.candidate.operationId);
-    assert.notEqual(first.context.identity.attemptId, second.context.identity.attemptId);
-    assert.equal(h.views.filter(v => v.phase === 'committed').length, 2);
-    assert.equal(h.views.some(v => v.phase === 'awaiting_confirmation'), false);
-    assert.equal(h.store.document().body, INITIAL_DRAFT + ('\n\n## ' + raw.trim()).repeat(2) + '\n');
-  });
-
-  test(route + ' can cancel while waiting and ignores the old final during the next recording', async t => {
-    const h = harness(t, route);
-    const socket = await h.record('仅供预览');
-    const finished = h.controller.finish('h2');
-    await settle();
-    const result = h.waiting(socket);
-    await h.controller.finish('cancel');
-    await finished;
-    h.ended('cancelled');
-    if (route === 'wav') assert.equal(result.signal.aborted, true);
-    else assert.equal(socket.readyState, 3);
-    await h.record();
-    result.answer('已取消段的旧终稿');
-    await settle();
-    assert.equal(h.view().phase, 'recording');
-    h.untouched();
-    await h.controller.cancel();
-    h.ended('cancelled');
-  });
-
-  test(route + ' rejects an ASR failure without committing', async t => {
-    const h = harness(t, route);
-    const socket = await h.record('识别中断前的字幕');
-    const finished = h.controller.finish('h2');
-    await settle();
-    h.waiting(socket).fail(Error('fake ASR failure'));
-    await finished;
-    h.ended('failed');
-    h.untouched();
-  });
-
-  test(route + ' times out waiting for the final and ignores a late reply', async t => {
-    const h = harness(t, route);
-    const socket = await h.record('超时前的字幕');
-    const finished = h.controller.finish('h2');
-    await settle();
-    const result = h.waiting(socket);
-    t.mock.timers.tick(7999);
-    await settle();
-    assert.equal(h.view().phase, 'finalizing');
-    h.untouched();
-    t.mock.timers.tick(2);
-    await finished;
-    h.ended('failed');
-    if (route === 'wav') assert.equal(result.signal.aborted, true);
-    else assert.equal(socket.readyState, 3);
-    result.answer('超时后送达的终稿');
-    await settle();
-    h.ended('failed');
-    h.untouched();
-  });
-
-  for (const value of ['', ' \t\n']) {
-    test(route + ' ignores a ' + (value ? 'whitespace-only' : 'zero-length') + ' final', async t => {
-      const h = harness(t, route);
-      const socket = await h.record();
-      const finished = h.controller.finish('h2');
-      await settle();
-      h.waiting(socket).answer(value);
+      if (fault === 'transport failure') result.fail();
+      else socket.reply('其他会话的终稿', true, snapshot(socket.pcmBytes / 2, { wav_name: randomUUID() }));
       await finished;
-      h.ended('failed');
-      h.untouched();
-    });
-  }
-
-  test(route + ' ignores silence without usable captured frames', async t => {
-    const h = harness(t, route, { samples: 0 });
-    const socket = await h.record();
-    await h.controller.finish('h2');
-    if (route === 'stream') assert.ok(socket.control.every(frame => frame.is_speaking !== false));
-    else assert.deepEqual(h.driver.requests, []);
+    }
+    socket.reply('失败后的迟到终稿', true, snapshot(socket.pcmBytes / 2));
+    await settle();
     h.ended('failed');
     h.untouched();
+    assert.equal(h.sockets.length, 1);
+    assert.equal(deliver.mock.callCount(), 0);
+    assert.equal(h.driver.batchFrames.mock.callCount(), 0);
+    assert.equal(h.driver.recognizeBatch.mock.callCount(), 0);
   });
+}
 
-  test(route + ' cancels at the 60-second recording watchdog without requesting a final', async t => {
-    const h = harness(t, route);
-    const socket = await h.record('仍在录音的字幕');
-    h.controller.setFormat('h2');
-    t.mock.timers.tick(59999);
-    assert.equal(h.view().phase, 'recording');
-    assert.equal(h.driver.stops, 0);
-    t.mock.timers.tick(2);
+test('WSS times out despite an uncovered early terminal and ignores a late reply', async t => {
+  const h = harness(t);
+  const deliver = t.mock.fn();
+  const socket = await h.record('超时前的字幕', undefined, false, deliver);
+  socket.reply('提前结尾');
+  assert.equal(h.view().phase, 'recording');
+  h.untouched();
+  const finished = h.controller.finish('h2');
+  await settle();
+  const result = h.waiting(socket);
+  t.mock.timers.tick(7999);
+  await settle();
+  assert.equal(h.view().phase, 'finalizing');
+  h.untouched();
+  t.mock.timers.tick(2);
+  await finished;
+  h.ended('failed');
+  assert.equal(socket.readyState, 3);
+  result.answer('超时后送达的终稿');
+  await settle();
+  h.ended('failed');
+  h.untouched();
+  assert.equal(deliver.mock.callCount(), 0);
+});
+
+for (const value of ['', ' \t\n']) {
+  test('WSS ignores a ' + (value ? 'whitespace-only' : 'zero-length') + ' final', async t => {
+    const h = harness(t);
+    const socket = await h.record();
+    const finished = h.controller.finish('h2');
     await settle();
-    h.ended('cancelled', 'failed');
-    assert.equal(h.driver.captureSignal.aborted, true);
-    if (route === 'stream') {
-      assert.ok(socket.control.every(frame => frame.is_speaking !== false));
-      socket.reply('看门狗取消后的终稿');
-    } else assert.deepEqual(h.driver.requests, []);
-    await h.controller.finish('h2');
-    assert.equal(h.driver.stops, 1);
+    h.waiting(socket).answer(value);
+    await finished;
+    h.ended('failed');
     h.untouched();
   });
 }
 
+for (const [value, short] of [['。', '嗯。'], [' \u200b…！「」\n', '２。'], ['😀', '𠮷。']]) {
+  test('G08 rejects a terminal with no spoken characters: ' + JSON.stringify(value), async t => {
+    const h = harness(t, {feedback:true});
+    const deliver = t.mock.fn();
+    const socket = await h.record(undefined, undefined, false, deliver);
+    socket.reply('此前的临时字幕', false, {text_mode:'snapshot'});
+    assert.equal(h.view().text, '此前的临时字幕');
+    const finished = h.controller.finish('h2');
+    await settle();
+    h.waiting(socket);
+    socket.reply(value, true, {text_mode:'snapshot', through_samples:socket.pcmBytes / 2});
+    await finished;
+    h.ended('failed');
+    h.untouched();
+    assert.equal(deliver.mock.callCount(), 0);
+    assert.deepEqual(h.cues.map(e => e.kind), ['start','stop','failed']);
+
+    const next = await h.record(undefined, undefined, false, deliver);
+    socket.reply('旧段迟到结果');
+    const nextFinished = h.controller.finish('plain');
+    await settle();
+    const nextResult = h.waiting(next);
+    nextResult.answer(short);
+    nextResult.answer(short);
+    await nextFinished;
+    h.ended('committed');
+    assert.equal(h.store.document().body, INITIAL_DRAFT + renderAppend(INITIAL_DRAFT, 'plain', short));
+    assert.equal(h.store.commits.length, 1);
+    assert.equal(deliver.mock.callCount(), 1);
+    assert.equal(deliver.mock.calls[0].arguments[0].rawText, short);
+  });
+}
+
+test('G08 preserves a punctuation delta after spoken text', async t => {
+  const h = harness(t);
+  const socket = await h.record('嗯');
+  const finished = h.controller.finish('plain');
+  await settle();
+  h.waiting(socket).answer('。');
+  await finished;
+  h.ended('committed');
+  assert.equal(h.store.document().body, INITIAL_DRAFT + ' 嗯。');
+});
+
+test('WSS ignores silence without usable captured frames', async t => {
+  const h = harness(t, { samples: 0 });
+  const socket = await h.record();
+  await h.controller.finish('h2');
+  assert.ok(socket.control.every(frame => frame.is_speaking !== false));
+  h.ended('failed');
+  h.untouched();
+});
+
+test('WSS cancels at the 60-second recording watchdog without requesting a final', async t => {
+  const h = harness(t);
+  const socket = await h.record('仍在录音的字幕');
+  h.controller.setFormat('h2');
+  t.mock.timers.tick(59999);
+  assert.equal(h.view().phase, 'recording');
+  assert.equal(h.driver.stops, 0);
+  t.mock.timers.tick(2);
+  await settle();
+  h.ended('cancelled', 'failed');
+  assert.equal(h.driver.captureSignal.aborted, true);
+  assert.ok(socket.control.every(frame => frame.is_speaking !== false));
+  socket.reply('看门狗取消后的终稿');
+  await h.controller.finish('h2');
+  assert.equal(h.driver.stops, 1);
+  h.untouched();
+});
+
 test('R2.5 start/stop/local commit are separate proved events, duplicate final has no cue', async t=>{
-  const h=harness(t,'wav',{feedback:true});
+  const h=harness(t,{feedback:true});
   const socket=await h.record();
   assert.deepEqual(h.cues.map(e=>e.kind),['start']);
   assert.equal(h.cues[0].evidenceLevel,'CAPTURE_CONFIRMED');
@@ -652,7 +774,7 @@ test('R2.5 start/stop/local commit are separate proved events, duplicate final h
   assert.equal(new Set(h.cues.map(e=>e.eventId)).size,3);
 });
 test('R2.5 late failed ASR cannot claim local completion; a new segment owns its own events', async t=>{
-  const h=harness(t,'wav',{feedback:true});
+  const h=harness(t,{feedback:true});
   let socket=await h.record();let finished=h.controller.finish('plain');await settle();
   h.waiting(socket).fail(Error('fixture failure'));await finished;
   assert.deepEqual(h.cues.map(e=>e.kind),['start','stop','failed']);
@@ -666,14 +788,14 @@ test('R2.5 late failed ASR cannot claim local completion; a new segment owns its
 });
 
 test('R2.5 denied microphone does not emit start or local completion',async t=>{
- const h=harness(t,'wav',{feedback:true});h.driver.prepare=async()=>false;
+ const h=harness(t,{feedback:true});h.driver.prepare=async()=>false;
  assert.equal(h.controller.begin(h.settings),true);await settle();await settle();
  h.ended('failed');h.untouched();
  assert.deepEqual(h.cues.map(e=>e.kind),['failed']);
  assert.equal(h.cues[0].stage,'captureFailed');
 });
 test('R2.5 failed local write cannot emit completion',async t=>{
- const h=harness(t,'wav',{feedback:true});h.store.commitOriginal=()=>{throw Error('injected transaction failure')};
+ const h=harness(t,{feedback:true});h.store.commitOriginal=()=>{throw Error('injected transaction failure')};
  let retry;
  h.store.saveOriginalForRetry=(candidate,context)=>{retry={candidate,context}};
  const socket=await h.record();const finished=h.controller.finish('h2');await settle();
@@ -686,8 +808,8 @@ test('R2.5 failed local write cannot emit completion',async t=>{
 });
 
 for (const panel of [false,true]) test('on-device preview stays out of the draft and '+(panel?'paired target':'local commit')+' until final',async t=>{
-  const h=harness(t,'wav'),captions=[],sent=[];
-  const settings={...h.settings,endpoint:'',authorized:false,offlineMandarin:true,localInputUnpaired:!panel};
+  const h=harness(t,{offline:true}),captions=[],sent=[];
+  const settings={...h.settings,localInputUnpaired:!panel};
   const begin=()=>h.controller.begin(settings,undefined,false,panel?segment=>sent.push(segment):undefined,
     panel?{check:()=>undefined,blocked:()=>assert.fail('blocked')}:undefined);
   h.driver.configure=(pcm,interrupt,caption)=>{assert.equal(pcm,null);captions.push(caption)};
@@ -708,15 +830,15 @@ for (const panel of [false,true]) test('on-device preview stays out of the draft
   assert.equal(h.view().text,'完整终稿');
 });
 
-test('offline batch uses the checked focused lane once and cannot inherit an online connection', async t => {
-  const h = harness(t, 'wav');
-  const settings = {...h.settings, endpoint:'', authorized:false, offlineMandarin:true};
+test('on-device recognition uses the checked focused lane once and cannot inherit an online connection', async t => {
+  const h = harness(t, {offline:true});
+  const settings = h.settings;
   const finals=[];
   const onFinal=segment=>finals.push(segment);
   const gate={check:()=>undefined,blocked:()=>assert.fail('unexpected block')};
   assert.equal(h.controller.begin(settings,undefined,false,onFinal),false);
   assert.equal(h.controller.begin(settings,undefined,false,onFinal,gate,{}),false);
-  assert.equal(h.controller.begin({...settings,endpoint:ENDPOINTS.wav},undefined,false,onFinal,gate),false);
+  assert.equal(h.controller.begin({...settings,endpoint:LEGACY_ENDPOINT},undefined,false,onFinal,gate),false);
   h.driver.recognizeBatch=async config=>{
     assert.equal(config.offlineMandarin,true);
     assert.equal(config.authorized,false);
@@ -732,8 +854,8 @@ test('offline batch uses the checked focused lane once and cannot inherit an onl
 });
 
 for(const scenario of ['late-release','frame-overflow'])test('offline limit rejects '+scenario+' before final or delivery',async t=>{
- const h=harness(t,'wav',{samples:scenario==='late-release'?960000:960001});
- const settings={...h.settings,endpoint:'',authorized:false,offlineMandarin:true};
+ const h=harness(t,{offline:true,samples:scenario==='late-release'?960000:960001});
+ const settings=h.settings;
  h.driver.recognizeBatch=()=>assert.fail('cannot recognize a clipped recording');
  assert.ok(h.controller.begin(settings,undefined,false,()=>assert.fail('no delivery'),{check:()=>undefined,blocked:()=>assert.fail('blocked')}));
  await settle();

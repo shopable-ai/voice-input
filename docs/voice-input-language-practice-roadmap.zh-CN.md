@@ -15,6 +15,14 @@
 
 **产品边界。** [语链](product-naming.md)的普通输入继续服务于手机口述和电脑收文。师生从任务邀请或「语练」进入，个人从「更多操作 → 口语练习」直接练手头的稿。先在同一 App 内验证，不改普通听写首页。电脑可作为日后批量备课的补充，师生手机能独立走完。练习、收件和普通听写各自授权。
 
+## 个人表达与困难问答
+
+**F7.11 · 成人个人练习，未排期。** 在现有回听和重讲之外，新增两条待验证的起点。用户主动选一条自己的消息，找一处可以说得更清楚的地方。或者先试答婚恋沟通、求职面试等难题，遇到固定追问再接一句。两条路径都以「看依据 → 改一处 → 自己再说」收尾。[历史文字抽样、两张题卡和展开方向](voice-input-expression-practice-prd.zh-CN.md)与[验收 VP41–VP47](voice-input-practice-prd.zh-CN.md#个人表达与困难问答专项验收)单列。
+
+先用人工清单和固定追问验证两种起点。横向试婚恋、求职、工作汇报和日常难开口的对话。纵向从一句改写走到一次追问、无提示换题和自选复练。AI 改写和多轮陪练需要各自的增益证据。这个种子可与师生领题单独验证，两者都不改变普通听写流程。
+
+「沟通与表达训练」是领域候选名，沿用「语练」和「口语练习」的现有入口用法。[机会地图](research/voice-input/COMMUNICATION-OPPORTUNITY-MAP.zh-CN.md)区分个人表达、带回应的沟通和后续候选任务。[练习目标试走查](voice-input-expression-practice-prd.zh-CN.md#7-设置练习目标)先比较工作汇报与求职追问，保留婚恋卡、师生作业和发音等既有路线。多轮模拟由 F7.9 探索，真实对话中的临场辅助另行研究。
+
 ## 从原声到错题的处理流程（规划）
 
 「语链」既能连接手机和电脑，也能把同一份素材的多步处理接起来。比如学生读完一句话，选择保存原音或视频，再查看带时间位置的转写。点击停顿标记可以回听前后两句。若某个音读错了，可以把原句、问题位置、纠正意见和重练录音留在同一条错题记录里，过几天换一句再试。
@@ -48,6 +56,8 @@
 
 先用本机录放、人工标记、固定追问和教师复核。逐条找句子太慢时，再试带时间的转写、静默检测和材料对齐。反馈大量重复时，再让语言模型提一个可核对的问题。沿用[复盘与评分规则](voice-input-practice-prd.zh-CN.md#4-复盘与评分)。
 
+这个故事对应[复述保留关键条件](research/voice-input/COMMUNICATION-CAPABILITY-FRAMEWORK.zh-CN.md#复述与转述)及[解释原因](research/voice-input/COMMUNICATION-CAPABILITY-FRAMEWORK.zh-CN.md#解释与举例)。若再练换听众和新材料，可看[用自己的话讲明白](research/voice-input/COMMUNICATION-CAPABILITY-FRAMEWORK.zh-CN.md#用自己的话讲明白)。
+
 ## 3. 一份作业怎样走完
 
 师生各用自己的手机。第一次见面和回家补领见[手机任务流程](voice-input-practice-homework-prd.zh-CN.md#2-三部手机的一天)，附近领题与同伴互练见[配对范围](voice-input-practice-homework-prd.zh-CN.md#3-附近配对有两种用途)。下表保留教学角色和评价要求。
@@ -78,6 +88,8 @@
 | 5 对话与讨论 | 讨论、澄清误会、回应反例 | 情境会话、追问、协商与辩论 | 遇到没准备过的追问仍能回应并解决分歧 |
 
 **能力记录**按语言、任务、听众、材料与量表版本，分别看发音可懂度、流畅与连贯、语义完整、论据和互动。每项可显示「有提示完成、独立完成、换题仍能完成」和证据。无可比样本就保留作品。年级、题目难度、完成次数和能力水平分别记录。
+
+[能力表现分级](research/voice-input/COMMUNICATION-CAPABILITY-FRAMEWORK.zh-CN.md#难度与能力记录)说明换听众、多轮和迁移分别怎样记录。[测评与证据](research/voice-input/COMMUNICATION-CAPABILITY-FRAMEWORK.zh-CN.md#测评与证据)说明作品、练习反馈和独立测评各能支持什么结论。
 
 **英语备考**可让用户选目标分，再选访谈、个人陈述、双向讨论。按 [IELTS 官方口语说明](https://ielts.org/take-a-test/test-types/ielts-academic-test/ielts-academic-format-speaking)中的流利与连贯、词汇、语法范围与准确性、发音四项组织反馈。参考[欧洲委员会 CEFR 自评表](https://www.coe.int/en/web/portfolio/self-assessment-grid)的 A1–C2 描述，分别选口语表达和互动任务。例如，想练讨论的学生用英语解释换书角选址，再回答一次反对意见。
 

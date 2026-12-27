@@ -10,7 +10,7 @@ const {installFixture, STREAM_URL, MODEL_ROUTE, until} = require('./fixtures/tex
 const {installFocusedReceiver, installBrowserFields, sha256} = require('./fixtures/focused-web-receiver.cjs');
 const origin = new URL(process.env.VOICE_WEB_ORIGIN || 'http://127.0.0.1:19160').origin;
 const output = process.env.VOICE_SETTINGS_EVIDENCE;
-const addresses = Object.fromEntries(['01','04','05','07','08','baidu'].map(id => [id,'wss://route-' + id + '.example.test/asr']));
+const addresses = Object.fromEntries(['01','04','05','07','baidu'].map(id => [id,'wss://route-' + id + '.example.test/asr']));
 
 test('F05: address, approved recipient and retry boundaries at the speech settings entry', {timeout: 180000}, async t => {
   assert.equal(new URL(origin).hostname, '127.0.0.1');
@@ -140,7 +140,7 @@ test('F05: address, approved recipient and retry boundaries at the speech settin
     for (const [name,config] of [
       ['missing',''],['broken','{'],['non-tls',{baidu:'ws://example.test/asr'}],
       ['duplicate',{baidu:addresses.baidu,'01':'wss://ROUTE-BAIDU.example.test:443/asr/'}],
-      ['comparison',{'06':addresses.baidu,'13':addresses['01'],'14':addresses['07'],'15':addresses['08'],baidu:addresses.baidu}],
+      ['comparison',{'06':addresses.baidu,'08':addresses.baidu,'13':addresses['01'],'14':addresses['07'],'15':'wss://route-15.example.test/asr',baidu:addresses.baidu}],
     ]) {
       await launch(config);
       await check(name+'-grant',false);
@@ -159,13 +159,13 @@ test('F05: address, approved recipient and retry boundaries at the speech settin
     await grant().click(); // explicitly approve an unlisted manual address
     await launch();
     await check('manual-to-04',false);
-    for (const id of ['05','07','08','01','baidu']) {
+    for (const id of ['05','07','01','baidu']) {
       await click('更改地址');
       if (id==='baidu') await address().fill('wss://ROUTE-BAIDU.example.test:443/asr');
       else await page.getByTestId('asr-gateway-'+id).click();
       await click('应用地址');
       assert.equal(await active(),addresses[id]);
-      assert.equal(await page.getByText('此网关会把本段录音转交云端识别。',{exact:true}).count(),['01','08'].includes(id)?0:1);
+      assert.equal(await page.getByText('此网关会把本段录音转交云端识别。',{exact:true}).count(),id==='01'?0:1);
       await check(id+'-changed',false);
       await grant().click();
     }

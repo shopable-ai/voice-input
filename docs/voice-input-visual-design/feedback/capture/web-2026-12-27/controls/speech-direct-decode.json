@@ -1,0 +1,10 @@
+{
+  "event": "<|Speech|>",
+  "raw_text": "请把第七项改成23，林晓没有去海棠公园。",
+  "vad_max": 0.999818,
+  "windows_ge_0.7": 140,
+  "tags": "<|zh|><|NEUTRAL|><|Speech|><|withitn|>",
+  "pcm16sha256": "e02d96101491a347a5bb32a3832e8f0f550e6e1ee922bebcaa5b7bb8fab3deaa",
+  "durationSeconds": 4.9394375,
+  "peak": 23791
+}

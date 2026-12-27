@@ -14,12 +14,13 @@ const {writeMicrophoneTone} = require('./fixtures/microphone-tone.cjs');
 const origin = new URL(process.env.VOICE_WEB_ORIGIN ?? 'http://127.0.0.1:8082').origin;
 const evidence = process.env.VOICE_FOCUSED_EVIDENCE;
 const streamUrl = 'wss://focused-asr.example.test/online';
-const batchUrl = 'https://focused-asr.example.test/recognize';
+const legacyUrl = 'https://focused-asr.example.test/recognize';
+const legacyBlocked = '此地址只支持录音后转写，请在语音服务中配置 WSS 实时识别地址';
 const initialText = '前A旧B\n后';
 const controlText = '对照字段 🟣\n';
 const transcript = '中文 + English 🚀';
 const sending = '正在向电脑发送…';
-const written = '已写入电脑输入框';
+const written = '电脑已完成写入';
 const offlineReason = '无法连接已配对电脑。请确认接收器正在运行且手机与电脑连接同一局域网，再刷新状态。';
 const caption = page => page.getByTestId('voice-transcript-caption');
 const button = (scope, name) => scope.getByRole('button', {name, exact: true});
@@ -73,15 +74,24 @@ async function withApp(t, run, prepare, {locale = 'zh-CN', viewport = {width: 39
     hasTouch: true, serviceWorkers: 'block', recordVideo});
   const errors = [];
   const timeline = [];
+  const network = {audioPosts: [], unexpectedSockets: []};
   let page;
   try {
     if (grantMic) await context.grantPermissions(['microphone'], {origin});
+    context.on('request', request => {
+      if (request.method() === 'POST' && (request.url() === legacyUrl ||
+          /^(audio\/|multipart\/form-data)/i.test(request.headers()['content-type'] ?? ''))) {
+        network.audioPosts.push(new URL(request.url()).pathname);
+        errors.push(Error('Unexpected audio POST: ' + network.audioPosts.at(-1)));
+      }
+    });
     await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
     await context.route(origin + '/voice-input/receiver/*', route => {
       errors.push(Error('Unexpected receiver bridge call: ' + new URL(route.request().url()).pathname));
       return route.abort();
     });
     await context.routeWebSocket(url => url.origin !== origin.replace(/^http/, 'ws'), socket => {
+      network.unexpectedSockets.push(new URL(socket.url()).pathname);
       errors.push(Error('Unexpected WebSocket: ' + socket.url()));
       socket.close();
     });
@@ -90,11 +100,24 @@ async function withApp(t, run, prepare, {locale = 'zh-CN', viewport = {width: 39
         route.fulfill({json: {version: 1, [field]: []}}));
     }
     await context.addInitScript(() => {
-      const audit = window.focusedDeliveryAudit = {inputs: [], captions: [], microphones: 0, sounds: [], haptics: []};
+      const audit = window.focusedDeliveryAudit = {inputs: [], captions: [], microphones: 0, pcm: [], sounds: [], haptics: []};
       const microphone = navigator.mediaDevices.getUserMedia;
       navigator.mediaDevices.getUserMedia = function (...args) {
         audit.microphones++;
         return microphone.apply(this, args);
+      };
+      // Observe the production worklet without supplying frames or changing its stop behavior.
+      if (window.AudioWorkletNode) window.AudioWorkletNode = class extends AudioWorkletNode {
+        constructor(context, name, options) {
+          super(context, name, options);
+          if (name !== 'voice-input-pcm') return;
+          const capture = {chunks: [], stopped: false};
+          audit.pcm.push(capture);
+          this.port.addEventListener('message', ({data}) => {
+            if (data instanceof ArrayBuffer) capture.chunks.push(data.byteLength);
+            if (data === 'stopped') capture.stopped = true;
+          });
+        }
       };
       const play = HTMLMediaElement.prototype.play;
       HTMLMediaElement.prototype.play = function () {
@@ -127,11 +150,11 @@ async function withApp(t, run, prepare, {locale = 'zh-CN', viewport = {width: 39
     page.on('pageerror', error => errors.push(error));
     await prepare?.(context, page, receiver, errors);
     await page.goto(origin, {timeout: 90000});
-    await run({context, page, receiver, timeline, errors});
+    await run({context, page, receiver, timeline, errors, network});
     assert.deepEqual(errors, []);
   } catch (error) {
     const browserAudit = await (page && audit(page).catch(() => undefined));
-    t.diagnostic(JSON.stringify({timeline, errors: errors.map(error => error.message), browserAudit}));
+    t.diagnostic(JSON.stringify({timeline, network, errors: errors.map(error => error.message), browserAudit}));
     throw error;
   } finally {
     await context.close();
@@ -142,7 +165,7 @@ async function withApp(t, run, prepare, {locale = 'zh-CN', viewport = {width: 39
   }
 }
 
-async function configureAsr(page, endpoint) {
+async function configureAsr(page, endpoint = streamUrl, {authorize = true} = {}) {
   await button(page.getByTestId('app-toolbar'), '打开设置').click();
   const settings = page.getByRole('dialog', {name: '设置', exact: true});
   await settings.waitFor();
@@ -150,31 +173,69 @@ async function configureAsr(page, endpoint) {
   await change.click();
   await settings.getByRole('textbox', {name: '识别服务地址', exact: true}).fill(endpoint);
   await button(settings, '应用地址').click();
-  const authorized = settings.getByRole('switch', {name: '授权此识别服务', exact: true});
-  if (!await authorized.isChecked()) await authorized.click();
+  if (authorize) {
+    const authorized = settings.getByRole('switch', {name: '授权此识别服务', exact: true});
+    if (!await authorized.isChecked()) await authorized.click();
+    await authorized.and(settings.locator('[aria-checked="true"]')).waitFor();
+  }
   await button(settings, '关闭').click();
   await settings.waitFor({state: 'hidden'});
 }
 
-async function streamAsr(context, timeline, errors) {
-  const stream = {frames: 0, bytes: 0, stopped: false, id: null};
-  let peer;
+// Model an upgrade using the previous settings row format and the build's own
+// grant revision. Only this fixture's settings write is changed.
+async function seedLegacyGrant(page) {
+  await page.evaluate(({streamUrl, legacyUrl}) => {
+    let grant;
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, ...args) {
+      const data = message?.data;
+      if (message?.type === 'run') {
+        for (const [key, value] of Object.entries(data.bindParams ?? {})) {
+          if (typeof value !== 'string' || !value.startsWith('{') || !value.includes('"asrGrant"')) continue;
+          const settings = JSON.parse(value);
+          if (settings.endpoint === streamUrl && settings.authorized) grant = JSON.parse(settings.asrGrant);
+          if (settings.endpoint === legacyUrl && grant?.[0] === streamUrl && grant[1] === 'manual') {
+            settings.authorized = true;
+            settings.asrGrant = JSON.stringify([legacyUrl, ...grant.slice(1)]);
+            data.bindParams[key] = JSON.stringify(settings);
+            Worker.prototype.postMessage = post;
+            window.legacyAsrGrantSeeded = true;
+          }
+        }
+      }
+      return post.call(this, message, ...args);
+    };
+  }, {streamUrl, legacyUrl});
+  await configureAsr(page);
+  await configureAsr(page, legacyUrl, {authorize: false});
+  assert.equal(await page.evaluate(() => window.legacyAsrGrantSeeded), true);
+}
+
+async function streamAsr(context, timeline, errors, maxAttempts = 1) {
+  const attempts = [];
+  const first = {frames: 0, bytes: 0, chunks: [], stopped: false, id: null};
   await context.routeWebSocket(streamUrl, socket => {
     try {
-      assert.equal(peer, undefined, 'unexpected second recognition connection');
-      peer = socket;
+      assert.ok(attempts.length < maxAttempts, 'unexpected recognition connection');
     } catch (error) {
       errors.push(error);
       socket.close();
       return;
     }
+    const stream = attempts.length === 0 ? first : {frames: 0, bytes: 0, chunks: [], stopped: false, id: null};
+    attempts.push(stream);
     socket.onMessage(message => {
       try {
         if (typeof message !== 'string') {
           assert.ok(stream.id && !stream.stopped, 'PCM must arrive between init and stop');
           assert.ok(message.byteLength > 0 && message.byteLength <= 1920 && message.byteLength % 2 === 0);
+          assert.notEqual(message.toString('ascii', 0, 4), 'RIFF', 'expected raw PCM');
+          assert.equal(stream.chunks.at(-1) ?? 1920, 1920, 'only the last PCM frame may be short');
+          stream.chunks.push(message.byteLength);
           stream.frames++;
           stream.bytes += message.byteLength;
+          stream.nonSilent ||= message.some(byte => byte !== 0);
           if (stream.frames === 1) timeline.push('first-pcm');
           return;
         }
@@ -182,12 +243,15 @@ async function streamAsr(context, timeline, errors) {
         if (control.is_speaking === true) {
           assert.equal(stream.id, null);
           assert.equal(typeof control.wav_name, 'string');
+          assert.ok(control.wav_name && !attempts.some(other => other !== stream && other.id === control.wav_name),
+            'each recognition attempt gets one unique ID');
           assert.deepEqual(control, {mode: 'online', wav_name: control.wav_name, is_speaking: true,
             wav_format: 'pcm', audio_fs: 16000, chunk_size: [5, 10, 5], chunk_interval: 10, text_mode: 'snapshot'});
           stream.id = control.wav_name;
         } else {
           assert.deepEqual(control, {is_speaking: false});
-          assert.ok(!stream.stopped && stream.bytes > 640);
+          assert.ok(stream.id && !stream.stopped && stream.bytes > 640);
+          stream.stoppedAt = performance.now();
           stream.stopped = true;
           timeline.push('asr-stop');
         }
@@ -196,62 +260,54 @@ async function streamAsr(context, timeline, errors) {
         socket.close({code: 1011});
       }
     });
+    Object.assign(stream, {
+      reply(text, final = false, snapshot = false) {
+        assert.ok(stream.id, 'reply to an initialized attempt');
+        timeline.push(final ? (stream.stopped ? 'asr-final' : 'asr-early-final') : 'asr-partial');
+        const result = JSON.stringify({mode: 'online', wav_name: stream.id, text, is_final: final,
+          ...(snapshot ? {text_mode:'snapshot', ...(final ? {through_samples:stream.bytes / 2} : {})} : {})});
+        socket.send(result);
+        if (final) socket.send(result); // A duplicate terminal message must not create another delivery.
+      },
+      finish(text = transcript) {
+        assert.equal(stream.stopped, true);
+        stream.reply(text, true, true);
+      },
+      disconnect() {
+        timeline.push('asr-disconnected');
+        socket.close({code: 1011});
+      },
+    });
   });
-  return Object.assign(stream, {reply(text, final = false, snapshot = false) {
-    timeline.push(final ? (stream.stopped ? 'asr-final' : 'asr-early-final') : 'asr-partial');
-    const result = JSON.stringify({mode: 'online', wav_name: stream.id, text, is_final: final,
-      ...(snapshot ? {text_mode:'snapshot', ...(final ? {through_samples:stream.bytes / 2} : {})} : {})});
-    peer.send(result);
-    if (final) peer.send(result); // A duplicate terminal message must not create another delivery.
-  }});
+  Object.defineProperty(first, 'attempts', {value: attempts});
+  return first;
 }
 
-async function batchAsr(context, timeline, errors) {
-  const finals = [];
-  const uploads = [];
-  await context.route(batchUrl, async route => {
-    const headers = {'access-control-allow-origin': origin};
-    try {
-      const request = route.request();
-      if (request.method() === 'HEAD') {
-        await route.fulfill({headers: {...headers, allow:'POST'}, status:405});
-        return;
-      }
-      if (request.method() === 'OPTIONS') {
-        await route.fulfill({headers: {...headers, 'access-control-allow-methods': 'POST',
-          'access-control-allow-headers': request.headers()['access-control-request-headers'] ?? ''}, status: 204});
-        return;
-      }
-      assert.equal(request.method(), 'POST');
-      const form = await new Response(request.postDataBuffer(), {headers: request.headers()}).formData();
-      const audio = form.get('audio');
-      const wav = Buffer.from(await audio.arrayBuffer());
-      assert.equal(form.get('lang'), 'zh');
-      assert.equal(audio.name, 'voice.wav');
-      assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
-      assert.equal(wav.toString('ascii', 8, 12), 'WAVE');
-      assert.equal(wav.readUInt16LE(22), 1, 'mono');
-      assert.equal(wav.readUInt32LE(24), 16000, 'sample rate');
-      assert.equal(wav.readUInt16LE(34), 16, 'bits per sample');
-      assert.ok(wav.length > 44 + 640, 'WAV must contain enough recorded PCM');
-      const final = Promise.withResolvers();
-      finals.push(final);
-      uploads.push(wav.length);
-      timeline.push('asr-upload');
-      const text = await final.promise;
-      if (text === null) {
-        timeline.push('asr-failed');
-        await route.fulfill({headers, status: 503});
-        return;
-      }
-      timeline.push('asr-final');
-      await route.fulfill({headers, json: {lang: 'zh', is_final: true, text}});
-    } catch (error) {
-      errors.push(error);
-      await route.abort().catch(() => {});
-    }
-  });
-  return {uploads, finish(text = transcript) { finals.shift().resolve(text); }};
+async function liveCaption(page, stream, errors, {text = '实时草稿', revised} = {}) {
+  await until(() => stream.frames >= 2 && stream.nonSilent, 'non-silent production PCM during recording', errors);
+  assert.equal(stream.stopped, false);
+  const firstBytes = stream.bytes;
+  stream.reply(text, false, true);
+  await status(page, text);
+  const partials = [{text, afterPcmBytes: firstBytes}];
+  if (revised) {
+    // Give the second provider revision at least another second of captured speech.
+    await until(() => stream.bytes >= firstBytes + 32000, 'more PCM in the same attempt after the first caption', errors);
+    assert.equal(stream.stopped, false);
+    partials.push({text: revised, afterPcmBytes: stream.bytes});
+    stream.reply(revised, false, true);
+    await status(page, revised);
+  }
+  assert.equal(stream.stopped, false, 'partial must be visible before the end marker');
+  return {attempt: sha256(stream.id).slice(0, 12), partials, beforeStopBytes: stream.bytes};
+}
+
+async function finishStream(page, stream, errors, pcmIndex) {
+  await until(() => stream.stopped, 'end marker on the original audio socket', errors);
+  const capture = (await audit(page)).pcm[pcmIndex];
+  assert.equal(capture?.stopped, true, 'production worklet acknowledged its stop');
+  assert.deepEqual(stream.chunks, capture.chunks, 'all captured PCM, including any tail, must precede the end marker');
+  return {receivedBytes: stream.bytes, tailBytes: stream.bytes % 1920, end: true};
 }
 
 async function touchHold(context, page, pane = page.getByTestId('voice-pane')) {
@@ -298,6 +354,8 @@ async function checkUnassistedSuccess(page, finishingControl, pointer) {
   assert.equal(captions.filter(text => text === written).length, 1);
   assert.ok(captions.indexOf(sending) < captions.indexOf(written) && captions.includes(sending), captions.join(' → '));
   assert.equal(await page.getByTestId('receiver-preview-body').count(), 0);
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  assert.equal(await page.getByTestId('sheet-backdrop').count(), 0);
 }
 
 test('中文直写设置、原字段连续输入和切焦拒写', async t => {
@@ -308,16 +366,17 @@ test('中文直写设置、原字段连续输入和切焦拒写', async t => {
     const shot = async (name, source = page) => {
       if (evidence) await source.screenshot({path:join(evidence, name+'.png')});
     };
-    const batch = await batchAsr(context, timeline, errors);
+    const fixture = await streamAsr(context, timeline, errors, 3);
     await page.addStyleTag({content:'[data-testid="active-asr-address"],textarea[aria-label="识别服务地址"] {color:transparent!important;background:#546b64!important}'});
-    await configureAsr(page, batchUrl);
+    await configureAsr(page);
     await button(page,'打开设置').click();
     await button(page.getByTestId('settings-navigation'), '电脑连接').click();
     const selected = page.getByTestId('destination-computer');
     assert.equal(await selected.getAttribute('aria-checked'), 'true');
-    assert.match(await selected.innerText(), /起录时检查电脑光标。终稿写入同一输入框。/);
-    assert.doesNotMatch(await selected.innerText(), /核对|面板/);
-    assert.match(await page.getByTestId('input-checks').innerText(), /整段转写/);
+    const destinationLabel = await selected.getAttribute('aria-label');
+    assert.match(destinationLabel, /松手或点「停止」后，终稿自动发送到这台电脑。$/);
+    assert.doesNotMatch(destinationLabel, /核对|面板|光标|写入位置|电脑文稿/);
+    assert.match(await page.getByTestId('input-checks').innerText(), /WSS.*实时/);
     await shot('focused');
     await button(page, '关闭').click();
     assert.equal(receiver.captureCount, 0);
@@ -338,16 +397,20 @@ test('中文直写设置、原字段连续输入和切焦拒写', async t => {
       const before = await receiver.fields.read();
       const hold = index !== 1 && await touchHold(context,page,page.getByTestId('gesture-handle'));
       if (!hold) await page.getByTestId('voice-transcript').tap();
-      await status(page, '录音中，停录后整段转写');
+      await until(() => fixture.attempts.length === index+1, 'original streaming attempt', errors);
+      const stream = fixture.attempts[index];
+      const live = await liveCaption(page, stream, errors);
       assert.equal(receiver.captureCount, index+1);
       assert.equal((await audit(page)).microphones, index+1);
-      await delay(350);
-      assert.equal(batch.uploads.length, index);
-      if (index === 2) await fieldsPage.locator('#alternate').focus();
-      if (hold) await hold.end(); else await button(page,'停止').tap();
-      await until(() => batch.uploads.length === index+1, '停录后上传一次', errors);
       assert.equal(receiver.posts.length,index);
-      batch.finish(line);
+      assert.deepEqual(await receiver.fields.read(), before);
+      await shot(['release-live','stop-live','refused-live'][index]);
+      if (index === 2) await fieldsPage.locator('#alternate').focus();
+      timeline.push(hold ? 'touch-release' : 'tap-stop');
+      if (hold) await hold.end(); else await button(page,'停止').tap();
+      const ended = await finishStream(page, stream, errors, index);
+      assert.equal(receiver.posts.length,index);
+      stream.finish(line);
       await status(page,index === 2 ? failure : written);
       await shot(['release','stop','refused'][index]);
       assert.equal(await page.getByRole('dialog').count(), 0);
@@ -372,7 +435,7 @@ test('中文直写设置、原字段连续输入和切焦拒写', async t => {
       }
       assert.deepEqual(after.control, before.control);
       assert.equal(after.alternate.text, before.alternate.text);
-      report.steps.push({line,before,after,receipt:proof});
+      report.steps.push({line,before,after,receipt:proof,asr:{...live,...ended}});
       await page.waitForFunction(n => window.focusedDeliveryAudit.sounds.filter(s => ['voice-computer','voice-failure'].includes(s)).length >= n,index+1);
     }
     report.feedback = (await audit(page)).sounds.filter(s => ['voice-computer','voice-success','voice-pending','voice-failure'].includes(s));
@@ -383,6 +446,7 @@ test('中文直写设置、原字段连续输入和切焦拒写', async t => {
     assert.equal(report.submits,0);
     assert.equal(receiver.writes.length,2);
     assert.equal(receiver.queries.length,0);
+    assert.equal(fixture.attempts.length, lines.length);
     assert.equal(new Set(report.steps.map(s => s.receipt.receiptId)).size,3);
     report.timeline = timeline;
     await shot('fields', fieldsPage);
@@ -409,24 +473,23 @@ test('normal touch release automatically delivers one proved streaming final and
     await configureAsr(page, streamUrl);
     await resetAudit(page);
     const hold = await touchHold(context, page, page.getByTestId('gesture-handle'));
-    await until(() => stream.frames >= 2 && receiver.captureCount === 1, 'live PCM and focus capture', errors);
-    stream.reply('中文 + ');
-    await status(page, '中文 +');
+    const live = await liveCaption(page, stream, errors, {text: '中文草稿', revised: '中文 + English'});
+    assert.equal(receiver.captureCount, 1);
     assert.equal((await audit(page)).microphones, 1);
     assert.equal(await page.getByTestId('hands-free').count(), 0);
     assert.equal(await button(page, '停止').count(), 0);
     assert.equal(receiver.posts.length, 0);
     assert.equal(receiver.target.text, initialText);
-    await recordEvidence('web-stream-partial', page, receiver, timeline);
+    await recordEvidence('web-stream-partial', page, receiver, timeline, {asr: live});
 
     timeline.push('touch-release');
     await hold.end();
-    await until(() => stream.stopped, 'stream stop before final', errors);
+    const ended = await finishStream(page, stream, errors, 0);
     assert.equal(receiver.posts.length, 0);
     const write = Promise.withResolvers();
     receiver.beforeWrite = () => write.promise;
     try {
-      stream.reply('English 🚀', true);
+      stream.finish();
       await status(page, sending);
       await until(() => receiver.posts.length === 1, 'automatic segment POST', errors);
       assert.equal(receiver.target.text, initialText);
@@ -442,9 +505,9 @@ test('normal touch release automatically delivers one proved streaming final and
     assert.equal(receiver.posts.length, 1);
     assert.equal(receiver.writes.length, 1);
     assert.deepEqual(receiver.queries, []);
-    assert.deepEqual(timeline.filter(event => event !== 'first-pcm'),
-      ['focus-captured', 'asr-partial', 'touch-release', 'asr-stop', 'asr-final', 'segment-post', 'receiver-write']);
-    await recordEvidence('web-stream-proved', page, receiver, timeline);
+    assert.deepEqual(timeline, ['focus-captured', 'first-pcm', 'asr-partial', 'asr-partial',
+      'touch-release', 'asr-stop', 'asr-final', 'segment-post', 'receiver-write']);
+    await recordEvidence('web-stream-proved', page, receiver, timeline, {asr: {...live, ...ended}});
   });
 });
 
@@ -466,33 +529,150 @@ test('touch cancellation after a live caption sends no segment', async t => {
   });
 });
 
-test('XFYUN revised snapshots stay provisional and one corrected full final is written', async t => {
-  await withApp(t, async ({context, page, receiver, timeline, errors}) => {
-    const stream = await streamAsr(context, timeline, errors);
-    await configureAsr(page, streamUrl);
-    await resetAudit(page);
-    const hold = await touchHold(context, page, page.getByTestId('gesture-handle'));
-    await until(() => stream.frames >= 2 && receiver.captureCount === 1, 'live PCM and focus capture', errors);
-    stream.reply('迅飞', false, true);
-    await status(page, '迅飞');
-    stream.reply('讯飞', false, true);
-    await status(page, '讯飞');
-    assert.equal(receiver.posts.length, 0);
-    assert.equal(receiver.target.text, initialText);
-    await recordEvidence('xfyun-web-corrected-preview', page, receiver, timeline);
+for (const stop of ['hold-release', 'tap-stop']) {
+  test('C11.4 XFYUN ' + stop + ' waits for the late corrected full final', async t => {
+    await withApp(t, async ({context, page, receiver, timeline, errors}) => {
+      const stream = await streamAsr(context, timeline, errors);
+      await configureAsr(page, streamUrl);
+      const proof = 'xfyun-web-' + stop;
+      const baseline = {...receiver.target};
+      await page.evaluate(() => {
+        const selector = '[role="dialog"],[data-testid="sheet-backdrop"],[data-testid="receiver-delivery-preview"]';
+        const inspect = records => {
+          for (const record of records) for (const node of record.addedNodes) {
+            if (node.nodeType === 1 && (node.matches(selector) || node.querySelector(selector))) window.xfyunOverlayMounts++;
+          }
+        };
+        window.xfyunOverlayMounts = document.querySelectorAll(selector).length;
+        new MutationObserver(inspect).observe(document, {subtree: true, childList: true});
+      });
+      const checkpoints = [];
+      const checkProvisional = async phase => {
+        const success = (await audit(page)).captions.filter(text => text === written).length;
+        const checkpoint = {phase, posts: receiver.posts.length, writes: receiver.writes.length, success};
+        assert.deepEqual(checkpoint, {phase, posts: 0, writes: 0, success: 0});
+        assert.deepEqual(receiver.target, baseline);
+        assert.equal(receiver.control.text, controlText);
+        checkpoints.push(checkpoint);
+      };
 
-    timeline.push('touch-release');
+      const tap = stop === 'tap-stop';
+      await resetAudit(page);
+      const hold = tap ? null : await touchHold(context, page, page.getByTestId('gesture-handle'));
+      if (tap) await page.getByTestId('voice-transcript').tap();
+      const live = await liveCaption(page, stream, errors, {text: '迅飞', revised: '讯飞'});
+      assert.equal(receiver.captureCount, 1);
+      assert.equal((await audit(page)).microphones, 1);
+      await checkProvisional('recording');
+      await recordEvidence(proof + '-preview', page, receiver, timeline, {asr: live, checkpoints});
+
+      if (tap) {
+        await resetAudit(page);
+        timeline.push('tap-stop');
+        await button(page, '停止').tap();
+      } else {
+        timeline.push('touch-release');
+        await hold.end();
+      }
+      const ended = await finishStream(page, stream, errors, 0);
+      const elapsed = () => performance.now() - stream.stoppedAt;
+      // Cross the legacy 600 ms window with no provider result after the end marker.
+      await delay(700);
+      await checkProvisional('before-late-revision');
+      const revision = '讯飞实时测验';
+      const revisionAfterEndMs = elapsed();
+      assert.ok(revisionAfterEndMs > 600);
+      stream.reply(revision, false, true);
+      await delay(150);
+      await checkProvisional('after-late-revision');
+      const asr = {...live, ...ended, revision, revisionAfterEndMs};
+      await recordEvidence(proof + '-awaiting-final', page, receiver, timeline, {asr, checkpoints});
+
+      const final = '讯飞实时测试。';
+      const finalAfterEndMs = elapsed();
+      assert.ok(finalAfterEndMs > revisionAfterEndMs && finalAfterEndMs > 600);
+      stream.finish(final);
+      await status(page, written);
+      checkApplied(receiver, final, initialText.replace('旧', final));
+      await checkUnassistedSuccess(page, tap ? 'hands-free' : 'voice-pane', 'touch');
+      assert.equal(receiver.writes.length, 1);
+      assert.deepEqual(receiver.posts.map(({kind, payload}) => ({kind, payload})), [{kind:'segment', payload:final}]);
+      assert.deepEqual(receiver.queries, []);
+      assert.equal(stream.attempts.length, 1);
+      const overlayMounts = await page.evaluate(() => window.xfyunOverlayMounts);
+      assert.equal(overlayMounts, 0, 'no automatic delivery window or backdrop even transiently');
+      assert.deepEqual(timeline, ['focus-captured', 'first-pcm', 'asr-partial', 'asr-partial',
+        tap ? 'tap-stop' : 'touch-release', 'asr-stop', 'asr-partial', 'asr-final', 'segment-post', 'receiver-write']);
+      await recordEvidence(proof + '-proved', page, receiver, timeline,
+        {asr: {...asr, final, finalAfterEndMs}, checkpoints, overlayMounts});
+    });
+  });
+}
+
+test('G08 and G09 reject a punctuation-only final then deliver the next short utterance once', async t => {
+  await withApp(t, async app => {
+    const {context, page, receiver, timeline, errors, network} = app;
+    const fixture = await streamAsr(context, timeline, errors, 2);
+    await configureAsr(page);
+    const hold = await touchHold(context, page, page.getByTestId('gesture-handle'));
+    const live = await liveCaption(page, fixture, errors);
     await hold.end();
-    await until(() => stream.stopped, 'stream stop before final snapshot', errors);
-    assert.equal(receiver.posts.length, 0);
-    const final = '讯飞实时测试。';
-    stream.reply(final, true, true);
+    const ended = await finishStream(page, fixture, errors, 0);
+    fixture.finish('。'); // Exact terminal from the retained background-only recheck.
+    await status(page, '未识别到内容，可重说');
+    assert.deepEqual(receiver.posts, []);
+    assert.deepEqual(receiver.writes, []);
+    assert.equal(receiver.target.text, initialText);
+    assert.equal(receiver.control.text, controlText);
+    assert.equal(await page.getByRole('dialog').count(), 0);
+    await recordEvidence('g08-focused-punctuation', page, receiver, timeline, {asr: {...live, ...ended, final:'。'}});
+
+    // The previous failure caption is a status surface. Start with the voice pane's keyboard action.
+    const next = await stopStreaming(app, {fixture, expectedCaptures:2, revised:'嗯'});
+    next.stream.finish('嗯。');
     await status(page, written);
-    checkApplied(receiver, final, initialText.replace('旧', final));
-    await checkUnassistedSuccess(page, 'voice-pane', 'touch');
-    assert.equal(receiver.writes.length, 1);
+    checkApplied(receiver, '嗯。', '前A嗯。B\n后');
+    await checkUnassistedSuccess(page, 'hands-free', 'mouse');
     assert.equal(receiver.posts.length, 1);
-    await recordEvidence('xfyun-web-corrected-proved', page, receiver, timeline);
+    assert.equal(receiver.writes.length, 1);
+    assert.deepEqual(network, {audioPosts:[], unexpectedSockets:[]});
+    await recordEvidence('g09-focused-short-next', page, receiver, timeline, {asr: {...next.evidence, final:'嗯。'}});
+  });
+});
+
+test('G09 local draft survives a punctuation-only streaming final and reload', async t => {
+  await withApp(t, async app => {
+    const {context, page, receiver, timeline, errors, network} = app;
+    const fixture = await streamAsr(context, timeline, errors, 2);
+    await configureAsr(page);
+    const rail = page.getByTestId('device-rail');
+    await button(page, '展开右侧设备').click();
+    await button(rail, '本地文稿').click();
+    const draft = page.getByTestId('draft-content');
+    const valid = '第七项是23，林晓没有去。';
+    const first = await stopStreaming(app, {fixture, expectedCaptures:0});
+    first.stream.finish(valid);
+    await draft.getByText(valid, {exact:true}).waitFor();
+    assert.equal(await draft.textContent(), valid);
+
+    const invalid = await stopStreaming(app, {fixture, expectedCaptures:0});
+    invalid.stream.finish('。');
+    await status(page, '未识别到内容，可重说');
+    const beforeReload = await draft.textContent();
+    assert.equal(beforeReload, valid);
+    assert.equal(await page.getByRole('dialog').count(), 0);
+    await recordEvidence('g09-local-punctuation', page, receiver, timeline, {beforeReload, asr: {...invalid.evidence, final:'。'}});
+    await page.reload();
+    await draft.getByText(valid, {exact:true}).waitFor();
+    const afterReload = await draft.textContent();
+    assert.equal(afterReload, beforeReload);
+    assert.equal(receiver.captureCount, 0);
+    assert.deepEqual(receiver.posts, []);
+    assert.deepEqual(receiver.writes, []);
+    assert.equal(receiver.target.text, initialText);
+    assert.equal(receiver.control.text, controlText);
+    assert.deepEqual(network, {audioPosts:[], unexpectedSockets:[]});
+    await recordEvidence('g09-local-reload', page, receiver, timeline, {beforeReload, afterReload});
   });
 });
 
@@ -543,7 +723,7 @@ test('cold start holds recording while the saved computer binding is loading', a
     } finally {
       binding.resolve();
     }
-    await page.getByText('输入到 Focused receiver fixture', {exact: true}).waitFor();
+    await page.getByTestId('app-toolbar').getByRole('heading', {name:'Focused receiver fixture', exact:true}).waitFor();
     await status(page, '按住说话，拖动选格式');
     const hold = await touchHold(context, page);
     await until(() => stream.frames >= 2 && receiver.captureCount === 1, 'first recording with original binding', errors);
@@ -558,53 +738,59 @@ test('cold start holds recording while the saved computer binding is loading', a
   });
 });
 
-async function stopBatch({context, page, receiver, timeline, errors}, {batch, expectedCaptures = 1} = {}) {
-  if (!batch) {
-    batch = await batchAsr(context, timeline, errors);
-    await configureAsr(page, batchUrl);
+async function stopStreaming({context, page, receiver, timeline, errors}, {
+  fixture, expectedCaptures = 1, tap = false, revised, captureEvidence = false,
+} = {}) {
+  if (!fixture) {
+    fixture = await streamAsr(context, timeline, errors);
+    await configureAsr(page);
   }
-  const previousUploads = batch.uploads.length;
-  const more = button(page, '更多操作');
-  const menu = page.getByRole('dialog', {name: '更多操作', exact: true});
-  const previousMicrophones = (await audit(page)).microphones;
-  const extraRecordingAction = page.getByText(/^(点击录音|免长按录音|开始录音)$/);
-  assert.equal(await extraRecordingAction.count(), 0);
-  await recordEvidence('web-batch-idle', page, receiver, timeline);
-  await more.press('Enter');
-  await menu.waitFor();
-  assert.equal(await extraRecordingAction.count(), 0);
-  await page.keyboard.press('Escape');
-  await menu.waitFor({state: 'hidden'});
-  assert.ok(await more.evaluate(node => document.activeElement === node), 'menu released its trigger');
-  assert.equal((await audit(page)).microphones, previousMicrophones);
+  const attemptIndex = fixture.attempts.length;
+  const previous = await audit(page);
   const pane = page.getByTestId('voice-pane');
-  await pane.press('Enter');
+  if (tap) await page.getByTestId('voice-transcript').tap();
+  else await pane.press('Enter');
   const stop = button(page, '停止');
   await stop.waitFor();
-  await recordEvidence('web-batch-recording', page, receiver, timeline);
+  await until(() => fixture.attempts.length === attemptIndex + 1, 'recording socket while Stop is visible', errors);
+  const stream = fixture.attempts[attemptIndex];
+  const live = await liveCaption(page, stream, errors, {revised});
+  assert.equal((await audit(page)).microphones, previous.microphones + 1);
   assert.equal(await page.getByTestId('voice-computer-action').count(), 0);
-  await until(() => receiver.captureCount === expectedCaptures, 'expected focus captures before click stop', errors);
-  // Leave enough live AudioWorklet time for the minimum valid WAV size.
-  await delay(220);
-  assert.equal(batch.uploads.length, previousUploads);
   assert.equal(receiver.captureCount, expectedCaptures);
-  assert.equal(receiver.posts.length, 0);
+  assert.deepEqual(receiver.posts, []);
+  if (captureEvidence) await recordEvidence('web-stream-tap-partial', page, receiver, timeline, {asr: live});
   await resetAudit(page);
-  timeline.push('click-stop');
-  await stop.click();
-  await until(() => batch.uploads.length === previousUploads + 1, 'production browser WAV upload', errors);
-  assert.equal(receiver.posts.length, 0);
-  return batch;
+  timeline.push(tap ? 'tap-stop' : 'click-stop');
+  if (tap) await stop.tap(); else await stop.click();
+  const ended = await finishStream(page, stream, errors, previous.pcm.length);
+  assert.deepEqual(receiver.posts, []);
+  return {stream, evidence: {...live, ...ended}};
 }
 
-test('click Stop automatically delivers a whole-utterance final after the production WAV upload', async t => {
+test('tap Stop automatically delivers one proved streaming final after two visible partials', async t => {
   await withApp(t, async app => {
-    const {page, receiver, timeline, errors} = app;
-    const batch = await stopBatch(app);
+    const {context, page, receiver, timeline, errors} = app;
+    const fixture = await streamAsr(context, timeline, errors);
+    await configureAsr(page);
+    const more = button(page, '更多操作');
+    const extraRecording = page.getByText(/^(点击录音|免长按录音|开始录音)$/);
+    assert.equal(await extraRecording.count(), 0);
+    await more.press('Enter');
+    const menu = moreMenu(page);
+    await menu.waitFor();
+    assert.equal(await extraRecording.count(), 0);
+    await page.keyboard.press('Escape');
+    await menu.waitFor({state: 'hidden'});
+    assert.ok(await more.evaluate(node => document.activeElement === node), 'menu released its trigger');
+    assert.equal((await audit(page)).microphones, 0);
+    const {stream, evidence: asr} = await stopStreaming(app, {
+      fixture, tap: true, revised: '中文 + English', captureEvidence: true,
+    });
     const write = Promise.withResolvers();
     receiver.beforeWrite = () => write.promise;
     try {
-      batch.finish();
+      stream.finish();
       await status(page, sending);
       await until(() => receiver.posts.length === 1, 'automatic segment POST', errors);
       assert.equal(receiver.target.text, initialText);
@@ -613,25 +799,100 @@ test('click Stop automatically delivers a whole-utterance final after the produc
     }
     await status(page, written);
     checkApplied(receiver, transcript, '前A' + transcript + 'B\n后');
-    await checkUnassistedSuccess(page, 'hands-free', 'mouse');
-    await recordEvidence('web-batch-proved', page, receiver, timeline);
+    await checkUnassistedSuccess(page, 'hands-free', 'touch');
+    await recordEvidence('web-stream-tap-proved', page, receiver, timeline, {asr});
     assert.equal(receiver.captureCount, 1);
     assert.equal(receiver.posts.length, 1);
     assert.equal(receiver.writes.length, 1);
     assert.deepEqual(receiver.queries, []);
-    assert.deepEqual(timeline, ['focus-captured', 'click-stop', 'asr-upload', 'asr-final', 'segment-post', 'receiver-write']);
+    assert.deepEqual(timeline, ['focus-captured', 'first-pcm', 'asr-partial', 'asr-partial',
+      'tap-stop', 'asr-stop', 'asr-final', 'segment-post', 'receiver-write']);
   });
 });
 
+test('P0 counts a first result after stop as a realtime failure even if the final writes once', async t => {
+  await withApp(t, async ({context, page, receiver, timeline, errors}) => {
+    const stream = await streamAsr(context, timeline, errors);
+    await configureAsr(page);
+    const hold = await touchHold(context, page, page.getByTestId('gesture-handle'));
+    await until(() => stream.bytes >= 32000 && stream.nonSilent, 'one second of PCM without live text', errors);
+    assert.equal(stream.stopped, false);
+    assert.equal(receiver.posts.length, 0);
+    assert.ok(!(await audit(page)).captions.includes(transcript));
+    const realtime = {realtimePassed: false, visiblePartials: 0, pcmBeforeStop: stream.bytes};
+    await recordEvidence('web-stream-final-only-live-failed', page, receiver, timeline, realtime);
+
+    timeline.push('touch-release');
+    await hold.end();
+    const ended = await finishStream(page, stream, errors, 0);
+    stream.finish();
+    await status(page, written);
+    checkApplied(receiver, transcript, '前A' + transcript + 'B\n后');
+    assert.equal(stream.attempts.length, 1);
+    assert.equal(receiver.posts.length, 1);
+    assert.equal(receiver.writes.length, 1);
+    assert.deepEqual(timeline, ['focus-captured', 'first-pcm', 'touch-release', 'asr-stop', 'asr-final', 'segment-post', 'receiver-write']);
+    await recordEvidence('web-stream-final-only-proved', page, receiver, timeline, {...realtime, ...ended});
+  });
+});
+
+for (const oldGrant of [false, true]) {
+  test('legacy HTTPS blocks recording before capture ' + (oldGrant ? 'with a saved old grant' : 'without authorization'), async t => {
+    await withApp(t, async ({context, page, receiver, timeline, network}) => {
+      await page.getByTestId('app-toolbar').getByRole('heading', {name:'Focused receiver fixture', exact:true}).waitFor();
+      if (oldGrant) await seedLegacyGrant(page);
+      else await configureAsr(page, legacyUrl, {authorize: false});
+      await page.reload();
+      await page.getByTestId('app-toolbar').getByRole('heading', {name:'Focused receiver fixture', exact:true}).waitFor();
+      await status(page, legacyBlocked);
+
+      const blocked = '未开始录音 · ' + legacyBlocked;
+      const pane = page.getByTestId('voice-pane');
+      const hold = await touchHold(context, page, page.getByTestId('gesture-handle'));
+      try {
+        await status(page, blocked);
+        await recordEvidence('web-legacy-https-held-' + (oldGrant ? 'old-grant' : 'no-grant'), page, receiver, timeline, {network});
+      } finally {
+        await hold.end();
+      }
+      await pane.press('Enter');
+      await status(page, blocked);
+      assert.equal(await page.getByTestId('hands-free').count(), 0);
+      assert.equal(await page.getByRole('dialog').count(), 0);
+
+      const settings = page.getByRole('dialog', {name: '设置', exact: true});
+      await page.getByTestId('voice-settings').and(button(page, '打开语音设置')).tap();
+      await settings.getByRole('button', {name: '语音服务', exact: true, pressed: true}).waitFor();
+      await settings.getByTestId('active-asr-address').and(settings.getByText(legacyUrl, {exact: true})).waitFor();
+      await settings.getByText(legacyBlocked, {exact: true}).waitFor();
+      const grant = settings.getByRole('switch', {name: '授权此识别服务', exact: true});
+      assert.equal(await grant.isChecked(), oldGrant);
+      if (oldGrant) await grant.click(); // Migration must still allow revoking an existing grant.
+      await grant.and(settings.locator('[aria-checked="false"]')).waitFor();
+      assert.equal(await grant.isEnabled(), false, 'legacy address cannot receive a new grant');
+      await button(settings, '更改地址').click();
+      await settings.getByRole('textbox', {name: '识别服务地址', exact: true}).waitFor();
+
+      const observed = await audit(page);
+      assertNoRecoverySideEffects(receiver, observed);
+      assert.deepEqual(observed.pcm, []);
+      assert.deepEqual(receiver.queries, []);
+      assert.deepEqual(network, {audioPosts: [], unexpectedSockets: []});
+      assert.deepEqual(timeline, []);
+      await recordEvidence('web-legacy-https-repair-' + (oldGrant ? 'old-grant' : 'no-grant'), page, receiver, timeline, {network});
+    });
+  });
+}
+
 test('short pointer input stays momentary and pointerless activation can still stop by keyboard', async t => {
   await withApp(t, async ({context, page, receiver, timeline, errors}) => {
-    const batch = await batchAsr(context, timeline, errors);
-    await configureAsr(page, batchUrl);
+    const stream = await streamAsr(context, timeline, errors);
+    await configureAsr(page);
     const focus = Promise.withResolvers();
     receiver.beforeCapture = () => focus.promise;
     const pane = page.getByTestId('voice-pane');
     const handsFree = page.getByTestId('hands-free');
-    const idle = '按住说话，停录后整段转写';
+    const idle = '按住说话，拖动选格式';
     try {
       await status(page, idle);
       const box = await page.getByTestId('gesture-handle').boundingBox();
@@ -661,11 +922,11 @@ test('short pointer input stays momentary and pointerless activation can still s
     await pane.evaluate(node => node.click());
     const stop = handsFree.and(button(page, '停止'));
     await stop.waitFor();
-    await delay(220); // Allow the production AudioWorklet to collect the minimum valid WAV.
+    await liveCaption(page, stream, errors);
     await stop.press('Enter');
-    await until(() => batch.uploads.length === 1, 'WAV upload from keyboard Stop', errors);
+    await finishStream(page, stream, errors, 0);
     assert.deepEqual(receiver.posts, []);
-    batch.finish();
+    stream.finish();
     await status(page, written);
     checkApplied(receiver, transcript, '前A' + transcript + 'B\n后');
     assert.equal(receiver.posts.length, 1);
@@ -673,10 +934,9 @@ test('short pointer input stays momentary and pointerless activation can still s
   });
 });
 
-test('touch handoff uses the release position and only uploads normally released audio', async t => {
+test('touch handoff uses the release position and only finalizes normally released audio', async t => {
   await withApp(t, async ({context, page, receiver, timeline, errors}) => {
-    const batch = await batchAsr(context, timeline, errors);
-    await configureAsr(page, batchUrl);
+    await configureAsr(page);
     const releaseFromCenter = async hold => {
       await hold.move(0);
       await page.getByTestId('gesture-candidate').getByLabel(/普通文字.*松手完成/).waitFor();
@@ -689,28 +949,29 @@ test('touch handoff uses the release position and only uploads normally released
       {name: 'center-release-failed', end: releaseFromCenter, failed: true},
       {name: 'center-release-final', end: releaseFromCenter},
     ];
-    let expectedUploads = 0;
     for (const [index, scenario] of cases.entries()) {
+      const stream = await streamAsr(context, timeline, errors);
       const hold = await touchHold(context, page);
       await until(() => receiver.captureCount === index + 1, 'focus capture ' + scenario.name, errors);
       await hold.move(-120);
       await page.getByTestId('gesture-candidate').getByLabel(/取消本段.*松手取消/).waitFor();
-      if (!scenario.cancelled) await status(page, '录音中，停录后整段转写');
-      await delay(230);
-      assert.equal(batch.uploads.length, expectedUploads);
+      // Do not send a partial in the empty/failed fixtures. The remaining paths
+      // already assert the visible partial and revision requirements.
+      await until(() => stream.frames >= 2 && stream.nonSilent, 'live microphone ' + scenario.name, errors);
+      assert.equal(stream.stopped, false);
       assert.equal(receiver.posts.length, 0);
       timeline.push(scenario.name);
       await scenario.end(hold);
       if (scenario.cancelled) {
         await status(page, scenario.name === 'pointer-cancel' ? '录音已中断' : '已取消本段');
       } else {
-        ++expectedUploads;
-        await until(() => batch.uploads.length === expectedUploads, 'WAV upload ' + scenario.name, errors);
+        await finishStream(page, stream, errors, index);
         assert.equal(receiver.posts.length, 0);
-        batch.finish(scenario.failed ? null : scenario.empty ? '' : transcript);
+        if (scenario.failed) stream.disconnect();
+        else stream.finish(scenario.empty ? '' : transcript);
         await status(page, scenario.failed ? '识别未完成，请重说' : scenario.empty ? '未识别到内容，可重说' : written);
       }
-      assert.equal(batch.uploads.length, expectedUploads);
+      assert.equal(stream.stopped, !scenario.cancelled);
       if (index < cases.length - 1) {
         assert.equal(receiver.target.text, initialText);
         assert.equal(receiver.posts.length, 0);
@@ -727,8 +988,8 @@ test('touch handoff uses the release position and only uploads normally released
 test('selecting local draft keeps one recording local and selecting the computer directs the next recording', async t => {
   await withApp(t, async app => {
     const {context, page, receiver, timeline, errors} = app;
-    const batch = await batchAsr(context, timeline, errors);
-    await configureAsr(page, batchUrl);
+    const fixture = await streamAsr(context, timeline, errors, 2);
+    await configureAsr(page);
     const rail = page.getByTestId('device-rail');
     const draft = page.getByTestId('draft-content');
     const local = button(rail, '本地文稿');
@@ -743,8 +1004,8 @@ test('selecting local draft keeps one recording local and selecting the computer
     assert.equal(await page.getByRole('dialog').count(), 0);
     assert.deepEqual(timeline, []);
 
-    await stopBatch(app, {batch, expectedCaptures: 0});
-    batch.finish(localTranscript);
+    const localTake = await stopStreaming(app, {fixture, expectedCaptures: 0});
+    localTake.stream.finish(localTranscript);
     await draft.getByText(localTranscript, {exact: true}).waitFor();
     assert.equal(await draft.textContent(), localTranscript);
     assert.equal(receiver.target.text, initialText);
@@ -761,8 +1022,8 @@ test('selecting local draft keeps one recording local and selecting the computer
     assert.equal(receiver.captureCount, 0);
     assert.deepEqual(receiver.posts, []);
 
-    await stopBatch(app, {batch});
-    batch.finish();
+    const computerTake = await stopStreaming(app, {fixture});
+    computerTake.stream.finish();
     await status(page, written);
     checkApplied(receiver, transcript, '前A' + transcript + 'B\n后');
     await checkUnassistedSuccess(page, 'hands-free', 'mouse');
@@ -790,11 +1051,11 @@ for (const variant of [
     await withApp(t, async app => {
       const {page, receiver, errors} = app;
       receiver.postReceipt = variant.receipt;
-      const batch = await stopBatch(app);
+      const {stream} = await stopStreaming(app);
       const proof = Promise.withResolvers();
       receiver.beforeQuery = () => proof.promise;
       try {
-        batch.finish();
+        stream.finish();
         await until(() => receiver.queries.length === 1, 'automatic receipt query', errors);
         await status(page, sending);
         assert.ok(!(await audit(page)).captions.includes(written));
@@ -822,8 +1083,8 @@ test('the direct computer sheet has no delivery footer and More actions opens th
     };
     receiver.postReceipt = received;
     receiver.queryReceipt = received;
-    const batch = await stopBatch(app);
-    batch.finish();
+    const {stream} = await stopStreaming(app);
+    stream.finish();
     await until(() => receiver.queries.length === 1, 'automatic query of the original delivery', errors);
     await status(page, '电脑已接收，等待应用证明。');
 
@@ -880,7 +1141,7 @@ test('the direct computer sheet has no delivery footer and More actions opens th
 });
 
 const undone = '已撤销电脑上的上一句';
-const newlineDone = '已在电脑输入框换行';
+const newlineDone = '已在电脑换行';
 const newlineCandidate = '松手换行';
 const undoCandidate = '松手撤销上一句';
 const rejectedNewline = '换行需要多行输入框。';
@@ -988,7 +1249,7 @@ for (const {label, viewport, doubleText} of [
   test('home shortcut states reuse the existing layout and accessibility surface at ' + label, async t => {
     let paired = false;
     await withApp(t, async ({context, page, receiver, timeline, errors}) => {
-      const batch = await batchAsr(context, timeline, errors);
+      const stream = await streamAsr(context, timeline, errors);
       const stages = {};
       const surface = shortcutSurface(page);
       const pane = page.getByRole('button', {name: '语音操作区', exact: true});
@@ -1014,8 +1275,8 @@ for (const {label, viewport, doubleText} of [
 
       paired = true;
       await page.reload();
-      await page.getByText('输入到 Focused receiver fixture', {exact: true}).waitFor();
-      await configureAsr(page, batchUrl);
+      await page.getByTestId('app-toolbar').getByRole('heading', {name:'Focused receiver fixture', exact:true}).waitFor();
+      await configureAsr(page);
       await capture('paired', '按住说话，拖动选格式');
       Object.assign(receiver.target, {text: 'AB', start: 1, end: 1});
       const idle = await touchHold(context, page, surface);
@@ -1029,13 +1290,14 @@ for (const {label, viewport, doubleText} of [
 
       const take = await touchHold(context, page, page.getByTestId('gesture-handle'));
       await capture('recording', '录音中');
-      await delay(250);
+      await liveCaption(page, stream, errors);
       await take.end();
-      await until(() => batch.uploads.length === 1, 'held microphone uploads a batch', errors);
+      await finishStream(page, stream, errors, 0);
       try {
-        await capture('recognizing', '正在识别本段…');
+        await button(page, '取消本段').waitFor();
+        await capture('recognizing');
       } finally {
-        batch.finish();
+        stream.finish();
       }
       await status(page, written);
       const [voice] = receiver.posts;
@@ -1084,7 +1346,7 @@ for (const {label, viewport, doubleText} of [
       }
       assert.equal(afterShortcuts.captions.filter(value => value === rejectedNewline).length, 1);
       assert.equal(afterShortcuts.captions.filter(value => value === undone).length, 1);
-      assert.equal(batch.uploads.length, 1);
+      assert.equal(stream.attempts.filter(take => take.stopped).length, 1);
 
       const more = button(page.getByTestId('app-toolbar'), '更多操作');
       await tabTo(page, more);
@@ -1206,8 +1468,8 @@ test('More actions exposes touch and keyboard alternatives that preserve one ind
     await button(page, '编辑文稿').click();
     await page.getByRole('textbox', {name: 'Markdown 源文'}).fill('本机测试文稿');
     await button(page, '保存文稿').click();
-    const batch = await stopBatch(app);
-    batch.finish();
+    const {stream} = await stopStreaming(app);
+    stream.finish();
     await status(page, written);
     const [voice] = receiver.posts;
     await resetAudit(page);
@@ -1220,7 +1482,7 @@ test('More actions exposes touch and keyboard alternatives that preserve one ind
     assert.equal(receiver.posts[1].kind, 'newline');
     assert.equal(receiver.captureCount, 2);
     checkApplied(receiver, '\n', '前A' + transcript + '\nB\n后');
-    assert.equal(batch.uploads.length, 1, 'a standalone newline must not record again');
+    assert.equal(stream.attempts.filter(take => take.stopped).length, 1, 'a standalone newline must not record again');
     await recordEvidence('web-newline-proved', page, receiver, timeline);
 
     await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === '更多操作');
@@ -1281,8 +1543,10 @@ test('a single-line rejection explains the independent newline and leaves both f
 test('the existing voice caption uses the shared threshold and cancels interrupted touches without ASR or mic', async t => {
   await withApp(t, async app => {
     const {context, page, receiver, errors, timeline} = app;
-    const batch = await stopBatch(app);
-    batch.finish();
+    const fixture = await streamAsr(context, timeline, errors, 2);
+    await configureAsr(page);
+    const {stream} = await stopStreaming(app, {fixture});
+    stream.finish();
     await status(page, written);
     const [voice] = receiver.posts;
     const surface = shortcutSurface(page);
@@ -1300,7 +1564,7 @@ test('the existing voice caption uses the shared threshold and cancels interrupt
     await candidate.waitFor({state: 'hidden'});
     assert.equal(receiver.undoPosts.length, 0);
     assert.equal(receiver.posts.length, 1);
-    assert.equal(batch.uploads.length, 1);
+    assert.equal(stream.attempts.filter(take => take.stopped).length, 1);
 
     const asrSettings = page.getByRole('dialog', {name: '设置', exact: true});
     await button(page.getByTestId('app-toolbar'), '打开设置').click();
@@ -1387,7 +1651,7 @@ test('the existing voice caption uses the shared threshold and cancels interrupt
     assert.equal(receiver.captureCount, 3, 'capture only for both takes and the intentional newline');
     const {microphones, sounds, haptics, captions} = await audit(page);
     assert.deepEqual({microphones, sounds, haptics}, {microphones:0, sounds:[], haptics:[]});
-    assert.equal(batch.uploads.length, 1);
+    assert.equal(stream.attempts.filter(take => take.stopped).length, 1);
     assert.equal(captions.filter(text => text === newlineDone).length, 1);
     assert.equal(captions.filter(text => text === undone).length, 1);
   });
@@ -1475,8 +1739,8 @@ test('switching the selected target or leaving the foreground invalidates a pend
 
 test('unpaired touch and keyboard fail once per attempt; explicit Local Draft records', async t => {
   await withApp(t, async ({context, page, receiver, timeline, errors}) => {
-    const batch = await batchAsr(context, timeline, errors);
-    await configureAsr(page, batchUrl);
+    const stream = await streamAsr(context, timeline, errors);
+    await configureAsr(page);
     const pane = page.getByTestId('voice-pane');
     const draft = page.getByTestId('draft-pane');
     const originalDraft = await draft.textContent();
@@ -1507,7 +1771,7 @@ test('unpaired touch and keyboard fail once per attempt; explicit Local Draft re
     observed = await audit(page);
     assert.deepEqual(observed.sounds, Array(2).fill('voice-failure'));
     assert.equal(observed.microphones, 0);
-    assert.deepEqual(batch.uploads, []);
+    assert.equal(stream.attempts.length, 0);
     const connection = page.getByRole('dialog', {name:'电脑连接', exact:true});
     await recovery.tap();
     await connection.waitFor();
@@ -1524,27 +1788,26 @@ test('unpaired touch and keyboard fail once per attempt; explicit Local Draft re
     const afterRecovery = await audit(page);
     assert.deepEqual(afterRecovery.sounds, observed.sounds);
     assert.deepEqual(afterRecovery.haptics, observed.haptics);
-    assertNoRecoverySideEffects(receiver, afterRecovery, batch);
+    assertNoRecoverySideEffects(receiver, afterRecovery, stream);
     assert.equal(await draft.textContent(), originalDraft);
     await button(page.getByTestId('app-toolbar'), '展开右侧设备').click();
     const local = button(page.getByTestId('device-rail'), '本地文稿');
     await local.waitFor();
     assert.equal(await local.getAttribute('aria-pressed'), 'false');
     await local.click();
-    await page.getByText('本地写入', {exact:true}).waitFor();
+    await page.getByTestId('app-toolbar').getByRole('heading', {name:'本地文稿', exact:true}).waitFor();
     assert.equal(await recovery.count(), 0);
     assert.equal((await audit(page)).microphones, 0);
     await page.reload();
-    await page.getByText('本地写入', {exact:true}).waitFor();
+    await page.getByTestId('app-toolbar').getByRole('heading', {name:'本地文稿', exact:true}).waitFor();
     await local.waitFor();
     assert.equal(await local.getAttribute('aria-pressed'), 'true');
     assert.equal(await button(page, '免长按录音').count(), 0);
     const recording = await touchHold(context, page);
-    await status(page, '录音中');
-    await delay(400);
+    await liveCaption(page, stream, errors);
     await recording.end();
-    await until(() => batch.uploads.length === 1, 'upload only after explicit local selection', errors);
-    batch.finish();
+    await finishStream(page, stream, errors, 0);
+    stream.finish();
     await page.getByTestId('draft-pane').getByText(transcript, {exact:true}).waitFor();
     assert.equal(receiver.captureCount, 0);
     assert.deepEqual(receiver.posts, []);
@@ -1553,10 +1816,10 @@ test('unpaired touch and keyboard fail once per attempt; explicit Local Draft re
     route.fulfill({body: 'null', contentType:'application/json'})));
 });
 
-function assertNoRecoverySideEffects(receiver, observed, batch) {
+function assertNoRecoverySideEffects(receiver, observed, stream) {
   assert.equal(observed.microphones, 0);
   assert.equal(receiver.captureCount, 0);
-  assert.deepEqual(batch?.uploads ?? [], []);
+  assert.equal(stream?.attempts.length ?? 0, 0);
   assert.deepEqual(receiver.posts, []);
   assert.deepEqual(receiver.writes, []);
   assert.equal(receiver.target.text, initialText);
@@ -1586,7 +1849,7 @@ async function recoveryLayout(recovery, pairing) {
       lines: [...range.getClientRects()].map(rect), image: rect(images[0].getBoundingClientRect()),
       actionHit: node.contains(document.elementFromPoint(action.right - 2, action.top + action.height / 2)),
       voiceHit: pane.contains(document.elementFromPoint(action.left - 2, action.top + action.height / 2)),
-      icons: images.map(image => decodeURIComponent(image.currentSrc).match(/(computer|add-device)[.]png/)?.[1]),
+      icons: images.map(image => decodeURIComponent(image.currentSrc).match(/[/](computer|add-device)(?:[.][a-f0-9]{32})?[.]png(?:[?]|$)/)?.[1]),
       visibleLabel: node.textContent, rail: rail?.getClientRects().length ? rect(rail.getBoundingClientRect()) : null,
       board: board && rect(board.getBoundingClientRect()),
       caption: text.textContent};
@@ -1612,11 +1875,11 @@ for (const scenario of [
   {locale: 'en-US', viewport:{width:320, height:568}, label:'Pair a computer', name:'320-en',
     unpaired:'Computer not paired', empty:'Draft is empty', full:'Full-screen voice',
     blocked:'Pair a computer or choose Local Draft.', connection:'Computers',
-    check:'Check computer', needsAttention:'Check computer connection'},
+    check:'Check computer', offlineTitle:'Computer offline'},
   {locale: 'ja-JP', viewport:{width:844, height:390}, label:'PC をペアリング', name:'844-ja',
     unpaired:'PC 未ペアリング', empty:'下書きは空です', full:'全画面音声入力',
     blocked:'PC をペアリングするか、ローカル原稿を選んでください。', connection:'PC 接続',
-    check:'PC を確認', needsAttention:'PC の接続を確認'},
+    check:'PC を確認', offlineTitle:'PC オフライン'},
 ]) {
   test('recovery layout, hit testing and keyboard in ' + scenario.name, async t => {
     let paired = false;
@@ -1660,7 +1923,8 @@ for (const scenario of [
       assert.equal(await page.evaluate(async () => (await navigator.permissions.query({name:'microphone'})).state), 'prompt');
       paired = true;
       await page.reload();
-      await toolbar.getByText(scenario.needsAttention, {exact:true}).waitFor();
+      await toolbar.getByText(scenario.offlineTitle, {exact:true}).waitFor();
+      await toolbar.getByText(receiver.binding.deviceName, {exact:true}).waitFor();
       await toolbar.locator('[aria-controls="device-rail"]').click({trial:true});
       await pane.press('Enter');
       const check = page.getByTestId('voice-computer-action').and(button(page, scenario.check));
@@ -1681,8 +1945,8 @@ for (const scenario of [
 
 test('known offline fails on down and honors disabled sound and haptic preferences', async t => {
   await withApp(t, async ({context, page, receiver, timeline, errors}) => {
-    const batch = await batchAsr(context, timeline, errors);
-    await configureAsr(page, batchUrl);
+    const stream = await streamAsr(context, timeline, errors);
+    await configureAsr(page);
     await button(page.getByTestId('app-toolbar'), '打开设置').click();
     const settings = page.getByRole('dialog', {name:'设置', exact:true});
     await button(settings, '偏好设置').click();
@@ -1698,13 +1962,22 @@ test('known offline fails on down and honors disabled sound and haptic preferenc
     assert.deepEqual(observed.haptics, []);
     assert.equal(observed.microphones, 0);
     assert.equal(receiver.captureCount, 0);
-    assert.deepEqual(batch.uploads, []);
+    assert.equal(stream.attempts.length, 0);
     assert.deepEqual(receiver.posts, []);
     const recovery = page.getByTestId('voice-computer-action').and(button(page, '检查电脑'));
     await recordEvidence('web-offline-silent', page, receiver, timeline, await recoveryLayout(recovery, false));
     await recovery.tap();
     const connection = page.getByRole('dialog', {name:'电脑连接', exact:true});
     await connection.waitFor();
+    const computer = connection.getByTestId('configured-computer');
+    const expectComputer = async status => {
+      const label = [receiver.binding.deviceName, receiver.binding.address, status].join(' · ');
+      await computer.getByRole('radio', {name:label, checked:true}).waitFor();
+      assert.equal(await computer.getByTestId('computer-row-name').innerText(), receiver.binding.deviceName);
+      assert.equal(await computer.getByTestId('computer-row-address').innerText(), receiver.binding.address);
+      assert.equal(await computer.getByTestId('computer-selected-marker').count(), 0);
+    };
+    await expectComputer('离线');
     await recordEvidence('web-offline-computer-sheet', page, receiver, timeline);
     await button(connection, '关闭').click();
     await connection.waitFor({state:'hidden'});
@@ -1712,11 +1985,12 @@ test('known offline fails on down and honors disabled sound and haptic preferenc
     Object.assign(receiver.binding, {online:true, receiveReady:true, applyReady:true});
     await recovery.tap();
     await button(connection, '刷新状态').click();
-    await connection.getByTestId('configured-computer-icon').and(connection.getByLabel('在线', {exact:true})).waitFor();
+    await computer.getByTestId('configured-computer-icon').and(computer.locator('[data-status="online"]')).waitFor();
+    await expectComputer('在线');
     await button(connection, '关闭').click();
     await connection.waitFor({state:'hidden'});
     await recovery.waitFor({state:'detached'});
-    assertNoRecoverySideEffects(receiver, await audit(page), batch);
+    assertNoRecoverySideEffects(receiver, await audit(page), stream);
     await recordEvidence('web-recovery-online', page, receiver, timeline);
   }, (_context, _page, receiver) => Object.assign(receiver.binding, {online:false, receiveReady:false, applyReady:false}));
 });
@@ -1764,7 +2038,7 @@ test('practice and voice setup keep their controls, and finalizing keeps the tex
     await button(settings, '关闭').click();
     await settings.waitFor({state:'hidden'});
     await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'voice-settings');
-    const batch = await stopBatch(app);
+    const {stream} = await stopStreaming(app);
     try {
       const cancel = button(page, '取消本段');
       await cancel.waitFor();
@@ -1774,7 +2048,7 @@ test('practice and voice setup keep their controls, and finalizing keeps the tex
       await cancel.click();
       await status(page, '已取消本段');
     } finally {
-      batch.finish();
+      stream.finish();
     }
     assert.deepEqual(receiver.posts, []);
   });
@@ -1783,14 +2057,14 @@ test('practice and voice setup keep their controls, and finalizing keeps the tex
 test('a later pairing consumes the old unpaired local choice before that pairing disappears', async t => {
   let active = false;
   await withApp(t, async ({page, context, receiver, timeline, errors}) => {
-    await batchAsr(context, timeline, errors);
-    await configureAsr(page, batchUrl);
+    await streamAsr(context, timeline, errors);
+    await configureAsr(page);
     await button(page.getByTestId('app-toolbar'), '展开右侧设备').click();
     await button(page.getByTestId('device-rail'), '本地文稿').click();
-    await page.getByText('本地写入', {exact:true}).waitFor();
+    await page.getByTestId('app-toolbar').getByRole('heading', {name:'本地文稿', exact:true}).waitFor();
     active = true;
     await page.reload();
-    await page.getByText('输入到 Focused receiver fixture', {exact:true}).waitFor();
+    await page.getByTestId('app-toolbar').getByRole('heading', {name:'Focused receiver fixture', exact:true}).waitFor();
     await button(page.getByTestId('app-toolbar'), '收起右侧设备').click();
     active = false;
     await page.reload();
@@ -1807,8 +2081,8 @@ test('a later pairing consumes the old unpaired local choice before that pairing
 
 test('unsafe focused health blocks before capture without recording or redirecting a segment', async t => {
   await withApp(t, async ({context, page, receiver, timeline, errors}) => {
-    const batch = await batchAsr(context, timeline, errors);
-    await configureAsr(page, batchUrl);
+    const stream = await streamAsr(context, timeline, errors);
+    await configureAsr(page);
     const baseline = {...receiver.target};
     const held = await touchHold(context, page);
     try {
@@ -1819,7 +2093,7 @@ test('unsafe focused health blocks before capture without recording or redirecti
     await delay(450);
     assert.equal(receiver.captureCount, 0);
     assert.equal((await audit(page)).microphones, 0);
-    assert.deepEqual(batch.uploads, []);
+    assert.equal(stream.attempts.length, 0);
     assert.deepEqual(receiver.posts, []);
     assert.deepEqual(receiver.target, baseline);
     assert.equal(receiver.control.text, controlText);
@@ -1831,8 +2105,8 @@ test('unsafe focused health blocks before capture without recording or redirecti
 
 test('focus rejection and late proof never acquire the mic; the next valid hold delivers once', async t => {
   await withApp(t, async ({context, page, receiver, timeline, errors}) => {
-    const batch = await batchAsr(context, timeline, errors);
-    await configureAsr(page, batchUrl);
+    const stream = await streamAsr(context, timeline, errors);
+    await configureAsr(page);
     receiver.beforeCapture = async () => 'NO_EDITABLE_FOCUS';
     const failed = await touchHold(context, page);
     await status(page, '请在 Mac 上聚焦要写入的可编辑输入框。');
@@ -1853,15 +2127,14 @@ test('focus rejection and late proof never acquire the mic; the next valid hold 
     const observed = await audit(page);
     assert.equal(observed.microphones, 0);
     assert.deepEqual(observed.sounds, ['voice-failure']);
-    assert.deepEqual(batch.uploads, []);
+    assert.equal(stream.attempts.length, 0);
     assert.deepEqual(receiver.posts, []);
     receiver.beforeCapture = async () => undefined;
     const next = await touchHold(context, page);
-    await status(page, '录音中，停录后整段转写');
-    await delay(400);
+    await liveCaption(page, stream, errors);
     await next.end();
-    await until(() => batch.uploads.length === 1, 'next hold uploads', errors);
-    batch.finish();
+    await finishStream(page, stream, errors, 0);
+    stream.finish();
     await status(page, written);
     checkApplied(receiver, transcript, '前A' + transcript + 'B' + String.fromCharCode(10) + '后');
     assert.equal(receiver.posts.length, 1);
@@ -1872,8 +2145,8 @@ test('focus rejection and late proof never acquire the mic; the next valid hold 
 
 test('a focus check held beyond six seconds fails once and ignores the transport reply', async t => {
   await withApp(t, async ({context, page, receiver, timeline, errors}) => {
-    const batch = await batchAsr(context, timeline, errors);
-    await configureAsr(page, batchUrl);
+    const stream = await streamAsr(context, timeline, errors);
+    await configureAsr(page);
     const late = Promise.withResolvers();
     receiver.beforeCapture = () => late.promise;
     const hold = await touchHold(context, page);
@@ -1889,22 +2162,21 @@ test('a focus check held beyond six seconds fails once and ignores the transport
     const observed = await audit(page);
     assert.deepEqual(observed.sounds, ['voice-failure']);
     assert.equal(observed.microphones, 0);
-    assert.deepEqual(batch.uploads, []);
+    assert.equal(stream.attempts.length, 0);
     assert.deepEqual(receiver.posts, []);
   });
 });
 
 test('focus lost after microphone start keeps the final available locally without writing to any computer field', async t => {
   await withApp(t, async ({context, page, receiver, timeline, errors}) => {
-    const batch = await batchAsr(context, timeline, errors);
-    await configureAsr(page, batchUrl);
+    const stream = await streamAsr(context, timeline, errors);
+    await configureAsr(page);
     const hold = await touchHold(context, page);
-    await status(page, '录音中，停录后整段转写');
+    await liveCaption(page, stream, errors);
     receiver.writeRejection = 'FOCUS_CHANGED';
-    await delay(400);
     await hold.end();
-    await until(() => batch.uploads.length === 1, 'captured audio after focus changed', errors);
-    batch.finish();
+    await finishStream(page, stream, errors, 0);
+    stream.finish();
     await status(page, 'Mac 的原输入框、内容或选区已变化。原文已保留。');
     await page.getByTestId('draft-pane').getByText(transcript, {exact:true}).waitFor();
     assert.equal(receiver.captureCount, 1);
@@ -2057,7 +2329,10 @@ async function withRecovery(t, run, {enabled = true} = {}) {
     }, async (context, page, receiver, errors) => {
       await installBrowserFields(fieldsPage, receiver);
       await context.addInitScript(installRecoveryProbe, {modelRoute, streamUrl});
-      if (evidence) bundle = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('.bundle'))
+      if (evidence) bundle = page.waitForResponse(response => {
+        const path = new URL(response.url()).pathname;
+        return path.endsWith('.bundle') || (path.startsWith('/_expo/static/js/web/index-') && path.endsWith('.js'));
+      })
         .then(async response => {
           const bytes = await response.body();
           return {url: response.url(), sha256: sha256(bytes), bytes: bytes.length};

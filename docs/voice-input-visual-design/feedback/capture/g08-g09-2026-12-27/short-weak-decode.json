@@ -1,0 +1,10 @@
+{
+  "event": "<|Speech|>",
+  "raw_text": "嗯。",
+  "vad_max": 0.994505,
+  "windows_ge_0.7": 12,
+  "tags": "<|zh|><|EMO_UNKNOWN|><|Speech|><|withitn|>",
+  "pcm16sha256": "87b6e8d205c609d912b1912c6e22b67d747fde6f1a07491f3affc97af2ac647f",
+  "durationSeconds": 0.7606875,
+  "peak": 4412
+}

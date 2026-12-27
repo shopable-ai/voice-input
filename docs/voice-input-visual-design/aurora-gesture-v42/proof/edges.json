@@ -1,0 +1,695 @@
+{
+  "tests": [
+    {
+      "w": 390,
+      "h": 844,
+      "checks": [
+        {
+          "name": "按住超过两秒",
+          "layout": "full",
+          "mode": "guide",
+          "labels": [
+            "cancel",
+            "list",
+            "todo",
+            "quote",
+            "bold",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "nl",
+            "nn"
+          ],
+          "paths": [
+            "cancel",
+            "list",
+            "todo",
+            "quote",
+            "bold",
+            "h1",
+            "h4",
+            "nn",
+            "nl"
+          ],
+          "gap": 6.90625,
+          "inBox": true,
+          "passThrough": true,
+          "choice": "松手写入本地文稿"
+        },
+        {
+          "name": "触屏右上",
+          "layout": "full",
+          "mode": "selected",
+          "labels": [
+            "todo"
+          ],
+          "paths": [
+            "todo"
+          ],
+          "gap": null,
+          "inBox": true,
+          "passThrough": true,
+          "choice": "松手添加待办",
+          "runner": [
+            [
+              "send",
+              "running",
+              317.4629999892318
+            ]
+          ]
+        },
+        {
+          "name": "回中",
+          "layout": "full",
+          "mode": "guide",
+          "labels": [
+            "cancel",
+            "list",
+            "todo",
+            "quote",
+            "bold",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "nl",
+            "nn"
+          ],
+          "paths": [
+            "cancel",
+            "list",
+            "todo",
+            "quote",
+            "bold",
+            "h1",
+            "h4",
+            "nn",
+            "nl"
+          ],
+          "gap": 6.90625,
+          "inBox": true,
+          "passThrough": true,
+          "choice": "松手写入本地文稿"
+        },
+        {
+          "name": "左远",
+          "layout": "full",
+          "mode": "selected",
+          "labels": [
+            "h1"
+          ],
+          "paths": [
+            "h1"
+          ],
+          "gap": null,
+          "inBox": true,
+          "passThrough": true,
+          "choice": "松手设为一级标题 H1",
+          "runner": [
+            [
+              "send",
+              "running",
+              349.1070000095293
+            ]
+          ]
+        },
+        {
+          "name": "系统取消",
+          "layout": "full",
+          "mode": "off",
+          "labels": [],
+          "paths": [],
+          "gap": null,
+          "inBox": true,
+          "passThrough": true,
+          "choice": "已取消本段"
+        },
+        {
+          "name": "按住超过两秒",
+          "layout": "split",
+          "mode": "guide",
+          "labels": [
+            "cancel",
+            "list",
+            "todo",
+            "quote",
+            "bold",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "nl",
+            "nn"
+          ],
+          "paths": [
+            "cancel",
+            "list",
+            "todo",
+            "quote",
+            "bold",
+            "h1",
+            "h4",
+            "nn",
+            "nl"
+          ],
+          "gap": 6.3203125,
+          "inBox": true,
+          "passThrough": true,
+          "choice": "松手写入本地文稿"
+        },
+        {
+          "name": "触屏右上",
+          "layout": "split",
+          "mode": "selected",
+          "labels": [
+            "todo"
+          ],
+          "paths": [
+            "todo"
+          ],
+          "gap": null,
+          "inBox": true,
+          "passThrough": true,
+          "choice": "松手添加待办",
+          "runner": [
+            [
+              "send",
+              "running",
+              334.09100000136505
+            ]
+          ]
+        },
+        {
+          "name": "回中",
+          "layout": "split",
+          "mode": "guide",
+          "labels": [
+            "cancel",
+            "list",
+            "todo",
+            "quote",
+            "bold",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "nl",
+            "nn"
+          ],
+          "paths": [
+            "cancel",
+            "list",
+            "todo",
+            "quote",
+            "bold",
+            "h1",
+            "h4",
+            "nn",
+            "nl"
+          ],
+          "gap": 6.3203125,
+          "inBox": true,
+          "passThrough": true,
+          "choice": "松手写入本地文稿"
+        },
+        {
+          "name": "左远",
+          "layout": "split",
+          "mode": "selected",
+          "labels": [
+            "h1"
+          ],
+          "paths": [
+            "h1"
+          ],
+          "gap": null,
+          "inBox": true,
+          "passThrough": true,
+          "choice": "松手设为一级标题 H1",
+          "runner": [
+            [
+              "send",
+              "running",
+              366.6820000011945
+            ]
+          ]
+        },
+        {
+          "name": "系统取消",
+          "layout": "split",
+          "mode": "off",
+          "labels": [],
+          "paths": [],
+          "gap": null,
+          "inBox": true,
+          "passThrough": true,
+          "choice": "已取消本段"
+        },
+        {
+          "name": "免按",
+          "layout": "split",
+          "mode": "off",
+          "labels": [],
+          "paths": [],
+          "gap": null,
+          "inBox": true,
+          "passThrough": true,
+          "choice": "点「停止」写入本地文稿"
+        }
+      ],
+      "events": [
+        [
+          "pointerdown",
+          "touch",
+          true,
+          "hold",
+          true
+        ],
+        [
+          "pointermove",
+          "touch",
+          true,
+          "hold",
+          true
+        ],
+        [
+          "pointermove",
+          "touch",
+          true,
+          "hold",
+          true
+        ],
+        [
+          "pointermove",
+          "touch",
+          true,
+          "hold",
+          true
+        ],
+        [
+          "pointercancel",
+          "touch",
+          true,
+          "hold",
+          true
+        ],
+        [
+          "lostpointercapture",
+          "touch",
+          true,
+          "hold",
+          false
+        ],
+        [
+          "pointerdown",
+          "touch",
+          true,
+          "hold",
+          true
+        ],
+        [
+          "pointermove",
+          "touch",
+          true,
+          "hold",
+          true
+        ],
+        [
+          "pointermove",
+          "touch",
+          true,
+          "hold",
+          true
+        ],
+        [
+          "pointermove",
+          "touch",
+          true,
+          "hold",
+          true
+        ],
+        [
+          "pointercancel",
+          "touch",
+          true,
+          "hold",
+          true
+        ],
+        [
+          "lostpointercapture",
+          "touch",
+          true,
+          "hold",
+          false
+        ]
+      ]
+    },
+    {
+      "w": 375,
+      "h": 667,
+      "checks": [
+        {
+          "name": "按住超过两秒",
+          "layout": "full",
+          "mode": "guide",
+          "labels": [
+            "cancel",
+            "list",
+            "todo",
+            "quote",
+            "bold",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "nl",
+            "nn"
+          ],
+          "paths": [
+            "cancel",
+            "list",
+            "todo",
+            "quote",
+            "bold",
+            "h1",
+            "h4",
+            "nn",
+            "nl"
+          ],
+          "gap": 7.0234375,
+          "inBox": true,
+          "passThrough": true,
+          "choice": "松手写入本地文稿"
+        },
+        {
+          "name": "触屏右上",
+          "layout": "full",
+          "mode": "selected",
+          "labels": [
+            "todo"
+          ],
+          "paths": [
+            "todo"
+          ],
+          "gap": null,
+          "inBox": true,
+          "passThrough": true,
+          "choice": "松手添加待办",
+          "runner": [
+            [
+              "send",
+              "running",
+              333.29900001222245
+            ]
+          ]
+        },
+        {
+          "name": "回中",
+          "layout": "full",
+          "mode": "guide",
+          "labels": [
+            "cancel",
+            "list",
+            "todo",
+            "quote",
+            "bold",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "nl",
+            "nn"
+          ],
+          "paths": [
+            "cancel",
+            "list",
+            "todo",
+            "quote",
+            "bold",
+            "h1",
+            "h4",
+            "nn",
+            "nl"
+          ],
+          "gap": 7.0234375,
+          "inBox": true,
+          "passThrough": true,
+          "choice": "松手写入本地文稿"
+        },
+        {
+          "name": "左远",
+          "layout": "full",
+          "mode": "selected",
+          "labels": [
+            "h1"
+          ],
+          "paths": [
+            "h1"
+          ],
+          "gap": null,
+          "inBox": true,
+          "passThrough": true,
+          "choice": "松手设为一级标题 H1",
+          "runner": [
+            [
+              "send",
+              "running",
+              332.4670000204355
+            ]
+          ]
+        },
+        {
+          "name": "系统取消",
+          "layout": "full",
+          "mode": "off",
+          "labels": [],
+          "paths": [],
+          "gap": null,
+          "inBox": true,
+          "passThrough": true,
+          "choice": "已取消本段"
+        },
+        {
+          "name": "按住超过两秒",
+          "layout": "split",
+          "mode": "guide",
+          "labels": [
+            "cancel",
+            "list",
+            "todo",
+            "quote",
+            "bold",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "nl",
+            "nn"
+          ],
+          "paths": [
+            "cancel",
+            "list",
+            "todo",
+            "quote",
+            "bold",
+            "h1",
+            "h4",
+            "nn",
+            "nl"
+          ],
+          "gap": 1.21875,
+          "inBox": true,
+          "passThrough": true,
+          "choice": "松手写入本地文稿"
+        },
+        {
+          "name": "触屏右上",
+          "layout": "split",
+          "mode": "selected",
+          "labels": [
+            "todo"
+          ],
+          "paths": [
+            "todo"
+          ],
+          "gap": null,
+          "inBox": true,
+          "passThrough": true,
+          "choice": "松手添加待办",
+          "runner": [
+            [
+              "send",
+              "running",
+              316.7440000040465
+            ]
+          ]
+        },
+        {
+          "name": "回中",
+          "layout": "split",
+          "mode": "guide",
+          "labels": [
+            "cancel",
+            "list",
+            "todo",
+            "quote",
+            "bold",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "nl",
+            "nn"
+          ],
+          "paths": [
+            "cancel",
+            "list",
+            "todo",
+            "quote",
+            "bold",
+            "h1",
+            "h4",
+            "nn",
+            "nl"
+          ],
+          "gap": 1.21875,
+          "inBox": true,
+          "passThrough": true,
+          "choice": "松手写入本地文稿"
+        },
+        {
+          "name": "左远",
+          "layout": "split",
+          "mode": "selected",
+          "labels": [
+            "h1"
+          ],
+          "paths": [
+            "h1"
+          ],
+          "gap": null,
+          "inBox": true,
+          "passThrough": true,
+          "choice": "松手设为一级标题 H1",
+          "runner": [
+            [
+              "send",
+              "running",
+              333.37800002270336
+            ]
+          ]
+        },
+        {
+          "name": "系统取消",
+          "layout": "split",
+          "mode": "off",
+          "labels": [],
+          "paths": [],
+          "gap": null,
+          "inBox": true,
+          "passThrough": true,
+          "choice": "已取消本段"
+        },
+        {
+          "name": "免按",
+          "layout": "split",
+          "mode": "off",
+          "labels": [],
+          "paths": [],
+          "gap": null,
+          "inBox": true,
+          "passThrough": true,
+          "choice": "点「停止」写入本地文稿"
+        }
+      ],
+      "events": [
+        [
+          "pointerdown",
+          "touch",
+          true,
+          "hold",
+          true
+        ],
+        [
+          "pointermove",
+          "touch",
+          true,
+          "hold",
+          true
+        ],
+        [
+          "pointermove",
+          "touch",
+          true,
+          "hold",
+          true
+        ],
+        [
+          "pointermove",
+          "touch",
+          true,
+          "hold",
+          true
+        ],
+        [
+          "pointercancel",
+          "touch",
+          true,
+          "hold",
+          true
+        ],
+        [
+          "lostpointercapture",
+          "touch",
+          true,
+          "hold",
+          false
+        ],
+        [
+          "pointerdown",
+          "touch",
+          true,
+          "hold",
+          true
+        ],
+        [
+          "pointermove",
+          "touch",
+          true,
+          "hold",
+          true
+        ],
+        [
+          "pointermove",
+          "touch",
+          true,
+          "hold",
+          true
+        ],
+        [
+          "pointermove",
+          "touch",
+          true,
+          "hold",
+          true
+        ],
+        [
+          "pointercancel",
+          "touch",
+          true,
+          "hold",
+          true
+        ],
+        [
+          "lostpointercapture",
+          "touch",
+          true,
+          "hold",
+          false
+        ]
+      ]
+    }
+  ],
+  "failures": []
+}

@@ -1,0 +1,631 @@
+{
+  "resolved": [
+    {
+      "name": "moving1",
+      "layout": "full",
+      "layer": "filmStack",
+      "state": "playing",
+      "time": 1.065264,
+      "paused": false,
+      "posterDecoded": true,
+      "ready": 4,
+      "mediaError": null,
+      "sky": [
+        -69.922,
+        -93.344,
+        479.484,
+        852.438
+      ],
+      "landmark": 639.75268,
+      "target": 639.752,
+      "panelTop": 0,
+      "leftSourceCropPx": 104.99587056085292,
+      "holdCenter": [
+        195,
+        405.11
+      ],
+      "fixed": {
+        "local": [
+          17.594,
+          16.188,
+          44,
+          44
+        ],
+        "computer": [
+          61.594,
+          16.188,
+          44,
+          44
+        ],
+        "reading": [
+          282.406,
+          16.188,
+          44,
+          44
+        ],
+        "settings": [
+          330.406,
+          16.188,
+          44,
+          44
+        ],
+        "divider": [
+          140,
+          16.188,
+          110,
+          44
+        ],
+        "tap": [
+          154.5,
+          760.031,
+          81,
+          46
+        ],
+        "hold": [
+          117.781,
+          327.891,
+          154.438,
+          154.438
+        ],
+        "summary": [
+          0,
+          108.406,
+          390,
+          56.438
+        ],
+        "draft": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "caption": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "hint": ""
+    },
+    {
+      "name": "moving2",
+      "layout": "full",
+      "layer": "filmStack",
+      "state": "playing",
+      "time": 1.571331,
+      "paused": false,
+      "posterDecoded": true,
+      "ready": 4,
+      "mediaError": null,
+      "sky": [
+        -69.922,
+        -93.344,
+        479.484,
+        852.438
+      ],
+      "landmark": 639.75268,
+      "target": 639.752,
+      "panelTop": 0,
+      "leftSourceCropPx": 104.99587056085292,
+      "holdCenter": [
+        195,
+        405.11
+      ],
+      "fixed": {
+        "local": [
+          17.594,
+          16.188,
+          44,
+          44
+        ],
+        "computer": [
+          61.594,
+          16.188,
+          44,
+          44
+        ],
+        "reading": [
+          282.406,
+          16.188,
+          44,
+          44
+        ],
+        "settings": [
+          330.406,
+          16.188,
+          44,
+          44
+        ],
+        "divider": [
+          140,
+          16.188,
+          110,
+          44
+        ],
+        "tap": [
+          154.5,
+          760.031,
+          81,
+          46
+        ],
+        "hold": [
+          117.781,
+          327.891,
+          154.438,
+          154.438
+        ],
+        "summary": [
+          0,
+          108.406,
+          390,
+          56.438
+        ],
+        "draft": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "caption": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "hint": ""
+    },
+    {
+      "name": "锁帧-全屏",
+      "layout": "full",
+      "layer": "filmStack",
+      "state": "playing",
+      "time": 4,
+      "paused": false,
+      "posterDecoded": true,
+      "ready": 4,
+      "mediaError": null,
+      "sky": [
+        -69.922,
+        -93.344,
+        479.484,
+        852.438
+      ],
+      "landmark": 639.75268,
+      "target": 639.752,
+      "panelTop": 0,
+      "leftSourceCropPx": 104.99587056085292,
+      "holdCenter": [
+        195,
+        405.11
+      ],
+      "fixed": {
+        "local": [
+          17.594,
+          16.188,
+          44,
+          44
+        ],
+        "computer": [
+          61.594,
+          16.188,
+          44,
+          44
+        ],
+        "reading": [
+          282.406,
+          16.188,
+          44,
+          44
+        ],
+        "settings": [
+          330.406,
+          16.188,
+          44,
+          44
+        ],
+        "divider": [
+          140,
+          16.188,
+          110,
+          44
+        ],
+        "tap": [
+          154.5,
+          760.031,
+          81,
+          46
+        ],
+        "hold": [
+          117.781,
+          327.891,
+          154.438,
+          154.438
+        ],
+        "summary": [
+          0,
+          108.406,
+          390,
+          56.438
+        ],
+        "draft": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "caption": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "hint": ""
+    },
+    {
+      "name": "锁帧-半屏",
+      "layout": "split",
+      "layer": "filmStack",
+      "state": "playing",
+      "time": 4,
+      "paused": false,
+      "posterDecoded": true,
+      "ready": 4,
+      "mediaError": null,
+      "sky": [
+        -78.531,
+        -133.25,
+        505.594,
+        898.844
+      ],
+      "landmark": 639.75584,
+      "target": 639.7649625,
+      "panelTop": 380.671875,
+      "leftSourceCropPx": 111.83344739059405,
+      "holdCenter": [
+        194.992,
+        560.805
+      ],
+      "fixed": {
+        "local": [
+          17.594,
+          16.188,
+          44,
+          44
+        ],
+        "computer": [
+          61.594,
+          16.188,
+          44,
+          44
+        ],
+        "reading": [
+          282.406,
+          16.188,
+          44,
+          44
+        ],
+        "settings": [
+          330.406,
+          16.188,
+          44,
+          44
+        ],
+        "divider": [
+          24.188,
+          358.672,
+          341.625,
+          44
+        ],
+        "tap": [
+          154.5,
+          781.969,
+          81,
+          46
+        ],
+        "hold": [
+          132.539,
+          498.352,
+          124.906,
+          124.906
+        ],
+        "summary": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "draft": [
+          0,
+          61.188,
+          390,
+          297.5
+        ],
+        "caption": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "hint": ""
+    },
+    {
+      "name": "海报-半屏",
+      "layout": "split",
+      "layer": "stillPlate",
+      "state": "poster",
+      "time": 4,
+      "paused": true,
+      "posterDecoded": true,
+      "ready": 4,
+      "mediaError": null,
+      "sky": [
+        -44.172,
+        -195.578,
+        485.141,
+        1048.766
+      ],
+      "landmark": 639.764119,
+      "target": 639.7649625,
+      "panelTop": 380.671875,
+      "leftSourceCropPx": null,
+      "holdCenter": [
+        194.992,
+        560.805
+      ],
+      "fixed": {
+        "local": [
+          17.594,
+          16.188,
+          44,
+          44
+        ],
+        "computer": [
+          61.594,
+          16.188,
+          44,
+          44
+        ],
+        "reading": [
+          282.406,
+          16.188,
+          44,
+          44
+        ],
+        "settings": [
+          330.406,
+          16.188,
+          44,
+          44
+        ],
+        "divider": [
+          24.188,
+          358.672,
+          341.625,
+          44
+        ],
+        "tap": [
+          154.5,
+          781.969,
+          81,
+          46
+        ],
+        "hold": [
+          132.539,
+          498.352,
+          124.906,
+          124.906
+        ],
+        "summary": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "draft": [
+          0,
+          61.188,
+          390,
+          297.5
+        ],
+        "caption": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "hint": ""
+    },
+    {
+      "name": "海报-全屏",
+      "layout": "full",
+      "layer": "stillPlate",
+      "state": "poster",
+      "time": 4,
+      "paused": true,
+      "posterDecoded": true,
+      "ready": 4,
+      "mediaError": null,
+      "sky": [
+        -37.594,
+        -161.266,
+        465.203,
+        1005.672
+      ],
+      "landmark": 639.751748,
+      "target": 639.752,
+      "panelTop": 0,
+      "leftSourceCropPx": null,
+      "holdCenter": [
+        195,
+        405.11
+      ],
+      "fixed": {
+        "local": [
+          17.594,
+          16.188,
+          44,
+          44
+        ],
+        "computer": [
+          61.594,
+          16.188,
+          44,
+          44
+        ],
+        "reading": [
+          282.406,
+          16.188,
+          44,
+          44
+        ],
+        "settings": [
+          330.406,
+          16.188,
+          44,
+          44
+        ],
+        "divider": [
+          140,
+          16.188,
+          110,
+          44
+        ],
+        "tap": [
+          154.5,
+          760.031,
+          81,
+          46
+        ],
+        "hold": [
+          117.781,
+          327.891,
+          154.438,
+          154.438
+        ],
+        "summary": [
+          0,
+          108.406,
+          390,
+          56.438
+        ],
+        "draft": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "caption": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "hint": ""
+    },
+    {
+      "name": "解码失败-全屏",
+      "layout": "full",
+      "layer": "stillPlate",
+      "state": "poster",
+      "time": 0,
+      "paused": true,
+      "posterDecoded": true,
+      "ready": 0,
+      "mediaError": 4,
+      "sky": [
+        -37.594,
+        -161.266,
+        465.203,
+        1005.672
+      ],
+      "landmark": 639.751748,
+      "target": 639.752,
+      "panelTop": 0,
+      "leftSourceCropPx": null,
+      "holdCenter": [
+        195,
+        405.11
+      ],
+      "fixed": {
+        "local": [
+          17.594,
+          16.188,
+          44,
+          44
+        ],
+        "computer": [
+          61.594,
+          16.188,
+          44,
+          44
+        ],
+        "reading": [
+          282.406,
+          16.188,
+          44,
+          44
+        ],
+        "settings": [
+          330.406,
+          16.188,
+          44,
+          44
+        ],
+        "divider": [
+          140,
+          16.188,
+          110,
+          44
+        ],
+        "tap": [
+          154.5,
+          760.031,
+          81,
+          46
+        ],
+        "hold": [
+          117.781,
+          327.891,
+          154.438,
+          154.438
+        ],
+        "summary": [
+          0,
+          108.406,
+          390,
+          56.438
+        ],
+        "draft": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "caption": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "hint": ""
+    }
+  ],
+  "tests": {
+    "movement": true,
+    "sameFrame": true,
+    "pause": true,
+    "landmarks": true,
+    "perLayout": true,
+    "fixed": true,
+    "decoderFallback": true,
+    "gestureAfterFailure": true
+  },
+  "errors": []
+}

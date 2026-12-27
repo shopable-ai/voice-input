@@ -1,18 +1,18 @@
-// node review-devices.cjs <out> — V07, offline preview only.
+// node review-devices.cjs <out> — V07 single-column menu, default phone only.
 'use strict';
 const assert = require('node:assert/strict');
 const {mkdirSync, writeFileSync} = require('node:fs');
 const {join, resolve} = require('node:path');
 const {pathToFileURL} = require('node:url');
-const {chromium, webkit} = require('playwright');
-assert.ok(process.argv[2], 'node review-devices.cjs <out>');
-const out = resolve(process.argv[2]);
-mkdirSync(out, {recursive:true});
-const preview = pathToFileURL(join(__dirname, 'preview.html')).href + '?feedback=off';
-const arrow = '#computer .chevron';
-const icon = '#computer svg:not(.chevron)';
+const {chromium} = require('playwright');
+const preview = pathToFileURL(join(__dirname, 'preview.html')).href;
+const computer = '#computer';
+const icon = '#computer svg';
 const rows = '#deviceList .deviceRow';
 const desk = '#deviceList [data-device=desk]';
+const configured = '#configuredComputers [data-device]';
+const configuredRow = id => configured+'[data-device="'+id+'"]';
+const code = '028461';
 
 // Geometry is in viewport CSS pixels, including the offset of the desktop phone.
 async function header(page, side) {
@@ -28,12 +28,13 @@ async function header(page, side) {
     }
     const ids = ['#local','#computer','#reading','#settings'];
     return {buttons:ids.map(box).sort((a,b) => a.left-b.left),
-      glyphs:ids.map(id => box(id+' svg:not(.chevron)')).concat(box('#computer .chevron')),
+      glyphs:ids.map(id => box(id+' svg')),
       grip:box('#divider'), phone:box('#home')};
   });
-  assert.equal(buttons[side === 'left' ? 0 : 3].selector, '#settings');
+  assert.equal(buttons[side === 'left' ? 0 : buttons.length-1].selector, '#settings');
   const controls = [...buttons, grip].sort((a,b) => a.left-b.left);
-  assert.equal(controls[2].selector, '#divider');
+  const dividerIndex = 2;
+  assert.equal(controls[dividerIndex].selector, '#divider');
   for (const [i, b] of controls.entries()) {
     assert.ok(!i || b.left >= controls[i-1].right - .1, 'overlap '+JSON.stringify(controls));
   }
@@ -46,12 +47,12 @@ async function header(page, side) {
     assert.equal(b.hit, b.selector.split(' ')[0].slice(1), 'hit test '+b.selector);
   }
   assert.ok(Math.abs(grip.left+grip.right-phone.left-phone.right)<.1,'off-center divider');
-  return {grip:grip.width, gaps:[grip.left-controls[1].right,controls[3].left-grip.right]};
+  return {grip:grip.width, gaps:[grip.left-controls[dividerIndex-1].right,controls[dividerIndex+1].left-grip.right]};
 }
 
 async function geometry(page) {
   return page.evaluate(() => Object.fromEntries(['#destination','#local','#computer','#computer svg',
-    '#computer .chevron','#divider','#reading','#settings','#hold','#draft','#summary','#text'].map(selector => {
+    '#divider','#reading','#settings','#hold','#draft','#summary','#text'].map(selector => {
     const {x,y,width,height} = document.querySelector(selector).getBoundingClientRect();
     return [selector,[x,y,width,height]];
   })));
@@ -62,49 +63,79 @@ async function compactPicker(page, current) {
     const box = node => node.getBoundingClientRect();
     const {width,height,left,right,top,bottom} = box(el);
     const home = box(document.querySelector('#home'));
-    const mic = box(document.querySelector('#glyph'));
-    const micClear = mic.bottom<=top || mic.top>=bottom || mic.left>=right || mic.right<=left;
-    const bounds = [...el.querySelectorAll('button')].map(box);
-    const clear = bounds.every((b,i) => b.width>=44 && b.height>=44 && b.left>=left && b.right<=right &&
-      b.top>=top && b.bottom<=bottom && bounds.slice(0,i).every(a => a.right<=b.left || a.bottom<=b.top));
-    const actions = [...el.querySelectorAll('.pickerActions button')].map(button =>
+    const micClear = ['#hold','#tap'].every(selector => {
+      const mic = box(document.querySelector(selector));
+      return mic.bottom<=top || mic.top>=bottom || mic.left>=right || mic.right<=left;
+    });
+    const list = el.querySelector('#deviceList');
+    const devices = [...list.querySelectorAll('.deviceRow')];
+    const actionButtons = [...el.querySelectorAll('button:not(.deviceRow)')];
+    const plus = box(el.querySelector('#manageComputers'));
+    const content = box(devices.length ? list : el.querySelector('#deviceNotice'));
+    const bounds = devices.map(box);
+    const inside = b => b.left>=left-.1 && b.right<=right+.1 && b.top>=top-.1 && b.bottom<=bottom+.1;
+    const vertical = bounds.every((b,i) => b.width>=44 && b.height>=44 &&
+      b.left>=content.left-.1 && b.right<=content.right+.1 && Math.abs(b.left-bounds[0].left)<.1 &&
+      Math.abs(b.width-bounds[0].width)<.1 && (!i || bounds[i-1].bottom<=b.top+.1));
+    const below = content.bottom<=plus.top+.1 && Math.abs(plus.left+plus.right-left-right)<1;
+    const targets = [...devices,...actionButtons].map(button => {
+      const {left,top,width,height} = box(button);
+      const hit = document.elementFromPoint(left+width/2,top+height/2)?.closest('button') === button;
+      return {name:button.getAttribute('aria-label') || button.innerText.trim(),width,height,hit};
+    });
+    const clear = inside(content) && content.width>0 && (devices.length ? content.height>=44 : content.height>0) &&
+      below && plus.width>=44 && plus.height>=44 && inside(plus);
+    const scroll = list.scrollTop;
+    const overflow = list.scrollHeight>list.clientHeight;
+    if (overflow) list.scrollTop = list.scrollHeight;
+    const scrollable = list.scrollWidth<=list.clientWidth && el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight &&
+      (!overflow || (/^(auto|scroll)$/.test(getComputedStyle(list).overflowY) && list.scrollTop>0 &&
+        box(devices.at(-1)).bottom<=content.bottom+1 && box(actionButtons[0]).top===plus.top));
+    list.scrollTop = scroll;
+    const actions = actionButtons.map(button =>
       [button.getAttribute('aria-label'),button.title,button.innerText.trim(),button.querySelector('use').getAttribute('href')]);
-    const items = [...el.querySelectorAll('.deviceRow')].map(row => {
+    const items = devices.map(row => {
       const label = row.querySelector('b'), dot = row.querySelector('.presence');
-      const css = getComputedStyle(dot), check = getComputedStyle(row.querySelector('.check'));
+      const css = getComputedStyle(dot), style = getComputedStyle(row);
       return {name:label.innerText, text:row.innerText.trim(), height:box(row).height,
         single:getComputedStyle(label).whiteSpace==='nowrap' && label.scrollWidth<=label.clientWidth &&
           label.clientHeight<=parseFloat(getComputedStyle(label).lineHeight)+1,
         online:!row.disabled, dot:box(dot).width>=7 && box(dot).height>=7 && css.visibility==='visible' &&
           (row.disabled ? css.borderStyle==='solid' && css.backgroundColor==='rgba(0, 0, 0, 0)' : css.backgroundColor!=='rgba(0, 0, 0, 0)'),
         slash:box(dot).width>=12 && getComputedStyle(dot,'::after').transform!=='none',
-        pressed:row.getAttribute('aria-pressed'), checked:box(row.querySelector('.check')).width>0 && check.visibility==='visible' && Number(check.opacity)>0,
+        pressed:row.getAttribute('aria-pressed'), hasCheck:!!row.querySelector('.check'),
+        fill:style.backgroundColor, border:style.borderTopColor, hasBorder:style.borderTopStyle==='solid' && parseFloat(style.borderTopWidth)>0,
         detail:row.getAttribute('aria-description'), title:row.title};
     });
-    return {width,height,clear,micClear,actions,items,visible:el.innerText.replace(/\s/g,''),
+    return {width,height,vertical,clear,micClear,scrollable,actions,items,targets,visible:el.innerText.replace(/\s/g,''),
       description:el.getAttribute('aria-description'), inside:left>=home.left && right<=home.right && top>=home.top && bottom<=home.bottom};
   });
-  const maxWidth = page.viewportSize().width===320 ? 132 : 164;
-  const maxHeight = 68 + 46*Math.max(1,menu.items.length);
-  assert.ok(menu.clear && menu.inside && menu.micClear && menu.width<=maxWidth && menu.height<=maxHeight,JSON.stringify(menu));
+  assert.ok(menu.vertical && menu.clear && menu.inside && menu.micClear && menu.scrollable,JSON.stringify(menu));
   assert.ok(menu.description.includes(current === 'local' ? '本地文稿' : current));
-  assert.deepEqual(menu.actions,[['配对新电脑','配对新电脑','','#plus'],['连接设置','连接设置','','#gear']]);
-  const selected = menu.items.filter(item=>item.checked).map(item=>item.name);
-  assert.deepEqual(selected,current==='local'?[]:[current],'unique visible check mark');
+  assert.deepEqual(menu.actions,[['添加或管理电脑','电脑连接设置','','#plus']]);
+  const selected = menu.items.filter(item=>item.pressed==='true');
+  assert.deepEqual(selected.map(item=>item.name),current==='local'?[]:[current],'unique selected row');
+  for (const row of selected) {
+    assert.ok(row.hasBorder && row.fill!=='rgba(0, 0, 0, 0)', 'selected row needs a fill and border');
+    for (const other of menu.items.filter(item=>item.pressed==='false')) {
+      assert.notEqual(row.fill,other.fill,'selected row fill');
+      assert.notEqual(row.border,other.border,'selected row border');
+    }
+  }
   assert.equal(menu.visible,menu.items.map(row => row.name).join('') || '暂无已配对电脑');
   for (const item of menu.items) {
     assert.equal(item.text,item.name);
-    assert.ok(item.dot && item.single && item.height<=46,JSON.stringify(item));
+    assert.ok(item.dot && item.single && item.height>=44,JSON.stringify(item));
     assert.equal(item.slash,!item.online);
     assert.equal(item.pressed,String(current===item.name));
-    assert.equal(item.checked,current===item.name);
-    assert.ok(item.detail.startsWith(item.online?'在线':'离线') && /电脑光标处|面板文稿/.test(item.detail));
+    assert.equal(item.hasCheck,false);
+    assert.equal(item.detail,item.online?'在线':'离线');
     assert.equal(item.title,item.name+' · '+item.detail);
   }
-  return [menu.width,menu.height];
+  return {size:[menu.width,menu.height],targets:menu.targets};
 }
 
-async function review(page, mobile, result, shot) {
+async function review(page, result, {mobile=true, historical=false, shot=async () => {}} = {}) {
   const $ = selector => page.locator(selector);
   const activate = target => {
     const el = typeof target === 'string' ? $(target) : target;
@@ -115,66 +146,132 @@ async function review(page, mobile, result, shot) {
     assert.ok(rect && rect.width && rect.height, 'missing '+selector);
     return [rect.x + rect.width/2, rect.y + rect.height/2];
   }
-  async function point(selector) {
-    const [x,y] = await center(selector);
+  async function tapAt([x,y]) {
     if (mobile) await page.touchscreen.tap(x,y);
     else await page.mouse.click(x,y);
+  }
+  async function point(selector) { await tapAt(await center(selector)); }
+  async function clickBlank() {
+    const position = await $('#home').evaluate(home => {
+      const {left,right,top,height} = home.getBoundingClientRect();
+      for (const x of [left+4,right-4]) for (const fraction of [.25,.5,.75]) {
+        const y = top+height*fraction;
+        const hit = document.elementFromPoint(x,y);
+        if (home.contains(hit) && !hit.closest('button,a,#text,#devicePicker')) return [x,y];
+      }
+      return null;
+    });
+    assert.ok(position, 'no blank space outside the picker');
+    await tapAt(position);
   }
   const draft = () => $('#text p').allTextContents();
   const names = () => $(rows+' b').evaluateAll(els => els.map(el => el.innerText.trim()));
   const drafts = new Map([['local',[]]]);
-  let current = 'local';
+  const initial = ['测试电脑','随行电脑'];
+  const initialIds = ['desk','laptop'];
+  let current, remembered, pairedNames, deskOffline;
+  async function visit(query = '') {
+    await page.goto(preview+(historical ? '?feedback=off' : '')+query);
+    resetSession();
+  }
+  function resetSession() {
+    current = 'local';
+    remembered = null;
+    const count = new URL(page.url()).searchParams.get('paired');
+    pairedNames = initial.slice(0,Number(count ?? initial.length));
+    deskOffline = false;
+    drafts.set('local',[]);
+  }
+  function expectCurrent(name) {
+    current = name;
+    if (name !== 'local') remembered = name;
+  }
+  const readAll = () => page.evaluate(() => {
+    const lines = entries => entries.map(p => p.text);
+    return {local:lines(localDraft), ...Object.fromEntries(computers.map(device =>
+      [device.name,lines(device.received)]))};
+  });
+  const documentAppearance = () => page.$$eval('#draft,#summary', els => els.map(el => {
+    const {opacity,filter} = getComputedStyle(el);
+    return [opacity,filter];
+  }));
   result.menus = {};
   result.writes = [];
-  async function route(open) {
-    await $('#devicePicker').waitFor({state:open ? 'visible' : 'hidden'});
-    assert.equal(await $('#computer').getAttribute('aria-expanded'), String(open));
+  async function destination() {
     assert.equal(await $('#local').getAttribute('aria-pressed'), String(current === 'local'));
     assert.equal(await $('#computer').getAttribute('aria-pressed'), String(current !== 'local'));
-    assert.equal(await $('#pickerBackdrop').isVisible(),open);
-    assert.equal((await $('#computer').textContent()).trim(),'');
-    const dims = await geometry(page);
-    assert.deepEqual(dims['#computer'].slice(2),[54,44]);
-    assert.deepEqual(dims['#computer svg'].slice(2),[21,21]);
-    assert.deepEqual(dims[arrow].slice(2),[14,14]);
-    assert.equal(await $(arrow).evaluate(el=>getComputedStyle(el).transform!=='none'),open);
-    assert.ok(await $('#overlay').isHidden(), 'unexpected settings');
-    assert.deepEqual(await draft(), drafts.get(current), 'draft of '+current);
+    assert.deepEqual(await draft(), drafts.get('local'), 'only the phone draft is shown');
+    assert.equal(await $('#draft').getAttribute('aria-label'),'本地文稿');
     const label = await $('#computer').getAttribute('aria-label');
-    if (current==='local') assert.equal(label,'选择或配对电脑');
-    else assert.ok(label?.includes(current), 'expected '+current+', got '+label);
+    const offline = name => name === '测试电脑' && deskOffline;
+    const shortcut = remembered ?? pairedNames.find(name => !offline(name));
+    const expected = current === 'local' ?
+      (shortcut && !offline(shortcut) ? '切换到'+shortcut : '选择或配对电脑') :
+      current+(offline(current) ? '（离线）' : '');
+    assert.equal(label,expected);
+    if (current === 'local') assert.equal(await $(computer).getAttribute('title'),expected);
+  }
+  async function route(open) {
+    // A selection must close immediately, before the idle timeout could hide a missed click.
+    assert.equal(await $('#devicePicker').isVisible(),open,'picker visibility');
+    assert.equal(await $('#devicePicker').getAttribute('role'),'dialog');
+    assert.equal(await $(computer).getAttribute('aria-expanded'), String(open));
+    assert.equal(await $(computer).getAttribute('aria-controls'),'devicePicker');
+    assert.equal(await $('#pickerBackdrop').count(),0);
+    assert.equal((await $('#computer').textContent()).trim(),'');
+    assert.equal(await $('#computerMenu').count(),0);
+    assert.equal(await $(icon).count(),1);
+    assert.equal(await $(icon+' use').getAttribute('href'),'#screen');
+    const dims = await geometry(page);
+    assert.deepEqual(dims[computer].slice(2),[44,44]);
+    assert.deepEqual(dims[icon].slice(2),[21,21]);
+    assert.ok(await $('#overlay').isHidden(), 'unexpected settings');
+    assert.ok(await $('#connectionOverlay').isHidden(), 'unexpected computer management sheet');
+    assert.ok(await $('#scanOverlay').isHidden(), 'unexpected scan overlay');
+    await destination();
     if (open) {
-      const count = await $(rows).count();
-      result.menus[count] = await compactPicker(page,current);
+      assert.deepEqual(await names(),pairedNames,'paired devices in list order');
+      const menu = await compactPicker(page,current);
+      result.menus[pairedNames.length] = menu.size;
+      if (!historical) {
+        assert.deepEqual(menu.targets.map(row => row.name),[...initial,'添加或管理电脑']);
+        assert.ok(menu.targets.every(row => row.hit),'each row must receive its center tap');
+        assert.equal(await $('#state').innerText(),'发往'+current);
+        result.targets = menu.targets;
+      }
     }
   }
-  async function toggle(selector = arrow, open = true) {
-    const before = await geometry(page);
-    const label = await $('#computer').getAttribute('aria-label');
-    await point(selector);
+  async function toggle(open = true, {key,receiver} = {}) {
+    const before = await geometry(page), appearance = await documentAppearance(), documents = await readAll();
+    if (key) await $(computer).press(key);
+    else await point(computer);
+    if (receiver) expectCurrent(receiver);
     await route(open);
-    assert.equal(await $('#computer').getAttribute('aria-label'), label, 'route changed on toggle');
     assert.deepEqual(await geometry(page), before, 'picker moved or resized the page');
+    assert.deepEqual(await documentAppearance(),appearance,'picker dimmed or blurred the draft');
+    assert.deepEqual(await readAll(),documents,'picker toggle changed a draft or receiver queue');
   }
+  const openWithoutSwitching = () => toggle(true,{key:'ArrowDown'});
   async function select(name) {
     const before = await geometry(page);
     if (name === 'local') await activate('#local');
     else {
-      await toggle();
+      if (!(await $('#devicePicker').isVisible())) await openWithoutSwitching();
       const row = $(rows).filter({hasText:name});
       assert.equal((await row.locator('b').innerText()).trim(), name);
       await activate(row);
-      assert.equal(await page.evaluate(() => document.activeElement.id),'computer');
+      await focused(computer);
     }
-    current = name;
+    expectCurrent(name);
     await route(false);
     const after = await geometry(page);
-    for (const key of ['#destination','#local','#computer','#computer svg',arrow,'#divider','#reading','#settings','#hold'])
+    for (const key of ['#destination','#local',computer,icon,'#divider','#reading','#settings','#hold'])
       assert.deepEqual(after[key],before[key], 'shifted '+key);
   }
 
   // Even a start immediately followed by cancellation produces a live caption.
-  async function expectIdle(action) {
+  async function expectIdle(action, open = false) {
+    const before = await readAll();
     const watch = await $('#caption').evaluateHandle(el => {
       let started = false;
       const observer = new MutationObserver(records => {
@@ -185,26 +282,20 @@ async function review(page, mobile, result, shot) {
     });
     try {
       await action();
-      await route(false);
+      await route(open);
       assert.equal(await watch.evaluate(stop => stop()), false, 'unexpected dictation');
       assert.equal(await $('#hold').getAttribute('aria-label'), '按住说话');
       assert.equal(await $('#caption').textContent(), '');
+      assert.deepEqual(await readAll(),before,'unexpected write');
     } finally { await watch.dispose(); }
   }
   async function write(hold) {
     const previous = drafts.get(current);
-    // Read all in-memory documents in addition to switching back through the UI.
-    const readAll = () => page.evaluate(() => {
-      const lines = entries => entries.map(p => p.text);
-      const documents = {local:lines(drafts.local)};
-      for (const device of computers) for (const mode of ['cursor','panel'])
-        documents[device.name+'/'+mode] = lines(device[mode]);
-      return documents;
-    });
     const before = await readAll();
     const locked = async () => {
       await $('#caption').waitFor({state:'visible'});
       assert.equal(await $('header button:enabled,#divider:enabled,#devicePicker:visible').count(),0);
+      assert.equal(await $(computer).getAttribute('aria-expanded'),'false');
     };
     if (hold) {
       await page.mouse.move(...await center('#hold'));
@@ -212,73 +303,262 @@ async function review(page, mobile, result, shot) {
       try { await locked(); }
       finally { await page.mouse.up(); }
     } else {
-      await activate('#tap');
+      await point('#tap');
       await locked();
       await activate(page.getByRole('button',{name:'停止',exact:true}));
     }
-    await page.waitForFunction(n => document.querySelectorAll('#text p').length > n, previous.length);
-    const next = await draft();
-    assert.deepEqual(next.slice(0,-1), previous, 'one append to '+current);
+    const deliveries = await readAll();
+    const next = deliveries[current];
+    assert.deepEqual(next.slice(0,-1), previous, 'one new segment for '+current);
     assert.equal(next.at(-1),['明早六点，去山顶看日出。','带上相机和三脚架。','等第一缕阳光照亮云海。'][previous.length%3]);
     const receipt = await $('#choice').innerText();
-    const label = await $('#computer').getAttribute('aria-label');
-    const target = current === 'local' ? '本地' : label.match(/光标|面板/)?.[0];
-    assert.equal(receipt,{本地:'已写入本地文稿',光标:'已模拟写入电脑光标处',面板:'已模拟写入电脑面板'}[target]);
-    const key = current==='local' ? current : current+'/'+(target==='光标'?'cursor':'panel');
-    const documents = await readAll();
-    assert.deepEqual(before[key],previous);
-    assert.deepEqual(documents,{...before,[key]:next},'only the intended draft may change');
-    result.writes.push({gesture:hold?'hold':'tap',key,receipt,documents});
+    assert.equal(receipt,current==='local'?'已写入本地文稿':'已模拟发送到'+current);
+    assert.deepEqual(before[current],previous);
+    assert.deepEqual(deliveries,{...before,[current]:next},'only the intended destination may change');
+    result.writes.push({gesture:hold?'hold':'tap',receiver:current,receipt,deliveries});
     drafts.set(current,next);
     await route(false);
+    // The next picker check compares the mic bounds before and after opening.
+    await $('#hold').evaluate(el => Promise.all(el.getAnimations()
+      .filter(animation => animation.transitionProperty === 'scale').map(animation => animation.finished)));
   }
-  async function settings(name) {
-    await toggle();
-    await point('#manageComputers svg');
-    await $('#knownComputers').waitFor({state:'visible'});
+  const configuredIds = () => $(configured).evaluateAll(els => els.map(el => el.dataset.device));
+  const editControl = id => configuredRow(id)+' .configuredEdit';
+  const targetControl = id => configuredRow(id)+' .configuredTarget';
+  const candidate = '#nearby button[data-device="study"]';
+  async function focused(selector) {
+    assert.ok(await $(selector).evaluate(el => document.activeElement === el), 'expected focus on '+selector);
+  }
+  async function management(entry) {
+    const parent = entry === 'list' ? '#connectionOverlay' : '#overlay';
+    const other = entry === 'list' ? '#overlay' : '#connectionOverlay';
+    await $(parent+' #connections').waitFor({state:'visible'});
+    assert.ok(await $(other).isHidden());
     assert.ok(await $('#devicePicker').isHidden());
-    await $('#editComputer').selectOption({label:name});
+    assert.equal(await $(computer).getAttribute('aria-expanded'),'false');
+    for (const selector of ['#connectionInfo','#findComputer','#manualComputer'])
+      assert.ok(await $('#connections '+selector).isVisible(), 'missing '+selector);
+    await destination();
+  }
+  async function configuredList(ids) {
+    assert.deepEqual(await configuredIds(),ids);
+    for (const id of ids) {
+      assert.ok(await $(targetControl(id)).isVisible());
+      assert.ok(await $(editControl(id)).isVisible());
+      const row = $(targetControl(id));
+      assert.match(await row.innerText(),/192\.168\.1\.\d+:8088/);
+      assert.doesNotMatch(await row.innerText(),/在线|离线|面板|文稿|光标/);
+      assert.match(await row.getAttribute('aria-description'),/^(在线|离线)$/);
+      assert.equal(await row.locator(':scope > svg').count(),1);
+      assert.equal(await row.locator(':scope > svg use').getAttribute('href'),'#screen');
+      assert.ok(await row.evaluate(el => {
+        const name = el.querySelector('strong').getBoundingClientRect();
+        const address = el.querySelector('.deviceAddress').getBoundingClientRect();
+        return address.left >= name.right && Math.abs(name.bottom - address.bottom) < 5;
+      }), 'device name and address should share a line');
+    }
+  }
+  async function managementList(entry, ids) {
+    await management(entry);
+    assert.ok(await $('#scanOverlay').isHidden() && await $('#codeForm').isHidden());
+    assert.equal((await $('#findComputer').innerText()).trim(),'查找电脑');
+    assert.equal((await $('#manualComputer').innerText()).trim(),'手动添加');
+    await configuredList(ids);
+    if (entry === 'list') {
+      const close = $('#connectionOverlay #closeConnection');
+      assert.ok(await close.isVisible());
+      assert.ok(await close.evaluate(el => el.closest('[role="dialog"][aria-modal="true"]') !== null),
+        'computer management sheet must be modal');
+    }
+  }
+  async function openManagement() {
+    await openWithoutSwitching();
+    await point('#manageComputers svg');
+    await management('list');
+    assert.ok(await $('#scanOverlay').isHidden());
+  }
+  async function closeManagement(entry) {
+    if (entry === 'list') {
+      await activate('#closeConnection');
+      await route(true);
+      await focused('#manageComputers');
+    } else {
+      await activate('#exit');
+      await route(false);
+      await focused('#settings');
+    }
+  }
+  async function closeManagePicker() {
+    await closeManagement('list');
+    await toggle(false);
+  }
+  async function editComputer(id) {
+    await activate(editControl(id));
+    await inlineForm('list');
+    assert.ok(await $('#offline').isVisible());
+    assert.ok(await $('#deviceName').isVisible() && await $('#deviceAddress').isVisible());
+    assert.equal(await $('#codeForm select').count(),0);
+    assert.doesNotMatch(await $('#codeForm').innerText(),/写入位置|面板|文稿|光标/);
+  }
+  async function saveDeskOffline(offline) {
+    await $('#offline').setChecked(offline);
+    await activate('#codeForm #saveComputer');
+    await $('#codeForm').waitFor({state:'hidden'});
+    deskOffline = offline;
+    await management('list');
+    await closeManagePicker();
+  }
+  async function inlineForm(entry) {
+    await management(entry);
+    assert.ok(await $('#scanOverlay').isHidden());
+    await $('#connections #codeForm').waitFor({state:'visible'});
+    assert.ok(await $('#codeForm #saveComputer[type=submit]').isVisible());
+  }
+  async function scan(entry, paired) {
+    await management(entry);
+    await $('#scanOverlay').waitFor({state:'visible'});
+    assert.ok(await $('#scanOverlay').evaluate(el => el.contains(document.activeElement)), 'expected focus in scan overlay');
+    assert.ok(await $('#codeForm').isHidden());
+    for (const selector of ['#scanCount','#rescan','#closeScan',candidate])
+      assert.ok(await $('#scanOverlay '+selector).isVisible(), 'missing '+selector);
+    assert.ok((await $('#scanCount').innerText()).trim(), 'missing scan count');
+    const found = $(candidate);
+    assert.equal(await found.isDisabled(),paired);
+    const details = await found.innerText();
+    assert.match(details,/书房电脑/);
+    if (paired) assert.match(details,/已配置/);
+    else {
+      assert.match(details,/选择/);
+      assert.match(details,/(?:[0-9]{1,3}[.]){3}[0-9]{1,3}|[a-z0-9-]+[.]local/i, 'candidate address');
+    }
+  }
+  async function closeScan(entry, ids) {
+    await activate('#closeScan');
+    await managementList(entry,ids);
+    await focused('#findComputer');
+  }
+  async function chooseCandidate(entry, ids) {
+    await activate(candidate);
+    await inlineForm(entry);
+    await focused('#pairCode');
+    await configuredList(ids);
+  }
+  async function cancelForm(entry, ids, source) {
+    await activate('#cancelPair');
+    await managementList(entry,ids);
+    await focused(source);
+  }
+  async function submit(value) {
+    await $('#pairCode').fill(value);
+    await activate('#codeForm #saveComputer');
+  }
+  async function wrongCode(entry, ids, value) {
+    await submit(value);
+    await inlineForm(entry);
+    await $('#codeError').waitFor({state:'visible'});
+    assert.ok((await $('#codeError').innerText()).trim());
+    await focused('#pairCode');
+    await configuredList(ids);
+  }
+  async function addComputer(entry, ids) {
+    await submit(code);
+    pairedNames.push('书房电脑');
+    await managementList(entry,[...ids,'study']);
+    await focused(editControl('study'));
+    assert.equal(await $(targetControl('study')).getAttribute('aria-pressed'),'false');
+    assert.ok(await $(targetControl('study')).isEnabled());
   }
 
+  if (!historical) {
+    result.step = 'single-column menu';
+    await visit();
+    await route(false);
+    await toggle(true,{receiver:initial[0]});
+    await shot('computer');
+    result.step = 'add or manage computers';
+    await expectIdle(async () => {
+      await point('#manageComputers svg');
+      await managementList('list',initialIds);
+      result.management = await $('#connectionTitle').innerText();
+      assert.equal(result.management,'电脑连接');
+      await shot('connections');
+      await activate('#findComputer');
+      await scan('list',false);
+      result.discovery = await $('#scanTitle').innerText();
+      assert.equal(result.discovery,'发现的电脑');
+      await shot('discovery');
+      await closeScan('list',initialIds);
+      assert.equal(await $('#connectionInfo').innerText(),'下一段去向 · '+current);
+      await closeManagement('list');
+    },true);
+    await expectIdle(async () => {
+      await point('#settings');
+      assert.ok(await $('#simulationNotice').isVisible());
+      await activate($('#tabs').getByRole('button',{name:'电脑连接'}));
+      await managementList('settings',initialIds);
+      assert.equal(await $('#connectionInfo').innerText(),'下一段去向 · '+current);
+      await shot('settings');
+      await closeManagement('settings');
+    });
+    result.destination = await $('#state').innerText();
+    result.documents = await readAll();
+    assert.deepEqual(result.documents,{local:[],测试电脑:[],随行电脑:[]});
+    return;
+  }
+
+  // Keep the wider historical scenarios independent of the default phone check.
+  result.step = 'first online and reload';
+  await visit();
+  await openManagement();
+  await editComputer('desk');
+  await saveDeskOffline(true);
+  await toggle(true,{receiver:initial[1]});
+  await page.reload();
+  resetSession();
+
   result.step = 'local';
-  await page.goto(preview);
   await route(false);
   result.header = await geometry(page);
   await $('#computer').focus();
   await page.keyboard.down('Enter');
   await page.keyboard.down('Enter'); // Auto-repeat must not choose the focused host.
   await page.keyboard.up('Enter');
+  expectCurrent('测试电脑');
   await route(true);
-  await toggle(arrow,false);
+  await page.keyboard.press('Escape');
+  await route(false);
+  await focused('#computer');
+  await select('local');
   await shot('local');
-  await toggle();
+  await openWithoutSwitching();
   await shot('local-menu');
   await page.keyboard.press('Escape');
   await route(false);
-  assert.equal(await page.evaluate(() => document.activeElement.id),'computer');
+  await focused(computer);
   await write(false);
   for (const side of ['right','left']) {
     result.step = 'toolbar '+side;
     await header(page,side);
-    for (const selector of [arrow,icon]) {
-      await toggle(selector);
-      await toggle(selector,false);
-    }
+    await toggle(true,{receiver:'测试电脑'});
+    await toggle(false);
+    await select('local');
+    await openWithoutSwitching();
+    await toggle(false);
+    await focused(computer);
     await point('#divider');
     await $('#text').waitFor({state:'visible'});
-    await toggle();
+    await openWithoutSwitching();
     if (side === 'left') await shot('left-menu');
     await page.keyboard.press('Escape');
     await route(false);
-    await toggle(icon);
-    // The picker may have a backdrop. Tap the real mic coordinates through it.
-    await expectIdle(() => point('#hold'));
+    await openWithoutSwitching();
+    await expectIdle(clickBlank);
     await point('#divider');
     await $('#summary').waitFor({state:'visible'});
     await point('#reading');
     await $('#text').waitFor({state:'visible'});
     assert.ok(await $('#hold').isHidden());
-    await toggle();
+    await openWithoutSwitching();
     await page.keyboard.press('Escape');
     await route(false);
     assert.ok(await $('#hold').isHidden(), 'Escape also changed the layout');
@@ -292,70 +572,85 @@ async function review(page, mobile, result, shot) {
   }
 
   result.step = 'desk';
-  await toggle();
-  const initial = await names();
+  await openWithoutSwitching();
   assert.equal((await $(desk+' b').innerText()).trim(), '测试电脑');
   const laptop = initial[1];
   assert.ok(laptop && laptop !== '测试电脑', 'missing second computer');
   for (const name of ['测试电脑',laptop]) drafts.set(name,[]);
+  const beforeSelection = await geometry(page);
   await activate(desk);
-  current = '测试电脑';
+  await focused(computer);
+  expectCurrent('测试电脑');
   await route(false);
-  assert.deepEqual(await geometry(page),result.header,'selecting a computer displaced a control');
+  const afterSelection = await geometry(page);
+  assert.deepEqual(afterSelection,beforeSelection,'selecting a computer displaced a control');
   await header(page,'right');
   await shot('selected');
-  await toggle(icon);
+  await toggle();
   await shot('checked');
   await activate(desk);
+  await focused('#computer');
   await route(false);
-  await toggle(icon);
-  await expectIdle(() => point('#tap'));
+  await toggle();
   await write(true);
   await shot('held');
+  await select('local');
+  await toggle(true,{receiver:'测试电脑'});
   await write(false);
-  await settings(current);
+  result.step = 'manage';
+  await openManagement();
+  await managementList('list',initialIds);
   await shot('manage');
-  const deskMode = await $('#computerMode').inputValue();
-  await activate('#exit');
-  await route(false);
+  assert.equal(await $(targetControl('desk')).getAttribute('aria-pressed'),'true');
+  assert.equal(await $(targetControl('laptop')).getAttribute('aria-pressed'),'false');
+  await editComputer('desk');
+  await shot('receiver-edit');
+  await $('#offline').check();
+  await cancelForm('list',initialIds,editControl('desk'));
+  await editComputer('desk');
+  assert.ok(!(await $('#offline').isChecked()));
+  await cancelForm('list',initialIds,editControl('desk'));
+  await activate('#manualComputer');
+  await inlineForm('list');
+  await $('#deviceAddress').fill('192.168.1.101:9090');
+  await $('#deviceName').fill('同 IP 测试');
+  await submit(code);
+  assert.match(await $('#codeError').innerText(),/已配置/);
+  await configuredList(initialIds);
+  await cancelForm('list',initialIds,'#manualComputer');
+  await closeManagePicker();
 
   result.step = 'laptop';
+  await select('local');
+  await toggle(true,{receiver:'测试电脑'});
   await select(laptop);
   await header(page,'right');
   await toggle();
   await shot('laptop');
-  await toggle(arrow,false);
+  await toggle(false);
+  await select('local');
+  await toggle(true,{key:'Enter',receiver:laptop});
+  await toggle(false);
+  await select('local');
+  await toggle(true,{receiver:laptop});
   await write(false);
   await write(true);
   await write(false);
   await shot('written');
   for (const name of ['local','测试电脑',laptop]) await select(name);
 
-  // Distinct default modes can conceal two computers sharing one document.
-  await settings(laptop);
-  const ownMode = await $('#computerMode').inputValue();
-  assert.deepEqual([deskMode,ownMode],['cursor','panel']);
-  result.step = 'same write mode';
-  const original = drafts.get(laptop);
-  await $('#computerMode').selectOption(deskMode);
-  await activate('#exit');
-  drafts.set(laptop,[]);
-  await route(false);
+  result.step = 'receiver isolation';
+  await select(laptop);
   await write(true);
-  await shot('same-mode');
+  await shot('receiver-isolation');
   await select('测试电脑');
   await select(laptop);
-  await settings(laptop);
-  await $('#computerMode').selectOption(ownMode);
-  drafts.set(laptop,original);
-  await activate('#exit');
-  await route(false);
 
   result.step = 'offline';
   await select('测试电脑');
-  await settings(current);
-  await $('#offline').check();
-  await activate('#exit');
+  await openManagement();
+  await editComputer('desk');
+  await saveDeskOffline(true);
   await route(false);
   for (const selector of ['#hold','#tap']) {
     await expectIdle(() => point(selector));
@@ -366,95 +661,89 @@ async function review(page, mobile, result, shot) {
   assert.ok(await $(desk).isDisabled());
   await shot('offline-menu');
   assert.equal(await page.evaluate(()=>document.activeElement.id),'manageComputers');
-  await toggle(icon,false);
-  await settings(current);
-  await $('#offline').uncheck();
-  await activate('#exit');
+  await toggle(false);
+  await openManagement();
+  assert.ok(await $(targetControl('desk')).isDisabled());
+  assert.equal(await $(targetControl('desk')).getAttribute('aria-pressed'),'true');
+  await editComputer('desk');
+  await saveDeskOffline(false);
   await route(false);
-  assert.equal(await $('#computer').getAttribute('aria-label'),'测试电脑 · 光标');
+  assert.equal(await $('#computer').getAttribute('aria-label'),'测试电脑');
   await toggle();
   assert.ok(await $(desk).isEnabled());
   await shot('restored');
-  await toggle(arrow,false);
-  await settings(current);
-  await $('#offline').check();
-  await activate('#exit');
+  await toggle(false);
+  await openManagement();
+  await editComputer('desk');
+  await saveDeskOffline(true);
   await select('local');
   await toggle();
   assert.match(await $(desk).getAttribute('aria-description'), /离线/);
+  assert.ok(await $('#deviceList [data-device=laptop]').isEnabled());
   await shot('unavailable');
   await point(desk);
   await route(true);
   await page.keyboard.press('Escape');
   await route(false);
-  await settings('测试电脑');
-  await $('#offline').uncheck();
-  await activate('#exit');
+  await toggle(true,{key:'Enter'});
+  await toggle(false);
+  await openManagement();
+  assert.ok(await $(targetControl('desk')).isDisabled());
+  assert.equal(await $(targetControl('desk')).getAttribute('aria-pressed'),'false');
+  await editComputer('desk');
+  await saveDeskOffline(false);
   await route(false);
   await select('测试电脑');
   await select(laptop);
-  await settings('测试电脑');
-  await $('#computerMode').selectOption('panel');
-  await $('#offline').check();
-  await activate('#exit');
+  await openManagement();
+  await editComputer('desk');
+  await saveDeskOffline(true);
   await route(false);
-  await settings('测试电脑');
-  assert.equal(await $('#computerMode').inputValue(),'panel');
+  await openManagement();
+  await editComputer('desk');
   assert.ok(await $('#offline').isChecked());
-  await $('#computerMode').selectOption('cursor');
-  await $('#offline').uncheck();
-  await activate('#exit');
+  await saveDeskOffline(false);
   await route(false);
 
   result.step = 'pair code';
   await toggle();
-  await point('#pairComputer svg');
-  await $('#pairing').waitFor({state:'visible'});
+  await point('#manageComputers svg');
+  await managementList('list',initialIds);
+  await activate('#findComputer');
+  await scan('list',false);
   await shot('pair');
-  assert.ok(await $('#devicePicker').isHidden());
-  await activate('#nearby button');
-  await activate('#cancelPair');
-  await route(true);
-  assert.deepEqual(await names(),initial);
-  await point('#pairComputer svg');
-  const nearby = $('#nearby button').first();
-  const newName = (await nearby.innerText()).trim();
-  assert.ok(newName && !initial.includes(newName), 'expected an unpaired computer');
-  await activate(nearby);
-  await $('#pairCode').waitFor({state:'visible'});
-  const code = (await $('#codeHint').innerText()).match(/[0-9]{6}/)?.[0];
-  assert.ok(code, 'missing six-digit demo code');
-  async function submit(value) {
-    await $('#pairCode').fill(value);
-    await activate('#codeForm button[type=submit]');
-  }
-  await submit(code === '000000' ? '111111' : '000000');
-  await $('#codeError').waitFor({state:'visible'});
-  assert.ok((await $('#codeError').innerText()).trim() && await $('#pairCode').isVisible());
-  assert.deepEqual(await draft(), drafts.get(current));
+  await activate('#rescan');
+  await scan('list',false);
+  await $('#closeScan').focus();
+  await page.keyboard.press('Shift+Tab');
+  assert.ok(await $('#scanOverlay').evaluate(el => el.contains(document.activeElement)), 'Tab escaped scan overlay');
+  await closeScan('list',initialIds);
+  await activate('#manualComputer');
+  await inlineForm('list');
+  await configuredList(initialIds);
+  await cancelForm('list',initialIds,'#manualComputer');
+  await activate('#findComputer');
+  await chooseCandidate('list',initialIds);
+  await cancelForm('list',initialIds,'#findComputer');
+  await activate('#findComputer');
+  await chooseCandidate('list',initialIds);
+  assert.match(await $('#codeHint').innerText(),new RegExp(code));
+  await wrongCode('list',initialIds,'000000');
   await shot('wrong-code');
 
   result.step = 'pair retry';
-  const paired = [...initial,newName].sort();
-  await submit(code);
-  await route(true);
-  assert.equal(await page.evaluate(() => document.activeElement.dataset.device),'study');
-  assert.deepEqual((await names()).sort(), paired);
+  const newName = '书房电脑';
+  assert.ok(!initial.includes(newName), 'expected an unpaired computer');
+  const paired = [...initial,newName];
+  const pairedIds = [...initialIds,'study'];
+  await addComputer('list',initialIds);
   await shot('paired');
-  await toggle(arrow,false);
-  await toggle(icon);
-  await activate('#pairComputer');
-  await $('#pairing').waitFor({state:'visible'});
-  assert.ok(await $('#nearby button').isHidden());
-  assert.match(await $('#pairing p').first().innerText(), /已配对/);
-  await activate('#cancelPair');
-  await route(true);
-  assert.deepEqual((await names()).sort(), paired);
-  await activate('#manageComputers');
-  await $('#editComputer').waitFor({state:'visible'});
-  assert.deepEqual((await $('#editComputer option').allTextContents()).sort(), paired);
-  await activate('#exit');
-  await route(false);
+  await activate('#findComputer');
+  await scan('list',true);
+  await closeScan('list',pairedIds);
+  await closeManagement('list');
+  assert.deepEqual(await names(),paired);
+  await toggle(false);
   result.step = 'new computer';
   drafts.set(newName,[]);
   await select(newName);
@@ -462,161 +751,147 @@ async function review(page, mobile, result, shot) {
   await toggle();
   assert.equal(await page.evaluate(() => document.activeElement.querySelector('b')?.textContent),newName);
   await page.keyboard.press('Home');
-  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowRight');
   await route(true);
   await shot('keyboard');
   await page.keyboard.press('Enter');
-  current = laptop;
+  expectCurrent(laptop);
   await route(false);
+  await focused(computer);
   for (const name of drafts.keys()) await select(name);
-  result.paragraphs = Object.fromEntries([...drafts].map(([name,d]) => [name,d.length]));
+  result.segmentCounts = Object.fromEntries([...drafts].map(([name,d]) => [name,d.length]));
+
+  result.step = 'explicit use';
+  await openManagement();
+  await managementList('list',pairedIds);
+  await activate(targetControl('desk'));
+  expectCurrent('测试电脑');
+  await destination();
+  assert.equal(await $(targetControl('desk')).getAttribute('aria-pressed'),'true');
+  assert.equal(await $(targetControl('study')).getAttribute('aria-pressed'),'false');
 
   // Both launchers also work without an existing selection or a paired host.
   result.pairing = ['list-2'];
   for (const [entry,count] of [['settings',2],['list',0],['settings',0]]) {
     result.step = entry+'-'+count;
-    await page.goto(preview+'&paired='+count);
-    current = 'local';
-    drafts.set(current,[]);
+    await visit('&paired='+count);
     const fromList = entry==='list';
-    const start = fromList ? '#pairComputer' : '#findComputer';
+    const ids = initialIds.slice(0,count);
     if (fromList) {
       await toggle();
       await shot('empty');
       await point('#manageComputers svg');
-      assert.ok(await $('#deviceOptions').isHidden());
-      await activate('#exit');
-      await toggle();
+      await managementList(entry,ids);
     } else {
       await point('#settings');
       await activate($('#tabs').getByRole('button',{name:'电脑连接'}));
-      assert.equal(await $('#deviceOptions').isVisible(),Boolean(count));
+      await managementList(entry,ids);
       if (!count) await shot('empty-settings');
     }
-    await activate(start);
-    await activate(nearby);
-    await activate('#cancelPair');
-    if (fromList) await route(true);
-    else assert.equal(await page.evaluate(()=>document.activeElement.id),'findComputer');
-    assert.equal(await $(fromList?rows:'#editComputer option').count(),count);
-    await activate(start);
-    await activate(nearby);
-    await submit('999999');
-    assert.ok(await $('#codeError').isVisible());
-    assert.equal(await page.evaluate(()=>document.activeElement.id),'pairCode');
-    await submit(code);
-    await route(true);
-    assert.equal(await page.evaluate(()=>document.activeElement.dataset.device),'study');
-    const expected = [...initial.slice(0,count),newName];
-    assert.deepEqual(await names(),expected);
-    if (!count && !fromList) await shot('first-pair');
-    await activate('#manageComputers');
-    assert.deepEqual(await $('#editComputer option').allTextContents(),expected);
     await activate('#findComputer');
-    assert.ok(await $('#nearby button').isHidden());
-    await activate('#cancelPair');
-    assert.ok(await $('#knownComputers').isVisible());
-    await activate('#exit');
-    await route(false);
-    await toggle();
-    assert.deepEqual(await names(),expected);
-    await activate('[data-device=study]');
-    current = newName;
+    await scan(entry,false);
+    await closeScan(entry,ids);
+    await activate('#findComputer');
+    await chooseCandidate(entry,ids);
+    await cancelForm(entry,ids,'#findComputer');
+    await activate('#findComputer');
+    await chooseCandidate(entry,ids);
+    await wrongCode(entry,ids,'999999');
+    await addComputer(entry,ids);
+    if (!count && !fromList) await shot('first-pair');
+    await activate('#findComputer');
+    await scan(entry,true);
+    await closeScan(entry,[...ids,'study']);
+    await closeManagement(entry);
+    if (!fromList) await openWithoutSwitching();
+    assert.deepEqual(await names(),[...initial.slice(0,count),newName]);
+    await activate('#deviceList [data-device=study]');
+    expectCurrent(newName);
     drafts.set(current,[]);
     await route(false);
+    if (!count) {
+      await select('local');
+      await toggle(false,{receiver:newName});
+    }
     result.pairing.push(result.step);
   }
 
   result.safe = {};
   for (const side of ['right','left']) {
     result.step = 'safe '+side;
-    await page.goto(preview+'&side='+side);
+    await visit('&side='+side);
     const insets = () => $('#phone').evaluate(phone => {
       for (const [side,value] of Object.entries({t:18,b:12,l:8,r:4})) phone.style.setProperty('--safe-'+side,value+'px');
     });
     await insets();
-    current = 'local';
-    drafts.set('local',[]);
     drafts.set('测试电脑',[]);
     const before = await header(page,side);
     await select('测试电脑');
     result.safe[side] = await header(page,side);
     assert.deepEqual(result.safe[side],before);
-    await toggle(icon);
+    await toggle();
+    assert.ok(await $('#deviceList').evaluate(list => list.scrollHeight <= list.clientHeight),
+      'both default devices must fit above the add button');
     await shot('safe-'+side);
-    await toggle(arrow,false);
-    await page.goto(preview+'&layout=split&sample=long&side='+side);
+    await toggle(false);
+    await visit('&layout=split&sample=long&side='+side);
     await insets();
-    current = 'local';
     const long = await draft();
     assert.equal(long.length,11);
-    for (const name of ['local','测试电脑',laptop]) drafts.set(name,long);
+    drafts.set('local',long);
     await $('#text').evaluate(el=>{el.scrollTop=el.scrollHeight;});
     const scroll = await $('#text').evaluate(el=>el.scrollTop);
     assert.ok(scroll>0);
-    await toggle(icon);
-    await toggle(arrow,false);
+    await openWithoutSwitching();
+    await toggle(false);
     assert.equal(await $('#text').evaluate(el=>el.scrollTop),scroll);
     await select(laptop);
-    await toggle(arrow);
+    await toggle();
     await shot('long-'+side);
-    await expectIdle(() => point('#hold'));
+    await expectIdle(clickBlank);
     await select('测试电脑');
     await select('local');
   }
+  assert.equal(result.writes.length,8,'expected eight isolated writes per viewport');
 }
 
-const report = {};
-let active;
-for (const signal of ['SIGINT','SIGTERM']) process.once(signal,async () => {
-  try { await active?.close(); } finally { process.exit(130); }
-});
-async function run(engine, shots) {
-  const browser = active = await engine.launch();
+async function run() {
+  assert.ok(process.argv[2], 'node review-devices.cjs <out>');
+  const out = resolve(process.argv[2]);
+  mkdirSync(out, {recursive:true});
+  const viewport = {width:390,height:844};
+  const browser = await chromium.launch();
+  for (const signal of ['SIGINT','SIGTERM']) process.once(signal,async () => {
+    try { await browser.close(); } finally { process.exit(130); }
+  });
+  const result = {ok:false,version:browser.version()};
+  const issues = [];
   try {
-    for (const [width,height] of [[320,568],[390,844],[1152,900]]) {
-      const id = engine.name()+'-'+width+'x'+height;
-      const result = report[id] = {ok:false, version:browser.version()};
-      const mobile = width !== 1152;
-      const page = await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'});
-      const issues = [];
-      const shot = async stage => {
-        if (!shots[width].includes(stage) && stage !== 'error') return;
-        const file = id+'-'+stage+'.png';
-        await page.screenshot({path:join(out,file)});
-        (result.files ??= []).push(file);
-      };
-      try {
-        page.setDefaultTimeout(5000);
-        page.on('pageerror', e => issues.push(String(e)));
-        page.on('console', msg => { if (msg.type() === 'error') issues.push(msg.text()); });
-        page.on('requestfailed', req => issues.push(req.failure()?.errorText+' '+req.url()));
-        page.on('websocket', socket => issues.push(socket.url()));
-        await page.route(/^https?:/, route => {
-          issues.push(route.request().url());
-          return route.abort();
-        });
-        await review(page,mobile,result,shot);
-        assert.deepEqual(issues,[], 'network or page error');
-        result.ok = true;
-        delete result.step;
-      } catch (error) {
-        result.error = error.message.slice(0,450);
-        if (issues.length) result.issues = issues.slice(0,3);
-        await shot('error').catch(() => {});
-        process.exitCode = 1;
-      } finally { await page.close(); }
-    }
-  } finally { await browser.close(); active = null; }
-}
-(async () => {
-  try {
-    await run(chromium,{320:['checked','safe-left','empty','unavailable'],
-      390:['local','local-menu','selected','checked','held','pair','wrong-code','first-pair','same-mode','keyboard'],1152:['written']});
-    await run(webkit,{320:['manage','paired','long-right','empty-settings'],
-      390:['offline','offline-menu','restored','laptop'],1152:['left-menu','long-left']});
+    const page = await browser.newPage({viewport,isMobile:true,hasTouch:true});
+    page.setDefaultTimeout(5000);
+    page.on('pageerror', e => issues.push(String(e)));
+    page.on('console', msg => { if (msg.type() === 'error') issues.push(msg.text()); });
+    page.on('requestfailed', req => issues.push(req.failure()?.errorText+' '+req.url()));
+    page.on('websocket', socket => issues.push(socket.url()));
+    await page.route(/^https?:/, route => {
+      issues.push(route.request().url());
+      return route.abort();
+    });
+    await review(page,result,{shot:name => page.screenshot({path:join(out,name+'-390.png'), animations:'disabled'})});
+    assert.deepEqual(issues,[], 'network or page error');
+    result.ok = true;
+    delete result.step;
+  } catch (error) {
+    result.error = error.message.slice(0,450);
+    if (issues.length) result.issues = issues.slice(0,3);
+    throw error;
   } finally {
+    await browser.close();
+    const report = {'chromium-390x844':result};
     writeFileSync(join(out,'devices.json'), JSON.stringify(report,null,2)+'\n');
     console.log(JSON.stringify(report));
   }
-})().catch(e => { console.error(e); process.exitCode = 1; });
+}
+
+module.exports = {review};
+if (require.main === module) run().catch(e => { console.error(e); process.exitCode = 1; });

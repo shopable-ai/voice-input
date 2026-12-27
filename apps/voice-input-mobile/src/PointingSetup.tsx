@@ -20,7 +20,6 @@ type Props = {
 };
 
 const positions = ['中心', '左侧', '右侧', '上方', '下方'];
-const chooseMode = '请先手选这台电脑，确认一次文字去向，再校准方向。';
 
 function Action({ label, onPress, disabled = false, primary = false }: {
   label: string; onPress: () => void; disabled?: boolean; primary?: boolean;
@@ -54,6 +53,7 @@ export function PointingSetup(props: Props) {
 type Calibration = { device: Device; alias: string; samples: Direction[]; result?: DirectionRange };
 
 function PointingPanel({ devices, enabled, disabled, sample, onSave, onToggle, onIdentify, onBeforeListen, t = key => key }: Props) {
+  const chooseComputer = t('请先手选这台电脑，再校准方向。');
   const [calibrating, setCalibrating] = useState(false);
   const [current, setCurrent] = useState<Calibration>();
   const [tried, setTried] = useState<string[]>([]);
@@ -92,11 +92,11 @@ function PointingPanel({ devices, enabled, disabled, sample, onSave, onToggle, o
     const controller = new AbortController();
     operation.current = controller;
     setBusy(true);
-    setMessage(progress);
+    setMessage(t(progress));
     try {
       await task(controller.signal);
     } catch (error) {
-      if (!controller.signal.aborted) setMessage(error instanceof Error ? error.message : '请重新对准或手动选择电脑。');
+      if (!controller.signal.aborted) setMessage(t(error instanceof Error ? error.message : '请重新对准或手动选择电脑。'));
     } finally {
       if (!controller.signal.aborted) {
         operation.current = null;
@@ -107,7 +107,7 @@ function PointingPanel({ devices, enabled, disabled, sample, onSave, onToggle, o
   }
 
   function select(device: Device) {
-    if (!device.mode) { setMessage(chooseMode); return; }
+    if (!device.mode) { setMessage(chooseComputer); return; }
     setCurrent({ device, alias: device.alias ?? '', samples: [] });
     setMessage('');
   }
@@ -117,10 +117,10 @@ function PointingPanel({ devices, enabled, disabled, sample, onSave, onToggle, o
       onBeforeListen?.();
       const key = await listenForPointingCommand(devices, signal, finish => {
         setFinishVoice(() => finish);
-        setMessage('请说口令，8 秒后自动结束。');
+        setMessage(t('请说口令，8 秒后自动结束。'));
       }, () => {
         setFinishVoice(undefined);
-        setMessage('正在本机识别…');
+        setMessage(t('正在本机识别…'));
       });
       if (signal.aborted) return;
       const device = devices.find(item => item.key === key);
@@ -149,12 +149,12 @@ function PointingPanel({ devices, enabled, disabled, sample, onSave, onToggle, o
   function save(range: DirectionRange) {
     if (!current || locked) return;
     if (!onSave(current.device.key, range, current.alias.trim() || undefined)) {
-      setMessage('方向未保存，请检查电脑配对后重试。');
+      setMessage(t('方向未保存，请检查电脑配对后重试。'));
       return;
     }
     cancel();
     setTried([]);
-    setMessage('方向已保存。请逐台试指后再启用。');
+    setMessage(t('方向已保存。请逐台试指后再启用。'));
   }
 
   function tryPointing() {
@@ -165,38 +165,46 @@ function PointingPanel({ devices, enabled, disabled, sample, onSave, onToggle, o
       if (signal.aborted) return;
       const key = matchDirection(direction, candidates);
       const device = devices.find(item => item.key === key);
-      if (!device?.mode) throw Error(chooseMode);
-      const hit = [title(device), destination(device), device.address].join(' · ');
-      setMessage(hit + '，正在检查连接…');
+      if (!device?.mode) throw Error(chooseComputer);
+      const hit = [title(device), t(destination(device)), device.address].join(' · ');
+      setMessage(hit + ' · ' + t('正在检查连接…'));
       setTried(previous => previous.filter(item => item !== key));
       try {
         const hint = await onIdentify(key, signal);
         if (signal.aborted) return;
         setTried(previous => [...previous, key]);
-        setMessage([hit, hint].filter(Boolean).join(' · '));
+        setMessage([hit, t(hint)].filter(Boolean).join(' · '));
       } catch (error) {
-        throw Error(hit + ' · ' + (error instanceof Error ? error.message : '请检查电脑连接。'));
+        if (signal.aborted) return;
+        // Receiver errors can describe an editor. Announce only connection advice during a trial.
+        const name = device.alias || device.name;
+        const reason = error instanceof Error ? error.message : '';
+        const detail = reason === name + ' 离线，请检查连接。' ? t('{name} 离线，请检查连接。').replace('{name}', () => name)
+          : reason === name + ' 配对不可用，请检查电脑连接。' ? t('{name} 配对不可用，请检查电脑连接。').replace('{name}', () => name)
+          : reason === '电脑接收设置已更改，请重新手选这台电脑。' ? t(reason)
+          : reason === '离线' ? t('离线') : t('请检查电脑连接。');
+        setMessage(hit + ' · ' + detail);
       }
     });
   }
 
   function toggle() {
     if (locked || (!enabled && !ready)) return;
-    if (!onToggle(!enabled)) { setMessage('未能更改指向选机，请检查电脑连接和去向。'); return; }
+    if (!onToggle(!enabled)) { setMessage(t('未能更改指向选机，请检查电脑连接。')); return; }
     setTried([]);
     setMessage('');
   }
 
   const status = !!message && <Text accessibilityLiveRegion="polite" role="status" style={styles.message}>{message}</Text>;
-  const cancelCalibration = <Action label="取消校准" onPress={cancel} />;
+  const cancelCalibration = <Action label={t('取消校准')} onPress={cancel} />;
   const count = current?.samples.length ?? 0;
   const next = positions[Math.floor(count / 3)];
   return <View style={styles.content}>
     {!calibrating ? <>
-      <Text style={styles.note}>{t(devices.length ? '坐在平时的位置，用手机顶边指向电脑。试指只核对去向，不写入文字。' : '请先配对电脑，并手选确认各台的文字去向。')}</Text>
+      <Text style={styles.note}>{t(devices.length ? '坐在平时的位置，用手机顶边指向电脑。试指只核对电脑，不发送文字。' : '请先配对电脑，再逐台手动选择。')}</Text>
       {devices.map(device => <View key={device.key} style={styles.item}>
         <Text style={styles.heading}>{title(device)} · {t(destination(device))}</Text>
-        <Text style={styles.note}>{device.address} · {t(!device.mode ? '请先手选确认去向' : !device.range ? '未校准' :
+        <Text style={styles.note}>{device.address} · {t(!device.mode || !device.range ? '未校准' :
           tried.includes(device.key) ? '已试指' : '已校准')}</Text>
       </View>)}
       {devices.length > 0 && <View style={styles.actions}>
@@ -204,41 +212,42 @@ function PointingPanel({ devices, enabled, disabled, sample, onSave, onToggle, o
         <Action label={t('试指')} disabled={locked || !configured} onPress={tryPointing} />
       </View>}
     </> : current ? <>
-      <Text style={styles.heading}>{title(current.device)} · {destination(current.device)}</Text>
+      <Text style={styles.heading}>{title(current.device)} · {t(destination(current.device))}</Text>
       <Text style={styles.note}>{current.device.address}</Text>
-      <TextInput accessibilityLabel="本机别名" placeholder="本机别名（选填）" value={current.alias}
+      <TextInput accessibilityLabel={t('本机别名')} placeholder={t('本机别名（选填）')} value={current.alias}
         editable={!locked} style={styles.input} maxLength={50} autoCorrect={false} autoCapitalize="none"
         onChangeText={alias => setCurrent(value => value && { ...value, alias })} />
       {current.result ? <>
-        <Text style={styles.note}>已采集 15 次。保存只更新这台电脑，并关闭指向选机。请重新试指后启用。</Text>
-        <Action label="保存方向" primary disabled={locked} onPress={() => save(current.result!)} />
+        <Text style={styles.note}>{t('已采集 15 次。保存只更新这台电脑，并关闭指向选机。请重新试指后启用。')}</Text>
+        <Action label={t('保存方向')} primary disabled={locked} onPress={() => save(current.result!)} />
       </> : <>
         {!count && current.device.range && current.alias.trim() !== (current.device.alias ?? '') && <>
-          <Text style={styles.note}>可保留原方向。保存后需重新试指并启用。</Text>
-          <Action label="仅保存别名" disabled={locked} onPress={() => save(current.device.range!)} />
+          <Text style={styles.note}>{t('可保留原方向。保存后需重新试指并启用。')}</Text>
+          <Action label={t('仅保存别名')} disabled={locked} onPress={() => save(current.device.range!)} />
         </>}
-        <Text style={styles.note}>用手机顶边依次对准中心、左、右、上、下，每处各指三次。每次自然放下再举起，握稳后点采集。</Text>
-        <Text accessibilityLiveRegion="polite" style={styles.heading}>对准{next} · 第 {count % 3 + 1} 次（已采集 {count}/15）</Text>
-        <Action label="采集方向" primary disabled={locked} onPress={measure} />
+        <Text style={styles.note}>{t('用手机顶边依次对准中心、左、右、上、下，每处各指三次。每次自然放下再举起，握稳后点采集。')}</Text>
+        <Text accessibilityLiveRegion="polite" style={styles.heading}>{t('对准{position} · 第 {attempt} 次（已采集 {count}/15）')
+          .replace('{position}', t(next)).replace('{attempt}', String(count % 3 + 1)).replace('{count}', String(count))}</Text>
+        <Action label={t('采集方向')} primary disabled={locked} onPress={measure} />
       </>}
       {status}
       {cancelCalibration}
     </> : <>
-      <Text style={styles.heading}>校准方向</Text>
+      <Text style={styles.heading}>{t('校准方向')}</Text>
       {Platform.OS === 'android' && <>
-        <Text style={styles.note}>说「把这个方向设为电脑 A」，换成配对名称或本机别名。口令仅在本机识别，不保存、不发送。</Text>
-        {finishVoice ? <Action label="说完了" primary onPress={finishVoice} /> :
-          <Action label="说口令选电脑" disabled={locked || !devices.some(device => device.mode)} onPress={speak} />}
+        <Text style={styles.note}>{t('说「把这个方向设为电脑 A」，换成配对名称或本机别名。口令仅在本机识别，不保存、不发送。')}</Text>
+        {finishVoice ? <Action label={t('说完了')} primary onPress={finishVoice} /> :
+          <Action label={t('说口令选电脑')} disabled={locked || !devices.some(device => device.mode)} onPress={speak} />}
       </>}
       {status}
       {cancelCalibration}
-      <Text style={styles.note}>点选要校准的电脑。重名时请核对地址。</Text>
+      <Text style={styles.note}>{t('点选要校准的电脑。重名时请核对地址。')}</Text>
       {devices.map(device => <View key={device.key} style={styles.item}>
-        <Text style={styles.note}>{destination(device)}</Text>
-        {device.mode ? <Action label={(device.range ? '重新校准 ' : '校准 ') + title(device) + ' · ' + device.address}
+        <Text style={styles.note}>{t(destination(device))}</Text>
+        {device.mode ? <Action label={t(device.range ? '重新校准' : '校准') + ' ' + title(device) + ' · ' + device.address}
           disabled={locked} onPress={() => select(device)} /> : <>
           <Text style={styles.heading}>{title(device)} · {device.address}</Text>
-          <Text style={styles.note}>{chooseMode}</Text>
+          <Text style={styles.note}>{chooseComputer}</Text>
         </>}
       </View>)}
     </>}
@@ -246,7 +255,7 @@ function PointingPanel({ devices, enabled, disabled, sample, onSave, onToggle, o
       {status}
       {busy && <Action label={t('取消试指')} onPress={cancel} />}
       {!enabled && devices.length > 0 && <Text style={styles.note}>{t(devices.length < 2 ? '至少配对两台电脑后才能启用。' :
-        !configured ? '请为每台电脑确认去向并校准，再逐台试指。' : '已试指 {tried}/{total} 台。请核对结果，指错时先重新校准。')
+        !configured ? '请逐台手选电脑并校准方向，再逐台试指。' : '已试指 {tried}/{total} 台。请核对结果，指错时先重新校准。')
         .replace('{tried}', String(tried.length)).replace('{total}', String(devices.length))}</Text>}
       {(enabled || devices.length > 0) && <Action label={t(enabled ? '关闭指向选机' : '确认启用')} primary={!enabled}
         disabled={locked || (!enabled && !ready)} onPress={toggle} />}
@@ -255,8 +264,9 @@ function PointingPanel({ devices, enabled, disabled, sample, onSave, onToggle, o
 }
 
 const styles = StyleSheet.create({
-  section: { marginTop: 12, borderTopWidth: 1, borderTopColor: '#e3eae6' },
-  header: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
+  section: { marginTop: 8, gap: 8 },
+  header: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 4, columnGap: 8, alignItems: 'center', justifyContent: 'space-between',
+    minHeight: 44, paddingHorizontal: 9, paddingVertical: 8, borderRadius: 8, backgroundColor: '#eff4f3' },
   heading: { fontSize: 14, lineHeight: 21, color: '#28483c', fontWeight: '600', flexShrink: 1 },
   note: { fontSize: 13, lineHeight: 19, color: '#536b60', flexShrink: 1 },
   content: { gap: 8 },

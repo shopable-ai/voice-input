@@ -1,7 +1,9 @@
 import {awaitsReceiverReceipt,isAppliedReceipt,sameReceiverTarget, type Delivery, type DeliveryAction, type ReceiverPreview, type ReceiverTarget, type UndoResult} from './receiverDelivery';
 
 export type ReceiverDeliverySnapshot = {entry: Delivery | null; segment: ReceiverPreview | null};
-export const PANEL_WRITTEN = '已写入面板文稿';
+// App uses this key to keep the transcript visible and announce success on the same node.
+export const PANEL_WRITTEN = '已写入电脑';
+export const RECEIVER_BINDING_CHANGED = '电脑接收设置已更改。结果待查，请查询原投递。';
 export const OPEN_FOCUSED_INPUT_INSTRUCTION = '在 Mac 上聚焦要写入的可编辑输入框，然后按 ⌃⇧V。';
 export const RECEIVER_ACCESSIBILITY_PERMISSION = '请在 Mac 的「隐私与安全性 → 辅助功能」中授权接收器。';
 export const RECEIVER_NOT_READY = '电脑暂时无法接收输入。请检查电脑上的接收状态。';
@@ -65,10 +67,6 @@ export function receiverActionNeedsTarget(action: DeliveryAction, entry: Deliver
   return action !== 'query' && !(action === 'retry' && entry?.wire.invocationId && entry.receipt?.state === 'APPLIED');
 }
 
-export function receiverTargetLabel(target: ReceiverTarget, t: (value: string) => string): string {
-  return target.kind === 'opendesk-panel' ? t('OpenDesk · 面板文稿') : target.label;
-}
-
 export function receiverDraftReviewBlock(shown: ReceiverTarget | undefined, sampled: ReceiverTarget): string | undefined {
   if (shown?.invocationId && !sameReceiverTarget(shown, sampled)) return CHANGED_INVOCATION;
 }
@@ -120,17 +118,16 @@ export function receiverDeliveryStatus({entry, segment}: ReceiverDeliverySnapsho
   if (pairingUnavailable && (!entry || entry.status !== 'ACKED' || awaitsReceiverReceipt(entry))) {
     return entry ? '原配对已失效，已保留原投递。' : '原配对不可用。请检查电脑连接。';
   }
-  if (entry?.panelChanged && !entry.receipt) return '电脑接收面板已更换。结果待查，请查询原投递。';
+  if (entry?.panelChanged && !entry.receipt) return RECEIVER_BINDING_CHANGED;
   if (entry?.status === 'PENDING') return entry.directFocusedInput ? '电脑结果待查，已保留原投递。' : sendBlock || '待发，已保存在本机。';
   if (entry?.receipt?.state === 'APPLYING') return '电脑正在写入…';
   if (entry?.status === 'UNCONFIRMED' || entry?.status === 'BLOCKED') return '电脑结果待查，已保留原投递。';
   switch (entry?.receipt?.state) {
     case 'APPLIED':
-      if (entry.directFocusedInput) return isAppliedReceipt(entry.receipt)
-        ? entry.purpose === 'newline' ? '已在电脑输入框换行' : '已写入电脑输入框' : '电脑结果待查，已保留原投递。';
-      if (entry.target?.kind === 'opendesk-panel') return isAppliedReceipt(entry.receipt)
-        ? PANEL_WRITTEN : '电脑结果待查，已保留原投递。';
-      return entry.target ? '已写入原接收目标' : targetProofRequired ? '电脑报告曾写入，原接收目标不可核验。' : '已应用到电脑文稿';
+      if (!isAppliedReceipt(entry.receipt)) return '电脑结果待查，已保留原投递。';
+      if (entry.directFocusedInput) return entry.purpose === 'newline' ? '已在电脑换行' : '电脑已完成写入';
+      if (entry.target?.kind === 'opendesk-panel') return PANEL_WRITTEN;
+      return !entry.target && targetProofRequired ? '电脑报告曾写入，原接收目标不可核验。' : '电脑已完成写入';
     case 'RECEIVED': return entry.receipt.copyOnly === true ? '电脑已接收，仅供复制。' : targetProofRequired ? '电脑已接收，等待确认写入。' : '电脑已接收，等待应用证明。';
     case 'CANCELLED': return '电脑已取消写入';
     case 'UNDONE': return '电脑已撤销写入';

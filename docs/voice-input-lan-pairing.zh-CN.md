@@ -68,7 +68,7 @@ flowchart LR
 
 - 首次免码要求用户信任所选局域网端点。对照 Mac 的名称和完整地址。设备 ID 与设备信息不一致时中止。已有授权优先核验原公钥和授权，未知设备不能沿用原配对。
 - 与 OpenDesk v1 互通。核对设备信息后固定 TLS 公钥，通过 `/v1/pairing/auto/start` 和 `/v1/pairing/auto/finish` 完成一次申请。电脑以实际截止时间和当前监听裁决，成功换码且不延长窗口。Android 先加密暂存待确认记录，明确拒绝只移除本次暂存，完成响应不明时用原凭据查证。
-- 先按完整地址（含端口）归组。同端点新旧公告优先取有效 ID。同端点出现两个不同 ID 时整组隐藏并提示，后到的旧公告、重复项或已配对行都不能消除冲突。重新查找后按新结果重新判断。其他地址仍可选。同 ID 的多地址在候选中合为一行，已配对的原设备按认证结果迁移。只有无 ID 的旧公告按主机合并并选较低端口。显式不兼容的协议主版本不参与选择。见[候选处理](../apps/voice-input-mobile/src/receiverDiscovery.ts)。
+- 先按完整地址（含端口）归组。同端点新旧公告优先取有效 ID。同端点出现两个不同 ID 时整组隐藏并提示，后到的旧公告、重复项或已配对行都不能消除冲突。重新查找后按新结果重新判断。其他地址仍可选。同 ID 的可选地址在候选中合为一行，已配对的原设备按认证结果迁移。手机两个管理入口及发现列表在展示时按 IP 保留已有或首个合格项，端口不同也不追加。端点认证仍可使用原身份的全部合格地址。显式不兼容的协议主版本不参与选择。见[候选处理](../apps/voice-input-mobile/src/receiverDiscovery.ts)。
 - 选中地址、身份或已保存公钥不符时中止，不替换原记录，不自动改选其他行。申请冲突或限流时提示取消，稍后重查。明确关闭和到期时保留地址并聚焦空码框。
 - Web 向电脑提交完成请求后，后续同一申请的查询只带原凭据检查连接。即使完成回执和连续两次健康检查都丢失，也不再向电脑提交完成请求。Android 在取消与原生保存同时发生时重读设备列表，未确认的配对仍须查证。首次免码配对保留明确选择的本地文稿。Android 支持多台，Web 开发桥每个会话只保留一台。
 - [Android 实现](../apps/voice-input-mobile/modules/voice-receiver-native/native/auto_pairing.go) · [Web 桥接](../apps/voice-input-mobile/scripts/receiver-web-bridge.cjs) · [首轮证据](../apps/voice-input-mobile/evidence/mac96-auto-pairing-2026-12-26/README.md) · [关窗、到期与恢复复验](../apps/voice-input-mobile/evidence/mac96-auto-pairing-2026-12-26/recheck/README.md)。仓内独立 Go 接收器、OpenDesk 小应用、iOS 原生及 Windows 的能力分别验收。

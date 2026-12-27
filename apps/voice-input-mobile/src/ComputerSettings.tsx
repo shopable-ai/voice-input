@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Image, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import * as Network from 'expo-network';
-import { candidateAddress, isReceiverAddress, receiverCandidateKey, visibleReceiverCandidates, type ReceiverCandidate, type ReceiverSearchState } from './receiverDiscovery';
+import { candidateAddress, isReceiverAddress, receiverCandidateKey, visibleConfiguredComputers, visibleReceiverCandidates, type ReceiverCandidate, type ReceiverSearchState } from './receiverDiscovery';
 import type {ReceiverTarget} from './receiverDelivery';
 import { computerTitle, type ComputerSelection } from './ComputerChoices';
 import { InputDestination, destinationNote, type InputDestinationProps } from './InputDestination';
@@ -76,6 +76,31 @@ const targetMessages: Record<AuthorizedReceiverTarget['status'], string> = {
   reauthorize: '需要重新配对',
 };
 
+function ComputerStatusIcon({ status }: { status: AuthorizedReceiverTarget['status'] | 'discovered' }) {
+  const checking = status === 'checking';
+  const warning = status === 'blocked' || status === 'pending' || status === 'reauthorize';
+  return <View accessible={false} aria-hidden testID={status === 'discovered' ? 'discovered-computer-icon' : 'configured-computer-icon'}
+    {...(web && {dataSet: {status}})} style={styles.statusMarker}>
+    <Image accessible={false} source={status === 'online' ? require('../assets/toolbar/computer-check.png')
+      : status === 'offline' ? require('../assets/toolbar/computer-x.png') : require('../assets/toolbar/computer.png')}
+      style={[styles.statusIcon, status === 'online' && styles.onlineStatusIcon, warning && styles.blockedStatusIcon,
+        checking && styles.checkingStatusIcon]} />
+    {(warning || checking) && <View style={[styles.statusBadge, checking && styles.checkingBadge]}>
+      {warning ? <><View style={styles.warningLine} /><View style={styles.badgeDot} /></>
+        : <><View style={styles.badgeDot} /><View style={styles.badgeDot} /><View style={styles.badgeDot} /></>}
+    </View>}
+  </View>;
+}
+
+function ComputerRowIdentity({ name, address }: { name: string; address: string }) {
+  return <View style={styles.deviceIdentity}>
+    <Text testID="computer-row-name" accessible={false} aria-hidden numberOfLines={1} ellipsizeMode="tail"
+      style={styles.deviceName}>{name}</Text>
+    <Text testID="computer-row-address" accessible={false} aria-hidden numberOfLines={1} ellipsizeMode="middle"
+      style={styles.deviceAddress}>{address}</Text>
+  </View>;
+}
+
 function ComputerButton({ label, onPress, disabled = false, busy = false, stretch = false, primary = false, find = false, buttonRef }: {
   label: string;
   onPress?: () => void;
@@ -125,39 +150,31 @@ export function ReceiverDiscoveryResults({ t, discovery, target, targets, onResc
   onManual?: () => void;
   onSelect?: (candidate: ReceiverCandidate) => void;
 }) {
-  const { width, fontScale } = useWindowDimensions();
-  const stacked = stackControls(width, fontScale);
   const known = targets ?? (target ? [target] : []);
-  const candidates = discovery.status === 'found' ? visibleReceiverCandidates(discovery.candidates).filter(candidate =>
-    !known.some(item => candidate.deviceId ? candidate.deviceId === item.deviceId
-      : candidateAddress(candidate).toLowerCase() === item.address.toLowerCase())) : [];
+  const candidates = discovery.status === 'found' ? visibleReceiverCandidates(discovery.candidates, known) : [];
   const refreshed = discovery.status === 'found' ? discovery.refreshed ?? 0 : 0;
   const message = discovery.status === 'error' && discovery.error ? discovery.error
-    : known.length && (discovery.status === 'empty' || (discovery.status === 'found' && !candidates.length)) ? '没有发现其他电脑。'
-      : searchMessages[discovery.status];
+    : discovery.status === 'empty' || (discovery.status === 'found' && !candidates.length)
+      ? known.length ? '没有发现其他电脑。' : searchMessages.empty : searchMessages[discovery.status];
   const select = t('选择');
-  const rowStyle = [styles.field, styles.candidate, styles.divider, stacked && styles.stackedCandidate];
-  const detailsStyle = [styles.candidateDetails, stacked && styles.stackedCandidateDetails];
+  const rowStyle = [styles.deviceChoice, styles.divider];
 
   function renderReceiver(candidate: ReceiverCandidate) {
     const address = candidateAddress(candidate);
-    const details = <View style={detailsStyle}>
-      <Text style={[styles.heading, web && styles.wrap]}>{candidate.name}</Text>
-      <Text style={[styles.candidateAddress, web && styles.wrap]}>{address}</Text>
-    </View>;
+    const details = <><ComputerStatusIcon status="discovered" /><ComputerRowIdentity name={candidate.name} address={address} /></>;
     const key = receiverCandidateKey(candidate);
-    if (!onSelect) return <View key={key} testID="discovered-computer" style={rowStyle}>{details}</View>;
+    if (!onSelect) return <View key={key} testID="discovered-computer" accessible accessibilityLabel={candidate.name + ' · ' + address}
+      style={rowStyle}>{details}</View>;
     return <Pressable key={key} testID="discovered-computer" accessibilityRole="button" accessibilityLabel={[select, candidate.name, address].join(', ')}
       onPress={() => onSelect(candidate)} style={({ pressed }) => [...rowStyle, pressed && styles.pressed]}>
       {details}
-      <Text accessible={false} style={styles.select}>{select}</Text>
     </Pressable>;
   }
   return <View testID="receiver-discovery-results">
     <View style={styles.row}>
       <View accessibilityLiveRegion="polite" role="status" style={styles.listSummary}>
         {refreshed > 0 && <Text testID="discovery-refreshed" style={styles.heading}>
-          {t('已连接 {count} 台已配对电脑').replace('{count}', String(refreshed))}
+          {t('已刷新连接状态')}
         </Text>}
         <Text style={[styles.discoveryStatus, discovery.status === 'error' && styles.error]}>
           {t(message).replace('{count}', String(candidates.length))}
@@ -210,14 +227,11 @@ export function ComputerSettings({ t, native, destination, choices, bridgeLoadin
   const receiver = native;
   const stackActions = stackControls(width, fontScale);
   const labelWidth = 52 * fontScale;
-  // A pending pairing may coexist with an active one on the same computer.
-  // Keep both manageable. Never merge by name, host or port.
   const records = receiver?.targets ?? (receiver?.target ? [receiver.target] : []);
-  const targets = records.filter((item, index) => index === records.findIndex(other =>
-    other.deviceId === item.deviceId && other.epoch === item.epoch));
+  const targets = visibleConfiguredComputers(records);
   const editTarget = useRef<AuthorizedReceiverTarget | undefined>(undefined);
   const target = receiver?.pairing && pairingOpener.current === 'edit'
-    ? targets.find(item => item.deviceId === editTarget.current?.deviceId && item.epoch === editTarget.current.epoch)
+    ? records.find(item => item.deviceId === editTarget.current?.deviceId && item.epoch === editTarget.current.epoch)
     : receiver?.target || targets[0];
   const pairing = receiver?.pairing;
   const discovered = pairing?.discovered;
@@ -349,6 +363,7 @@ export function ComputerSettings({ t, native, destination, choices, bridgeLoadin
       <Text accessibilityRole="header" style={styles.heading}>{t(editingTarget ? '编辑电脑' : '新增电脑')}</Text>
       <ComputerButton label={t('取消')} disabled={pairing.committing} onPress={cancelPairing} />
     </View>
+    {editingTarget && <Text style={styles.note}>{t(targetMessages[target.status])}{target.reason ? ' · ' + t(target.reason) : ''}</Text>}
     <View style={styles.fields}>
       <PairingField ref={addressInput} label={t('地址')} labelWidth={labelWidth} stacked={stackActions} accessibilityState={{ disabled: targetMutationPending || !!pairing.automatic }}
         autoFocus={!focusCode} autoCapitalize="none" autoCorrect={false} inputMode="url" disableFullscreenUI
@@ -364,7 +379,7 @@ export function ComputerSettings({ t, native, destination, choices, bridgeLoadin
         onChangeText={value => receiver.onCodeChange(value.replace(/[^0-9]/g, '').slice(0, 6))} /> }
       <View style={[styles.field, web && styles.webPairingRow, styles.divider, stackActions && styles.stackedField]}>
         <Text style={[styles.prefixLabel, !stackActions && (web ? styles.webLabel : { width: labelWidth })]}>{t('名称')}</Text>
-        <View style={[styles.candidateDetails, web && styles.webFieldValue, stackActions && styles.stackedCandidateDetails]}>
+        <View style={[styles.pairingName, web && styles.webFieldValue, stackActions && styles.stackedPairingName]}>
           <Text style={[computerName ? styles.heading : styles.candidateAddress, web && styles.wrap]}>{computerName ?? t('配对后自动获取')}</Text>
         </View>
       </View>
@@ -427,36 +442,24 @@ export function ComputerSettings({ t, native, destination, choices, bridgeLoadin
     const selected = selectable && !destination.local && !destination.pointing && (!choices || device?.key === choices.selected);
     const disabled = actionsLocked || item.status === 'reauthorize' || (choices?.disabled ?? destination?.disabled ?? true);
     const name = device ? computerTitle(device) : item.name;
-    const online = item.status === 'online';
-    const status = t(online && item.panelDraft ? '已配对 · 在线 · 可写入面板' : targetMessages[item.status]);
-    const detail = item.reason || (current && destination?.problem) || (online && selectable && targets.length === 1
-      ? destinationNote(item.panelDraft ? 'panel' : destination.mode) : undefined);
+    const status = t(targetMessages[item.status]);
+    const detail = item.reason || (current && destination?.problem) ? '请检查电脑连接。'
+      : item.status === 'online' && selectable && targets.length === 1
+        ? destinationNote(item.panelDraft ? 'panel' : destination.mode) : undefined;
+    const label = [name, item.address, status, detail && t(detail)].filter(Boolean).join(' · ');
     const summary = <>
-      <Image testID="configured-computer-icon" accessible accessibilityRole="image" accessibilityLabel={status}
-        accessibilityLiveRegion="polite"
-        source={online ? require('../assets/toolbar/computer-check.png')
-          : item.status === 'blocked' || item.status === 'checking' ? require('../assets/toolbar/computer.png')
-            : require('../assets/toolbar/computer-x.png')}
-        style={[styles.statusIcon, online && styles.onlineStatusIcon, item.status === 'blocked' && styles.blockedStatusIcon]} />
-      <View style={styles.deviceSummary}>
-        <View style={styles.deviceDetails}>
-          <Text style={[styles.deviceName, web && styles.wrap]}>{name}</Text>
-          {selected && <Text style={styles.selectedLabel}>{t('已选')}</Text>}
-        </View>
-        <Text style={[styles.statusDetail, web && styles.wrap]}>{item.address}</Text>
-        <Text style={[styles.statusDetail, online && styles.ready]}>{status}</Text>
-        {detail && <Text style={styles.reason}>{t(detail)}</Text>}
-      </View>
+      <ComputerStatusIcon status={item.status} />
+      <ComputerRowIdentity name={name} address={item.address} />
     </>;
     return <View key={item.deviceId + ':' + item.epoch} testID="configured-computer"
       style={[styles.deviceItem, selected && styles.selectedItem]}>
       <View style={styles.deviceRow}>
         {selectable ? <Pressable testID="destination-computer" accessibilityRole="radio"
-          accessibilityLabel={[name, item.address, status, detail && t(detail)].filter(Boolean).join(' · ')}
+          accessibilityLabel={label}
           accessibilityState={{checked: selected, selected, disabled}} aria-checked={selected} disabled={disabled}
           onPress={() => device && choices ? choices.onSelect(device) : destination.onSelect(true)}
           style={({pressed}) => [styles.deviceChoice, pressed && styles.pressed]}>{summary}</Pressable>
-          : <View style={styles.deviceChoice}>{summary}</View>}
+          : <View testID="configured-computer-summary" accessible accessibilityLabel={label} style={styles.deviceChoice}>{summary}</View>}
         <Pressable ref={targets.length === 1 || (item.deviceId === editTarget.current?.deviceId && item.epoch === editTarget.current.epoch)
           ? editButton : undefined} accessibilityRole="button"
           accessibilityLabel={t('编辑电脑') + (targets.length > 1 ? ' ' + name + ' ' + item.address : '')} aria-expanded={editing}
@@ -467,9 +470,6 @@ export function ComputerSettings({ t, native, destination, choices, bridgeLoadin
             style={[styles.editIcon, actionsLocked && styles.mutedIcon]} />
         </Pressable>
       </View>
-      {targets.length === 1 && online && item.panelDraft && <Text style={styles.deviceReason}>
-        {t('刷新状态只检查连接，不发送文稿。')}
-      </Text>}
     </View>;
   }
 
@@ -585,13 +585,10 @@ const styles = StyleSheet.create({
   fields: { marginTop: 7, borderWidth: 1, borderColor: '#d6e1dc', borderRadius: 10, overflow: 'hidden' },
   field: { flexDirection: 'row', minHeight: 48, alignItems: 'center', gap: 6, paddingHorizontal: 10 },
   results: { marginTop: 8 },
-  candidate: { justifyContent: 'space-between', minHeight: 62, paddingVertical: 8, paddingHorizontal: 0, gap: 10 },
-  stackedCandidate: { flexDirection: 'column', alignItems: 'flex-start' },
-  candidateDetails: { flex: 1, minWidth: 0 },
-  stackedCandidateDetails: { flex: 0, alignSelf: 'stretch' },
+  pairingName: { flex: 1, minWidth: 0 },
+  stackedPairingName: { flex: 0, alignSelf: 'stretch' },
   candidateAddress: { fontSize: 12, color: '#536b60' },
   discoveryStatus: { flexShrink: 1, fontSize: 12, lineHeight: 17, color: '#536b60' },
-  select: { flexShrink: 1, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, backgroundColor: '#eff4f3', color: '#2b5750', fontSize: 13 },
   wrap: { overflowWrap: 'anywhere' } as never,
   // Browser text resizing can change the font size without updating React Native's fontScale.
   pairingField: { paddingVertical: 2 },
@@ -612,18 +609,20 @@ const styles = StyleSheet.create({
   listSummary: { flex: 1, minWidth: 0, gap: 2 },
   deviceItem: { borderWidth: 1, borderColor: '#dbe6e1', borderRadius: 10 },
   selectedItem: { backgroundColor: '#edf7f3', borderColor: '#75ab98' },
-  deviceRow: { flexDirection: 'row', alignItems: 'flex-start' },
-  deviceChoice: { flex: 1, minWidth: 0, minHeight: 48, flexDirection: 'row', gap: 8, paddingLeft: 9, paddingVertical: 9, borderRadius: 9 },
-  statusIcon: { width: 20, height: 20, flexShrink: 0, tintColor: '#54636b' },
+  deviceRow: { flexDirection: 'row', alignItems: 'center' },
+  deviceChoice: { flex: 1, minWidth: 0, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 9 },
+  statusMarker: { width: 22, height: 22, flexShrink: 0, justifyContent: 'center' },
+  statusIcon: { width: 20, height: 20, tintColor: '#54636b' },
   onlineStatusIcon: { tintColor: '#16634c' },
   blockedStatusIcon: { tintColor: '#8a5600' },
-  deviceSummary: { flex: 1, minWidth: 0, gap: 2 },
-  deviceName: { minWidth: 0, flexShrink: 1, fontSize: 15, lineHeight: 21, fontWeight: '600', color: '#1c3c33' },
-  deviceDetails: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8 },
-  selectedLabel: { fontWeight: '600', fontSize: 13, color: '#087062', flexShrink: 1 },
-  statusDetail: { fontSize: 13, color: '#4c655b' },
-  ready: { color: '#16634c' },
-  reason: { fontSize: 12, lineHeight: 17, marginTop: 2, color: '#4c655b' },
-  deviceReason: { fontSize: 12, lineHeight: 17, color: '#536b60', marginHorizontal: 10, paddingBottom: 8 },
+  checkingStatusIcon: { tintColor: '#285987' },
+  statusBadge: { position: 'absolute', right: -2, bottom: 0, width: 11, height: 11, borderRadius: 6,
+    alignItems: 'center', justifyContent: 'center', gap: 1, backgroundColor: '#8a5600' },
+  checkingBadge: { width: 13, flexDirection: 'row', backgroundColor: '#285987' },
+  warningLine: { width: 2, height: 4, borderRadius: 1, backgroundColor: '#fff' },
+  badgeDot: { width: 2, height: 2, borderRadius: 1, backgroundColor: '#fff' },
+  deviceIdentity: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', gap: 5 },
+  deviceName: { minWidth: 32, flexBasis: 0, flexGrow: 1, flexShrink: 1, fontSize: 15, lineHeight: 21, fontWeight: '600', color: '#1c3c33' },
+  deviceAddress: { minWidth: 0, flexShrink: 1, fontSize: 11, lineHeight: 16, color: '#536b60', fontVariant: ['tabular-nums'] },
   empty: { paddingVertical: 13, fontSize: 13, lineHeight: 19.5, color: '#63776c' },
 });

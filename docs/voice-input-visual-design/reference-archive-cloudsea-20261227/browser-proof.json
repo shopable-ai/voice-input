@@ -1,0 +1,92 @@
+[
+  {
+    "size": {
+      "width": 1440,
+      "height": 900
+    },
+    "info": {
+      "images": [
+        [
+          true,
+          1800,
+          640
+        ],
+        [
+          true,
+          1080,
+          1920
+        ],
+        [
+          true,
+          1080,
+          1920
+        ],
+        [
+          true,
+          1080,
+          1920
+        ],
+        [
+          true,
+          1080,
+          1920
+        ],
+        [
+          true,
+          1080,
+          1920
+        ]
+      ],
+      "overflow": 0
+    },
+    "opened": true,
+    "closed": true,
+    "errors": [],
+    "external": []
+  },
+  {
+    "size": {
+      "width": 390,
+      "height": 844
+    },
+    "info": {
+      "images": [
+        [
+          true,
+          1800,
+          640
+        ],
+        [
+          true,
+          1080,
+          1920
+        ],
+        [
+          true,
+          1080,
+          1920
+        ],
+        [
+          true,
+          1080,
+          1920
+        ],
+        [
+          true,
+          1080,
+          1920
+        ],
+        [
+          true,
+          1080,
+          1920
+        ]
+      ],
+      "overflow": 0
+    },
+    "opened": true,
+    "closed": true,
+    "errors": [],
+    "external": []
+  }
+]

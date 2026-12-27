@@ -1,0 +1,357 @@
+{
+  "method": "2x JPG local contrast estimate. Central 65% height, median sRGB luminance of high-confidence bright strokes (all RGB >185), versus p90 of pixels between 3 and 6 device px from stroke mask. Excludes very outer pad. Approximation, not WCAG certification.",
+  "samples": [
+    {
+      "frame": "final-390-full",
+      "key": "cancel",
+      "foreground": 0.9373,
+      "bg90": 0.0185,
+      "approxContrast": 14.42,
+      "n": 878
+    },
+    {
+      "frame": "final-390-full",
+      "key": "list",
+      "foreground": 0.9385,
+      "bg90": 0.0118,
+      "approxContrast": 15.99,
+      "n": 868
+    },
+    {
+      "frame": "final-390-full",
+      "key": "todo",
+      "foreground": 0.936,
+      "bg90": 0.0174,
+      "approxContrast": 14.63,
+      "n": 758
+    },
+    {
+      "frame": "final-390-full",
+      "key": "quote",
+      "foreground": 0.9412,
+      "bg90": 0.013,
+      "approxContrast": 15.74,
+      "n": 779
+    },
+    {
+      "frame": "final-390-full",
+      "key": "bold",
+      "foreground": 0.9388,
+      "bg90": 0.0203,
+      "approxContrast": 14.06,
+      "n": 929
+    },
+    {
+      "frame": "final-390-full",
+      "key": "h1",
+      "foreground": 0.8422,
+      "bg90": 0.0096,
+      "approxContrast": 14.98,
+      "n": 214
+    },
+    {
+      "frame": "final-390-full",
+      "key": "h2",
+      "foreground": 0.93,
+      "bg90": 0.0111,
+      "approxContrast": 16.04,
+      "n": 294
+    },
+    {
+      "frame": "final-390-full",
+      "key": "h3",
+      "foreground": 0.9316,
+      "bg90": 0.0218,
+      "approxContrast": 13.68,
+      "n": 295
+    },
+    {
+      "frame": "final-390-full",
+      "key": "h4",
+      "foreground": 0.8424,
+      "bg90": 0.0176,
+      "approxContrast": 13.21,
+      "n": 244
+    },
+    {
+      "frame": "final-390-full",
+      "key": "nl",
+      "foreground": 0.9265,
+      "bg90": 0.0143,
+      "approxContrast": 15.18,
+      "n": 654
+    },
+    {
+      "frame": "final-390-full",
+      "key": "nn",
+      "foreground": 0.842,
+      "bg90": 0.0203,
+      "approxContrast": 12.68,
+      "n": 756
+    },
+    {
+      "frame": "final-390-split",
+      "key": "cancel",
+      "foreground": 0.936,
+      "bg90": 0.0156,
+      "approxContrast": 15.03,
+      "n": 820
+    },
+    {
+      "frame": "final-390-split",
+      "key": "list",
+      "foreground": 0.9367,
+      "bg90": 0.0148,
+      "approxContrast": 15.22,
+      "n": 771
+    },
+    {
+      "frame": "final-390-split",
+      "key": "todo",
+      "foreground": 0.9388,
+      "bg90": 0.0188,
+      "approxContrast": 14.37,
+      "n": 679
+    },
+    {
+      "frame": "final-390-split",
+      "key": "quote",
+      "foreground": 0.9377,
+      "bg90": 0.0159,
+      "approxContrast": 15.0,
+      "n": 726
+    },
+    {
+      "frame": "final-390-split",
+      "key": "bold",
+      "foreground": 0.9371,
+      "bg90": 0.017,
+      "approxContrast": 14.73,
+      "n": 853
+    },
+    {
+      "frame": "final-390-split",
+      "key": "h1",
+      "foreground": 0.8396,
+      "bg90": 0.0127,
+      "approxContrast": 14.18,
+      "n": 210
+    },
+    {
+      "frame": "final-390-split",
+      "key": "h2",
+      "foreground": 0.93,
+      "bg90": 0.0137,
+      "approxContrast": 15.39,
+      "n": 281
+    },
+    {
+      "frame": "final-390-split",
+      "key": "h3",
+      "foreground": 0.9265,
+      "bg90": 0.0177,
+      "approxContrast": 14.42,
+      "n": 292
+    },
+    {
+      "frame": "final-390-split",
+      "key": "h4",
+      "foreground": 0.841,
+      "bg90": 0.0136,
+      "approxContrast": 14.02,
+      "n": 254
+    },
+    {
+      "frame": "final-390-split",
+      "key": "nl",
+      "foreground": 0.9256,
+      "bg90": 0.015,
+      "approxContrast": 15.0,
+      "n": 597
+    },
+    {
+      "frame": "final-390-split",
+      "key": "nn",
+      "foreground": 0.8413,
+      "bg90": 0.0177,
+      "approxContrast": 13.17,
+      "n": 754
+    },
+    {
+      "frame": "final-375-full",
+      "key": "cancel",
+      "foreground": 0.936,
+      "bg90": 0.0203,
+      "approxContrast": 14.03,
+      "n": 680
+    },
+    {
+      "frame": "final-375-full",
+      "key": "list",
+      "foreground": 0.9392,
+      "bg90": 0.0138,
+      "approxContrast": 15.5,
+      "n": 615
+    },
+    {
+      "frame": "final-375-full",
+      "key": "todo",
+      "foreground": 0.9388,
+      "bg90": 0.021,
+      "approxContrast": 13.92,
+      "n": 549
+    },
+    {
+      "frame": "final-375-full",
+      "key": "quote",
+      "foreground": 0.936,
+      "bg90": 0.0159,
+      "approxContrast": 14.97,
+      "n": 611
+    },
+    {
+      "frame": "final-375-full",
+      "key": "bold",
+      "foreground": 0.9392,
+      "bg90": 0.0246,
+      "approxContrast": 13.26,
+      "n": 668
+    },
+    {
+      "frame": "final-375-full",
+      "key": "h1",
+      "foreground": 0.8437,
+      "bg90": 0.0106,
+      "approxContrast": 14.75,
+      "n": 153
+    },
+    {
+      "frame": "final-375-full",
+      "key": "h2",
+      "foreground": 0.9237,
+      "bg90": 0.0127,
+      "approxContrast": 15.52,
+      "n": 235
+    },
+    {
+      "frame": "final-375-full",
+      "key": "h3",
+      "foreground": 0.9221,
+      "bg90": 0.0217,
+      "approxContrast": 13.55,
+      "n": 245
+    },
+    {
+      "frame": "final-375-full",
+      "key": "h4",
+      "foreground": 0.841,
+      "bg90": 0.0138,
+      "approxContrast": 13.96,
+      "n": 214
+    },
+    {
+      "frame": "final-375-full",
+      "key": "nl",
+      "foreground": 0.9247,
+      "bg90": 0.0146,
+      "approxContrast": 15.08,
+      "n": 489
+    },
+    {
+      "frame": "final-375-full",
+      "key": "nn",
+      "foreground": 0.8396,
+      "bg90": 0.0269,
+      "approxContrast": 11.57,
+      "n": 658
+    },
+    {
+      "frame": "final-375-split",
+      "key": "cancel",
+      "foreground": 0.9394,
+      "bg90": 0.0146,
+      "approxContrast": 15.32,
+      "n": 526
+    },
+    {
+      "frame": "final-375-split",
+      "key": "list",
+      "foreground": 0.9412,
+      "bg90": 0.0153,
+      "approxContrast": 15.18,
+      "n": 510
+    },
+    {
+      "frame": "final-375-split",
+      "key": "todo",
+      "foreground": 0.9377,
+      "bg90": 0.0193,
+      "approxContrast": 14.24,
+      "n": 465
+    },
+    {
+      "frame": "final-375-split",
+      "key": "quote",
+      "foreground": 0.936,
+      "bg90": 0.0154,
+      "approxContrast": 15.07,
+      "n": 503
+    },
+    {
+      "frame": "final-375-split",
+      "key": "bold",
+      "foreground": 0.9377,
+      "bg90": 0.017,
+      "approxContrast": 14.74,
+      "n": 542
+    },
+    {
+      "frame": "final-375-split",
+      "key": "h1",
+      "foreground": 0.843,
+      "bg90": 0.0136,
+      "approxContrast": 14.05,
+      "n": 143
+    },
+    {
+      "frame": "final-375-split",
+      "key": "h2",
+      "foreground": 0.9234,
+      "bg90": 0.0134,
+      "approxContrast": 15.35,
+      "n": 201
+    },
+    {
+      "frame": "final-375-split",
+      "key": "h3",
+      "foreground": 0.924,
+      "bg90": 0.0172,
+      "approxContrast": 14.49,
+      "n": 206
+    },
+    {
+      "frame": "final-375-split",
+      "key": "h4",
+      "foreground": 0.8461,
+      "bg90": 0.0131,
+      "approxContrast": 14.19,
+      "n": 174
+    },
+    {
+      "frame": "final-375-split",
+      "key": "nl",
+      "foreground": 0.9215,
+      "bg90": 0.017,
+      "approxContrast": 14.5,
+      "n": 403
+    },
+    {
+      "frame": "final-375-split",
+      "key": "nn",
+      "foreground": 0.8396,
+      "bg90": 0.0183,
+      "approxContrast": 13.03,
+      "n": 539
+    }
+  ]
+}

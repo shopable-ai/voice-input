@@ -6,12 +6,15 @@ const { join } = require('node:path');
 const { after, before, test } = require('node:test');
 const { promisify } = require('node:util');
 const { chromium } = require('playwright');
+const { streamUrl, installStreamingFixture, fixtureEvent, pcmWav } = require('./web-paired-gesture.acceptance.cjs');
 
 const origin = process.env.VOICE_WEB_ORIGIN ?? 'http://127.0.0.1:8082';
 const evidence = process.env.VOICE_GESTURE_EVIDENCE;
 const realisticSpeech = process.env.VOICE_FEEDBACK_REAL_MIC_SOURCE;
+const acousticSpeech = process.env.VOICE_G08_SPEECH_AIFF;
+const browserDspControl = process.env.VOICE_G08_DSP_CONTROL ?? '';
 const directOutput = process.env.VOICE_FEEDBACK_DIRECT_OUTPUT === '1';
-const physicalOutput = directOutput || Boolean(realisticSpeech);
+const physicalOutput = directOutput || Boolean(realisticSpeech || acousticSpeech);
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 const candidate = page => page.getByTestId('gesture-candidate');
 const practiceCues = [
@@ -42,14 +45,17 @@ async function screenshot(page, name) {
   if (evidence) await page.screenshot({ path: join(evidence, name) });
 }
 
-async function open(t, { hasTouch = false, reject = false, record = true, configure = false, local = true, vibration = false } = {}) {
+async function open(t, { hasTouch = false, reject = false, record = true, configure = false, local = true, vibration = false, monitorPcm = false, dspControl = '' } = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'zh-CN', hasTouch, serviceWorkers: 'block' });
   t.after(() => context.close());
   await context.route(url => /^https?:$/.test(url.protocol) && url.origin !== origin, route => route.abort());
   await context.route('**/voice-input/receiver/binding', route => route.fulfill({ body:'null', contentType:'application/json' }));
+  const transportErrors = [];
+  const sessions = await installStreamingFixture(context, origin, transportErrors);
+  t.after(() => assert.deepEqual(transportErrors, []));
   if (configure) await context.grantPermissions(['microphone'], { origin });
-  await context.addInitScript(({ reject, record, vibration }) => {
-    window.feedbackAudit = { media: [], vibrations: [], microphones: 0, inputs: [], screens: 0, pcmConnections: [], moves: [] };
+  await context.addInitScript(({ reject, record, vibration, monitorPcm, dspControl }) => {
+    window.feedbackAudit = { media: [], vibrations: [], microphones: 0, inputs: [], screens: 0, pcmConnections: [], releases: [], moves: [] };
     const audit = window.feedbackAudit;
     const tracks = [];
     let lastMedia;
@@ -60,16 +66,41 @@ async function open(t, { hasTouch = false, reject = false, record = true, config
     navigator.mediaDevices.getDisplayMedia = async () => { audit.screens++; throw Error('Unexpected screen capture'); };
     navigator.mediaDevices.getUserMedia = async (...args) => {
       audit.microphones++;
-      const stream = await gum(...args);
+      const requested = args[0];
+      let applied = requested;
+      if (dspControl === 'echo-off') {
+        applied = {audio:{channelCount:{ideal:1}, echoCancellation:false, noiseSuppression:{ideal:true}}, video:false};
+      } else if (dspControl === 'all-off') {
+        applied = {audio:{channelCount:{ideal:1}, echoCancellation:false, noiseSuppression:false, autoGainControl:false}, video:false};
+      }
+      const stream = await gum(applied);
       const input = stream.getAudioTracks();
-      const {echoCancellation, noiseSuppression} = input[0].getSettings();
-      audit.inputs.push({requested:args[0], audio:input.length, video:stream.getVideoTracks().length, echoCancellation, noiseSuppression});
+      const {echoCancellation, noiseSuppression, autoGainControl} = input[0].getSettings();
+      audit.inputs.push({requested, applied, audio:input.length, video:stream.getVideoTracks().length,
+        label: input[0].label, echoCancellation, noiseSuppression, autoGainControl});
       tracks.push(...stream.getAudioTracks());
+      for (const track of stream.getAudioTracks()) {
+        const stop = track.stop.bind(track);
+        track.stop = () => {
+          stop();
+          audit.releases.push({at: performance.now(), state: track.readyState});
+        };
+      }
       return stream;
     };
     const connect = MediaStreamAudioSourceNode.prototype.connect;
+    if (monitorPcm) window.feedbackPcm = [];
     MediaStreamAudioSourceNode.prototype.connect = function (destination, ...args) {
-      if (destination instanceof AudioWorkletNode) audit.pcmConnections.push(performance.now());
+      if (destination instanceof AudioWorkletNode) {
+        audit.pcmConnections.push(performance.now());
+        if (monitorPcm) {
+          const samples = [];
+          window.feedbackPcm.push(samples);
+          destination.port.addEventListener('message', ({data}) => {
+            if (data instanceof ArrayBuffer) samples.push(btoa(String.fromCharCode(...new Uint8Array(data))));
+          });
+        }
+      }
       return connect.call(this, destination, ...args);
     };
     if (vibration) Object.defineProperty(navigator, 'vibrate', { configurable:true, value(pattern) {
@@ -130,7 +161,7 @@ async function open(t, { hasTouch = false, reject = false, record = true, config
       pending.then(() => { entry.resolved = true; }, error => { entry.error = error.name; events.abort(); });
       return pending;
     };
-  }, { record, reject, vibration });
+  }, { record, reject, vibration, monitorPcm, dspControl });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   const consoleErrors = [];
@@ -145,7 +176,7 @@ async function open(t, { hasTouch = false, reject = false, record = true, config
     await button(page.getByTestId('device-rail'), '本地文稿').click();
     await button(page.getByTestId('app-toolbar'), '收起右侧设备').click();
   }
-  return { page, consoleErrors };
+  return { page, consoleErrors, sessions };
 }
 
 async function preferences(page) {
@@ -156,9 +187,7 @@ async function preferences(page) {
   return dialog;
 }
 
-const recognize = 'https://asr.example.test/recognize';
-
-async function configureSpeech(page, endpoint = recognize) {
+async function configureSpeech(page, endpoint = streamUrl) {
   await button(page, '打开设置').click();
   const setup = page.getByRole('dialog', { name: '设置', exact: true });
   await button(setup, '更改地址').click();
@@ -234,7 +263,7 @@ test('missing and unauthorized recognition each play one failure before release'
       await button(page, '打开语音设置').click();
       await dialog.waitFor();
       await button(dialog, '更改地址').click();
-      await dialog.getByRole('textbox', { name: '识别服务地址' }).fill(recognize);
+      await dialog.getByRole('textbox', { name: '识别服务地址' }).fill(streamUrl);
       await button(dialog, '应用地址').click();
       await button(dialog, '关闭').click();
     }
@@ -243,67 +272,75 @@ test('missing and unauthorized recognition each play one failure before release'
   save('web-asr-blocked-decoded-failure.json', { ...await audit(page), physicalOutput: false });
 });
 
-test('an unreachable saved service stays out of capture and a quick release cancels a late readiness reply', async t => {
-  const { page } = await open(t, {configure:true});
-  const requests = [];
-  const reply = (route, options) => route.fulfill({headers: {'access-control-allow-origin': origin}, ...options});
-  const health = new URL('/voice-input/asr-health.json', recognize).href;
-  await page.route(health, route => new Promise(resolve => requests.push({route, resolve})));
-  await page.route(recognize, route => {
-    assert.fail('An explicit gateway failure must not fall back to the recognition route: ' + route.request().method());
-  });
+test('an unreachable saved stream stays out of capture and quick release cancels a late handshake', async t => {
+  const { page, sessions } = await open(t, {configure:true});
+  // Playwright opens intercepted sockets immediately. Control only this preflight socket's handshake here.
+  await page.evaluate(endpoint => {
+    const NativeWebSocket = window.WebSocket;
+    window.handshakeAttempts = [];
+    window.WebSocket = class extends NativeWebSocket {
+      constructor(url, protocols) {
+        if (url !== endpoint) return new NativeWebSocket(url, protocols);
+        const socket = { readyState:NativeWebSocket.CONNECTING, closed:false,
+          close() { this.closed = true; this.readyState = NativeWebSocket.CLOSED; },
+        };
+        window.handshakeAttempts.push(socket);
+        return socket;
+      }
+    };
+  }, streamUrl);
   await configureSpeech(page);
   const pane = page.getByTestId('voice-transcript');
   const handle = page.getByTestId('gesture-handle');
-  async function hold() {
+  async function hold(index) {
     const {x, y, width, height} = await handle.boundingBox();
     await page.mouse.move(x+width/2, y+height/2);
     await page.mouse.down();
     await pane.getByText('正在连接语音服务…', {exact:true}).waitFor();
+    await page.waitForFunction(i => window.handshakeAttempts.length === i + 1, index);
   }
-  const request = async index => {
-    for (let i=0; i<100 && !requests[index]; i++) await new Promise(resolve => setTimeout(resolve,20));
-    assert.ok(requests[index]);
-    return requests[index];
-  };
-  await hold();
+  await hold(0);
   await screenshot(page, 'asr-service-checking-held.png');
   assert.deepEqual((await audit(page)).media, []);
-  const first = await request(0);
-  await reply(first.route, {status:503}); first.resolve();
-  await pane.getByText('未开始录音 · 语音服务无法连接，请检查设置', {exact:true}).waitFor();
+  await page.evaluate(() => window.handshakeAttempts[0].onerror(new Event('error')));
+  const unreachable = pane.getByText('未开始录音 · 语音服务无法连接，请检查设置', {exact:true});
+  await unreachable.waitFor();
   await waitForEnd(page, 0);
   await screenshot(page, 'asr-service-unreachable-held.png');
   await page.mouse.up();
-  await hold();
-  const late = await request(1);
+  await hold(1);
   await page.mouse.up();
-  await reply(late.route, {json:{version:1,service:'voice-input-asr',ready:true,endpoint:recognize}}).catch(() => {});
-  late.resolve();
-  await pane.getByText('未开始录音 · 语音服务无法连接，请检查设置', {exact:true}).waitFor();
-  await page.waitForTimeout(200);
+  assert.deepEqual(await page.evaluate(() => {
+    const socket = window.handshakeAttempts[1];
+    const state = [socket.closed, socket.onopen];
+    socket.onopen?.(new Event('open'));
+    return state;
+  }), [true, null], 'Release closes the pending socket and removes its open handler');
+  await unreachable.waitFor();
   const result = await audit(page);
   assert.equal(result.microphones, 0);
   assert.equal(result.media.length, 1);
   checkPlayback(result.media[0], ['voice-failure', 0.39175]);
   await page.getByTestId('draft-pane').getByText('文稿为空', {exact:true}).waitFor();
   await screenshot(page, 'asr-service-unreachable-released.png');
-  save('web-asr-service-unreachable.json', {...result, healthRequests:requests.length});
 
-  await hold();
-  const stalled = await request(2);
+  await hold(2);
   await waitForEnd(page, 1);
   assert.equal((await audit(page)).microphones, 0);
   await screenshot(page, 'asr-service-timeout-held.png');
   await page.mouse.up();
-  await stalled.route.abort().catch(() => {}); stalled.resolve();
   assert.equal((await audit(page)).media.length, 2);
+  assert.equal(sessions.length, 0);
+  assert.deepEqual(await page.evaluate(() => window.handshakeAttempts.map(socket => socket.closed)), [true, true, true]);
+  save('web-asr-service-unreachable.json', {...result, handshakeAttempts:3});
 });
 
 test('a refused streaming handshake gives feedback before opening the microphone', async t => {
   const {page} = await open(t, {configure:true});
   // The test server on this local port serves plain HTTP, so its TLS upgrade fails.
-  await configureSpeech(page, 'wss://' + new URL(origin).host + '/refused-stream');
+  const refusedUrl = 'wss://' + new URL(origin).host + '/refused-stream';
+  await page.routeWebSocket(refusedUrl, socket => { socket.connectToServer(); });
+  await configureSpeech(page, refusedUrl);
   const handle = await page.getByTestId('gesture-handle').boundingBox();
   await page.mouse.move(handle.x+handle.width/2, handle.y+handle.height/2);
   await page.mouse.down();
@@ -549,15 +586,16 @@ test('Web microphone check shows the last actual input and handles unknown DSP w
 });
 
 test('rejected Web start playback still allows PCM capture and releases the track', { skip: physicalOutput }, async t => {
-  const { page } = await open(t, { configure: true, reject: 'voice-start', record: false });
-  await page.route(recognize, route => route.fulfill({status:405, headers: {'access-control-allow-origin': origin, allow:'POST'}}));
+  const { page, sessions } = await open(t, { configure: true, reject: 'voice-start', record: false });
   await configureSpeech(page);
   const handle = await page.getByTestId('gesture-handle').boundingBox();
   const x = handle.x + handle.width / 2, y = handle.y + handle.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
   try {
-    await page.getByTestId('voice-transcript').getByText('录音中，停录后整段转写', { exact: true }).waitFor();
+    await page.getByTestId('voice-transcript').getByText('录音中', { exact: true }).waitFor();
+    assert.equal(sessions.length, 1);
+    await fixtureEvent(sessions[0].pcm, 'first PCM after rejected playback');
     const result = await audit(page);
     assert.deepEqual(result.media.map(({ asset, error }) => [asset, error]), [['voice-start', 'NotAllowedError']]);
     assert.equal(result.pcmConnections.length, 1);
@@ -568,6 +606,8 @@ test('rejected Web start playback still allows PCM capture and releases the trac
   }
   await page.getByTestId('voice-transcript').getByText('已取消本段', { exact: true }).waitFor();
   await waitForEnd(page, 1);
+  await fixtureEvent(sessions[0].closed, 'canceled connection to close');
+  assert.equal(sessions[0].timeline.stopMarkers, 0);
   assert.deepEqual((await audit(page)).media.map(entry => [entry.asset, entry.liveTracks]), [['voice-start', 1], ['voice-cancel', 0]]);
 });
 
@@ -576,30 +616,15 @@ for (const physical of [false, true]) test(physical
   : 'Chromium fake microphone supplies PCM and releases before browser result playback', {
   skip: physical ? !realisticSpeech : physicalOutput,
 }, async t => {
-  const { page, consoleErrors } = await open(t, { configure: true, record: !physical });
+  const { page, consoleErrors, sessions } = await open(t, { configure: true, record: !physical });
   const transcript = physical ? '实麦轨迹样例' : '假设备轨迹样例';
   const evidenceName = physical ? 'web-physical-mic' : 'web-fake-mic-playback';
-  await page.route(new URL('/voice-input/asr-health.json', recognize).href, route => route.fulfill({
-    headers: {'access-control-allow-origin': origin},
-    json: {version:1,service:'voice-input-asr',ready:true,endpoint:recognize},
-  }));
-  let wav;
-  await page.route(recognize, async route => {
-    const request = route.request();
-    if (request.method() === 'HEAD') {
-      await route.fulfill({status:405, headers: {'access-control-allow-origin': origin, allow:'POST'}});
-      return;
-    }
-    const form = await new Response(request.postDataBuffer(), { headers: { 'content-type': request.headers()['content-type'] } }).formData();
-    wav = Buffer.from(await form.get('audio').arrayBuffer());
-    await route.fulfill({ headers: { 'access-control-allow-origin': origin }, json: { lang: 'zh', is_final: true, text: transcript } });
-  });
   await configureSpeech(page);
   const handle = await page.getByTestId('gesture-handle').boundingBox();
   const x = Math.round(handle.x + handle.width / 2), y = Math.round(handle.y + handle.height / 2);
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.getByTestId('voice-transcript').getByText('录音中，停录后整段转写', { exact: true }).waitFor();
+  await page.getByTestId('voice-transcript').getByText('录音中', { exact: true }).waitFor();
   for (const [dx, label] of [[45, /^H3/], [85, /^H4/], [60, /^H3/], [-49, /^H2/]]) {
     await page.mouse.move(x + dx, y);
     await candidate(page).getByText(label).waitFor();
@@ -607,8 +632,25 @@ for (const physical of [false, true]) test(physical
   }
   assert.deepEqual((await audit(page)).media.map(entry => entry.asset), ['voice-start']);
   if (physical) await promisify(execFile)('afplay', [realisticSpeech]);
-  else await page.waitForTimeout(400); // Let the real AudioWorklet accumulate at least 1.3 s of fake PCM.
+  else await page.waitForTimeout(400); // Let the AudioWorklet accumulate at least 1.3 s of fake PCM.
+  assert.equal(sessions.length, 1);
+  const [session] = sessions;
+  await fixtureEvent(session.pcm, 'first PCM frame');
+  const caption = page.getByTestId('voice-transcript');
+  for (const text of [transcript.slice(0, 4), transcript]) {
+    session.reply(text);
+    await caption.getByText(text, { exact:true }).waitFor();
+  }
+  await page.getByTestId('draft-pane').getByText('文稿为空', { exact:true }).waitFor();
+  assert.equal(session.timeline.stopMarkers, 0);
   await page.mouse.up();
+  await fixtureEvent(session.stop, 'stop marker');
+  assert.deepEqual((await audit(page)).releases.map(release => release.state), ['ended']);
+  await page.getByTestId('draft-pane').getByText('文稿为空', { exact:true }).waitFor();
+  session.reply(transcript, true);
+  await fixtureEvent(session.closed, 'completed connection to close');
+  assert.equal(sessions.length, 1);
+  const wav = pcmWav(session.audio());
   await page.getByTestId('draft-pane').getByText(transcript, { exact: true }).waitFor();
   await waitForEnd(page, 2);
   const result = await audit(page);
@@ -636,7 +678,144 @@ for (const physical of [false, true]) test(physical
     for (let offset = start; offset < start + 3200; offset += 2) peak = Math.max(peak, Math.abs(wav.readInt16LE(offset)));
     peaks.push(peak);
   }
-  assert.ok(Math.max(...peaks) > 200, 'The production WAV should contain non-silent PCM');
-  save(evidenceName + '.json', { physical, stubbedFinal: transcript, ...result, ...frames, peaksEvery100Ms: peaks, consoleErrors });
+  assert.ok(Math.max(...peaks) > 200, 'The WSS stream should contain non-silent PCM');
+  save(evidenceName + '.json', { physical, stubbedFinal: transcript, ...result, ...frames, peaksEvery100Ms: peaks, streaming:session.timeline, consoleErrors });
   if (evidence) writeFileSync(join(evidence, evidenceName + '.wav'), wav);
+});
+
+test('physical G08 Web controls use microphone PCM and local SenseVoice', {
+  skip: !acousticSpeech, timeout: 150_000,
+}, async t => {
+  assert.ok(evidence && process.env.VOICE_G08_DECODER_PYTHON && process.env.VOICE_G08_REFERENCE);
+  assert.ok(['', 'echo-off', 'all-off'].includes(browserDspControl));
+  const exec = promisify(execFile);
+  const capture = join(__dirname, '../../../docs/voice-input-visual-design/feedback/capture');
+  const cat = join(capture, '../cat-voice/calls.wav');
+  const reference = process.env.VOICE_G08_REFERENCE;
+  const {page, consoleErrors, sessions} = await open(t, {configure:true, record:false, monitorPcm:true, dspControl:browserDspControl});
+  const pane = page.getByTestId('voice-transcript');
+  const draft = page.getByTestId('draft-pane');
+  const mutations = [], bindingChecks = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (request.method() !== 'POST' || !path.startsWith('/voice-input/receiver/')) return;
+    (path === '/voice-input/receiver/binding' ? bindingChecks : mutations).push(path);
+  });
+  const decode = async wav => {
+    const {stdout} = await exec(process.env.VOICE_G08_DECODER_PYTHON, [join(capture, 'replay.py'),
+      '--feature-python', process.env.VOICE_G08_FEATURE_PYTHON ?? '/usr/bin/python3', '--decode-wav', wav],
+    {timeout: 15_000});
+    return JSON.parse(stdout);
+  };
+  await configureSpeech(page);
+  // Run the optional diagnostic in a fresh context with different getUserMedia constraints.
+  const scenarios = browserDspControl ? [{id:'clean-' + browserDspControl, feedback:false, speechGain:1}] : [
+    {id:'silence', feedback:false},
+    {id:'background-only', feedback:true, background:true},
+    {id:'clean', feedback:false, speechGain:1},
+    {id:'weak-clean', feedback:false, speechGain:.25},
+    {id:'weak-mixed', feedback:true, speechGain:.25, background:true, stopButton:true},
+  ];
+  const results = [];
+  for (const [index, scenario] of scenarios.entries()) {
+    const current = {...scenario, reference:scenario.speechGain ? reference : ''};
+    const prefs = await preferences(page);
+    await setting(prefs, '识别提示音', scenario.feedback);
+    await button(prefs, '关闭').click();
+    current.before = (await draft.innerText()).trim();
+    const before = await audit(page);
+    if (scenario.stopButton) await page.getByTestId('voice-pane').press('Enter');
+    else {
+      const box = await page.getByTestId('gesture-handle').boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+    }
+    await pane.getByText('录音中', {exact:true}).waitFor();
+    await page.waitForFunction(n => window.feedbackAudit.pcmConnections.length === n, index + 1);
+    const mark = () => page.evaluate(() => performance.now());
+    current.playback = {invoked:await mark()};
+    const sources = [];
+    if (scenario.speechGain) sources.push(exec('/usr/bin/afplay', ['-v', String(scenario.speechGain), acousticSpeech], {timeout:12000}));
+    if (scenario.background) sources.push(exec('/usr/bin/afplay', ['-v', '1', cat], {timeout:12000}));
+    if (sources.length) await Promise.all(sources);
+    else await page.waitForTimeout(2400);
+    current.playback.returned = await mark();
+    await page.waitForTimeout(250);
+    const session = sessions[index];
+    assert.ok(session);
+    await fixtureEvent(session.pcm, 'first physical PCM frame');
+    // The local decoder probes a captured prefix while the microphone is still live.
+    // A normal stop returns that result on the existing socket without a second decode.
+    const prefix = join(evidence, scenario.id + '-stream-prefix.wav');
+    writeFileSync(prefix, pcmWav(session.audio()));
+    current.decode = await decode(prefix);
+    current.response = current.decode.event === '<|Speech|>' && current.decode['windows_ge_0.7'] > 0 ? current.decode.raw_text : '';
+    if (current.response) {
+      session.reply(current.response);
+      await pane.getByText(current.response, {exact:true}).waitFor();
+    }
+    if (scenario.stopButton) await button(page, '停止').click();
+    else await page.mouse.up();
+    await page.waitForFunction(n => window.feedbackAudit.releases.length === n, index + 1);
+    // The browser can discard quiet audio without asking the peer to finalize.
+    await fixtureEvent(Promise.race([session.stop, session.closed]), 'physical stream stop or quiet cancellation');
+    if (session.timeline.stopMarkers) session.reply(current.response, true);
+    await fixtureEvent(session.closed, 'physical stream to close');
+    current.streaming = session.timeline;
+    try {
+      await page.waitForFunction(previous => {
+        const status = document.querySelector('[data-testid="voice-transcript"]')?.textContent ?? '';
+        const text = document.querySelector('[data-testid="draft-pane"]').innerText.trim();
+        return /未识别到内容|识别未完成|识别超时/.test(status) || text !== previous;
+      }, current.before, {timeout:16_000});
+      if (scenario.feedback) await waitForEnd(page, before.media.length + 2);
+    } catch (error) {
+      current.uiError = String(error);
+    }
+    current.after = (await draft.innerText()).trim();
+    const after = await audit(page);
+    current.timeline = {input:after.inputs[index], pcm:after.pcmConnections[index], release:after.releases[index],
+      media:after.media.slice(before.media.length), screens:after.screens};
+    current.modalCount = await page.getByRole('dialog').count();
+    current.status = await pane.innerText().catch(() => null);
+    const chunks = await page.evaluate(i => window.feedbackPcm[i], index);
+    const pcm = Buffer.concat(chunks.map(part => Buffer.from(part, 'base64')));
+    writeFileSync(join(evidence, scenario.id + '.wav'), pcmWav(pcm));
+    const transported = session.audio();
+    assert.ok(transported.length > 0 && transported.length <= pcm.length, scenario.id);
+    assert.deepEqual(transported, pcm.subarray(0, transported.length), scenario.id + ' worklet PCM matches WSS');
+    if (current.streaming.stopMarkers) assert.equal(transported.length, pcm.length, scenario.id);
+    current.rawFinalMatchesReference = current.response === current.reference;
+    current.draftUnchanged = current.after === current.before;
+    results.push(current);
+    await screenshot(page, scenario.id + '.png');
+    save('g08-controls.json', {results, mutations, bindingChecks, consoleErrors, reference, browserDspControl});
+  }
+  assert.equal(sessions.length, scenarios.length);
+  const beforeReload = (await draft.innerText()).trim();
+  await page.reload();
+  await button(page, '编辑文稿').click({trial:true});
+  const afterReload = (await draft.innerText()).trim();
+  save('g08-controls.json', {results, mutations, bindingChecks, consoleErrors, reference, browserDspControl, beforeReload, afterReload});
+  assert.deepEqual(mutations, []);
+  assert.equal(afterReload, beforeReload);
+  for (const row of results) {
+    if (row.response) assert.equal(row.streaming.stopMarkers, 1, row.id);
+    assert.equal(row.uiError, undefined, row.id);
+    assert.equal(row.modalCount, 0, row.id);
+    assert.equal(row.timeline.input.audio, 1, row.id);
+    if (browserDspControl) assert.equal(row.timeline.input.echoCancellation, false, row.id);
+    assert.equal(row.timeline.screens, 0, row.id);
+    assert.equal(row.timeline.release.state, 'ended', row.id);
+    assert.ok(row.timeline.pcm <= row.playback.invoked && row.playback.returned < row.timeline.release.at, row.id);
+    assert.deepEqual(row.timeline.media.map(cue => [cue.asset, cue.liveTracks]), row.feedback
+      ? [['voice-start', 1], ['voice-stop', 0], [row.reference ? 'voice-success' : 'voice-failure', 0]] : [], row.id);
+    if (row.feedback) {
+      const [start] = row.timeline.media;
+      assert.ok(row.timeline.pcm >= start.start + start.events.ended.afterMs + 95, row.id);
+    }
+    assert.equal(row.draftUnchanged, !row.reference, row.id + ' draft disposition');
+  }
+  // Keep raw decoding failures visible even when the app prevented a write.
+  assert.deepEqual(results.map(row => [row.id, row.response]), results.map(row => [row.id, row.reference]));
 });

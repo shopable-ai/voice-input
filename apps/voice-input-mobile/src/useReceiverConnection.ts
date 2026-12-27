@@ -128,7 +128,7 @@ export function receiverBindingProblem(binding: NativeBinding): string | undefin
   if (!binding.online) return RECEIVER_OFFLINE;
   if (binding.capabilities?.panelDraftV1 && !binding.capabilities.directFocusedInput) {
     if (binding.reason === 'receiver-paused') return '手机接收已暂停。请在电脑的 OpenDesk 中恢复手机接收。';
-    if (binding.reason === 'panel-draft-unbound') return '面板文稿未绑定。结果待查时先点「查询原投递」，不要重发。请在电脑「连接手机」窗口点「恢复接收」，旧版可在托盘菜单选「恢复面板接收」。回手机点「刷新状态」。若目标已变，请重新选择去向。';
+    if (binding.reason === 'panel-draft-unbound') return '电脑接收尚未绑定。结果待查时先点「查询原投递」，不要重发。请在电脑「连接手机」窗口点「恢复接收」，旧版可在托盘菜单选「恢复面板接收」。回手机点「刷新状态」。若接收设置已变，请先在电脑上核实，再重新选择电脑。';
     if (!binding.receiveReady || !binding.applyReady || !binding.target) return 'OpenDesk 暂时无法接收。请检查小应用的接收状态。';
   }
   if (binding.reason === 'receiver-paused' && !binding.capabilities?.directFocusedInput) return '电脑已暂停接收。';

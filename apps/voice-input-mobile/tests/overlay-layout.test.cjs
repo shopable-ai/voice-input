@@ -16,6 +16,33 @@ function load(path, imports = {}) {
   return result;
 }
 const layout = load('../src/overlayLayout.ts');
+const discovery = load('../src/receiverDiscovery.ts');
+
+test('IP deduplication keeps the first saved display row and preserves every underlying binding', () => {
+  const saved = [
+    {deviceId: 'a', epoch: '1', name: '原电脑', address: '192.168.1.20:48448', status: 'offline'},
+    {deviceId: 'b', epoch: '2', name: '后到异名', address: '192.168.1.20:48448', status: 'online'},
+    {deviceId: 'c', epoch: '3', name: '后到异端口', address: '192.168.1.20:48449', status: 'online'},
+    {deviceId: 'd', epoch: '4', name: '原电脑', address: '192.168.1.21:48448', status: 'online'},
+  ].map(Object.freeze);
+  Object.freeze(saved);
+  const rows = discovery.visibleConfiguredComputers(saved);
+  assert.deepEqual(rows, [saved[0], saved[3]]);
+  assert.equal(rows[0], saved[0]);
+  assert.equal(rows[1], saved[3]);
+  assert.equal(saved.length, 4);
+  const found = [
+    {deviceId: 'e', name: '后到同址', host: '192.168.1.20', port: 48448},
+    {deviceId: 'f', name: '后到同址异端口', host: '192.168.1.20', port: 48450},
+    {deviceId: 'g', name: '原电脑', host: '192.168.1.22', port: 48448},
+  ];
+  assert.deepEqual(discovery.visibleReceiverCandidates(found, saved), [found[2]]);
+  assert.deepEqual(discovery.visibleReceiverCandidates([...found, {...found[2], name: '后到名称'}]), [found[0], found[2]]);
+  const healthChanged = saved.map(row => ({...row, status: 'checking'}));
+  assert.deepEqual(discovery.visibleConfiguredComputers(healthChanged).map(row => row.deviceId), ['a', 'd']);
+  const moved = saved.map(row => row === saved[0] ? {...row, address: '192.168.1.23:48451'} : row);
+  assert.deepEqual(discovery.visibleConfiguredComputers(moved).map(row => row.deviceId), ['a', 'b', 'd']);
+});
 
 test('the safe viewport and font size control tab scrolling, including IME resize', () => {
   for (const [width, height, scale, scroll] of [
@@ -30,6 +57,80 @@ let chromium;
 try { ({chromium} = require('playwright')); } catch (error) {
   if (error.code !== 'MODULE_NOT_FOUND') throw error;
 }
+
+test('320 px settings and connection sheet keep the icon, name and endpoint on one line',
+  {skip: !chromium && 'needs Playwright'}, async t => {
+    const {createElement: h, createRef} = require('react');
+    const {renderToStaticMarkup} = require('react-dom/server');
+    const rn = require('react-native-web');
+    let fontScale = 1;
+    const useWindowDimensions = () => ({height: 660, width: 320, fontScale});
+    const mocks = {'react-native': {...rn, useWindowDimensions},
+      'react-native-safe-area-context': {SafeAreaView: rn.View}, './overlayLayout': layout};
+    const {OverlayPanel} = load('../src/AppOverlays.tsx', mocks);
+    // These components are mounted with synthetic bindings and never call a receiver.
+    const input = load('../src/InputDestination.tsx', {...mocks, './voiceFeedback': {}});
+    const assets = ['computer-check', 'computer-x', 'computer', 'edit', 'refresh', 'trash'];
+    const {ComputerSettings, ReceiverDiscoveryResults} = load('../src/ComputerSettings.tsx', {
+      ...mocks, 'expo-network': {}, './receiverDiscovery': discovery, './InputDestination': input,
+      './ComputerChoices': {computerTitle: d => d.name},
+      ...Object.fromEntries(assets.map(name => ['../assets/toolbar/' + name + '.png', 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='])),
+    });
+    const browser = await chromium.launch({channel: process.env.VOICE_BROWSER_CHANNEL || 'chrome'});
+    t.after(() => browser.close());
+    const page = await browser.newPage({viewport: {width: 320, height: 660}});
+    const name = '長い名前 Long computer 这是一台名字很长的电脑 '.repeat(3).trim();
+    const a = {deviceId: 'saved-a', epoch: 'lane-a', address: '192.0.2.1:48448', name, status: 'offline', reason: '电脑面板无响应'};
+    const b = {...a, deviceId: 'saved-b', epoch: 'lane-b', name: '不应出现的名字', status: 'online'};
+    const c = {...a, deviceId: 'saved-c', epoch: 'lane-c', address: '192.0.2.2:48448', status: 'online', reason: undefined};
+    const targets = [a, b, c];
+    const candidates = [{deviceId: 'new-d', name: '不应出现的发现', host: '192.0.2.1', port: 48449},
+      {deviceId: 'new-e', name, host: '192.0.2.3', port: 48448},
+      {deviceId: 'new-f', name: '不应出现的异端口', host: '192.0.2.3', port: 48449}];
+    const noop = () => {};
+    const identity = key => key;
+    for (const presentation of ['drawer', 'sheet']) for (fontScale of [1, 2]) {
+      const controls = h(ComputerSettings, {t: identity, native: {targets, target: a, pairing: null},
+        destination: {onSelect: noop, recognition: '', permission: true, sounds: false, local: false, paired: false, mode: 'panel', disabled: false},
+        choices: {devices: targets.map(row => ({...row, key: row.deviceId, lane: {targetDeviceId: row.deviceId, pairingEpoch: row.epoch}})),
+          selected: a.deviceId, disabled: false, onSelect: noop}, findButton: createRef(), onFind: noop});
+      const found = h(ReceiverDiscoveryResults, {t: identity, discovery: {status: 'found', candidates}, targets, onRescan: noop, onSelect: noop});
+      const html = renderToStaticMarkup(h(OverlayPanel, {presentation, language: 'zh-Hans', title: '电脑连接',
+        closeLabel: '关闭', closeRef: createRef(), contentRef: createRef(), onClose: noop}, controls, found));
+      const large = fontScale === 2 ? '[data-testid=computer-row-name]{font-size:30px !important;line-height:42px !important}' +
+        '[data-testid=computer-row-address]{font-size:22px !important;line-height:32px !important}' : '';
+      await page.setContent('<!doctype html><style>' + rn.StyleSheet.getSheet().textContent + large + '</style>' + html);
+      const rows = page.locator('[data-testid=configured-computer],[data-testid=discovered-computer]');
+      const addresses = [a.address, c.address, '192.0.2.3:48448'];
+      assert.deepEqual(await rows.allTextContents(), addresses.map(address => name + address));
+      assert.deepEqual(await rows.getByTestId('computer-row-name').allTextContents(), [name, name, name]);
+      assert.deepEqual(await rows.getByTestId('computer-row-address').allTextContents(), addresses);
+      assert.equal(await page.getByTestId('computer-selected-marker').count(), 0);
+      for (const row of await rows.all()) {
+        const geometry = await row.getByTestId('computer-row-name').evaluate(el => {
+          const box = el.getBoundingClientRect(), css = getComputedStyle(el);
+          const row = el.closest('[data-testid=configured-computer],[data-testid=discovered-computer]');
+          const address = row.querySelector('[data-testid=computer-row-address]');
+          const endpoint = address.getBoundingClientRect();
+          return {line: box.height, lineHeight: parseFloat(css.lineHeight), row: row.getBoundingClientRect().height,
+            width: box.width, overflow: el.scrollWidth > el.clientWidth,
+            addressLine: endpoint.height, addressLineHeight: parseFloat(getComputedStyle(address).lineHeight),
+            inlineAddress: endpoint.width > 35 && endpoint.left >= box.right && endpoint.top < box.bottom && endpoint.bottom > box.top};
+        });
+        assert.equal(geometry.line, geometry.lineHeight);
+        assert.equal(geometry.addressLine, geometry.addressLineHeight);
+        assert.equal(geometry.inlineAddress, true, JSON.stringify(geometry));
+        assert.ok(geometry.row >= 44 && geometry.row <= (fontScale === 1 ? 50 : 56), JSON.stringify(geometry));
+        assert.ok(geometry.width >= 32 && geometry.overflow, JSON.stringify(geometry));
+      }
+      assert.equal(await page.getByRole('radio', {name: name + ' · ' + a.address + ' · 离线 · 请检查电脑连接。', exact: true}).getAttribute('aria-checked'), 'true');
+      assert.equal(await page.getByRole('radio', {name: /面板|光标|写入位置/}).count(), 0);
+      assert.equal(await page.getByRole('radio', {name: name + ' · ' + c.address + ' · 在线'}).getAttribute('aria-checked'), 'false');
+      assert.equal(await page.getByRole('button', {name: '选择, ' + name + ', 192.0.2.3:48448'}).count(), 1);
+      assert.equal(await page.getByTestId('computer-counts').textContent(), '已配对 2 台 · 在线 1 台');
+      assert.equal(await page.getByText('找到 1 台电脑', {exact: true}).count(), 1);
+    }
+  });
 test('short and long forms share the full safe frame, bounded tail and fixed heading',
   {skip: !chromium && 'needs Playwright'}, async t => {
     const {createElement: h, createRef} = require('react');

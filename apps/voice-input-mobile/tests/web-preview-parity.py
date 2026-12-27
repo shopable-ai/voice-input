@@ -29,7 +29,6 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[3]
 APP = ROOT / 'apps/voice-input-mobile'
 DRAFT = '## 语音输入\n\n- 不依赖电脑输入法\n- 边说边排版'
-ASR = 'https://comparison-asr.example.test/recognize'
 STREAM = 'wss://comparison-asr.example.test/online'
 MODEL_URL = 'https://model.example.test/v1/chat/completions'
 TRIAL_TEXT = '容器使用库伯内提斯 2 次，不修改 /tmp/sample。'
@@ -267,15 +266,15 @@ class Flow:
         self.click('#saveService', '应用地址', self.drawer)
         expect(address).to_have_attribute('aria-invalid', 'true')
         self.snap('voice-address-error', 'voice')
-        address.fill(ASR)
+        address.fill(STREAM)
         self.click('#saveService', '应用地址', self.drawer)
         if self.html:
-            expect(address).to_have_value(ASR)
+            expect(address).to_have_value(STREAM)
             microphone = self.page.locator('#microphonePermission')
             if not microphone.is_checked():
                 microphone.check()
         else:
-            expect(self.page.get_by_test_id('active-asr-address')).to_have_text(ASR)
+            expect(self.page.get_by_test_id('active-asr-address')).to_have_text(STREAM)
             authorize = self.drawer.get_by_role('switch', name='授权此识别服务')
             expect(authorize).not_to_be_checked()
             authorize.click()
@@ -285,7 +284,7 @@ class Flow:
                 grant.click()
             expect(self.button('检查麦克风', self.drawer)).to_be_visible()
         self.close_settings()
-        return {'address': ASR, 'ASR': 'HTML simulated' if self.html else 'authorized in RN',
+        return {'address': STREAM, 'ASR': 'HTML simulated' if self.html else 'authorized in RN',
                 'microphone': 'HTML simulated' if self.html else 'Chrome fake device'}
 
     def home(self):
@@ -316,19 +315,6 @@ class Flow:
         return {'Markdown': exact}
 
     def gestures(self):
-        # The HTML's HTTPS simulation is a separate confirmation flow. Use the
-        # streaming transport on both sides for comparable automatic commits.
-        self.open_settings()
-        if not self.html:
-            self.button('更改地址', self.drawer).click()
-        self.text('#asrUrl', '识别服务地址').fill(STREAM)
-        self.click('#saveService', '应用地址', self.drawer)
-        if self.html:
-            expect(self.page.locator('#asrUrl')).to_have_value(STREAM)
-        else:
-            expect(self.page.get_by_test_id('active-asr-address')).to_have_text(STREAM)
-            self.drawer.get_by_role('switch', name='授权此识别服务').click()
-        self.close_settings()
         knob = self.loc('#thumbDisc', '[data-testid="gesture-handle"]')
         selected = self.loc('#candidate', '[data-testid="gesture-candidate"]')
         before = self.draft.inner_text()
@@ -472,9 +458,9 @@ class Flow:
         self.open_settings()
         asr = self.loc('#asrUrl', '[data-testid="active-asr-address"]')
         if self.html:
-            expect(asr).to_have_value(ASR)
+            expect(asr).to_have_value(STREAM)
         else:
-            expect(asr).to_have_text(ASR)
+            expect(asr).to_have_text(STREAM)
             expect(self.drawer.get_by_role('switch', name='授权此识别服务')).to_be_checked()
         self.click('#asrToTextModel', '去配置文字整理模型', self.drawer)
         expect(self.model_choice()).to_have_value('custom')
@@ -485,7 +471,7 @@ class Flow:
             expect(example).to_have_value('')
         self.snap('model-reloaded', 'refinement', slot)
         self.close_settings()
-        return {'endpoint': MODEL_URL, 'modelId': 'fixture-qwen', 'asrEndpoint': ASR,
+        return {'endpoint': MODEL_URL, 'modelId': 'fixture-qwen', 'asrEndpoint': STREAM,
                 'asrAuthorizationPreserved': True, 'htmlExampleTokenPersisted': False if self.html else None}
 
     def trial(self):
@@ -540,17 +526,7 @@ def run_flow(browser, origin, output, variant, dimensions):
     try:
         def route_asset(route):
             url = route.request.url
-            if url == ASR:
-                method = route.request.method
-                report['requests'].append({'kind': 'synthetic ASR', 'method': method})
-                headers = {'access-control-allow-origin': origin, 'access-control-allow-methods': 'POST',
-                           'access-control-allow-headers': route.request.headers.get('access-control-request-headers', ''),
-                           'cross-origin-resource-policy': 'cross-origin'}
-                if method == 'OPTIONS':
-                    route.fulfill(status=204, headers=headers)
-                else:
-                    route.fulfill(json={'text': FINAL_TEXT, 'lang': 'zh', 'is_final': True}, headers=headers)
-            elif url == origin + '/voice-input/receiver/binding':
+            if url == origin + '/voice-input/receiver/binding':
                 report['requests'].append({'kind': 'unpaired receiver fixture', 'method': route.request.method})
                 route.fulfill(body='null', content_type='application/json')
             elif url.startswith((origin + '/__voice_refinement/', origin + '/voice-input/')):
@@ -569,14 +545,14 @@ def run_flow(browser, origin, output, variant, dimensions):
             text = NEXT_TEXT if any(r.get('kind') == stream['kind'] for r in report['requests']) else FINAL_TEXT
             report['requests'].append(stream)
             def reply(final):
-                # The wire's text is a delta. Finalize the partial without duplicating it.
                 socket.send(json.dumps({'mode': 'online', 'wav_name': stream['id'],
-                                        'text': '' if final else text, 'is_final': final}))
+                                        'text_mode': 'snapshot', 'text': text, 'is_final': final,
+                                        'through_samples': stream['pcmBytes'] // 2}))
             def on_message(message):
                 if isinstance(message, bytes):
                     before = stream['pcmBytes']
                     stream['pcmBytes'] += len(message)
-                    if before <= 640 < stream['pcmBytes'] and stream.get('id'):
+                    if before < 12800 <= stream['pcmBytes'] and stream.get('id'):
                         reply(False)
                     return
                 control = json.loads(message)

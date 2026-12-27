@@ -1,0 +1,216 @@
+{
+  "browser": "159.0.8154.113",
+  "physical": true,
+  "stubbedFinal": "实麦轨迹样例",
+  "media": [
+    {
+      "asset": "voice-start",
+      "start": 2541.655000001192,
+      "clock": 1798343903997,
+      "muted": false,
+      "volume": 1,
+      "active": true,
+      "liveTracks": 1,
+      "events": {
+        "playing": {
+          "afterMs": 96.25999999046326,
+          "time": 0,
+          "duration": 0.125
+        },
+        "pause": {
+          "afterMs": 253.30000001192093,
+          "time": 0.125,
+          "duration": 0.125
+        },
+        "ended": {
+          "afterMs": 253.35499998927116,
+          "time": 0.125,
+          "duration": 0.125
+        }
+      },
+      "signal": [],
+      "resolved": true
+    },
+    {
+      "asset": "voice-stop",
+      "start": 9018.240000009537,
+      "clock": 1798343910474,
+      "muted": false,
+      "volume": 1,
+      "active": true,
+      "liveTracks": 0,
+      "events": {
+        "playing": {
+          "afterMs": 41.314999997615814,
+          "time": 0,
+          "duration": 0.225
+        },
+        "pause": {
+          "afterMs": 347.08500000834465,
+          "time": 0.225,
+          "duration": 0.225
+        },
+        "ended": {
+          "afterMs": 347.09999999403954,
+          "time": 0.225,
+          "duration": 0.225
+        }
+      },
+      "signal": [],
+      "resolved": true
+    },
+    {
+      "asset": "voice-success",
+      "start": 9365.22499999404,
+      "clock": 1798343910821,
+      "muted": false,
+      "volume": 1,
+      "active": true,
+      "liveTracks": 0,
+      "events": {
+        "playing": {
+          "afterMs": 0.8900000154972076,
+          "time": 0,
+          "duration": 1.384375
+        },
+        "pause": {
+          "afterMs": 1434.4800000190735,
+          "time": 1.384375,
+          "duration": 1.384375
+        },
+        "ended": {
+          "afterMs": 1434.5,
+          "time": 1.384375,
+          "duration": 1.384375
+        }
+      },
+      "signal": [],
+      "resolved": true
+    }
+  ],
+  "vibrations": [],
+  "microphones": 1,
+  "inputs": [
+    {
+      "requested": {
+        "audio": {
+          "channelCount": {
+            "ideal": 1
+          },
+          "echoCancellation": {
+            "ideal": true
+          },
+          "noiseSuppression": {
+            "ideal": true
+          },
+          "advanced": [
+            {
+              "echoCancellation": "all"
+            }
+          ]
+        },
+        "video": false
+      },
+      "audio": 1,
+      "video": 0,
+      "echoCancellation": "all",
+      "noiseSuppression": true
+    }
+  ],
+  "screens": 0,
+  "pcmConnections": [
+    2895.7950000166893
+  ],
+  "moves": [
+    [
+      3106.905000001192,
+      240,
+      620,
+      "mouse"
+    ],
+    [
+      3417.6150000095367,
+      280,
+      620,
+      "mouse"
+    ],
+    [
+      3727.4650000035763,
+      255,
+      620,
+      "mouse"
+    ],
+    [
+      4030.9650000035763,
+      146,
+      620,
+      "mouse"
+    ]
+  ],
+  "sampleRate": 16000,
+  "duration": 6.1173125,
+  "peaksEvery100Ms": [
+    7399,
+    44,
+    32,
+    2024,
+    551,
+    31,
+    29,
+    27,
+    27,
+    127,
+    542,
+    442,
+    325,
+    229,
+    152,
+    91,
+    24,
+    130,
+    1400,
+    1133,
+    11,
+    10,
+    10,
+    369,
+    11268,
+    14873,
+    14591,
+    9262,
+    9,
+    7,
+    8,
+    7,
+    7,
+    50,
+    61,
+    8,
+    7,
+    18,
+    20,
+    9,
+    110,
+    24,
+    4,
+    21,
+    15,
+    1204,
+    1044,
+    5,
+    6,
+    4,
+    8,
+    6,
+    5,
+    4,
+    4,
+    3,
+    4,
+    15,
+    16,
+    10,
+    6
+  ],
+  "consoleErrors": []
+}

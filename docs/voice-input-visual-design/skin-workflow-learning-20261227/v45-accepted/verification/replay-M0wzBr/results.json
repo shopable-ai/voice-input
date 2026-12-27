@@ -1,0 +1,36 @@
+[
+  {
+    "script": "verify.cjs",
+    "originalHash": "97ba2c1d106abececefa04e8ae2a87a7cbc671f65182b641f9ef3c19626d7420",
+    "copyHash": "275526cb5aa55054f6cbb9e02af535a1c48ec7eb41059ddd837b5d0975e451fe",
+    "status": 0,
+    "ok": true,
+    "gestures": {
+      "full": 21,
+      "split": 21,
+      "passed": 42
+    },
+    "boxes": 105,
+    "delta": 0,
+    "deltaCloud": 0,
+    "failures": [],
+    "differences": []
+  },
+  {
+    "script": "verify-small.cjs",
+    "originalHash": "d8ca756270441b268396f9079fe14acd86539e069fe0b955257cd012e073c82f",
+    "copyHash": "289e4be77e716132f17efeabb280479ed109901af6c0dd60c01f541b5e8e2e15",
+    "status": 0,
+    "ok": true,
+    "gestures": {
+      "full": 21,
+      "split": 21,
+      "passed": 42
+    },
+    "boxes": 105,
+    "delta": 0,
+    "deltaCloud": 0,
+    "failures": [],
+    "differences": []
+  }
+]

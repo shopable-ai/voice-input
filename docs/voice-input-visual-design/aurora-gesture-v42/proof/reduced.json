@@ -1,0 +1,67 @@
+[
+  [
+    "../云舒-星轨极光-V4.2-手势预览.html",
+    "start",
+    {
+      "hint": "guide",
+      "opacity": 1,
+      "choice": "松手写入本地文稿",
+      "extra": "滑动选格式　·　上滑取消",
+      "visible": 11,
+      "art": "guide",
+      "paused": true,
+      "poster": true,
+      "layout": "split"
+    }
+  ],
+  [
+    "../云舒-星轨极光-V4.2-手势预览.html",
+    "after",
+    {
+      "hint": "",
+      "opacity": 0,
+      "choice": "松手写入本地文稿",
+      "extra": "滑动选格式　·　上滑取消",
+      "visible": 11,
+      "art": "guide",
+      "paused": true,
+      "poster": true,
+      "layout": "split"
+    }
+  ],
+  [
+    "../云舒-星轨极光-V4.2-手势预览.html",
+    "selected",
+    {
+      "hint": "",
+      "opacity": 1,
+      "choice": "松手设为四级标题 H4",
+      "extra": "",
+      "visible": 1,
+      "art": "selected",
+      "paused": true,
+      "poster": true,
+      "layout": "split"
+    }
+  ],
+  [
+    "../云舒-星轨极光-V4.2-手势预览.html",
+    "interrupted",
+    {
+      "hint": "result",
+      "opacity": 1,
+      "choice": "已取消本段",
+      "extra": "",
+      "visible": 0,
+      "art": "off",
+      "paused": true,
+      "poster": true,
+      "layout": "split"
+    }
+  ],
+  [
+    "../云舒-星轨极光-V4.2-手势预览.html",
+    "draftUnchanged",
+    true
+  ]
+]

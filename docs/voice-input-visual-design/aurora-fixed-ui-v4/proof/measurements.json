@@ -1,0 +1,434 @@
+{
+  "raw": [
+    {
+      "codec_name": "h264",
+      "codec_type": "video",
+      "width": 720,
+      "height": 1280,
+      "r_frame_rate": "24/1",
+      "duration": "8.000000",
+      "nb_frames": "192"
+    },
+    {
+      "codec_name": "aac",
+      "codec_type": "audio",
+      "r_frame_rate": "0/0",
+      "duration": "8.000000",
+      "nb_frames": "377"
+    }
+  ],
+  "movie": [
+    {
+      "codec_name": "h264",
+      "codec_type": "video",
+      "width": 720,
+      "height": 1280,
+      "r_frame_rate": "24/1",
+      "duration": "8.000000",
+      "nb_frames": "192"
+    }
+  ],
+  "recording": [
+    {
+      "codec_name": "h264",
+      "codec_type": "video",
+      "width": 390,
+      "height": 844,
+      "r_frame_rate": "25/1",
+      "duration": "24.960000",
+      "nb_frames": "624"
+    }
+  ],
+  "video_copy_equal": true,
+  "hash": "SHA256=d79964b946ffcab764e0c8d06c95ae718a6b77110b0fc8e234e4921ee04d3d8b",
+  "sha256": {
+    "work/Flow-original.mp4": "6b8f5da9d72cf2c0da95009e1b24bfb46055eff5d898ee5c66f43acebc6e6f59",
+    "assets/云舒-极夜冰湖-纯景观-Veo-静音.mp4": "9f550e5c7165bbefcf39b21874f6641dbb78da104be96f3e8b620bd2e605419a",
+    "云舒-极光皮肤-真实交互录屏.mp4": "6bbf67bd93745afc60d14c41d8ff7fb038f08296733539c7ceaf7b2dcd79724e"
+  },
+  "decoded": 192,
+  "samples": [
+    0,
+    24,
+    48,
+    72,
+    96,
+    120,
+    144,
+    168,
+    191
+  ],
+  "regions": {
+    "aurora": [
+      210,
+      100,
+      712,
+      865
+    ],
+    "lake": [
+      162,
+      1110,
+      704,
+      1260
+    ],
+    "ridge": [
+      22,
+      996,
+      310,
+      1094
+    ],
+    "star_arc": [
+      15,
+      156,
+      239,
+      330
+    ]
+  },
+  "motion_description": "0-based frames. Values: mean absolute RGB channel change vs frame 0, and [dx,dy,NCC] by grayscale template matching within +/-11 px for mountain and arc. The green centroid is weighted by max(G-R-55,0) where G>B-20 at rows 300..856. It is not a tracked object.",
+  "motion": {
+    "aurora": [
+      [
+        0.0,
+        null
+      ],
+      [
+        18.06,
+        null
+      ],
+      [
+        26.11,
+        null
+      ],
+      [
+        37.33,
+        null
+      ],
+      [
+        49.03,
+        null
+      ],
+      [
+        52.98,
+        null
+      ],
+      [
+        44.09,
+        null
+      ],
+      [
+        44.42,
+        null
+      ],
+      [
+        38.23,
+        null
+      ]
+    ],
+    "lake": [
+      [
+        0.0,
+        null
+      ],
+      [
+        8.08,
+        null
+      ],
+      [
+        16.74,
+        null
+      ],
+      [
+        17.15,
+        null
+      ],
+      [
+        18.27,
+        null
+      ],
+      [
+        20.46,
+        null
+      ],
+      [
+        21.03,
+        null
+      ],
+      [
+        21.43,
+        null
+      ],
+      [
+        20.84,
+        null
+      ]
+    ],
+    "ridge": [
+      [
+        0.0,
+        [
+          0,
+          0,
+          1.0
+        ]
+      ],
+      [
+        10.11,
+        [
+          0,
+          0,
+          0.989
+        ]
+      ],
+      [
+        8.56,
+        [
+          0,
+          0,
+          0.988
+        ]
+      ],
+      [
+        8.73,
+        [
+          0,
+          0,
+          0.984
+        ]
+      ],
+      [
+        8.83,
+        [
+          0,
+          0,
+          0.977
+        ]
+      ],
+      [
+        9.28,
+        [
+          0,
+          0,
+          0.966
+        ]
+      ],
+      [
+        11.13,
+        [
+          0,
+          0,
+          0.953
+        ]
+      ],
+      [
+        11.65,
+        [
+          -1,
+          -1,
+          0.945
+        ]
+      ],
+      [
+        12.73,
+        [
+          -1,
+          -1,
+          0.95
+        ]
+      ]
+    ],
+    "star_arc": [
+      [
+        0.0,
+        [
+          0,
+          0,
+          1.0
+        ]
+      ],
+      [
+        1.42,
+        [
+          2,
+          0,
+          0.874
+        ]
+      ],
+      [
+        2.12,
+        [
+          3,
+          -1,
+          0.869
+        ]
+      ],
+      [
+        3.04,
+        [
+          5,
+          -1,
+          0.938
+        ]
+      ],
+      [
+        2.63,
+        [
+          8,
+          -1,
+          0.827
+        ]
+      ],
+      [
+        2.52,
+        [
+          9,
+          -2,
+          0.776
+        ]
+      ],
+      [
+        4.39,
+        [
+          11,
+          -3,
+          0.342
+        ]
+      ],
+      [
+        24.01,
+        [
+          11,
+          -5,
+          0.112
+        ]
+      ],
+      [
+        16.55,
+        [
+          11,
+          -7,
+          0.149
+        ]
+      ]
+    ]
+  },
+  "green_mid_x": [
+    620.99,
+    619.64,
+    632.56,
+    565.42,
+    461.07,
+    382.66,
+    366.85,
+    322.27,
+    388.87
+  ],
+  "ridge_abs_max_xy_min_ncc": [
+    1,
+    1,
+    0.944
+  ],
+  "star_arc_abs_max_xy_min_ncc": [
+    11,
+    7,
+    0.107
+  ],
+  "contrast_note": "Screenshot-based estimate. In indicated area compare median luminance of bright text cores (RGB>0.87) against 95th percentile of neighboring background 4..8 device px away. Approximation for the sampled frame only. No accessibility certification.",
+  "contrast": {
+    "proof/01-full-idle.png": {
+      "body": [
+        52,
+        205,
+        724,
+        345
+      ],
+      "ratio": 15.52
+    },
+    "proof/02-full-guide-stable.png": {
+      "body": [
+        52,
+        205,
+        724,
+        345
+      ],
+      "ratio": 7.43
+    },
+    "proof/03-full-todo.png": {
+      "body": [
+        100,
+        216,
+        690,
+        340
+      ],
+      "ratio": 9.49
+    },
+    "proof/04-half-idle.png": {
+      "body": [
+        39,
+        149,
+        748,
+        514
+      ],
+      "ratio": 16.2
+    },
+    "proof/05-half-todo.png": {
+      "body": [
+        57,
+        616,
+        720,
+        733
+      ],
+      "ratio": 6.53
+    },
+    "proof/海报-全屏.png": {
+      "body": [
+        52,
+        205,
+        724,
+        345
+      ],
+      "ratio": 11.98
+    },
+    "proof/海报-半屏.png": {
+      "body": [
+        39,
+        149,
+        748,
+        514
+      ],
+      "ratio": 17.06
+    },
+    "proof/解码失败-全屏.png": {
+      "body": [
+        52,
+        205,
+        724,
+        345
+      ],
+      "ratio": 11.98
+    },
+    "proof/锁帧-全屏.png": {
+      "body": [
+        52,
+        205,
+        724,
+        345
+      ],
+      "ratio": 7.46
+    },
+    "proof/锁帧-半屏.png": {
+      "body": [
+        39,
+        149,
+        748,
+        514
+      ],
+      "ratio": 9.19
+    }
+  },
+  "recording_frames_read": 624,
+  "recording_text_samples": {
+    "count": 101,
+    "minimum": 6.43,
+    "median": 13.21
+  }
+}

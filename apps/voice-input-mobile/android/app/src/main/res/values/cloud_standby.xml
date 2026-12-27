@@ -1,0 +1,4 @@
+<resources>
+    <string name="cloud_standby">云海待机</string>
+    <bool name="cloud_standby_available">false</bool>
+</resources>

@@ -1,19 +1,51 @@
 import type { FileHandle } from 'expo-file-system';
 import { transcribeOffline } from './offlineMandarin';
 import { mandarinText } from './offlinePolicy';
+import { hasDictationText } from './dictationText';
 
 // Android AudioStreamFileWriter appends PCM16LE before each buffer event.
-// Final recognition reads and validates the complete, closed WAV separately.
+// WavDriver validates the sealed WAV before handing its PCM to finish().
 const HEADER_BYTES = 44;
 const BYTES_PER_MS = 16000 * 2 / 1000;
 const STEP = 500 * BYTES_PER_MS;
 const WINDOW = 3000 * BYTES_PER_MS;
+const SHORT_UTTERANCE = 5000 * BYTES_PER_MS;
 
-// Keep the final pass independent of the overlapping display windows. The
-// on-device recognizer can take longer than the final deadline on a minute of
-// audio. Pre-decode contiguous, immutable ranges, leaving the last few seconds
-// for the sealed WAV. Choose a low-energy boundary between 7 and 11 seconds.
+// Longer recordings use contiguous checkpoints with a low-energy boundary
+// between 7 and 11 seconds. Allow one window of slack for an in-flight decode.
 const BLOCK = 11000 * BYTES_PER_MS;
+const MAX_TAIL = BLOCK + 2 * WINDOW;
+
+function isQuiet(pcm: Uint8Array) {
+  // An empty model result can also mean a clipped or rejected word. Only
+  // trust it alongside cached text if the samples are below the native gate.
+  const view = new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength);
+  for (let i = 0; i < pcm.length; i += 2) {
+    if (Math.abs(view.getInt16(i, true)) >= 64) return false;
+  }
+  return true;
+}
+
+// After a verified spoken prefix, a single low peak is not a word. Require
+// every 20 ms frame (including any remainder) below the native energy floor.
+// Keep the stricter sample gate for speech evidence and silence at startup.
+function quietTail(pcm: Uint8Array) {
+  if (isQuiet(pcm)) return true;
+  const view = new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength);
+  const frame = 20 * BYTES_PER_MS;
+  for (let start = 0; start < pcm.length; start += frame) {
+    const end = Math.min(start + frame, pcm.length);
+    let energy = 0;
+    for (let i = start; i < end; i += 2) {
+      const value = view.getInt16(i, true);
+      if (Math.abs(value) >= 128) return false;
+      energy += value * value;
+    }
+    if (energy >= 64 * 64 * ((end - start) / 2)) return false;
+  }
+  return true;
+}
+
 function quietBoundary(bytes: Uint8Array) {
   const pcm = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length / 2);
   const frame = 320; // 20 ms
@@ -29,55 +61,90 @@ function quietBoundary(bytes: Uint8Array) {
   return cut;
 }
 
+type DecodedRange = {audio: Uint8Array; text: string};
+
 export class OfflineFinal {
-  private blocks: {audio: Uint8Array; text: string}[] = [];
+  private blocks: DecodedRange[] = [];
+  private initial?: DecodedRange;
   private covered = 0;
+  private observed = 0;
   private disabled = false;
 
   constructor(private decode = transcribeOffline) {}
 
+  observe(end: number) {
+    this.observed = Math.max(this.observed, end - HEADER_BYTES);
+  }
+
+  // Only raw, start-aligned hypotheses cover a prefix. Replace the shorter
+  // version as the decoder gains context, even if no caption redraw is needed.
+  rememberInitial(pcm: Uint8Array, text: string) {
+    if (this.disabled || this.blocks.length || (!text && !isQuiet(pcm))) return;
+    this.initial?.audio.fill(0);
+    this.initial = {audio: pcm.slice(), text};
+  }
+
   async advance(file: Pick<FileHandle, 'offset' | 'readBytesSync'>, end: number, signal: AbortSignal) {
-    if (this.disabled || signal.aborted || end - HEADER_BYTES - this.covered < BLOCK + WINDOW) return;
+    if (this.disabled || signal.aborted) return;
+    this.observe(end);
+    if (end - HEADER_BYTES - this.covered < BLOCK + WINDOW) return;
     let bytes: Uint8Array | undefined;
+    let audio: Uint8Array | undefined;
     try {
       file.offset = HEADER_BYTES + this.covered;
       bytes = file.readBytesSync(BLOCK);
       if (bytes.length !== BLOCK) return;
-      const audio = bytes.slice(0, quietBoundary(bytes));
+      audio = bytes.slice(0, quietBoundary(bytes));
       const text = mandarinText(await this.decode(audio, signal));
-      if (signal.aborted || this.disabled || !text) {
-        audio.fill(0);
-        this.clear();
-        return;
-      }
+      if (signal.aborted || this.disabled || (!text && !isQuiet(audio))) return;
       this.blocks.push({audio, text});
       this.covered += audio.length;
+      audio = undefined;
+      this.initial?.audio.fill(0);
+      this.initial = undefined;
     } catch {
-      // No holes. A failed optimization falls back to the original full pass.
-      this.clear();
-    } finally { bytes?.fill(0); }
+      // Leave coverage unchanged. A later live buffer can retry this range.
+    } finally {
+      bytes?.fill(0);
+      audio?.fill(0);
+    }
   }
 
-  async finish(pcm: Uint8Array, signal: AbortSignal) {
-    if (signal.aborted) throw Error('cancelled');
-    if (!this.blocks.length) return this.decode(pcm, signal);
-    if (pcm.length < this.covered + WINDOW) throw Error('offline-incomplete-audio');
+  async finish(pcm: Uint8Array, signal: AbortSignal, hadLiveCaption: boolean) {
+    if (signal.aborted || this.disabled) throw Error('cancelled');
+    if (pcm.length % 2 || pcm.length < this.observed) throw Error('offline-incomplete-audio');
+    const ranges = this.blocks.length ? this.blocks : this.initial ? [this.initial] : [];
     let offset = 0;
-    for (const {audio} of this.blocks) {
+    for (const {audio} of ranges) {
+      if (offset + audio.length > pcm.length) throw Error('offline-incomplete-audio');
       for (let i = 0; i < audio.length; i++) {
         if (pcm[offset++] !== audio[i]) throw Error('offline-audio-mismatch');
       }
     }
-    const tail = mandarinText(await this.decode(pcm.slice(offset), signal));
-    if (signal.aborted || this.disabled) throw Error('cancelled');
-    // Never return just a prefix, even when the tail sounded like silence.
-    if (!tail) return this.decode(pcm, signal);
-    return [...this.blocks.map(block => block.text), tail].join('');
+    // Leading silence can prove continuity, but it does not prove we have
+    // already recognized speech. A late first caption cannot authorize a final.
+    if (!hadLiveCaption || !ranges.some(({audio, text}) => hasDictationText(text) && !isQuiet(audio))) {
+      if (isQuiet(pcm)) return '';
+      throw Error('offline-no-live-speech');
+    }
+    const tail = pcm.subarray(offset);
+    if (tail.length > MAX_TAIL) throw Error('offline-incomplete-audio');
+    const prefix = ranges.map(range => range.text).join('');
+    if (quietTail(tail)) return prefix;
+    const audio = tail.slice();
+    try {
+      const text = mandarinText(await this.decode(audio, signal));
+      if (signal.aborted || this.disabled) throw Error('cancelled');
+      if (!hasDictationText(text)) throw Error('offline-incomplete-audio');
+      return prefix + text;
+    } finally { audio.fill(0); }
   }
 
   clear() {
     this.disabled = true;
     for (const block of this.blocks) block.audio.fill(0);
+    this.initial?.audio.fill(0);
+    this.initial = undefined;
     this.blocks = [];
     this.covered = 0;
   }
@@ -127,22 +194,34 @@ export class OfflinePreview {
     private final?: OfflineFinal,
   ) {}
 
+  get hadLiveCaption() { return this.previous !== undefined; }
+
   // Never queue growing utterances behind a slow decode. The next buffer
   // takes the latest overlapping window, even after a minute of speech.
   pump() {
-    if (this.closed || this.signal.aborted || this.pending) return;
+    if (this.closed || this.signal.aborted) return;
     try {
       const end = this.file.size;
-      if (end == null || end % 2 || end - this.lastEnd < STEP) return;
-      this.lastEnd = end;
-      const start = Math.max(HEADER_BYTES, end - WINDOW);
+      if (end == null || end % 2 || end < HEADER_BYTES) return;
+      this.final?.observe(end);
+      // Keep revising a live, start-aligned short phrase across the normal
+      // rolling window boundary. A gap or a slow decoder must not cause a
+      // backlog of old windows. Only one recognition can be in flight.
+      const revising = this.final && this.lastEnd - HEADER_BYTES >= 2 * STEP && this.previous?.start === HEADER_BYTES &&
+        end - HEADER_BYTES <= SHORT_UTTERANCE && end - this.lastEnd <= STEP * 2;
+      if (this.pending || end - this.lastEnd < (revising ? 200 * BYTES_PER_MS : STEP)) return;
+      const start = revising ? HEADER_BYTES : Math.max(HEADER_BYTES, end - WINDOW);
       this.file.offset = start;
       const pcm = this.file.readBytesSync(end - start);
-      if (pcm.length !== end - start) return;
+      if (pcm.length !== end - start) { pcm.fill(0); return; }
+      this.lastEnd = end;
       this.pending = this.decode(pcm, this.signal).then(result => {
-        if (this.closed || this.signal.aborted) return;
+        if (this.signal.aborted) return;
         const text = mandarinText(result);
-        if (!text) return;
+        // Stop drains an already-running decode for final coverage, but its
+        // late hypothesis must never update the caption.
+        if (start === HEADER_BYTES) this.final?.rememberInitial(pcm, text);
+        if (this.closed || !hasDictationText(text)) return;
         const previous = this.previous;
         const caption = previewCaption(previous, start, text);
         this.previous = {start, end, text, caption};

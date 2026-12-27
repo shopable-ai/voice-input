@@ -17,13 +17,11 @@ const routes = [
   ['04', 'xfyun-iat-v2/fixture.py', [], '请用马克档', '请用马克当', '请用马克当格式。'],
   ['05', 'bailian-asr/fixture.py', [], '白练', '百炼', '百炼，嗯，实时测试。'],
   ['07', 'doubao-asr/fixture.py', [], '豆包留式', '豆包流式。', '豆包流式。二遍识别完成。'],
-  ['08', 'funasr/two_pass_server.py', ['--fixture', 'revise'], '今天测试语候', '今天测试语后输入法', '今天测试语后输入法二遍识别。'],
 ];
 const address = id => 'wss://route-' + id + '.example.test/asr';
 const failures = [
   ['05-failed', 'bailian-asr/fixture.py', ['--scenario', 'failed'], '百炼'],
   ['07-short', 'doubao-asr/fixture.py', ['--scenario', 'short'], '豆包流式。'],
-  ['08-fail', 'funasr/two_pass_server.py', ['--fixture', 'fail'], '今天测试语后输入法'],
 ];
 
 async function launchFixture(t, file, args) {
@@ -84,7 +82,10 @@ test('live dictionary and isolated ASR gateways on the focused voice path', {tim
     page = await context.newPage();
     page.on('pageerror', e => errors.push(e.message));
     page.setDefaultTimeout(12000);
-    const bundle = page.waitForResponse(r => new URL(r.url()).pathname === '/index.ts.bundle', {timeout: 70000});
+    const bundle = page.waitForResponse(r => {
+      const path = new URL(r.url()).pathname;
+      return path === '/index.ts.bundle' || /^\/_expo\/static\/js\/web\/index-[a-f0-9]+\.js$/.test(path);
+    }, {timeout: 70000});
     await page.goto(origin, {timeout: 70000});
     const build = sha256(await (await bundle).body());
     const button = name => page.getByRole('button', {name, exact: true});
@@ -111,7 +112,7 @@ test('live dictionary and isolated ASR gateways on the focused voice path', {tim
       const permission = page.getByRole('switch', {name: '授权此识别服务', exact: true});
       assert.equal(await permission.isChecked(), false, 'new gateway requires its own permission');
       if (id && process.env.VOICE_TEST_PRESETS === '1') {
-        assert.equal(await page.getByText('此网关会把本段录音转交云端识别。', {exact: true}).count(), ['01', '08'].includes(id) ? 0 : 1);
+        assert.equal(await page.getByText('此网关会把本段录音转交云端识别。', {exact: true}).count(), id === '01' ? 0 : 1);
       }
       await permission.click(); await click('关闭');
     }
@@ -139,8 +140,11 @@ test('live dictionary and isolated ASR gateways on the focused voice path', {tim
       await page.waitForFunction(n => window.textRefinementAudit.recordings[n]?.bytes > 960, n);
       const localModel = route?.[0] === '01';
       if (route) {
-        if (localModel) await page.waitForFunction(n => window.textRefinementAudit.finished &&
-          window.textRefinementAudit.recordings[n].replies.some(r => r.text && !r.is_final), n);
+        if (localModel) {
+          await page.waitForFunction(n => window.textRefinementAudit.finished &&
+            window.textRefinementAudit.recordings[n].replies.some(r => r.text && !r.is_final), n);
+          await caption.and(page.getByText('请把马克当', {exact:false})).waitFor();
+        }
         else await status(route[4]);
         await shot(name + '-live');
       }

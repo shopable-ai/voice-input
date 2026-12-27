@@ -1,0 +1,3 @@
+http://127.0.0.1:18774/index.ts.bundle?platform=web&dev=true&hot=false&lazy=true&transform.engine=hermes&transform.routerRoot=app&unstable_transformProfile=hermes-stable
+ 3903790
+73c503c48ffe934a93bc1c4497136f377bc9db94f7cad7808fc9a64df78e031f  expo-web-js

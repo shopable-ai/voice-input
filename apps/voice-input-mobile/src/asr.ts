@@ -1,4 +1,3 @@
-import { fetch } from 'expo/fetch';
 import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { transcribeOffline } from './offlineMandarin';
@@ -27,35 +26,19 @@ export async function recognizeWav(config:AsrConfig,uri:string,signal:AbortSigna
  return recognizeAudio(config,audio,signal,decode);
 }
 export async function recognizeAudio(config:AsrConfig,audio:Blob,signal:AbortSignal,decode=transcribeOffline):Promise<string>{
- if(config.offlineMandarin){
-  if(config.endpoint||config.authorized||config.lang!=='zh'||signal.aborted)throw Error('invalid-offline-config');
-  const bytes=new Uint8Array(await audio.arrayBuffer());
-  validateWav(bytes);
-  const view=new DataView(bytes.buffer);
-  for(let pos=12;pos+8<=bytes.length;){
-   const size=view.getUint32(pos+4,true);
-   if(view.getUint32(pos)===0x64617461){
-    const pcm=bytes.slice(pos+8,pos+8+size);
-    return mandarinText(await decode(pcm,signal));
-   }
-   pos+=8+size+size%2;
+ if(!config.offlineMandarin||config.endpoint||config.authorized||config.lang!=='zh'||signal.aborted)throw Error('invalid-offline-config');
+ const bytes=new Uint8Array(await audio.arrayBuffer());
+ validateWav(bytes);
+ const view=new DataView(bytes.buffer);
+ for(let pos=12;pos+8<=bytes.length;){
+  const size=view.getUint32(pos+4,true);
+  if(view.getUint32(pos)===0x64617461){
+   const pcm=bytes.slice(pos+8,pos+8+size);
+   return mandarinText(await decode(pcm,signal));
   }
-  throw Error('missing-pcm');
+  pos+=8+size+size%2;
  }
- if(!config.authorized)throw Error('asr-not-authorized');
- const {kind,endpoint}=asrRoute(config.endpoint);
- if(kind!=='http')throw Error('requires-authorized-https-recognize');
- const body=new FormData();
- body.append('lang',config.lang);
- if(Platform.OS==='web')body.append('audio',audio,'voice.wav');else body.append('audio',audio);
- // Native fetch must respect redirect:error; verify this on real devices before release.
- const response=await fetch(endpoint,{method:'POST',body,signal,redirect:'error'});
- if(!response.ok||response.redirected||response.url!==endpoint)throw Error('asr-http-failed');
- const result=await response.text();
- if(result.length>200000)throw Error('asr-response-too-large');
- const data=JSON.parse(result);
- if(!data||data.error!=null||data.is_final!==true||data.lang!==config.lang||typeof data.text!=='string'||data.text.length>100000)throw Error('asr-contract-mismatch');
- return data.text;
+ throw Error('missing-pcm');
 }
 export function validateWav(bytes:Uint8Array):number{
  // Count PCM sample frames in the finalized RIFF/WAVE, not meter callbacks.

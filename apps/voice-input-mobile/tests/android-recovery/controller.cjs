@@ -44,9 +44,9 @@ function directSocket(id, revision) {
     send(value) {this.sent.push(JSON.parse(value));}, close() {this.readyState = 3;}};
 }
 
-function packet(status, text) {
+function packet(status, text, {sn = status, ...revision} = {}) {
   return {data: JSON.stringify({header: {code: 0, status, sid: 'fixture'}, payload: {result: {
-    text: Buffer.from(JSON.stringify({sn: status, ws: [{cw: [{w: text}]}]})).toString('base64'),
+    text: Buffer.from(JSON.stringify({sn, ...revision, ws: [{cw: [{w: text}]}]})).toString('base64'),
   }}})};
 }
 
@@ -94,6 +94,7 @@ async function harness(t) {
     static OPEN = 1;
     readyState = 0;
     bytes = 0;
+    stopSent = false;
     constructor(url) {this.url = url;sockets.push(this);}
     send(data) {
       if (typeof data !== 'string') {this.bytes += data.byteLength;return;}
@@ -158,7 +159,7 @@ for (const action of ['cancel', 'revoke']) test(action + ' after a live prefix b
   socket.reply('已失效');
   await app.controller.finish('plain');
   await settle();
-  assert.deepEqual([socket.bytes, socket.stopSent, socket.readyState], [1920, undefined, 3]);
+  assert.deepEqual([socket.bytes, socket.stopSent, socket.readyState], [1920, false, 3]);
   assert.equal(app.store.document().body, '');
   assert.deepEqual(deliveries, []);
   assert.equal(app.sockets.length, 1);
@@ -177,7 +178,7 @@ for (const computer of [false, true]) test('60 s limit interrupts ' + (computer 
   socket.snapshot('迟到的文字', true);
   await settle();
 
-  assert.equal(socket.stopSent, undefined);
+  assert.equal(socket.stopSent, false);
   assert.equal(app.controller.busy, false);
   assert.deepEqual(delivered, []);
   assert.equal(app.store.document().body, '');
@@ -185,6 +186,80 @@ for (const computer of [false, true]) test('60 s limit interrupts ' + (computer 
   assert.equal(saved.computerIntent, computer);
   assert.equal(saved.audio, 'partial');
   assert.equal(saved.reason, 'interrupted');
+});
+
+for (const [elapsed, samples, outcome] of [
+  [59999, 960000, 'normal final'],
+  [59999, 960001, 'interrupted'],
+  [60000, 959999, 'interrupted'],
+  [60010, 960160, 'interrupted'],
+  [60010, 960160, 'cancelled'],
+]) test(`P8/P10/AR05: ${elapsed} ms and ${samples} sealed samples gives ${outcome}`, async t => {
+  const app = await harness(t);
+  let monotonicMs = 5000;
+  const startedAt = monotonicMs;
+  t.mock.method(performance, 'now', () => monotonicMs);
+  let available = 1920;
+  const delivered = [], byteCount = samples * 2;
+  const reader = bytesAvailable => {
+    let offset = 0;
+    return {close() {}, frame(size, flush) {
+      const remaining = bytesAvailable() - offset;
+      if (!flush && remaining < size) return null;
+      const count = Math.min(remaining, size);
+      offset += count;
+      return count ? new Uint8Array(count) : null;
+    }};
+  };
+  app.pcm.openLive = () => reader(() => available);
+  app.pcm.read = audio => reader(() => audio.bytes);
+  const stop = app.pcm.stop;
+  t.mock.method(app.pcm, 'stop', async id => {
+    available = byteCount;
+    const audio = {...await stop(id), bytes: byteCount};
+    app.audio.set(id, audio);
+    if (outcome === 'normal final') monotonicMs += 200;
+    return audio;
+  });
+
+  const socket = await app.start(segment => delivered.push(segment));
+  socket.snapshot('临时字幕');
+  assert.equal(app.views.at(-1).text, '临时字幕');
+  // Advance only the monotonic clock. The 60 s timer callback remains queued.
+  monotonicMs = startedAt + elapsed;
+  assert.equal(app.controller.busy, true);
+  await app.controller.finish(outcome === 'cancelled' ? 'cancel' : 'plain');
+  socket.snapshot('正常终稿。', true, samples);
+  socket.snapshot('重复终稿', true, samples);
+  await settle();
+
+  const normal = outcome === 'normal final';
+  assert.equal(socket.stopSent, normal);
+  assert.equal(socket.bytes, normal ? byteCount : 1920);
+  assert.equal(socket.readyState, 3);
+  assert.deepEqual(delivered.map(segment => segment.rawText), normal ? ['正常终稿。'] : []);
+  assert.equal(app.store.document().body, normal ? '正常终稿。' : '');
+  assert.equal(app.sockets.length, 1);
+  if (outcome !== 'interrupted') {
+    assert.deepEqual(app.controller.recovery(), []);
+    if (outcome === 'cancelled') assert.equal(app.audio.size, 0);
+    return;
+  }
+
+  const [saved] = app.controller.recovery();
+  assert.deepEqual([saved.state, saved.reason, saved.audio, saved.bytes], ['failed', 'interrupted', 'partial', byteCount]);
+  assert.equal(app.views.at(-1).phase, 'failed');
+  if (elapsed !== 60010) return;
+  app.controller.retryRecording(saved.id, app.settings);
+  await settle();
+  assert.equal(app.sockets.length, 2);
+  const retry = app.sockets.at(-1);
+  retry.open();
+  assert.deepEqual([retry.bytes, retry.stopSent], [byteCount, true]);
+  retry.snapshot('主动恢复终稿。', true, samples);
+  await settle();
+  assert.equal(app.store.document().body, '主动恢复终稿。');
+  assert.deepEqual(delivered, []);
 });
 
 for (const elapsed of [7999, 8000, 8001]) test('snapshot final processed at ' + elapsed + ' ms after stop', async t => {
@@ -195,7 +270,7 @@ for (const elapsed of [7999, 8000, 8001]) test('snapshot final processed at ' + 
   t.mock.timers.tick(3000);
   socket.snapshot('周四开会');
   assert.equal(app.views.at(-1).text, '周四开会');
-  assert.deepEqual([app.store.document().revision, delivered.length, socket.stopSent], [0, 0, undefined]);
+  assert.deepEqual([app.store.document().revision, delivered.length, socket.stopSent], [0, 0, false]);
   await app.controller.finish('plain');
   t.mock.timers.tick(elapsed);
   socket.snapshot('周四开会。', true);
@@ -415,6 +490,8 @@ test('disconnect during recording preserves the complete audio and frozen format
   const old = await app.start();
   old.onerror();
   assert.equal(app.controller.busy, true);
+  assert.deepEqual(app.views.at(-1), {phase:'recording', message:'流式识别中断，仍在本机录音', text:''});
+  assert.equal(app.sockets.length, 1, 'a disconnected live recording is never sent again automatically');
   await app.controller.finish('h4');
   const [failed] = app.controller.recovery();
   assert.equal(failed.reason, 'disconnected');
@@ -588,6 +665,43 @@ test('empty terminal text preserves the audio and permits a single explicit retr
   await settle();
   assert.equal(app.store.document().body, renderAppend('', 'h2', '恢复的终稿'));
   assert.equal(app.cues.filter(event => event.kind === 'local').length, 1);
+});
+
+test('G08 Android drops punctuation-only live and explicitly retried finals', async t => {
+  const app = await harness(t);
+  const deliver = t.mock.fn();
+  const socket = await app.start(deliver);
+  socket.snapshot('临时字幕');
+  await app.controller.finish('plain');
+  socket.snapshot('。', true);
+  await settle();
+  const [failed] = app.controller.recovery();
+  assert.equal(failed?.reason, 'no-speech');
+  assert.equal(failed.audio, 'saved');
+  assert.equal(app.store.document().body, '');
+  assert.equal(deliver.mock.callCount(), 0);
+  assert.equal(app.sockets.length, 1, 'no automatic retry');
+
+  app.controller.retryRecording(failed.id, app.settings);
+  await settle();
+  const retry = app.sockets.at(-1);
+  assert.notEqual(retry, socket);
+  retry.open();
+  retry.snapshot('…！', true);
+  await settle();
+  assert.equal(app.controller.recovery().filter(row => row.state === 'failed').at(-1)?.reason, 'no-speech');
+  assert.equal(app.store.document().body, '');
+  assert.equal(deliver.mock.callCount(), 0);
+
+  const next = await app.start(deliver);
+  socket.snapshot('旧终稿', true);
+  await app.controller.finish('plain');
+  next.snapshot('嗯。', true);
+  next.snapshot('嗯。', true);
+  await settle();
+  assert.equal(app.store.document().body, '嗯。');
+  assert.equal(deliver.mock.callCount(), 1);
+  assert.equal(deliver.mock.calls[0].arguments[0].rawText, '嗯。');
 });
 
 test('reopen skips the failed write and explicit retry keeps the same audio and format', async t => {
@@ -1246,15 +1360,24 @@ for(const mode of ['unpaired','offline panel','checking panel'])test('direct iFL
   assert.deepEqual([call.preview,call.invocation,call.onFinal,call.gate],[undefined,false,undefined,undefined]);
   socket.onmessage(packet(0,'开头'));ui.render();
   assert.equal(ui.get('voice-transcript-caption').text,'开头');
+  socket.onmessage(packet(1,'临时尾词'));ui.render();
+  assert.equal(ui.get('voice-transcript-caption').text,'开头临时尾词');
+  assert.equal(ui.get('voice-transcript-caption').accessibilityLabel,'录音中 开头临时尾词');
   assert.equal(app.store.document().body,'');
   const stop=ui.get('hands-free');assert.equal(stop.children.props.children,'停止');
   stop.onPress();await settle();t.mock.timers.tick(40);
   assert.deepEqual(socket.sent.map(frame=>frame.header.status),[0,1,2]);
-  socket.onmessage(packet(2,'尾词'));await settle();
+  socket.onmessage(packet(2,'开头',{sn:0}));await settle();
+  t.mock.timers.tick(601);await settle();
+  assert.equal(app.store.document().body,'');
+  ui.render();
+  assert.doesNotMatch(ui.get('voice-transcript-caption').accessibilityLabel??'',/^录音中/);
+  socket.onmessage(packet(2,'尾词',{pgs:'rpl',rg:[1,1]}));await settle();
   if(paired)Object.assign(receiver,{bindingLoading:false,binding,health:{status:'online',panelDraftV1:true,applyReady:true,receiveReady:true}});
   ui.render();
   assert.equal(ui.get('DeviceRail').localSelected,true);
   assert.equal(app.store.document().body,'开头尾词');
+  assert.equal(ui.get('voice-transcript-caption').accessibilityLabel,'开头尾词');
   assert.equal(app.sockets.length,0);assert.equal(app.directSockets.length,0);
   assert.equal(app.settings.endpoint,endpoint);
 });
@@ -1281,13 +1404,20 @@ for (const action of ['release','cancel','missing grant','refused','empty final'
   assert.equal(ui.get('hands-free'),undefined);
   const late=socket.onmessage;
   if(action!=='empty final')late(packet(0,'周日'));
+  if(action==='release')late(packet(1,'未定'));
   if(action==='refused')socket.onerror('xfyun-permission');
   ui.render();
   assert.equal(app.store.document().body,'');
   const pageY=action==='cancel'?280:400;
   ui.get('voice-pane').onResponderRelease({nativeEvent:{touches:[],changedTouches:[{...touch,pageY}]}});
   await settle();t.mock.timers.tick(40);
-  late(packet(2,action==='empty final'?' ':'见。'));await settle();ui.render();
+  if(action==='release'){
+    late(packet(2,'周日',{sn:0}));await settle();
+    t.mock.timers.tick(601);await settle();
+    assert.equal(app.store.document().body,'');
+    late(packet(2,'见。',{pgs:'rpl',rg:[1,1]}));
+  }else late(packet(2,action==='empty final'?' ':'见。'));
+  await settle();ui.render();
   assert.equal(app.store.document().body,action==='release'?'周日见。':'');
   if(action==='refused')assert.match(ui.get('voice-transcript-caption').children,/讯飞.*权限/);
   if(action==='empty final'){

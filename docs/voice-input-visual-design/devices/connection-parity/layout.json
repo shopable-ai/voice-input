@@ -1,0 +1,36 @@
+{
+  "chromium": {
+    "layout": {
+      "bottom": 0,
+      "rowTail": 24,
+      "left": 8,
+      "right": 4
+    },
+    "overflow": {
+      "height": 305,
+      "scroll": 561,
+      "width": 308,
+      "scrollWidth": 308
+    },
+    "manualAdd": true,
+    "refresh": true,
+    "focusReturn": true
+  },
+  "webkit": {
+    "layout": {
+      "bottom": 0,
+      "rowTail": 24,
+      "left": 8,
+      "right": 4
+    },
+    "overflow": {
+      "height": 305,
+      "scroll": 561,
+      "width": 308,
+      "scrollWidth": 308
+    },
+    "manualAdd": true,
+    "refresh": true,
+    "focusReturn": true
+  }
+}

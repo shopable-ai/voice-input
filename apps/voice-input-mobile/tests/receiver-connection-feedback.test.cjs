@@ -291,7 +291,7 @@ test('panel recovery distinguishes paused phone reception from an unbound draft 
   const h = harness(); await settle();
   for (const [reason, expected] of [
     ['receiver-paused', /手机接收已暂停.*恢复手机接收/],
-    ['panel-draft-unbound', /未绑定.*待查.*查询原投递.*不要重发.*连接手机.*恢复接收.*旧版.*托盘菜单.*恢复面板接收.*手机.*刷新状态.*目标已变.*重新选择/],
+    ['panel-draft-unbound', /未绑定.*待查.*查询原投递.*不要重发.*连接手机.*恢复接收.*旧版.*托盘菜单.*恢复面板接收.*手机.*刷新状态.*接收设置已变.*重新选择电脑/],
   ]) {
     h.native.getBinding = async () => ({...ready, capabilities:{panelDraftV1:true}, reason,
       receiveReady:reason !== 'receiver-paused', applyReady:false});

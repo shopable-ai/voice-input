@@ -1,0 +1,31 @@
+{
+  "verbatim": {
+    "header": true,
+    "wave": true,
+    "hold": true,
+    "compass": true,
+    "symbols": true,
+    "divider": true,
+    "draft": true
+  },
+  "originalJS": true,
+  "htmlHashMatchesTest": true,
+  "source": {
+    "preview.html": true,
+    "preview.css": true,
+    "cloud.css": true,
+    "preview.js": true,
+    "cloudsea/dawn.png": true,
+    "cloudsea/orb.svg": true
+  },
+  "cloudArchive": {
+    "01-full-idle.png": true,
+    "02-full-guide-stable.png": true,
+    "03-full-todo.png": true,
+    "04-half-idle.png": true,
+    "05-half-todo.png": true,
+    "board": true
+  },
+  "maxBoxDelta": 0.03,
+  "allDirections": 42
+}

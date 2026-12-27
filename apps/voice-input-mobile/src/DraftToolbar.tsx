@@ -48,6 +48,7 @@ type ToolbarProps = {
   onToggleDevices: () => void;
   onLayout: (event: LayoutChangeEvent) => void;
   pointing?: boolean;
+  testDraft?: boolean;
   receiverName?: string;
   receiverMode?: 'offline' | 'panel' | 'focused';
   choosingInput?: boolean;
@@ -79,14 +80,13 @@ function ToolbarButton({ icon, label, language, onPress, disabled=false, expande
   </Pressable>;
 }
 
-export function DraftToolbar({ t, language, full, editing, busy, menuOpen, devicesExpanded, canToggleDevices, canEdit, canCopy, settingsOpen, settingsButtonRef, editButtonRef, moreButtonRef, devicesButtonRef, onSettings, onRevoke, onEdit, onCopy, onFull, onMore, onToggleDevices, onLayout, pointing, receiverName, receiverMode, choosingInput, inputStatus, trialStatus, segmentsButtonRef, onSegments }: ToolbarProps) {
+export function DraftToolbar({ t, language, full, editing, busy, menuOpen, devicesExpanded, canToggleDevices, canEdit, canCopy, settingsOpen, settingsButtonRef, editButtonRef, moreButtonRef, devicesButtonRef, onSettings, onRevoke, onEdit, onCopy, onFull, onMore, onToggleDevices, onLayout, pointing, testDraft, receiverName, receiverMode, choosingInput, inputStatus, trialStatus, segmentsButtonRef, onSegments }: ToolbarProps) {
   const { width, fontScale } = useWindowDimensions();
   const stacked = width - 18 - (full ? 4 : 6) * 44 < 66 * fontScale;
-  const inputMode = pointing ? receiverName ? receiverName+' · '+(receiverMode==='panel'?'面板文稿':'光标') : '请对准电脑' : choosingInput ? t('选择输入方式')
-    : receiverMode === 'offline' && receiverName ? receiverName
-    : inputStatus ? t(inputStatus) : receiverName ? t('输入到 {computer}').replace('{computer}', () => receiverName) : t('本地写入');
-  const title = t(pointing ? '指向选机' : choosingInput ? '语链' : receiverMode === 'offline' ? '电脑离线'
-    : receiverMode === 'panel' ? '面板文稿' : inputStatus || receiverMode === 'focused' ? '电脑直写' : '本地文稿');
+  const title = receiverName || t(pointing ? '指向选机' : choosingInput || inputStatus || receiverMode ? '语链' : '本地文稿');
+  const inputMode = receiverMode === 'offline' ? t('电脑离线') : pointing ? t(receiverName ? '指向选机' : '请对准电脑')
+    : choosingInput ? t('选择输入方式') : inputStatus ? t(inputStatus) : undefined;
+  const subtitle = [testDraft && t('测试文稿'), trialStatus || inputMode].filter(Boolean).join(' · ');
   return <View testID="app-toolbar" onLayout={onLayout} style={[styles.header, stacked && styles.headerStacked]}>
     <View style={[styles.identity, stacked && styles.identityStacked]}>
     <Pressable ref={settingsButtonRef} accessibilityRole="button" accessibilityLanguage={language} accessibilityLabel={t(onRevoke?'撤回识别服务授权':'打开设置')}
@@ -97,8 +97,8 @@ export function DraftToolbar({ t, language, full, editing, busy, menuOpen, devic
       </View>}
     </Pressable>
     <View style={styles.heading}>
-      <Text accessibilityRole="header" accessibilityLanguage={language} style={styles.title}>{title}</Text>
-      <Text accessibilityLanguage={language} numberOfLines={trialStatus ? undefined : 1} style={styles.mode}>{trialStatus || inputMode}</Text>
+      <Text accessibilityRole="header" accessibilityLanguage={language} accessibilityLabel={title} numberOfLines={1} style={styles.title}>{title}</Text>
+      {subtitle && <Text accessibilityLanguage={language} numberOfLines={trialStatus ? undefined : 1} style={styles.mode}>{subtitle}</Text>}
       {trialStatus&&<Pressable ref={segmentsButtonRef} testID="trial-status" style={styles.segmentsTrigger} accessibilityRole="button" accessibilityLabel={t('语音段')+' · '+trialStatus} onPress={onSegments} disabled={busy}/>}
     </View>
     </View>

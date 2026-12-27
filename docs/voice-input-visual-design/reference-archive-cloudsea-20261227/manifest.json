@@ -1,0 +1,60 @@
+{
+  "title": "云海五态参考档案",
+  "source_head": "1bc8b581e548213abd093d9c4fd07c211fdd67e1",
+  "source_kind": "原仓已保存的云海交互演示关键帧（模拟听写，不是新增真机截图）",
+  "states_board_sha256": "c1b0ba0128e52fb5233493aad6684dfebdfc6063fe15a6b0eacf76c8e83e30c9",
+  "frames": [
+    {
+      "label": "待机：按住说话",
+      "source": "docs/voice-input-visual-design/cloudsea/frames/01-idle.png",
+      "original_sha256": "516e14fd9693de9e4f6dea44c6d13e03aae0710c0b171df9d5ae5717d0903db4",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "html_preview": "JPEG 94, 1080×1920"
+    },
+    {
+      "label": "听写：普通文字",
+      "source": "docs/voice-input-visual-design/cloudsea/frames/02-live.png",
+      "original_sha256": "4e30afbe302a12861e39f9ff599dedfa40aab75756d27b36624d49bc41dfc7cc",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "html_preview": "JPEG 94, 1080×1920"
+    },
+    {
+      "label": "右上：待办",
+      "source": "docs/voice-input-visual-design/cloudsea/frames/03-todo.png",
+      "original_sha256": "e6fbc122b983ec1687e52f258bfeed5a25e33961147ee89a53879fe924875f68",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "html_preview": "JPEG 94, 1080×1920"
+    },
+    {
+      "label": "正上：取消本段",
+      "source": "docs/voice-input-visual-design/cloudsea/frames/04-cancel.png",
+      "original_sha256": "3b855141f19a6251c30157e81f67e65cc208748d455546e8a560c3577f1397ed",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "html_preview": "JPEG 94, 1080×1920"
+    },
+    {
+      "label": "松手：写入完成",
+      "source": "docs/voice-input-visual-design/cloudsea/frames/05-committed.png",
+      "original_sha256": "bcd717211d0cdc907b64c6c702969cd726551888765d5ac0efe86cf40c2eeaea",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "html_preview": "JPEG 94, 1080×1920"
+    }
+  ],
+  "original_prompt_sha256": "6d16e2f90ada3e5239e71d44b153b43580a8248356e1d17357c46341850cd4ae",
+  "other_originals_unchanged": true
+}

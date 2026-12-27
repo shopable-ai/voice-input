@@ -1,0 +1,645 @@
+{
+  "browser": "159.0.8154.113",
+  "results": [
+    {
+      "id": "silence",
+      "feedback": false,
+      "reference": "",
+      "uploads": 1,
+      "before": "文稿为空",
+      "playback": {
+        "invoked": 1963.4500000178814,
+        "returned": 4366.705000013113
+      },
+      "uploadedDecode": {
+        "event": "<|Speech|>",
+        "raw_text": "对。",
+        "vad_max": 0.661568,
+        "windows_ge_0.7": 0,
+        "tags": "<|zh|><|EMO_UNKNOWN|><|Speech|><|withitn|>",
+        "pcm16sha256": "770c655089d83f8ea9eb0c3e36a660f91a3ca2e3bfaab41ff84b4b9ca2d13e4b",
+        "durationSeconds": 2.768,
+        "peak": 1121
+      },
+      "response": "",
+      "after": "文稿为空",
+      "timeline": {
+        "input": {
+          "requested": {
+            "audio": {
+              "channelCount": {
+                "ideal": 1
+              },
+              "echoCancellation": {
+                "ideal": true
+              },
+              "noiseSuppression": {
+                "ideal": true
+              },
+              "advanced": [
+                {
+                  "echoCancellation": "all"
+                }
+              ]
+            },
+            "video": false
+          },
+          "applied": {
+            "audio": {
+              "channelCount": {
+                "ideal": 1
+              },
+              "echoCancellation": {
+                "ideal": true
+              },
+              "noiseSuppression": {
+                "ideal": true
+              },
+              "advanced": [
+                {
+                  "echoCancellation": "all"
+                }
+              ]
+            },
+            "video": false
+          },
+          "audio": 1,
+          "video": 0,
+          "label": "默认 - MacBook Air麦克风 (Built-in)",
+          "echoCancellation": "all",
+          "noiseSuppression": true,
+          "autoGainControl": true
+        },
+        "pcm": 1862.2250000238419,
+        "release": {
+          "at": 4633.285000026226,
+          "state": "ended"
+        },
+        "media": [],
+        "screens": 0
+      },
+      "modalCount": 0,
+      "status": "未识别到内容，可重说",
+      "decode": {
+        "event": "<|Speech|>",
+        "raw_text": "对。",
+        "vad_max": 0.661568,
+        "windows_ge_0.7": 0,
+        "tags": "<|zh|><|EMO_UNKNOWN|><|Speech|><|withitn|>",
+        "pcm16sha256": "770c655089d83f8ea9eb0c3e36a660f91a3ca2e3bfaab41ff84b4b9ca2d13e4b",
+        "durationSeconds": 2.768,
+        "peak": 1121
+      },
+      "expectedTextMatched": true
+    },
+    {
+      "id": "background-only",
+      "feedback": true,
+      "background": true,
+      "reference": "",
+      "uploads": 1,
+      "before": "文稿为空",
+      "playback": {
+        "invoked": 12687.050000011921,
+        "returned": 15348.885000020266
+      },
+      "uploadedDecode": {
+        "event": "<|Speech|>",
+        "raw_text": "。",
+        "vad_max": 0.873066,
+        "windows_ge_0.7": 2,
+        "tags": "<|zh|><|EMO_UNKNOWN|><|Speech|><|withitn|>",
+        "pcm16sha256": "bcf713ab70c5ca743f7d8f6d93ec46aece4e915230236e7b18367ac68039bccb",
+        "durationSeconds": 3.232,
+        "peak": 7629
+      },
+      "response": "。",
+      "after": "。",
+      "timeline": {
+        "input": {
+          "requested": {
+            "audio": {
+              "channelCount": {
+                "ideal": 1
+              },
+              "echoCancellation": {
+                "ideal": true
+              },
+              "noiseSuppression": {
+                "ideal": true
+              },
+              "advanced": [
+                {
+                  "echoCancellation": "all"
+                }
+              ]
+            },
+            "video": false
+          },
+          "applied": {
+            "audio": {
+              "channelCount": {
+                "ideal": 1
+              },
+              "echoCancellation": {
+                "ideal": true
+              },
+              "noiseSuppression": {
+                "ideal": true
+              },
+              "advanced": [
+                {
+                  "echoCancellation": "all"
+                }
+              ]
+            },
+            "video": false
+          },
+          "audio": 1,
+          "video": 0,
+          "label": "默认 - MacBook Air麦克风 (Built-in)",
+          "echoCancellation": "all",
+          "noiseSuppression": true,
+          "autoGainControl": true
+        },
+        "pcm": 12376.215000003576,
+        "release": {
+          "at": 15612,
+          "state": "ended"
+        },
+        "media": [
+          {
+            "asset": "voice-start",
+            "start": 12035.120000004768,
+            "clock": 1798344588425,
+            "muted": false,
+            "volume": 1,
+            "active": true,
+            "liveTracks": 1,
+            "events": {
+              "playing": {
+                "afterMs": 82.56499999761581,
+                "time": 0,
+                "duration": 0.125
+              },
+              "pause": {
+                "afterMs": 240.05500000715256,
+                "time": 0.125,
+                "duration": 0.125
+              },
+              "ended": {
+                "afterMs": 240.08500000834465,
+                "time": 0.125,
+                "duration": 0.125
+              }
+            },
+            "signal": [],
+            "resolved": true
+          },
+          {
+            "asset": "voice-stop",
+            "start": 15612.395000010729,
+            "clock": 1798344592003,
+            "muted": false,
+            "volume": 1,
+            "active": true,
+            "liveTracks": 0,
+            "events": {
+              "playing": {
+                "afterMs": 61.650000005960464,
+                "time": 0,
+                "duration": 0.225
+              },
+              "pause": {
+                "afterMs": 374.60499998927116,
+                "time": 0.225,
+                "duration": 0.225
+              },
+              "ended": {
+                "afterMs": 374.61500000953674,
+                "time": 0.225,
+                "duration": 0.225
+              }
+            },
+            "signal": [],
+            "resolved": true
+          },
+          {
+            "asset": "voice-success",
+            "start": 18964.49500000477,
+            "clock": 1798344595355,
+            "muted": false,
+            "volume": 1,
+            "active": true,
+            "liveTracks": 0,
+            "events": {
+              "playing": {
+                "afterMs": 14.480000019073486,
+                "time": 0.005579,
+                "duration": 1.384375
+              },
+              "pause": {
+                "afterMs": 1438.5,
+                "time": 1.384375,
+                "duration": 1.384375
+              },
+              "ended": {
+                "afterMs": 1438.5150000154972,
+                "time": 1.384375,
+                "duration": 1.384375
+              }
+            },
+            "signal": [],
+            "resolved": true
+          }
+        ],
+        "screens": 0
+      },
+      "modalCount": 0,
+      "status": "。",
+      "decode": {
+        "event": "<|Speech|>",
+        "raw_text": "。",
+        "vad_max": 0.873066,
+        "windows_ge_0.7": 2,
+        "tags": "<|zh|><|EMO_UNKNOWN|><|Speech|><|withitn|>",
+        "pcm16sha256": "bcf713ab70c5ca743f7d8f6d93ec46aece4e915230236e7b18367ac68039bccb",
+        "durationSeconds": 3.232,
+        "peak": 7629
+      },
+      "expectedTextMatched": false
+    },
+    {
+      "id": "clean",
+      "feedback": false,
+      "speechGain": 1,
+      "reference": "请把第七项改成23，林晓没有去海棠公园。",
+      "uploads": 1,
+      "before": "。",
+      "playback": {
+        "invoked": 24414.375,
+        "returned": 30156.340000003576
+      },
+      "uploadedDecode": {
+        "event": "<|Speech|>",
+        "raw_text": "嗯。",
+        "vad_max": 0.995781,
+        "windows_ge_0.7": 26,
+        "tags": "<|zh|><|EMO_UNKNOWN|><|Speech|><|withitn|>",
+        "pcm16sha256": "7cc65ebae6d293f72679351f04eecf3bf8580b7d6241ad197b8cb02f38aeaa44",
+        "durationSeconds": 6.0533125,
+        "peak": 10799
+      },
+      "response": "嗯。",
+      "after": "。 嗯。",
+      "timeline": {
+        "input": {
+          "requested": {
+            "audio": {
+              "channelCount": {
+                "ideal": 1
+              },
+              "echoCancellation": {
+                "ideal": true
+              },
+              "noiseSuppression": {
+                "ideal": true
+              },
+              "advanced": [
+                {
+                  "echoCancellation": "all"
+                }
+              ]
+            },
+            "video": false
+          },
+          "applied": {
+            "audio": {
+              "channelCount": {
+                "ideal": 1
+              },
+              "echoCancellation": {
+                "ideal": true
+              },
+              "noiseSuppression": {
+                "ideal": true
+              },
+              "advanced": [
+                {
+                  "echoCancellation": "all"
+                }
+              ]
+            },
+            "video": false
+          },
+          "audio": 1,
+          "video": 0,
+          "label": "默认 - MacBook Air麦克风 (Built-in)",
+          "echoCancellation": "all",
+          "noiseSuppression": true,
+          "autoGainControl": true
+        },
+        "pcm": 24376.564999997616,
+        "release": {
+          "at": 30435.67500001192,
+          "state": "ended"
+        },
+        "media": [],
+        "screens": 0
+      },
+      "modalCount": 0,
+      "status": "嗯。",
+      "decode": {
+        "event": "<|Speech|>",
+        "raw_text": "嗯。",
+        "vad_max": 0.995781,
+        "windows_ge_0.7": 26,
+        "tags": "<|zh|><|EMO_UNKNOWN|><|Speech|><|withitn|>",
+        "pcm16sha256": "7cc65ebae6d293f72679351f04eecf3bf8580b7d6241ad197b8cb02f38aeaa44",
+        "durationSeconds": 6.0533125,
+        "peak": 10799
+      },
+      "expectedTextMatched": false
+    },
+    {
+      "id": "weak-clean",
+      "feedback": false,
+      "speechGain": 0.25,
+      "reference": "请把第七项改成23，林晓没有去海棠公园。",
+      "uploads": 1,
+      "before": "。 嗯。",
+      "playback": {
+        "invoked": 37595.04500001669,
+        "returned": 43284.55000001192
+      },
+      "uploadedDecode": {
+        "event": "<|Speech|>",
+        "raw_text": "嗯。",
+        "vad_max": 0.966682,
+        "windows_ge_0.7": 27,
+        "tags": "<|zh|><|EMO_UNKNOWN|><|Speech|><|withitn|>",
+        "pcm16sha256": "37fc214fbd06389a13069c55e2c7c2f1911a57517962bfeac78a501d41956de3",
+        "durationSeconds": 6,
+        "peak": 8625
+      },
+      "response": "嗯。",
+      "after": "。 嗯。 嗯。",
+      "timeline": {
+        "input": {
+          "requested": {
+            "audio": {
+              "channelCount": {
+                "ideal": 1
+              },
+              "echoCancellation": {
+                "ideal": true
+              },
+              "noiseSuppression": {
+                "ideal": true
+              },
+              "advanced": [
+                {
+                  "echoCancellation": "all"
+                }
+              ]
+            },
+            "video": false
+          },
+          "applied": {
+            "audio": {
+              "channelCount": {
+                "ideal": 1
+              },
+              "echoCancellation": {
+                "ideal": true
+              },
+              "noiseSuppression": {
+                "ideal": true
+              },
+              "advanced": [
+                {
+                  "echoCancellation": "all"
+                }
+              ]
+            },
+            "video": false
+          },
+          "audio": 1,
+          "video": 0,
+          "label": "默认 - MacBook Air麦克风 (Built-in)",
+          "echoCancellation": "all",
+          "noiseSuppression": true,
+          "autoGainControl": true
+        },
+        "pcm": 37544.32000002265,
+        "release": {
+          "at": 43550.5150000155,
+          "state": "ended"
+        },
+        "media": [],
+        "screens": 0
+      },
+      "modalCount": 0,
+      "status": "嗯。",
+      "decode": {
+        "event": "<|Speech|>",
+        "raw_text": "嗯。",
+        "vad_max": 0.966682,
+        "windows_ge_0.7": 27,
+        "tags": "<|zh|><|EMO_UNKNOWN|><|Speech|><|withitn|>",
+        "pcm16sha256": "37fc214fbd06389a13069c55e2c7c2f1911a57517962bfeac78a501d41956de3",
+        "durationSeconds": 6,
+        "peak": 8625
+      },
+      "expectedTextMatched": false
+    },
+    {
+      "id": "weak-mixed",
+      "feedback": true,
+      "speechGain": 0.25,
+      "background": true,
+      "stopButton": true,
+      "reference": "请把第七项改成23，林晓没有去海棠公园。",
+      "uploads": 1,
+      "before": "。 嗯。 嗯。",
+      "playback": {
+        "invoked": 51240.37000000477,
+        "returned": 56988.79500001669
+      },
+      "uploadedDecode": {
+        "event": "<|Speech|>",
+        "raw_text": "。",
+        "vad_max": 0.577429,
+        "windows_ge_0.7": 0,
+        "tags": "<|zh|><|EMO_UNKNOWN|><|Speech|><|withitn|>",
+        "pcm16sha256": "179a5fcea7092f791735de9261c94661b50f738b33645038f68047ac7f24ab54",
+        "durationSeconds": 6.362625,
+        "peak": 7164
+      },
+      "response": "",
+      "after": "。 嗯。 嗯。",
+      "timeline": {
+        "input": {
+          "requested": {
+            "audio": {
+              "channelCount": {
+                "ideal": 1
+              },
+              "echoCancellation": {
+                "ideal": true
+              },
+              "noiseSuppression": {
+                "ideal": true
+              },
+              "advanced": [
+                {
+                  "echoCancellation": "all"
+                }
+              ]
+            },
+            "video": false
+          },
+          "applied": {
+            "audio": {
+              "channelCount": {
+                "ideal": 1
+              },
+              "echoCancellation": {
+                "ideal": true
+              },
+              "noiseSuppression": {
+                "ideal": true
+              },
+              "advanced": [
+                {
+                  "echoCancellation": "all"
+                }
+              ]
+            },
+            "video": false
+          },
+          "audio": 1,
+          "video": 0,
+          "label": "默认 - MacBook Air麦克风 (Built-in)",
+          "echoCancellation": "all",
+          "noiseSuppression": true,
+          "autoGainControl": true
+        },
+        "pcm": 50928.55000001192,
+        "release": {
+          "at": 57305.07500001788,
+          "state": "ended"
+        },
+        "media": [
+          {
+            "asset": "voice-start",
+            "start": 50591.875,
+            "clock": 1798344626982,
+            "muted": false,
+            "volume": 1,
+            "active": true,
+            "liveTracks": 1,
+            "events": {
+              "playing": {
+                "afterMs": 80.96000000834465,
+                "time": 0,
+                "duration": 0.125
+              },
+              "pause": {
+                "afterMs": 234.86000001430511,
+                "time": 0.125,
+                "duration": 0.125
+              },
+              "ended": {
+                "afterMs": 234.875,
+                "time": 0.125,
+                "duration": 0.125
+              }
+            },
+            "signal": [],
+            "resolved": true
+          },
+          {
+            "asset": "voice-stop",
+            "start": 57305.585000008345,
+            "clock": 1798344633696,
+            "muted": false,
+            "volume": 1,
+            "active": true,
+            "liveTracks": 0,
+            "events": {
+              "playing": {
+                "afterMs": 50.53999999165535,
+                "time": 0,
+                "duration": 0.225
+              },
+              "pause": {
+                "afterMs": 369.0949999988079,
+                "time": 0.225,
+                "duration": 0.225
+              },
+              "ended": {
+                "afterMs": 369.09999999403954,
+                "time": 0.225,
+                "duration": 0.225
+              }
+            },
+            "signal": [],
+            "resolved": true
+          },
+          {
+            "asset": "voice-failure",
+            "start": 61850.65000000596,
+            "clock": 1798344638241,
+            "muted": false,
+            "volume": 1,
+            "active": true,
+            "liveTracks": 0,
+            "events": {
+              "playing": {
+                "afterMs": 12.564999997615814,
+                "time": 0.007479,
+                "duration": 0.39175
+              },
+              "pause": {
+                "afterMs": 431.9650000035763,
+                "time": 0.39175,
+                "duration": 0.39175
+              },
+              "ended": {
+                "afterMs": 431.9699999988079,
+                "time": 0.39175,
+                "duration": 0.39175
+              }
+            },
+            "signal": [],
+            "resolved": true
+          }
+        ],
+        "screens": 0
+      },
+      "modalCount": 0,
+      "status": "未识别到内容，可重说",
+      "decode": {
+        "event": "<|Speech|>",
+        "raw_text": "。",
+        "vad_max": 0.577429,
+        "windows_ge_0.7": 0,
+        "tags": "<|zh|><|EMO_UNKNOWN|><|Speech|><|withitn|>",
+        "pcm16sha256": "179a5fcea7092f791735de9261c94661b50f738b33645038f68047ac7f24ab54",
+        "durationSeconds": 6.362625,
+        "peak": 7164
+      },
+      "expectedTextMatched": false
+    }
+  ],
+  "mutations": [],
+  "bindingChecks": [
+    "/voice-input/receiver/binding"
+  ],
+  "consoleErrors": [],
+  "reference": "请把第七项改成23，林晓没有去海棠公园。",
+  "browserDspControl": "",
+  "beforeReload": "。 嗯。 嗯。",
+  "afterReload": "。 嗯。 嗯。"
+}

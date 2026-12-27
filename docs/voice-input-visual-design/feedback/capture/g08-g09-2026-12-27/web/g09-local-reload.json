@@ -1,0 +1,49 @@
+{
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "target": {
+    "text": "前A旧B\n后",
+    "start": 2,
+    "end": 3
+  },
+  "control": {
+    "text": "对照字段 🟣\n"
+  },
+  "timeline": [
+    "first-pcm",
+    "asr-partial",
+    "click-stop",
+    "asr-stop",
+    "asr-final",
+    "first-pcm",
+    "asr-partial",
+    "click-stop",
+    "asr-stop",
+    "asr-final"
+  ],
+  "captures": 0,
+  "requests": [],
+  "queries": [],
+  "writes": [],
+  "rejections": [],
+  "undoWrites": [],
+  "ui": {
+    "inputs": [],
+    "captions": [
+      "正在检查电脑连接…",
+      "正在打开本地文稿…",
+      "麦克风未授权",
+      "按住说话，拖动选格式"
+    ],
+    "microphones": 0,
+    "pcm": [],
+    "sounds": [],
+    "haptics": []
+  },
+  "layout": {
+    "beforeReload": "第七项是23，林晓没有去。",
+    "afterReload": "第七项是23，林晓没有去。"
+  }
+}

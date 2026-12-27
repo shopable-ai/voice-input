@@ -19,8 +19,7 @@ export type InputDestinationProps = {
 };
 
 export function destinationNote(mode: InputDestinationProps['mode']) {
-  return mode === 'panel' ? '松手或点「停止」后，本段自动写入面板文稿，不会写到其他应用的光标处。'
-    : mode === 'focused' ? '起录时检查电脑光标。终稿写入同一输入框。' : '录完后核对本段，再发送到电脑。';
+  return mode === 'review' ? '录完后核对本段，再发送到电脑。' : '松手或点「停止」后，终稿自动发送到这台电脑。';
 }
 
 // ComputerSettings supplies the actual device rows so selection and management share one list.

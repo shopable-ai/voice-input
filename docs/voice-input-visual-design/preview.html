@@ -25,6 +25,9 @@
   <symbol id="screen" viewBox="0 0 24 24"><rect x="2.2" y="3.8" width="19.6" height="13.4" rx="2.2"/><path d="M8 21h8m-4-3v3"/></symbol>
   <symbol id="laptop" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="12" rx="2"/><path d="m4 16-2.5 3q-.5 1 1 1h19q1.5 0 1-1L20 16m-10 1.8h4"/></symbol>
   <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5 5"/></symbol>
+  <symbol id="pencil" viewBox="0 0 24 24"><path d="m4 16-1 5 5-1L20 8a2.8 2.8 0 0 0-4-4L4 16Zm10-10 4 4"/></symbol>
+  <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.7M20 5v6h-6"/></symbol>
   <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
   <symbol id="chevron" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
   <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
@@ -40,8 +43,8 @@
     <header>
       <div id="destination" role="group" aria-label="下一段文字去向">
         <button id="local" aria-label="本地文稿" title="留在手机" aria-pressed="true"><svg aria-hidden="true"><use href="#mobile"/></svg></button>
-        <button id="computer" aria-label="选择或配对电脑" aria-pressed="false" aria-expanded="false" aria-controls="devicePicker" aria-haspopup="dialog" aria-description="点按展开或收起电脑列表">
-          <svg aria-hidden="true"><use href="#screen"/></svg><svg class="chevron" aria-hidden="true"><use href="#chevron"/></svg>
+        <button id="computer" aria-label="选择或配对电脑" aria-pressed="false" aria-expanded="false" aria-controls="devicePicker" aria-haspopup="dialog">
+          <svg aria-hidden="true"><use href="#screen"/></svg>
         </button>
       </div>
       <div id="tools">
@@ -49,31 +52,29 @@
         <button id="settings" aria-haspopup="dialog" aria-label="打开设置" title="设置"><svg aria-hidden="true"><use href="#gear"/></svg></button>
       </div>
     </header>
-    <div id="pickerBackdrop" aria-hidden="true" hidden></div>
     <section id="devicePicker" role="dialog" aria-label="选择电脑" hidden>
       <div id="deviceList" role="group" aria-label="已配对电脑"></div>
       <p id="deviceNotice" role="status"></p>
       <div class="pickerActions">
-        <button id="pairComputer" aria-label="配对新电脑" title="配对新电脑"><svg aria-hidden="true"><use href="#plus"/></svg></button>
-        <button id="manageComputers" aria-label="连接设置" title="连接设置"><svg aria-hidden="true"><use href="#gear"/></svg></button>
+        <button id="manageComputers" aria-label="添加或管理电脑" title="电脑连接设置" aria-haspopup="dialog" aria-controls="connectionSheet"><svg aria-hidden="true"><use href="#plus"/></svg></button>
       </div>
     </section>
     <template id="deviceItem">
       <button class="deviceRow">
         <span class="presence" aria-hidden="true"></span>
         <b></b>
-        <svg class="check" aria-hidden="true"><use href="#check"/></svg>
+        <span class="deviceIndex" hidden></span>
       </button>
     </template>
     <button id="summary" aria-label="阅读全文" aria-describedby="tail" aria-controls="draft" hidden><span id="tail"></span></button>
-    <article id="draft" aria-label="当前文稿">
+    <article id="draft" aria-label="本地文稿">
       <h1>海边的周末</h1>
       <div class="page"><div id="text" tabindex="0" aria-label="文稿内容"></div><i id="thumb" aria-hidden="true"></i></div>
     </article>
     <button id="divider" aria-controls="draft voice" aria-label="半屏语音"><span class="grip"></span><span class="restore"><svg aria-hidden="true"><use href="#mic"/></svg>半屏语音</span></button>
     <section id="voice" aria-label="语音输入">
       <div id="status">
-        <button id="tap" aria-label="轻点模拟录音">
+        <button id="tap" aria-label="轻点模拟录音" aria-describedby="simulationNotice">
           <svg class="wave" aria-hidden="true" viewBox="0 0 37 22" preserveAspectRatio="none">
             <rect x="0" y="9.5" width="2" height="3" rx="1" style="--i:0"/>
             <rect x="5" y="7.5" width="2" height="7" rx="1" style="--i:1"/>
@@ -84,7 +85,7 @@
             <rect x="30" y="8" width="2" height="6" rx="1" style="--i:6"/>
             <rect x="35" y="9.5" width="2" height="3" rx="1" style="--i:7"/>
           </svg>
-          <span id="state">轻点录音</span><span id="cue"></span>
+          <span id="state">轻点模拟录音</span><span id="cue"></span>
         </button>
         <div id="caption" aria-live="polite"></div>
       </div>
@@ -99,7 +100,7 @@
           <div class="guide east" data-key="h3">H3</div><div class="guide east far" data-key="h4">H4</div>
           <div class="guide south" data-key="nl">换行</div><div class="guide south far" data-key="nn">双换行</div>
         </div>
-        <button id="hold" aria-label="按住说话" aria-describedby="gestures"><span id="sparks" aria-hidden="true"></span><svg><use id="glyph" href="#mic"/></svg><span class="wave" aria-hidden="true"></span></button>
+        <button id="hold" aria-label="按住说话" aria-describedby="simulationNotice gestures"><span id="sparks" aria-hidden="true"></span><svg><use id="glyph" href="#mic"/></svg><span class="wave" aria-hidden="true"></span></button>
       </div>
       <span id="gestures" hidden>按住麦克风说话时会显示手势提示。滑动选格式，松手写入。上滑取消，滑回中心恢复普通文字。轻点录音区或用回车键开始免长按录音，再点停止。</span>
       <footer aria-live="polite" aria-atomic="true"><strong id="choice">按住说话</strong><div id="outcome"></div></footer>
@@ -111,30 +112,40 @@
       <div class="bar"><h2 id="title">设置</h2><button aria-label="关闭" id="exit"><svg><use href="#close"/></svg></button></div>
       <nav aria-label="设置分类" id="tabs"><button>语音服务</button><button>电脑连接</button><button>偏好设置</button><button>文字整理</button></nav>
       <div id="panels">
-        <section><h3>模拟听写</h3><p>按住麦克风，或轻点录音后点「停止」。这里演示预设文字，不会打开麦克风。</p><p>听写开始时会停止试听，手势音自动变轻。想安静输入，可在「偏好设置」里选择轻振或关闭手势反馈。</p><p>识别语言为普通话。所有更改仅在本页保留。</p></section>
-        <section id="connections" hidden>
-          <div id="knownComputers">
-            <h3>已配对电脑 · 模拟</h3>
-            <div id="deviceOptions">
-              <label>管理电脑<select id="editComputer"></select></label>
-              <label>写入位置<select id="computerMode"><option value="cursor">电脑光标处</option><option value="panel">面板文稿</option></select></label>
-              <label>模拟电脑离线<input id="offline" type="checkbox"></label>
+        <section><h3>模拟听写</h3><p>按住麦克风，或轻点录音后点「停止」。<span id="simulationNotice">预览不会打开麦克风，增量字幕来自预设句子，无法验证真实语音识别。</span></p><p>听写开始时会停止试听，手势音自动变轻。想安静输入，可在「偏好设置」里选择轻振或关闭手势反馈。</p><p>示例字幕为普通话。所有更改仅在本页保留。</p></section>
+        <section id="connectionPane" hidden>
+          <div id="connections">
+            <div class="connectionHead"><h3>局域网发现</h3><span class="networkAddress"><span>模拟</span> <span aria-label="手机 IP，模拟值">192.168.1.36</span></span></div>
+            <div class="connectionActions">
+              <button id="findComputer" class="connectionPrimary" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#search"/></svg>查找电脑</button>
+              <button id="manualComputer" class="connectionSecondary">手动添加</button>
             </div>
-            <p id="connectionInfo" role="status"></p>
-            <button id="findComputer" class="connectionAction"><svg aria-hidden="true"><use href="#plus"/></svg>配对新电脑</button>
-          </div>
-          <div id="pairing" hidden>
-            <h3>配对新电脑</h3>
-            <p></p>
-            <div id="nearby"><button><svg aria-hidden="true"><use href="#screen"/></svg>书房电脑</button></div>
-            <form id="codeForm" hidden>
-              <label for="pairCode">六位配对码</label>
-              <input id="pairCode" inputmode="numeric" autocomplete="off" maxlength="6" aria-describedby="codeHint codeError">
+            <form id="codeForm" aria-labelledby="deviceFormTitle" novalidate hidden>
+              <div class="connectionHead"><h3 id="deviceFormTitle">新增电脑</h3><button id="cancelPair" type="button">取消</button></div>
+              <div class="connectionFields">
+                <label for="deviceAddress">地址</label><input id="deviceAddress" placeholder="192.168.1.103:8088" autocapitalize="none" spellcheck="false" autocomplete="off" maxlength="260">
+                <div id="pairFields">
+                  <label for="pairCode">配对码</label><input id="pairCode" inputmode="numeric" type="text" autocomplete="off" maxlength="6" placeholder="六位配对码" aria-describedby="codeHint codeError">
+                </div>
+                <label id="deviceNameLabel" for="deviceName">名称</label><input id="deviceName" maxlength="30" placeholder="例如 书房电脑" autocomplete="off">
+                <span id="discoveredNameLabel" hidden>名称</span><strong id="discoveredName" hidden></strong>
+                <div id="deviceOptions" hidden>
+                  <label for="offline">模拟离线</label><input id="offline" type="checkbox">
+                </div>
+              </div>
               <p id="codeHint">演示码 <b>028461</b></p>
               <p id="codeError" role="alert"></p>
-              <button class="connectionAction" type="submit">配对</button>
+              <div class="connectionActions">
+                <button id="checkComputerAddress" class="connectionSecondary" type="button">检查地址</button>
+                <button id="saveComputer" class="connectionPrimary" type="submit">配对</button>
+              </div>
             </form>
-            <button id="cancelPair">取消配对</button>
+            <div id="knownComputers">
+              <div class="connectionHead"><h3>已配置电脑</h3><div class="connectionCount"><span id="configuredCount"></span><button id="refreshComputers" type="button" aria-label="刷新状态" title="刷新状态"><svg aria-hidden="true"><use href="#refresh"/></svg></button></div></div>
+              <p id="connectionInfo" role="status"></p>
+              <p id="connectionStatus" role="status"></p>
+              <div id="configuredComputers"></div>
+            </div>
           </div>
         </section>
         <section hidden>
@@ -161,6 +172,23 @@
       </div>
     </section>
   </div>
+  <div id="connectionOverlay" class="connectionOverlay" hidden>
+    <section id="connectionSheet" class="connectionSheet" role="dialog" aria-modal="true" aria-labelledby="connectionTitle">
+      <div class="connectionBar"><h2 id="connectionTitle">电脑连接</h2><button id="closeConnection" aria-label="关闭电脑连接"><svg aria-hidden="true"><use href="#close"/></svg></button></div>
+      <div id="connectionSlot" class="connectionScroll"></div>
+    </section>
+  </div>
+  <div id="scanOverlay" class="connectionOverlay" hidden>
+    <section id="scanSheet" class="connectionSheet" role="dialog" aria-modal="true" aria-labelledby="scanTitle">
+      <div class="connectionBar"><div class="sheetHandle" aria-hidden="true"></div><h2 id="scanTitle">发现的电脑</h2><button id="closeScan" aria-label="关闭发现结果"><svg aria-hidden="true"><use href="#close"/></svg></button></div>
+      <div class="connectionScroll">
+        <div class="connectionHead"><span id="scanCount" role="status"></span><button id="rescan" class="connectionSecondary">重新查找</button></div>
+        <div id="nearby"></div>
+        <p>选择电脑后填写配对信息，下一段去向保持不变。</p>
+        <button id="scanManual" class="connectionSecondary">手动填写</button>
+      </div>
+    </section>
+  </div>
 </main>
 <aside class="studio">
   <div class="signature"><span class="wave" aria-hidden="true"></span> 语链　/　设计预览</div>
@@ -183,7 +211,7 @@
     <small id="studioHint" role="status"></small>
   </div>
   <button id="again"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 6M4 5v6h6"/></svg>重看手势提示</button>
-  <p class="fine">点电脑图标展开列表，选好后自动收起。<br>仅模拟配对和听写，刷新会清空文稿。</p>
+  <p class="fine">点电脑即可切回上次选择，首次默认选第一台在线电脑。可直接录音，或在列表里换一台。<br>仅模拟配对和听写，刷新会重置本次演示。</p>
   <div class="references"><a id="sample" href="?sample">试读长稿</a><a href="compare.html">早期三版对照 ↗</a></div>
 </aside>
 </body>

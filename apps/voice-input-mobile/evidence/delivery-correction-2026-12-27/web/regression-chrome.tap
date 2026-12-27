@@ -1,0 +1,137 @@
+TAP version 13
+# Subtest: RECEIVED does not show success before the automatic original-ID lookup returns proof
+ok 1 - RECEIVED does not show success before the automatic original-ID lookup returns proof
+  ---
+  duration_ms: 3125.913375
+  type: 'test'
+  ...
+# Subtest: APPLIED without an anchor does not show success before the automatic original-ID lookup returns proof
+ok 2 - APPLIED without an anchor does not show success before the automatic original-ID lookup returns proof
+  ---
+  duration_ms: 2758.5235
+  type: 'test'
+  ...
+# Subtest: the direct computer sheet has no delivery footer and More actions opens the original pending receipt
+ok 3 - the direct computer sheet has no delivery footer and More actions opens the original pending receipt
+  ---
+  duration_ms: 4516.370459
+  type: 'test'
+  ...
+# Subtest: unconfirmed newline survives reload and the next shortcut only queries the original ID
+ok 4 - unconfirmed newline survives reload and the next shortcut only queries the original ID
+  ---
+  duration_ms: 3998.135208
+  type: 'test'
+  ...
+# Subtest: AR06 lost proof, offline original-ID lookup and explicit reconciliation after reload
+ok 5 - AR06 lost proof, offline original-ID lookup and explicit reconciliation after reload
+  ---
+  duration_ms: 6921.104666
+  type: 'test'
+  ...
+# Subtest: AR06 disconnect before admission keeps both fields untouched through reconnect and original-ID lookup
+ok 6 - AR06 disconnect before admission keeps both fields untouched through reconnect and original-ID lookup
+  ---
+  duration_ms: 4386.256625
+  type: 'test'
+  ...
+# receiver startup {"width":390,"height":844,"locale":"en-US","browser":"159.0.8154.113","errors":[],"http":200,"loadedMs":437,"isolated":true,"toolbarMs":564,"railMs":897,"bindingReads":1}
+# Subtest: a selected panel Mac records after reload and automatically sends only the speech segment
+ok 7 - a selected panel Mac records after reload and automatically sends only the speech segment
+  ---
+  duration_ms: 7465.5815
+  type: 'test'
+  ...
+# receiver startup {"width":390,"height":844,"locale":"en-US","browser":"159.0.8154.113","errors":[],"http":200,"loadedMs":345,"isolated":true,"toolbarMs":518,"railMs":1395,"bindingReads":1}
+# Subtest: panel voice keeps the original text and queries the same delivery after losing its receipt
+ok 8 - panel voice keeps the original text and queries the same delivery after losing its receipt
+  ---
+  duration_ms: 10832.242542
+  type: 'test'
+  ...
+# receiver startup {"width":390,"height":844,"locale":"en-US","browser":"159.0.8154.113","errors":[],"http":200,"loadedMs":277,"isolated":true,"toolbarMs":462,"railMs":1018,"bindingReads":1}
+# Subtest: a panel segment blocked before dispatch can be sent once with its own success sound
+ok 9 - a panel segment blocked before dispatch can be sent once with its own success sound
+  ---
+  duration_ms: 11512.031
+  type: 'test'
+  ...
+# receiver startup {"width":1280,"height":800,"locale":"en-US","browser":"159.0.8154.113","errors":[],"http":200,"loadedMs":629,"isolated":true,"toolbarMs":860,"railMs":1283,"bindingReads":1}
+# Subtest: Mac invocation retry after reload submits the same wire only on explicit action
+ok 10 - Mac invocation retry after reload submits the same wire only on explicit action
+  ---
+  duration_ms: 5151.057292
+  type: 'test'
+  ...
+# receiver startup {"width":1280,"height":800,"locale":"en-US","browser":"159.0.8154.113","errors":[],"http":200,"loadedMs":300,"isolated":true,"toolbarMs":500,"railMs":840,"bindingReads":1}
+# Subtest: one-click draft send rechecks the pairing and target and distinguishes receipt, uncertainty, refusal and verified write
+ok 11 - one-click draft send rechecks the pairing and target and distinguishes receipt, uncertainty, refusal and verified write
+  ---
+  duration_ms: 3817.426834
+  type: 'test'
+  ...
+# receiver startup {"width":390,"height":844,"locale":"zh-CN","browser":"159.0.8154.113","errors":[],"http":200,"loadedMs":406,"isolated":true,"toolbarMs":561,"railMs":975,"bindingReads":1}
+# Subtest: 自动配对扫描 · PC11 · 设置 · fixed OpenDesk sends one draft after explicit selection (immediate)
+ok 12 - 自动配对扫描 · PC11 · 设置 · fixed OpenDesk sends one draft after explicit selection (immediate)
+  ---
+  duration_ms: 3330.040209
+  type: 'test'
+  ...
+# receiver startup {"width":390,"height":844,"locale":"zh-CN","browser":"159.0.8154.113","errors":[],"http":200,"loadedMs":238,"isolated":true,"toolbarMs":356,"railMs":594,"bindingReads":1}
+# Subtest: 自动配对扫描 · PC11 · 更多操作 · fixed OpenDesk sends one draft after explicit selection (lost)
+ok 13 - 自动配对扫描 · PC11 · 更多操作 · fixed OpenDesk sends one draft after explicit selection (lost)
+  ---
+  duration_ms: 3836.527167
+  type: 'test'
+  ...
+# receiver startup {"width":390,"height":844,"locale":"zh-CN","browser":"159.0.8154.113","errors":[],"http":200,"loadedMs":262,"isolated":true,"toolbarMs":388,"railMs":624,"bindingReads":1}
+# Subtest: 自动配对扫描 · PC11 · 更多操作 · fixed OpenDesk sends one draft after explicit selection (wrong-panel)
+ok 14 - 自动配对扫描 · PC11 · 更多操作 · fixed OpenDesk sends one draft after explicit selection (wrong-panel)
+  ---
+  duration_ms: 3609.674208
+  type: 'test'
+  ...
+# receiver startup {"width":390,"height":844,"locale":"en-US","browser":"159.0.8154.113","errors":[],"http":200,"loadedMs":207,"isolated":true,"toolbarMs":348,"railMs":669,"bindingReads":1}
+# Subtest: fixed OpenDesk sends a second segment and still offers the rejected original after reload
+ok 15 - fixed OpenDesk sends a second segment and still offers the rejected original after reload
+  ---
+  duration_ms: 6450.961958
+  type: 'test'
+  ...
+# receiver startup {"width":390,"height":844,"locale":"en-US","browser":"159.0.8154.113","errors":[],"http":200,"loadedMs":391,"isolated":true,"toolbarMs":586,"railMs":1066,"bindingReads":1}
+# Subtest: fixed OpenDesk sends honor disabled sounds and never reopen the send window on rejection
+ok 16 - fixed OpenDesk sends honor disabled sounds and never reopen the send window on rejection
+  ---
+  duration_ms: 4391.353208
+  type: 'test'
+  ...
+# receiver startup {"width":390,"height":844,"locale":"en-US","browser":"159.0.8154.113","errors":[],"http":200,"loadedMs":181,"isolated":true,"toolbarMs":290,"railMs":452,"bindingReads":1}
+# Subtest: fixed OpenDesk sends once and permits copy only after verified rejection
+ok 17 - fixed OpenDesk sends once and permits copy only after verified rejection
+  ---
+  duration_ms: 6104.335625
+  type: 'test'
+  ...
+# receiver startup {"width":390,"height":844,"locale":"en-US","browser":"159.0.8154.113","errors":[],"http":200,"loadedMs":188,"isolated":true,"toolbarMs":308,"railMs":638,"bindingReads":1}
+# Subtest: fixed OpenDesk sends only to A and late proof leaves the new settings page open
+ok 18 - fixed OpenDesk sends only to A and late proof leaves the new settings page open
+  ---
+  duration_ms: 2392.039541
+  type: 'test'
+  ...
+# receiver startup {"width":390,"height":844,"locale":"en-US","browser":"159.0.8154.113","errors":[],"http":200,"loadedMs":259,"isolated":true,"toolbarMs":381,"railMs":583,"bindingReads":1}
+# Subtest: fixed OpenDesk sends the entire draft with one action and only queries a lost receipt
+ok 19 - fixed OpenDesk sends the entire draft with one action and only queries a lost receipt
+  ---
+  duration_ms: 2080.111333
+  type: 'test'
+  ...
+1..19
+# tests 19
+# suites 0
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 97689.113667

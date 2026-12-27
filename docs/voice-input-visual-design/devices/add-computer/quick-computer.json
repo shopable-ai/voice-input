@@ -1,0 +1,207 @@
+[
+  {
+    "engine": "chromium",
+    "version": "160.0.8195.19",
+    "width": 390,
+    "height": 844,
+    "hasTouch": true,
+    "selections": {
+      "single": {
+        "selected": "测试电脑",
+        "expanded": false
+      },
+      "first": {
+        "selected": "测试电脑",
+        "expanded": true
+      },
+      "reselected": {
+        "selected": "测试电脑",
+        "expanded": false
+      },
+      "manual": {
+        "selected": "随行电脑",
+        "expanded": false
+      },
+      "hover": {
+        "selected": "随行电脑",
+        "expanded": true
+      },
+      "keyboard": {
+        "selected": "随行电脑",
+        "expanded": true
+      },
+      "noDevices": {
+        "selected": "本地文稿",
+        "expanded": true
+      },
+      "firstOnline": {
+        "selected": "随行电脑",
+        "expanded": true
+      },
+      "allOffline": {
+        "selected": "本地文稿",
+        "expanded": true
+      },
+      "restored": {
+        "selected": "随行电脑",
+        "expanded": true
+      },
+      "blocked": {
+        "selected": "随行电脑（离线）",
+        "expanded": false
+      },
+      "offline": {
+        "selected": "本地文稿",
+        "expanded": true
+      },
+      "paired": {
+        "selected": "本地文稿",
+        "expanded": false
+      },
+      "managementReturn": {
+        "selected": "随行电脑",
+        "expanded": true
+      },
+      "reloaded": {
+        "selected": "本地文稿",
+        "expanded": false
+      }
+    },
+    "openMs": {
+      "hover": 5388,
+      "keyboard": 5238,
+      "offline": 5253,
+      "managementReturn": 5218
+    },
+    "deliveries": [
+      {
+        "input": "tap",
+        "target": "local",
+        "locked": "local",
+        "pickerOpen": false,
+        "captions": [
+          "明",
+          "明早"
+        ],
+        "receipt": "已写入本地文稿",
+        "dialogs": 0,
+        "before": {
+          "local": [],
+          "computers": {
+            "desk": [],
+            "laptop": []
+          }
+        },
+        "after": {
+          "local": [
+            {
+              "text": "明早六点，去山顶看日出。",
+              "format": "plain"
+            }
+          ],
+          "computers": {
+            "desk": [],
+            "laptop": []
+          }
+        }
+      },
+      {
+        "input": "hold",
+        "target": "desk",
+        "locked": "desk",
+        "pickerOpen": false,
+        "captions": [
+          "明",
+          "明早"
+        ],
+        "receipt": "已模拟发送到测试电脑",
+        "dialogs": 0,
+        "before": {
+          "local": [
+            {
+              "text": "明早六点，去山顶看日出。",
+              "format": "plain"
+            }
+          ],
+          "computers": {
+            "desk": [],
+            "laptop": []
+          }
+        },
+        "after": {
+          "local": [
+            {
+              "text": "明早六点，去山顶看日出。",
+              "format": "plain"
+            }
+          ],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": []
+          }
+        }
+      },
+      {
+        "input": "tap",
+        "target": "laptop",
+        "locked": "laptop",
+        "pickerOpen": false,
+        "captions": [
+          "明",
+          "明早"
+        ],
+        "receipt": "已模拟发送到随行电脑",
+        "dialogs": 0,
+        "before": {
+          "local": [
+            {
+              "text": "明早六点，去山顶看日出。",
+              "format": "plain"
+            }
+          ],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": []
+          }
+        },
+        "after": {
+          "local": [
+            {
+              "text": "明早六点，去山顶看日出。",
+              "format": "plain"
+            }
+          ],
+          "computers": {
+            "desk": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ],
+            "laptop": [
+              {
+                "text": "明早六点，去山顶看日出。",
+                "format": "plain"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "issues": [],
+    "idleMs": 5005,
+    "afterIdle": "发往随行电脑",
+    "afterLeaveMs": 5004,
+    "ok": true
+  }
+]

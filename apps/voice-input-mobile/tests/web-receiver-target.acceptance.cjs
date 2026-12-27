@@ -8,6 +8,7 @@ const {chromium} = require('playwright');
 const {installReceiverProbe, beginDelivery, checkDelivery} = require('./fixtures/receiver-feedback.cjs');
 
 const origin = new URL(process.env.VOICE_WEB_ORIGIN ?? 'http://127.0.0.1:8096').origin;
+const streamEndpoint = 'wss://asr.example.test/live';
 const target = {kind: 'macos_ax', id: '11111111-1111-4111-8111-111111111111', label: 'TextEdit · 语音验收 A'};
 const other = {kind: 'macos_ax', id: '22222222-2222-4222-8222-222222222222', label: 'TextEdit · 语音验收 B'};
 const openDesk = {kind: 'opendesk-panel', id: '88888888-8888-4888-8888-888888888888', label: 'OpenDesk · 面板文稿'};
@@ -22,7 +23,12 @@ const payload = '# 中文 + English 🚀\n\n- **第二行**\n';
 const segments = '/v1/voice-input/segments';
 const unconfirmed = 'Awaiting confirmation from the computer. The original delivery is saved.';
 const receiptUnavailable = 'Could not confirm the receipt. Reconnect and check the original delivery.';
-const written = 'Written to the original destination';
+const written = 'Written to the computer';
+// The English copy is shared. Panel proof is announced on the transcript, never a second visible result.
+const writtenToPanel = {announcement: written};
+const writtenToPanelZh = {announcement: '已写入电脑'};
+const readyZh = '在线 · 松手或点「停止」后，终稿自动发送到这台电脑。';
+const readyEn = 'Online · Release or tap Stop to send the final text to this computer automatically.';
 const evidence = process.env.VOICE_RECEIVER_EVIDENCE;
 let browser;
 
@@ -41,7 +47,7 @@ function receipt(body, state, revision, destination = target) {
 }
 
 async function withReceiver(width, height, run, {binding = pairing, bindingStatus = 200, hasTouch = false, microphone = false,
-  controlledVoice = false, locale = 'en-US', recording, prepare} = {}) {
+  controlledVoice = false, locale = 'en-US', recording, prepare, asrTranscripts} = {}) {
   const recordVideo = evidence && recording ? {dir:evidence, size:{width, height}} : undefined;
   const context = await browser.newContext({viewport: {width, height}, locale, serviceWorkers: 'block', hasTouch, recordVideo});
   let video;
@@ -82,6 +88,7 @@ async function withReceiver(width, height, run, {binding = pairing, bindingStatu
       if (!response) return route.abort();
       await route.fulfill({json: {attemptId: request.attemptId, verifiedPin: pairing.pin, ...response}});
     });
+    if (asrTranscripts) fixture.asr = await installVoiceStream(context, asrTranscripts);
     const page = await context.newPage();
     const forbidden = [];
     await page.exposeFunction('reportDeliveryWindow', label => forbidden.push(label));
@@ -151,6 +158,59 @@ async function withReceiver(width, height, run, {binding = pairing, bindingStatu
 
 const button = (parent, name) => parent.getByRole('button', {name, exact: true});
 const exact = (parent, value) => parent.getByText(value, {exact: true});
+
+// Playwright terminates the socket locally. Each recording sends PCM before Stop
+// and the same socket returns the final after its stop marker.
+async function installVoiceStream(context, transcripts) {
+  const streams = [], batchRequests = [];
+  context.on('request', request => {
+    if (new URL(request.url()).pathname === '/recognize') batchRequests.push(request.method());
+  });
+  await context.routeWebSocket(streamEndpoint, peer => {
+    const text = transcripts[streams.length];
+    const stream = {id:null, bytes:0, stops:0};
+    streams.push(stream);
+    const reply = (text, final) => peer.send(JSON.stringify({mode:'online', wav_name:stream.id,
+      text_mode:'snapshot', text, is_final:final, through_samples:stream.bytes / 2}));
+    peer.onMessage(message => {
+      if (typeof message !== 'string') {
+        assert.ok(stream.id && !stream.stops && message.byteLength > 0 && message.byteLength % 2 === 0);
+        const first = stream.bytes === 0;
+        stream.bytes += message.byteLength;
+        if (first) reply(text.slice(0, 5), false);
+        return;
+      }
+      const control = JSON.parse(message);
+      if (control.is_speaking === true) {
+        assert.ok(text && !stream.id && control.wav_name);
+        assert.equal(control.wav_format, 'pcm');
+        assert.equal(control.audio_fs, 16000);
+        stream.id = control.wav_name;
+      } else {
+        assert.deepEqual(control, {is_speaking:false});
+        assert.ok(stream.bytes > 0 && !stream.stops);
+        stream.stops++;
+        reply(text, true);
+      }
+    });
+  });
+  return {
+    async partial(page, index = 0) {
+      await exact(page.getByTestId('voice-transcript-caption'), transcripts[index].slice(0, 5)).waitFor();
+      assert.equal(streams.length, index + 1);
+      assert.equal(streams[index].stops, 0);
+    },
+    check(count) {
+      assert.equal(streams.length, count);
+      assert.deepEqual(streams.map(({stops}) => stops), Array(count).fill(1));
+      assert.deepEqual(batchRequests, [], 'No batch recognition requests');
+      return streams;
+    },
+  };
+}
+const configuredLabel = (row, part) => row.getByTestId('destination-computer').or(row.getByTestId('configured-computer-summary'))
+  .and(row.getByLabel(part, {exact: false}));
+const configuredStatus = (row, status) => row.getByTestId('configured-computer-icon').and(row.locator('[data-status="' + status + '"]'));
 const panel = page => page.getByTestId('receiver-delivery');
 const sheet = page => page.getByRole('dialog', {name: 'Computers', exact: true});
 const discoveries = page => page.getByRole('dialog', {name: 'Discovered computers', exact: true});
@@ -159,6 +219,164 @@ const recoveryMenu = page => page.getByRole('dialog', {name:'More actions', exac
 const send = page => button(panel(page), 'Send to computer');
 const query = page => button(panel(page), 'Check original delivery');
 const retry = page => button(panel(page), 'Retry original delivery');
+
+async function expectCompactComputerRow(row, name, address, {truncated = false, largeText = false, addressFits = false} = {}) {
+  await row.waitFor();
+  const noSpace = value => value.replace(/\s+/g, '');
+  for (const [field, expected] of [['name', name], ['address', address]]) {
+    const label = row.getByTestId('computer-row-' + field);
+    assert.equal(await label.count(), 1);
+    assert.equal(await label.innerText(), expected);
+  }
+  assert.equal(noSpace(await row.innerText()), noSpace(name + address), 'the row shows only name and address');
+  assert.equal(await row.getByTestId('computer-selected-marker').count(), 0);
+  const layout = await row.evaluate(element => {
+    const measure = node => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const style = getComputedStyle(node);
+      const rects = [...range.getClientRects()];
+      return {
+        box: node.getBoundingClientRect().toJSON(), lineHeight: parseFloat(style.lineHeight),
+        lineOverlap: Math.min(...rects.map(rect => rect.bottom)) - Math.max(...rects.map(rect => rect.top)),
+        rects: rects.length, whiteSpace: style.whiteSpace, overflowX: style.overflowX,
+        overflow: node.scrollWidth - node.clientWidth, ellipsis: style.textOverflow,
+      };
+    };
+    return {box: element.getBoundingClientRect().toJSON(),
+      name: measure(element.querySelector('[data-testid="computer-row-name"]')),
+      address: measure(element.querySelector('[data-testid="computer-row-address"]'))};
+  });
+  const diagnostics = JSON.stringify(layout);
+  const {box, name: title, address: endpoint} = layout;
+  assert.ok(box.height >= 48 && box.height <= (largeText ? 56 : 50), diagnostics);
+  for (const text of [title, endpoint]) {
+    assert.ok(text.box.width > 0 && text.box.left >= box.left && text.box.right <= box.right, diagnostics);
+    assert.ok(text.box.height <= text.lineHeight + 1 && text.whiteSpace === 'nowrap', diagnostics);
+    assert.ok(text.rects > 0 && text.lineOverlap > 0, diagnostics);
+    if (text.overflow > 1) assert.ok(text.ellipsis === 'ellipsis' && text.overflowX === 'hidden', diagnostics);
+  }
+  assert.ok(title.box.right <= endpoint.box.left && Math.min(title.box.bottom, endpoint.box.bottom) >
+    Math.max(title.box.top, endpoint.box.top), diagnostics);
+  if (truncated) assert.ok(title.overflow > 1, diagnostics);
+  if (addressFits) assert.ok(endpoint.overflow <= 1, 'the fixture address fits in full: ' + diagnostics);
+  return layout;
+}
+
+for (const entry of ['设置', '更多操作']) {
+  test('简中电脑配对 · ' + entry + '电脑管理单行与 IP 去重', async () => {
+    const name = '长电脑名称 · Long computer name · 日本語のコンピューター'.repeat(4);
+    const savedHost = '192.0.2.41';
+    const binding = {...pairing, deviceName: name, address: savedHost + ':48448'};
+    const first = {name, host: '192.0.2.42', port: 48448, deviceId: other.id};
+    const sameIP = {...first, name: '同一 IP 的另一个名字', port: 48449, deviceId: replacement.pairingEpoch};
+    const sameName = {...first, host: '192.0.2.43', deviceId: openDesk.id};
+    const savedIP = {...first, host: savedHost, port: 48450, name: '已配对 IP 的另一个名字', deviceId: target.id};
+    const sameEndpoint = {...first, name: '同一端点的另一个名字', deviceId: replacement.pairingEpoch};
+    const entrySlug = entry === '设置' ? 'settings' : 'more';
+    await withReceiver(320, 780, async (page, fixture) => {
+      const dialog = page.getByRole('dialog', {name: entry === '设置' ? '设置' : '电脑连接', exact: true});
+      const saved = dialog.getByTestId('configured-computer');
+      const local = dialog.getByTestId('destination-local');
+      const rowStatus = saved.getByTestId('configured-computer-icon');
+      const edit = button(saved, '编辑电脑');
+      const find = button(dialog, '查找电脑');
+      const results = page.getByTestId('receiver-discovery-results');
+      const rows = results.getByTestId('discovered-computer');
+      const accessibleLabel = ({name, host, port}) => '选择, ' + name + ', ' + host + ':' + port;
+      const open = async () => {
+        await button(page, entry === '设置' ? '打开设置' : entry).click();
+        await button(page.getByRole('dialog', {name: entry, exact: true}), '电脑连接').click();
+      };
+      const expectSaved = async (checked, status = '在线', addressFits = false) => {
+        const radio = saved.getByRole('radio', {name: name + ' · ' + binding.address + ' · ' + status, checked});
+        await radio.waitFor();
+        const layout = await expectCompactComputerRow(saved, name, binding.address, {truncated: true, addressFits});
+        assert.equal(await saved.count(), 1);
+        assert.equal(await local.getAttribute('aria-checked'), String(!checked));
+        assert.equal(await rowStatus.getAttribute('aria-hidden'), 'true');
+        assert.equal(await rowStatus.getAttribute('data-status'), status === '在线' ? 'online' : 'offline');
+        assert.equal(await saved.getByRole('img').count(), 0);
+        assert.deepEqual(await radio.evaluate(node => [...node.children].filter(child => child.getBoundingClientRect().width > 0)
+          .map(child => child.matches('[data-testid="configured-computer-icon"]') ? 'status icon' :
+            child.querySelector('[data-testid="computer-row-name"]') && child.querySelector('[data-testid="computer-row-address"]')
+              ? 'name and address' : 'unexpected decoration')), ['status icon', 'name and address']);
+        for (const control of [radio, edit]) {
+          assert.ok(await control.isEnabled());
+          const box = await control.boundingBox();
+          assert.ok(box?.width >= 44 && box.height >= 44, JSON.stringify(box));
+        }
+        const palette = await saved.evaluate(node => {
+          const {backgroundColor, borderTopColor} = getComputedStyle(node);
+          return {backgroundColor, borderTopColor};
+        });
+        return {layout, palette, checked, status};
+      };
+      const expectDiscoveries = async (expected) => {
+        await exact(results, '找到 ' + expected.length + ' 台电脑').waitFor();
+        assert.equal(await rows.count(), expected.length);
+        assert.equal(await results.getByRole('button', {name: /^选择,/}).count(), expected.length);
+        assert.deepEqual(await rows.evaluateAll(elements => elements.map(el => el.getAttribute('aria-label'))),
+          expected.map(accessibleLabel));
+        const layouts = [];
+        for (const candidate of expected) {
+          const row = rows.and(button(results, accessibleLabel(candidate)));
+          layouts.push(await expectCompactComputerRow(row, candidate.name, candidate.host + ':' + candidate.port,
+            {truncated: candidate.name === name, addressFits: true}));
+          assert.equal(await row.getByRole('img').count(), 0);
+        }
+        return layouts;
+      };
+      await open();
+      const radio = saved.getByTestId('destination-computer');
+      await local.click();
+      const unselected = await expectSaved(false);
+      await radio.click();
+      const selected = await expectSaved(true);
+      for (const field of ['backgroundColor', 'borderTopColor']) assert.notEqual(selected.palette[field], unselected.palette[field]);
+      await capture(page, 'compact-row-' + entrySlug + '-configured', selected);
+      await page.setViewportSize({width: 390, height: 844});
+      await capture(page, 'compact-row-' + entrySlug + '-configured-wide', await expectSaved(true, '在线', true));
+      await page.setViewportSize({width: 320, height: 780});
+      await edit.press('Enter');
+      assert.equal(await dialog.getByRole('textbox', {name: '地址', exact: true}).inputValue(), binding.address);
+      await button(dialog, '取消').click();
+      await focused(edit);
+      await expectSaved(true);
+
+      fixture.candidates = [first, {...sameEndpoint, deviceId: first.deviceId}, sameIP, sameName, savedIP];
+      await find.click();
+      const discovered = await expectDiscoveries([first, sameName]);
+      await capture(page, 'compact-row-' + entrySlug + '-discovered', {rows: discovered});
+      assert.equal(await button(results, accessibleLabel(savedIP)).count(), 0);
+      assert.equal(await button(results, accessibleLabel(sameIP)).count(), 0);
+      fixture.candidates = [first, sameIP, sameName, savedIP, sameEndpoint];
+      await button(results, '重新查找').click();
+      await exact(results, '同一地址出现不同的电脑身份，已隐藏该地址。请核对电脑上的连接地址后重新查找。').waitFor();
+      await expectDiscoveries([sameIP, sameName]);
+      assert.equal(await button(results, accessibleLabel(first)).count(), 0);
+      fixture.candidates = [first, sameIP, sameName, savedIP];
+      await button(results, '重新查找').click();
+      await button(results, accessibleLabel(first)).waitFor();
+      await expectDiscoveries([first, sameName]);
+      await page.keyboard.press('Escape');
+      await focused(find);
+      await expectSaved(true);
+      await button(dialog, '关闭').click();
+      await open();
+      await expectSaved(true);
+      await page.reload();
+      await open();
+      await expectSaved(true);
+      fixture.binding = {...binding, online: false, receiveReady: false, applyReady: false, reason: 'offline'};
+      await button(dialog, '刷新状态').click();
+      await expectSaved(true, '离线');
+      await exact(dialog.getByTestId('computer-counts'), '已配对 1 台 · 在线 0 台').waitFor();
+      assert.deepEqual(fixture.management, []);
+      assert.deepEqual(fixture.requests, []);
+    }, {binding, locale: 'zh-CN'});
+  });
+}
 
 test('narrow Chinese settings and device switches keep the voice controls usable', async () => {
   const name = '用于验证省略的超长局域网测试电脑名称';
@@ -374,6 +592,14 @@ for (const mode of ['split draft', 'full-screen voice']) test('touches on the mo
   }, {hasTouch: true, controlledVoice: true});
 });
 
+// Observe the original UUIDs only during this isolated recording, before any send is possible.
+function traceRecordingIds() {
+  const ids = [];
+  const uuid = crypto.randomUUID.bind(crypto);
+  crypto.randomUUID = () => { const id = uuid(); ids.push(id); return id; };
+  window.finishSegmentTrace = () => { delete crypto.randomUUID; return ids; };
+}
+
 async function editDraft(page, value) {
   await button(page, 'Edit draft').click();
   await page.getByRole('textbox', {name: 'Markdown source', exact: true}).fill(value);
@@ -387,10 +613,9 @@ async function openMore(page) {
   return menu;
 }
 
-const panelProof = message => ['已写入面板文稿', 'Written to the panel draft'].includes(message);
 function voiceResult(page, message) {
   const voice = page.getByTestId('voice-transcript');
-  return panelProof(message) ? voice.getByRole('status', {name:new RegExp(' · ' + message + '$')}) : exact(voice, message);
+  return message.announcement ? voice.getByRole('status', {name:new RegExp(' · ' + message.announcement + '$')}) : exact(voice, message);
 }
 
 async function sendDraft(page, expected, action) {
@@ -451,10 +676,10 @@ async function success(page, message = written) {
   await voiceResult(page, message).waitFor();
   assert.equal(await page.getByTestId('receiver-delivery').count(), 0);
   assert.equal(await page.getByTestId('sheet-backdrop').count(), 0);
-  assert.equal(await exact(page, message).count(), panelProof(message) ? 0 : 1);
-  if (panelProof(message)) {
+  assert.equal(await exact(page, message.announcement ?? message).count(), message.announcement ? 0 : 1);
+  if (message.announcement) {
     const text = await page.getByTestId('voice-transcript').innerText();
-    assert.ok(!text.includes(message), text);
+    assert.ok(!text.includes(message.announcement), text);
     assert.doesNotMatch(text, /拖动可练习手势|Drag to practice/);
     assert.equal(await page.getByTestId('voice-panel-transcript').count(), 0);
   }
@@ -550,19 +775,20 @@ test('an offline panel does not turn into focused input when the health reply lo
     const heading = name => toolbar.getByRole('heading', {name, exact: true}).waitFor();
     await button(page, '展开右侧设备').click();
     await button(rail, binding.deviceName).click();
-    await heading('面板文稿');
+    await heading(binding.deviceName);
     const offline = {...binding, online: false, receiveReady: false, applyReady: false,
       reason: 'offline', capabilities: {}, target: null};
     fixture.binding = offline;
     await page.reload();
-    await heading('电脑离线');
-    await exact(toolbar, binding.deviceName).waitFor();
+    await heading(binding.deviceName);
+    await exact(toolbar, '电脑离线').waitFor();
     fixture.binding = binding;
     await page.reload();
-    await heading('面板文稿');
+    await heading(binding.deviceName);
     fixture.binding = offline;
     await page.reload();
-    await heading('电脑离线');
+    await heading(binding.deviceName);
+    await exact(toolbar, '电脑离线').waitFor();
     await button(rail, '本地文稿').click();
     await heading('本地文稿');
     fixture.binding = binding;
@@ -582,28 +808,31 @@ for (const scenario of ['same panel', 'changed panel', 'changed pairing', 'chang
       const rail = page.getByTestId('device-rail');
       const local = button(rail, '本地文稿');
       const mac = button(rail, binding.deviceName);
-      const check = async (title, selected) => {
-        await page.getByTestId('app-toolbar').getByRole('heading', {name:title, exact:true}).waitFor();
+      const check = async (selected, offline = false) => {
+        const toolbar = page.getByTestId('app-toolbar');
+        await toolbar.getByRole('heading', {name:selected, exact:true}).waitFor();
+        if (offline) await exact(toolbar, '电脑离线').waitFor();
+        else assert.equal(await exact(toolbar, '电脑离线').count(), 0);
         await rail.getByRole('button', {name:selected, exact:true, pressed:true}).waitFor();
         assert.deepEqual(fixture.requests, []);
         assert.deepEqual(fixture.management, []);
       };
       await button(page, '展开右侧设备').click();
-      await check('本地文稿', '本地文稿');
+      await check('本地文稿');
       if (scenario !== 'no previous choice') {
         await mac.click();
-        await check('面板文稿', binding.deviceName);
+        await check(binding.deviceName);
       }
       fixture.binding = {...binding, online:false, receiveReady:false, applyReady:false,
         reason:'offline', capabilities:{}, target:null};
       await page.reload();
       if (scenario !== 'no previous choice') {
-        await check('电脑离线', binding.deviceName);
+        await check(binding.deviceName, true);
         await local.click();
       }
-      await check('本地文稿', '本地文稿');
+      await check('本地文稿');
       await mac.click();
-      await check('电脑离线', binding.deviceName);
+      await check(binding.deviceName, true);
       const checkOffline = async name => {
         const caption = page.getByTestId('voice-transcript-caption');
         const reason = await caption.innerText();
@@ -613,18 +842,18 @@ for (const scenario of ['same panel', 'changed panel', 'changed pairing', 'chang
       };
       await checkOffline('offline-reselected');
       await page.reload();
-      await check('电脑离线', binding.deviceName);
+      await check(binding.deviceName, true);
       await checkOffline('offline-reloaded');
       if (scenario === 'back to local') {
         await local.click();
-        await check('本地文稿', '本地文稿');
+        await check('本地文稿');
       }
       fixture.binding = scenario === 'changed panel' ? {...binding, target:{...openDesk, id:other.id, bindingId:other.id}}
         : scenario === 'changed device' ? {...binding, targetDeviceId:other.id}
         : scenario === 'changed pairing' ? {...binding, pairingEpoch:replacement.pairingEpoch} : binding;
       await page.reload();
-      if (scenario === 'same panel') await check('面板文稿', binding.deviceName);
-      else await check('本地文稿', '本地文稿');
+      if (scenario === 'same panel') await check(binding.deviceName);
+      else await check('本地文稿');
       if (scenario === 'same panel' || scenario === 'changed panel') {
         const remote = scenario === 'same panel';
         for (const settings of [true, false]) {
@@ -634,11 +863,11 @@ for (const scenario of ['same panel', 'changed panel', 'changed pairing', 'chang
           await options.getByRole('radio', {name:/Fixture Mac/, checked:remote}).waitFor();
           await options.getByRole('radio', {name:/本地文稿/, checked:!remote}).waitFor();
           const configured = page.getByTestId('configured-computer');
-          await exact(configured, panelRefresh).waitFor();
+          assert.equal(await exact(page, panelRefresh).count(), 0);
           assert.equal(await options.getByTestId('configured-computer').count(), 1);
           assert.equal(await options.getByTestId('destination-computer').count(), 1);
-          await exact(options.getByTestId('destination-computer'), '松手或点「停止」后，本段自动写入面板文稿，不会写到其他应用的光标处。').waitFor();
-          assert.doesNotMatch(await configured.innerText() + await options.innerText(), /接收文字|查看「面板文稿」|文稿与缓存|测试与缓存/);
+          await configuredLabel(configured, readyZh).waitFor();
+          assert.doesNotMatch(await options.innerText() + await options.getByTestId('destination-computer').getAttribute('aria-label'), /接收文字|面板|光标|电脑文稿|写入位置|文稿与缓存|测试与缓存/);
           await capture(page, 'offline-' + (remote ? 'restored' : 'changed') + (settings ? '-settings' : '-sheet'),
             {requests:fixture.requests.length, selected:remote ? binding.deviceName : '本地文稿'});
           await button(page, '关闭').click();
@@ -656,12 +885,13 @@ for (const outcome of ['resume', 'local', 'replacement', 'already-selected repla
     const binding = {...openDeskBinding(), target:destination, capabilities:{panelDraftV1:true}};
     const paused = {...binding, receiveReady:false, applyReady:false, target:null, reason:'receiver-paused'};
     const renamedPanel = {...binding, target:{...destination,id:other.id,bindingId:other.id}};
+    const final = '恢复后新录一段。';
     await withReceiver(390, 844, async (page, fixture) => {
       const radio = name => page.getByTestId('input-destination').getByRole('radio',{name});
       const local = radio(/^本地文稿/), computer = radio(/^Fixture Mac/);
       const check = async (selected, expected) => {
         await page.getByTestId('input-destination').getByRole('radio',{name:selected,checked:true}).waitFor();
-        await exact(page.getByTestId('configured-computer'),expected).waitFor();
+        await configuredLabel(page.getByTestId('configured-computer'),expected).waitFor();
         assert.equal(fixture.requests.length,0);
         assert.equal(fixture.management.length,0);
       };
@@ -670,29 +900,24 @@ for (const outcome of ['resume', 'local', 'replacement', 'already-selected repla
         await button(page.getByTestId('settings-navigation'),'电脑连接').click();
       }
       const refresh = () => button(page,'刷新状态').click();
-      const readyLabel = '已配对 · 在线 · 可写入面板';
+      const readyLabel = readyZh;
       const blockedLabel = '已配对 · 在线 · 暂无法使用';
-      const original = '暂停前本地文稿。', final = '恢复后新录一段。';
-      let uploads = 0;
+      const original = '暂停前本地文稿。';
+      const {asr} = fixture;
       if (outcome === 'resume') {
         await button(page,'编辑文稿').click();
         await page.getByTestId('draft-content').fill(original);
         await button(page,'保存文稿').click();
-        const endpoint = 'https://asr.example.test/recognize';
-        await page.route(endpoint, route => {
-          if (route.request().method() === 'POST') uploads++;
-          return route.fulfill({headers:{'access-control-allow-origin':origin}, json:{lang:'zh',is_final:true,text:final}});
-        });
         await button(page,'打开设置').click();
         await button(page,'更改地址').click();
-        await page.getByRole('textbox',{name:'识别服务地址'}).fill(endpoint);
+        await page.getByRole('textbox',{name:'识别服务地址'}).fill(streamEndpoint);
         await button(page,'应用地址').click();
         await page.getByRole('switch',{name:'授权此识别服务'}).click();
         await button(page,'关闭').click();
       }
       await settings();
       await check(/^本地文稿/,readyLabel);
-      await exact(page.getByTestId('configured-computer'),panelRefresh).waitFor();
+      assert.equal(await exact(page, panelRefresh).count(), 0);
       await computer.click();
       await check(/^Fixture Mac/,readyLabel);
       if (outcome === 'already-selected replacement') {
@@ -706,20 +931,20 @@ for (const outcome of ['resume', 'local', 'replacement', 'already-selected repla
         assert.equal(await exact(page,'无法刷新连接状态。请重试。').count(),0);
         await computer.click();
         await check(/^Fixture Mac/,blockedLabel);
-        await exact(page.getByTestId('configured-computer'),panelPaused).waitFor();
+        await configuredLabel(page.getByTestId('configured-computer'),panelPaused).waitFor();
         if (outcome === 'resume') {
           await capture(page,'panel-resume-paused',{requests:fixture.requests.length});
           await page.reload();
           const caption = page.getByTestId('voice-transcript-caption');
           const toolbar = page.getByTestId('app-toolbar');
-          await toolbar.getByRole('heading',{name:'面板文稿',exact:true}).waitFor();
+          await toolbar.getByRole('heading',{name:binding.deviceName,exact:true}).waitFor();
           await exact(toolbar,'电脑待检查').waitFor();
           await exact(page.getByTestId('draft-content'),original).waitFor();
           await caption.filter({hasText:panelPaused}).waitFor();
           await button(page,'检查电脑').waitFor();
           assert.deepEqual(await page.evaluate(() => [window.receiverMicCalls, window.receiverEvents.audio.length,
             window.receiverEvents.vibrations.length]), [0,0,0]);
-          assert.equal(uploads,0);
+          asr.check(0);
           assert.equal(fixture.requests.length,0);
           await capture(page,'panel-paused-cold',{requests:fixture.requests.length, caption:await caption.innerText()});
           await page.getByTestId('voice-pane').press('Enter');
@@ -727,18 +952,18 @@ for (const outcome of ['resume', 'local', 'replacement', 'already-selected repla
           await button(page,'检查电脑').waitFor();
           await expectDeliverySounds(page, ['failure']);
           await page.waitForFunction(() => window.receiverEvents.audio[0]?.ended);
-          assert.equal(uploads,0);
+          asr.check(0);
           assert.equal(fixture.requests.length,0);
           assert.equal(await page.evaluate(() => window.receiverMicCalls), 0);
           assert.equal(await button(page,'停止').count(), 0);
           const feedback = await page.evaluate(() => window.receiverEvents);
           assert.ok(feedback.audio[0].peak > 0.001);
           assert.deepEqual(feedback.vibrations.map(v => v.pattern), [[0,120,65,120]]);
-          await capture(page,'panel-paused-home',{requests:fixture.requests.length, mic:0, uploads, feedback, reason:await caption.innerText()});
+          await capture(page,'panel-paused-home',{requests:fixture.requests.length, mic:0, streams:asr.check(0), feedback, reason:await caption.innerText()});
           await button(page,'更多操作').click();
           await button(page,'电脑连接').click();
           await check(/^Fixture Mac/,blockedLabel);
-          await exact(page.getByTestId('configured-computer'),panelPaused).waitFor();
+          await configuredLabel(page.getByTestId('configured-computer'),panelPaused).waitFor();
           await capture(page,'panel-paused-sheet',{requests:fixture.requests.length});
           await button(page,'关闭').click();
           await settings();
@@ -751,7 +976,7 @@ for (const outcome of ['resume', 'local', 'replacement', 'already-selected repla
       await check(selected,readyLabel);
       if (outcome === 'resume') await capture(page,'panel-resume-ready',{requests:fixture.requests.length});
       await page.reload();
-      const title = outcome === 'resume' ? '面板文稿' : '本地文稿';
+      const title = outcome === 'resume' ? binding.deviceName : '本地文稿';
       await page.getByTestId('app-toolbar').getByRole('heading',{name:title,exact:true}).waitFor();
       await settings();
       await check(selected,readyLabel);
@@ -760,7 +985,7 @@ for (const outcome of ['resume', 'local', 'replacement', 'already-selected repla
         await exact(page.getByTestId('draft-content'),original).waitFor();
         assert.equal(await button(page,'检查电脑').count(),0);
         assert.doesNotMatch(await page.getByTestId('voice-transcript-caption').innerText(),/接收已暂停/);
-        assert.equal(uploads,0);
+        asr.check(0);
         assert.equal(await page.evaluate(() => window.receiverMicCalls),0);
         const before = {target:'原面板 A\n', control:'对照字段 B\n'};
         const documents = {...before};
@@ -783,17 +1008,17 @@ for (const outcome of ['resume', 'local', 'replacement', 'already-selected repla
         // A single paired panel must support the same tap-to-start gesture after reconnect.
         await page.getByTestId('voice-transcript').tap();
         await button(page,'停止').waitFor();
-        await page.waitForTimeout(400);
+        await asr.partial(page);
         assert.equal(fixture.requests.length,0);
         await button(page,'停止').click();
-        await success(page,'已写入面板文稿');
+        await success(page,writtenToPanelZh);
         const feedback = await checkDelivery(page,mark,'computer',{recorded:true});
-        assert.equal(uploads,1);
+        const streams = asr.check(1);
         assert.equal(fixture.requests.length,1);
         assert.deepEqual(documents,{target:before.target+final+'\n',control:before.control});
-        await capture(page,'panel-resume-sent',{before,documents,uploads,applied,feedback});
+        await capture(page,'panel-resume-sent',{before,documents,streams,applied,feedback});
       }
-    }, {binding,locale:'zh-CN',microphone:true,hasTouch:true});
+    }, {binding,locale:'zh-CN',microphone:true,hasTouch:true,asrTranscripts:outcome === 'resume' ? [final] : undefined});
   });
 }
 
@@ -805,6 +1030,7 @@ for (const scenario of ['sent','lost','blocked']) test(scenario==='blocked'
   const loseReceipt = scenario==='lost', blocked = scenario==='blocked';
   const destination = {...openDesk, bindingId: openDesk.id};
   const binding = {...openDeskBinding(), target: destination, capabilities: {panelDraftV1: true}};
+  const transcript = '面板自动投递语音。';
   await withReceiver(390, 844, async (page, fixture) => {
     const voice = page.getByTestId('voice-pane');
     const rail = page.getByTestId('device-rail');
@@ -813,24 +1039,17 @@ for (const scenario of ['sent','lost','blocked']) test(scenario==='blocked'
     await selected('Local draft').waitFor();
     await button(rail, binding.deviceName).click();
     const toolbar = page.getByTestId('app-toolbar');
-    await toolbar.getByRole('heading', {name: 'Panel draft', exact: true}).waitFor();
+    await toolbar.getByRole('heading', {name: binding.deviceName, exact: true}).waitFor();
     await button(rail, 'Add or manage computers').click();
     const configured = sheet(page).getByTestId('configured-computer');
-    await exact(configured, 'Paired · Online · Panel ready').waitFor();
-    await exact(configured, 'Release or tap Stop to send this segment automatically to the panel draft. No text is inserted at the cursor in other apps.').waitFor();
+    await configuredLabel(configured, readyEn).waitFor();
+    assert.doesNotMatch(await configured.getByTestId('destination-computer').getAttribute('aria-label'), /panel draft|cursor|writing position/i);
     await button(sheet(page), 'Close').click();
     await button(rail, 'Local draft').click();
     await toolbar.getByRole('heading', {name: 'Local draft', exact: true}).waitFor();
     await button(page, 'Hide device sidebar').click();
-    const endpoint = 'https://asr.example.test/recognize';
-    const transcript = '面板自动投递语音。';
     const before = {target:'',control:'独立对照\n'}, documents = {...before};
-    let uploads = 0;
-    await page.route(endpoint, route => {
-      if (route.request().method() === 'POST' && route.request().postDataBuffer()?.length) uploads++;
-      return route.fulfill({headers: {'access-control-allow-origin': origin},
-        json: {lang: 'zh', is_final: true, text: transcript}});
-    });
+    const {asr} = fixture;
     let restored = false;
     let applied;
     fixture.respond = request => {
@@ -851,7 +1070,7 @@ for (const scenario of ['sent','lost','blocked']) test(scenario==='blocked'
     await button(page, 'Open settings').click();
     const settings = page.getByRole('dialog', {name: 'Settings', exact: true});
     await button(settings, 'Change address').click();
-    await settings.getByRole('textbox', {name: 'Recognition service address'}).fill(endpoint);
+    await settings.getByRole('textbox', {name: 'Recognition service address'}).fill(streamEndpoint);
     await button(settings, 'Apply address').click();
     await settings.getByRole('switch', {name: 'Authorize this speech recognition service'}).click();
     await button(settings, 'Close').click();
@@ -864,37 +1083,27 @@ for (const scenario of ['sent','lost','blocked']) test(scenario==='blocked'
     await page.reload();
     await selected(pairing.deviceName).waitFor();
 
-    const caption = page.getByTestId('voice-transcript-caption');
-    await exact(caption, 'Hold to speak. Transcription starts when you stop.').waitFor();
-    // Observe the original UUIDs only during this isolated recording, before any send is possible.
-    if (blocked) await page.evaluate(() => {
-      const ids = [];
-      const uuid = crypto.randomUUID.bind(crypto);
-      crypto.randomUUID = () => { const id = uuid(); ids.push(id); return id; };
-      window.finishSegmentTrace = () => { delete crypto.randomUUID; return ids; };
-    });
+    if (blocked) await page.evaluate(traceRecordingIds);
     const sendMark = await beginDelivery(page);
     await voice.press('Enter');
     const stop = button(page, 'Stop');
     await stop.waitFor();
-    await exact(caption, 'Recording. Transcription starts when you stop.').waitFor();
-    await page.waitForTimeout(400); // Collect test-only PCM through the normal recording UI.
-    assert.equal(uploads, 0);
-    if (evidence && scenario==='sent') await page.screenshot({path:join(evidence, 'https-live.png')});
+    await asr.partial(page);
+    assert.deepEqual(fixture.requests, []);
+    if (evidence && scenario==='sent') await page.screenshot({path:join(evidence, 'wss-live.png')});
     if (blocked) fixture.binding = {...binding, receiveReady:false, applyReady:false, reason:'receiver-paused', target:null};
     await stop.click();
-    const writtenToPanel = 'Written to the panel draft';
     if (blocked) {
       const failure = await checkDelivery(page, sendMark, 'failure', {recorded:true});
-      assert.equal(uploads,1);
+      asr.check(1);
       assert.deepEqual(fixture.requests,[]);
       assert.deepEqual(documents,before);
       const generatedBeforeRecovery = await page.evaluate(() => window.finishSegmentTrace());
-      await capture(page,'segment-before-dispatch',{uploads,requests:0,documents,generatedBeforeRecovery,feedback:failure});
+      await capture(page,'segment-before-dispatch',{streams:asr.check(1),requests:0,documents,generatedBeforeRecovery,feedback:failure});
       fixture.binding = binding;
       await openComputers(page);
       await button(sheet(page),'Refresh status').click();
-      await exact(sheet(page).getByTestId('configured-computer'),'Paired · Online · Panel ready').waitFor();
+      await configuredLabel(sheet(page).getByTestId('configured-computer'),readyEn).waitFor();
       await button(sheet(page),'Close').click();
       await openDelivery(page);
       assert.deepEqual(fixture.requests,[]);
@@ -904,17 +1113,17 @@ for (const scenario of ['sent','lost','blocked']) test(scenario==='blocked'
       const feedback = await checkDelivery(page,mark,'computer');
       await expectDeliverySounds(page,['failure','computer']);
       assert.deepEqual(fixture.requests.map(({method})=>method),['POST']);
-      assert.equal(uploads,1);
+      asr.check(1);
       assert.deepEqual(documents,{target:transcript+'\n',control:before.control});
       assert.equal(applied.deliveryId,applied.segmentId);
       assert.ok(generatedBeforeRecovery.includes(applied.deliveryId));
       assert.equal(applied.appliedAnchor.rangeHash,createHash('sha256').update(documents.target).digest('hex'));
-      await capture(page,'segment-after-recovery',{uploads,applied,requests:1,before,documents,feedback});
+      await capture(page,'segment-after-recovery',{streams:asr.check(1),applied,requests:1,before,documents,feedback});
       return;
     }
     await voiceResult(page, loseReceipt ? unconfirmed : writtenToPanel).waitFor();
     await exact(page.getByTestId('voice-transcript'), transcript).waitFor();
-    assert.equal(uploads, 1);
+    asr.check(1);
     assert.equal(await page.getByRole('dialog').count(), 0);
     if (loseReceipt) {
       await capture(page, 'segment-receipt-lost', {applied, feedback:await checkDelivery(page, sendMark, 'pending', {recorded:true})});
@@ -946,23 +1155,19 @@ for (const scenario of ['sent','lost','blocked']) test(scenario==='blocked'
       assert.equal(await button(menu, 'View delivery').count(), 0);
       assert.deepEqual(fixture.requests.map(({method}) => method), ['POST']);
     }
-  }, {binding, microphone: true, recording:blocked ? 'segment-recovery' : loseReceipt ? 'segment-lookup' : 'segment-stop'});
+  }, {binding, microphone: true, asrTranscripts:[transcript], recording:blocked ? 'segment-recovery' : loseReceipt ? 'segment-lookup' : 'segment-stop'});
 });
 
 for (const endsBeforeCapture of [false, true]) test(endsBeforeCapture
   ? 'a Mac call that closes before capture prevents recording and offers computer settings'
   : 'recording resolves the current Mac call before capture and keeps it after ASR and reload', async () => {
+  const transcript = '录音中文 English 🚀';
   await withReceiver(390, 844, async (page, fixture) => {
-    const recognize = 'https://asr.example.test/recognize';
-    const transcript = '录音中文 English 🚀';
-    let recognitionRequests = 0;
-    page.on('request', request => { if (request.url() === recognize) recognitionRequests++; });
-    await page.route(recognize, route => route.fulfill({headers: {'access-control-allow-origin': origin},
-      json: {lang: 'zh', is_final: true, text: transcript}}));
+    const {asr} = fixture;
     await button(page, 'Open settings').click();
     const settings = page.getByRole('dialog', {name: 'Settings', exact: true});
     await button(settings, 'Change address').click();
-    await settings.getByRole('textbox', {name: 'Recognition service address'}).fill(recognize);
+    await settings.getByRole('textbox', {name: 'Recognition service address'}).fill(streamEndpoint);
     await button(settings, 'Apply address').click();
     await settings.getByRole('switch', {name: 'Authorize this speech recognition service'}).click();
     await button(settings, 'Close').click();
@@ -978,7 +1183,7 @@ for (const endsBeforeCapture of [false, true]) test(endsBeforeCapture
       await page.getByTestId('voice-transcript-caption').and(page.getByText('Focus the editable field you want to write to on the Mac, then press ⌃⇧V.', {exact:true})).waitFor();
       await page.getByTestId('voice-computer-action').waitFor();
       assert.equal(await button(page, 'Stop').count(), 0);
-      assert.equal(recognitionRequests, 0);
+      asr.check(0);
       assert.deepEqual(fixture.requests, []);
       return;
     }
@@ -987,9 +1192,11 @@ for (const endsBeforeCapture of [false, true]) test(endsBeforeCapture
       throw new Error((await page.getByTestId('voice-transcript').innerText()) || error.message, {cause: error});
     });
     fixture.binding = invocationPairing;
-    await page.waitForTimeout(400); // Allow the AudioWorklet to gather synthetic audio frames.
-    await Promise.all([page.waitForRequest(recognize), stop.click()]);
+    await asr.partial(page);
+    assert.deepEqual(fixture.requests, []);
+    await stop.click();
     await page.getByTestId('voice-transcript').getByText(transcript, {exact: true}).waitFor();
+    asr.check(1);
 
     await page.reload();
     await openDelivery(page);
@@ -1012,7 +1219,7 @@ for (const endsBeforeCapture of [false, true]) test(endsBeforeCapture
     await send(page).click();
     await success(page);
     assert.equal(fixture.requests.length, 1);
-  }, {binding: invocationPairing, microphone: true});
+  }, {binding: invocationPairing, microphone: true, asrTranscripts:[transcript]});
 });
 
 test('Mac invocation retry after reload submits the same wire only on explicit action', async () => {
@@ -1349,9 +1556,7 @@ test('manual address, leading-zero code, rejection and paused pairing with a red
     await pairButton.tap();
     await code.waitFor({state: 'hidden'});
     await exact(dialog.getByTestId('configured-computer'), pairing.deviceName).waitFor();
-    await dialog.getByTestId('configured-computer-icon').and(dialog.getByRole('img', {
-      name: 'Paired · Online · Unavailable', exact: true,
-    })).waitFor();
+    await configuredLabel(dialog.getByTestId('configured-computer'), 'Paired · Online · Unavailable').waitFor();
     await focused(button(dialog, 'Add manually'));
     assert.deepEqual(fixture.management, [['inspect', {address: manual}],
       ...Array.from({length: 4}, () => ['pair', {address: manual, code: '041234', pin: pairing.pin}])]);
@@ -1472,13 +1677,13 @@ for (const entry of ['设置页签', '更多操作']) {
       } finally { finishPair.resolve(); }
       await code.waitFor({state: 'hidden'});
       await exact(configured, newName).waitFor();
-      await exact(configured, newAddress).waitFor();
+      await configuredLabel(configured, newAddress).waitFor();
       assert.deepEqual(fixture.management, [inspect, inspect, inspect, pairWith('041233'), pairWith('041234')]);
       assert.equal(fixture.binding.targetDeviceId, fixture.pairBinding.targetDeviceId);
       assert.equal(fixture.binding.pairingEpoch, fixture.pairBinding.pairingEpoch);
       await page.reload();
       await (await openEntry()).getByTestId('configured-computer').filter({hasText: newName}).waitFor();
-      await exact(configured, newAddress).waitFor();
+      await configuredLabel(configured, newAddress).waitFor();
       assert.deepEqual(fixture.requests, []);
     }, {locale: 'zh-CN'});
   });
@@ -1551,7 +1756,7 @@ for (const [entry, width] of [['设置', 390], ['更多操作', 320]]) {
       await snapshot('conflict');
       fixture.candidates = [conflict,a,legacy];
       await retry.click();
-      await exact(results,'找到 0 台电脑').waitFor();
+      await exact(results,'没有找到电脑。请确认两台设备在同一局域网且电脑已开启接收，再查找或手动填写地址。').waitFor();
       await warning.waitFor();
       assert.equal(await results.getByRole('button',{name:/^选择,/}).count(),0);
       await button(results,'手动填写').waitFor();
@@ -1559,7 +1764,8 @@ for (const [entry, width] of [['设置', 390], ['更多操作', 320]]) {
       fixture.candidates = [legacy,a,b,{...b,host:'192.168.1.41'}];
       await retry.click();
       await selected.waitFor();
-      await alternate.waitFor();
+      assert.equal(await alternate.count(),0);
+      await button(results,'选择, 电脑 A, 192.168.1.41:48449').waitFor();
       assert.equal(await warning.count(),0);
       assert.deepEqual(fixture.management,[]);
       await snapshot('resolved');
@@ -1594,7 +1800,7 @@ for (const [entry, width] of [['设置', 390], ['更多操作', 320]]) {
         return {json:{binding:fixture.binding}};
       };
       await selected.click();
-      await exact(page.getByTestId('configured-computer'),'已配对 · 在线 · 暂无法使用').waitFor();
+      await configuredLabel(page.getByTestId('configured-computer'),'已配对 · 在线 · 暂无法使用').waitFor();
       await snapshot('fixed-paired');
       assert.deepEqual(fixture.management,[inspect,start,['auto-finish',{requestId:other.id}]]);
       assert.deepEqual(fixture.requests,[]);
@@ -1603,12 +1809,12 @@ for (const [entry, width] of [['设置', 390], ['更多操作', 320]]) {
     },{binding:null,locale:'zh-CN',microphone:true,recording:'ports-'+width});
   });
 
-  test('自动配对扫描 · ' + entry + '同址异端口可选，拒绝和限流不弹出配对码', async () => {
+  test('自动配对扫描 · ' + entry + '同址只显示第一端点，拒绝和限流不弹出配对码', async () => {
     await withReceiver(width, 780, async (page, fixture) => {
       const pc = {name:'电脑 A', host:'192.168.1.40', port:48448, deviceId:pairing.targetDeviceId};
       const selected = {...pc, port:48449, deviceId:other.id};
       const address = selected.host + ':' + selected.port;
-      fixture.candidates = [{...pc,deviceId:undefined}, pc, selected, {...selected,host:'192.168.1.41'}];
+      fixture.candidates = [selected, {...pc,deviceId:undefined}, pc, {...pc,host:'192.168.1.41'}];
       fixture.inspect = input => ({json:{address:input.address, deviceName:pc.name,
         deviceId:selected.deviceId, pin:pairing.pin, autoPairingOpen:true}});
       await button(page,entry === '设置' ? '打开设置' : entry).click();
@@ -1625,6 +1831,7 @@ for (const [entry, width] of [['设置', 390], ['更多操作', 320]]) {
         await find.click();
         await row.waitFor();
         assert.equal(await results.getByRole('button',{name:/^选择,/}).count(),2);
+        assert.equal(await button(results,'选择, 电脑 A, '+pc.host+':'+pc.port).count(),0);
         assert.deepEqual(fixture.management,[]);
         if (evidence && status === 409) await page.screenshot({path:join(evidence,'ports-'+width+'.png')});
         await row.click();
@@ -1643,7 +1850,7 @@ for (const [entry, width] of [['设置', 390], ['更多操作', 320]]) {
   });
 
   for (const port of [48448, 48449]) test('自动配对扫描 · ' + entry +
-    (port === 48448 ? '只在点选后授权，过期回到六位码' : '选中同址 48449，过期和重新配对均保留所选端点'), async () => {
+    (port === 48448 ? '只在点选后授权，过期回到六位码' : '选中先发现的 48449，过期和重新配对均保留所选端点'), async () => {
     await withReceiver(width, 780, async (page, fixture) => {
       const a = {name:'电脑 A', host:'192.168.1.40', port:48448, deviceId:pairing.targetDeviceId};
       const b = {...a, port:48449, deviceId:other.id};
@@ -1653,7 +1860,7 @@ for (const [entry, width] of [['设置', 390], ['更多操作', 320]]) {
       const requestIds = ['12345678-1234-4234-8234-123456789abc','12345678-1234-4234-8234-123456789abd'];
       const finishStatuses = [];
       fixture.candidates = port === 48448 ? [a, {...a, host:'192.168.1.41', deviceId:other.id}]
-        : [{...a,deviceId:undefined},a,b,{...b,host:'192.168.1.41'}];
+        : [b,{...a,deviceId:undefined},a,{...a,host:'192.168.1.41'}];
       fixture.inspect = input => ({json:{address:input.address, deviceName:candidate.name,
         deviceId:candidate.deviceId, pin:pairing.pin, autoPairingOpen:true}});
       let expired = true;
@@ -1674,7 +1881,7 @@ for (const [entry, width] of [['设置', 390], ['更多操作', 320]]) {
       await row.waitFor();
       await button(results,'重新查找').click();
       await row.waitFor();
-      const rows = await results.getByRole('button',{name:/^选择,/}).allTextContents();
+      const rows = await results.getByRole('button',{name:/^选择,/}).evaluateAll(nodes => nodes.map(row => row.getAttribute('aria-label')));
       assert.equal(rows.length,2);
       assert.deepEqual(fixture.management,[]);
       await row.click();
@@ -1689,9 +1896,9 @@ for (const [entry, width] of [['设置', 390], ['更多操作', 320]]) {
       await button(page,'查找电脑').click();
       await row.click();
       const configured = page.getByTestId('configured-computer');
-      await exact(configured,'已配对 · 在线 · 暂无法使用').waitFor();
-      await exact(configured,'面板文稿未绑定。结果待查时先点「查询原投递」，不要重发。请在电脑「连接手机」窗口点「恢复接收」，旧版可在托盘菜单选「恢复面板接收」。回手机点「刷新状态」。若目标已变，请重新选择去向。').waitFor();
-      assert.doesNotMatch(await configured.innerText(), /文稿与缓存|测试与缓存|重试/);
+      await configuredLabel(configured,'已配对 · 在线 · 暂无法使用').waitFor();
+      await configuredLabel(configured,'电脑接收尚未绑定。结果待查时先点「查询原投递」，不要重发。请在电脑「连接手机」窗口点「恢复接收」，旧版可在托盘菜单选「恢复面板接收」。回手机点「刷新状态」。若接收设置已变，请先在电脑上核实，再重新选择电脑。').waitFor();
+      await expectCompactComputerRow(configured, candidate.name, address);
       assert.equal(await configured.count(),1);
       assert.equal(await code.count(),0);
       if (evidence) await page.screenshot({path:join(evidence,'connected'+suffix+'.png')});
@@ -1702,10 +1909,10 @@ for (const [entry, width] of [['设置', 390], ['更多操作', 320]]) {
       fixture.binding = {...fixture.binding, receiveReady:true, applyReady:true, reason:null,
         target:{...openDesk, bindingId:openDesk.id}};
       await button(page,'刷新状态').click();
-      await exact(configured,'已配对 · 在线 · 可写入面板').waitFor();
+      await configuredLabel(configured,readyZh).waitFor();
       assert.ok(fixture.bindingReads > readsBeforeRecovery);
       assert.equal(await configured.count(),1);
-      assert.doesNotMatch(await configured.innerText(), /未绑定|恢复接收/);
+      assert.equal(await configuredLabel(configured, '电脑接收尚未绑定').count(), 0);
       assert.equal(await page.getByTestId('input-destination').getByRole('radio',{name:/^本地文稿/,checked:true}).count(),1);
       if (evidence) await page.screenshot({path:join(evidence,'recovered'+suffix+'.png')});
       const handshake = requestId => [['inspect',{address,deviceId:candidate.deviceId}],['auto-start',{address,deviceId:candidate.deviceId,pin:pairing.pin}],['auto-finish',{requestId}]];
@@ -1743,7 +1950,7 @@ for (const [entry, width, selected] of [['设置', 390, true], ['更多操作', 
         await button(page.getByRole('dialog', {name:entry, exact:true}), '电脑连接').click();
       };
       const expectRow = async (address, online) => {
-        await exact(row, address).waitFor();
+        await configuredLabel(row, address).waitFor();
         await exact(dialog.getByTestId('computer-counts'), '已配对 1 台 · 在线 ' + Number(online) + ' 台').waitFor();
         assert.equal(await dialog.getByTestId('configured-computer').count(), 1);
         assert.equal(await radio.count(), 1);
@@ -1769,15 +1976,15 @@ for (const [entry, width, selected] of [['设置', 390, true], ['更多操作', 
       };
       const scan = async action => {
         await action.click();
-        await exact(results.getByTestId('discovery-refreshed'), '已连接 1 台已配对电脑').waitFor();
-        const discoveries = results.getByTestId('discovered-computer');
-        assert.equal(await discoveries.count(), 1);
-        assert.match(await discoveries.getAttribute('aria-label'), new RegExp(endpoint(peer) + '$'));
+        await exact(results.getByTestId('discovery-refreshed'), '已刷新连接状态').waitFor();
+        await exact(results, '没有发现其他电脑。').waitFor();
+        assert.equal(await results.getByTestId('discovered-computer').count(), 0);
+        assert.equal(await button(results, '选择, ' + peer.name + ', ' + endpoint(peer)).count(), 0);
       };
       await scan(button(dialog, '查找电脑'));
       await scan(button(results, '重新查找'));
       assert.equal(portChecks.length, 2);
-      await capture(page, 'pc05-discovery-' + width, {portChecks, distinctDiscoveredRows:1});
+      await capture(page, 'pc05-discovery-' + width, {portChecks, distinctDiscoveredRows:0});
       await page.keyboard.press('Escape');
       await focused(button(dialog, '查找电脑'));
       await expectRow(endpoint(moved), true);
@@ -1816,7 +2023,7 @@ test('简中电脑配对 · 离线重选原行自动换址，编辑遇到同名�
       fixture.binding = {...binding, address};
     };
     await radio.click();
-    await exact(row, address).waitFor();
+    await configuredLabel(row, address).waitFor();
     assert.equal(await radio.getAttribute('aria-checked'), 'true');
     assert.deepEqual(checks, [[address]]);
     assert.deepEqual(fixture.management, []);
@@ -1835,7 +2042,7 @@ test('简中电脑配对 · 离线重选原行自动换址，编辑遇到同名�
     await capture(page, 'pc07-rejected', {checks});
     await button(page, '取消').click();
     await focused(button(page, '编辑电脑'));
-    await exact(row, address).waitFor();
+    await configuredLabel(row, address).waitFor();
     assert.deepEqual(fixture.management.map(([action]) => action), ['inspect']);
     assert.deepEqual(fixture.binding, {...binding, address});
     assert.deepEqual(fixture.requests, []);
@@ -1861,7 +2068,7 @@ test('简中电脑配对 · 扫描选中和编辑原配对', async () => {
       return {json: {address, pin: pairing.pin, deviceName: pairing.deviceName, binding: fixture.binding}};
     };
     await button(dialog, '检查电脑身份').click();
-    await exact(configured, newAddress).waitFor();
+    await configuredLabel(configured, newAddress).waitFor();
     await focused(edit);
     assert.equal(fixture.binding.pairingEpoch, pairing.pairingEpoch);
     assert.deepEqual(fixture.management, [['inspect', {address: newAddress, deviceId:pairing.targetDeviceId}]]);
@@ -1872,7 +2079,7 @@ test('简中电脑配对 · 扫描选中和编辑原配对', async () => {
     fixture.pairBinding = {...replacement, deviceName: '扫描电脑'};
     await button(dialog, '查找电脑').click();
     const row = button(page.getByTestId('receiver-discovery-results'), '选择, 扫描电脑, ' + candidateAddress);
-    assert.deepEqual((await row.innerText()).split(/\s*\n\s*/), ['扫描电脑', candidateAddress, '选择']);
+    await expectCompactComputerRow(row, '扫描电脑', candidateAddress);
     await row.click();
     await focused(code);
     assert.equal(await code.getAttribute('type'), 'text');
@@ -1896,7 +2103,7 @@ test('pairing failure shows the reason and requests one failure sound per reject
       window.pairFailureCues = 0;
       const play = HTMLMediaElement.prototype.play;
       HTMLMediaElement.prototype.play = function () {
-        if (this.src.includes('voice-failure.mp3')) window.pairFailureCues++;
+        if (/[/]voice-failure(?:[.][a-f0-9]{32})?[.]mp3(?:[?]|$)/.test(decodeURIComponent(this.src))) window.pairFailureCues++;
         return play.call(this);
       };
     });
@@ -1969,7 +2176,7 @@ test('discovered computer can be canceled, selected, then unpaired through the l
     await code.waitFor({state: 'hidden'});
     await candidate.waitFor({state: 'hidden'});
     await exact(dialog.getByTestId('configured-computer'), pairing.deviceName).waitFor();
-    await dialog.getByTestId('configured-computer-icon').and(dialog.getByRole('img', {name: 'Online', exact: true})).waitFor();
+    await configuredStatus(dialog.getByTestId('configured-computer'), 'online').waitFor();
     await viewportKeyboard(page, 390);
     const edit = button(dialog, 'Edit computer');
     await edit.press('Enter');
@@ -2087,7 +2294,7 @@ for (const [entry, outcome] of [['设置', 'immediate'], ['更多操作', 'lost'
       const handshake = [['inspect',{address,deviceId:pc.deviceId}],
         ['auto-start',{address,deviceId:pc.deviceId,pin:binding.pin}],['auto-finish',{requestId}]];
       const finish = Promise.withResolvers();
-      fixture.candidates = [{...pc, port:48449, deviceId:target.id}, pc];
+      fixture.candidates = [pc, {...pc, port:48449, deviceId:target.id}];
       fixture.inspect = () => ({json:{address,deviceName:pc.name,deviceId:pc.deviceId,pin:binding.pin,autoPairingOpen:true}});
       fixture.automatic = async action => {
         if (action === 'auto-start') return {json:{requestId}};
@@ -2107,7 +2314,7 @@ for (const [entry, outcome] of [['设置', 'immediate'], ['更多操作', 'lost'
       const results = page.getByTestId('receiver-discovery-results');
       const row = button(results,'选择, 电脑 A, '+address);
       await row.waitFor();
-      assert.equal(await results.getByRole('button',{name:/^选择,/}).count(),2);
+      assert.equal(await results.getByRole('button',{name:/^选择,/}).count(),1);
       assert.deepEqual(fixture.management,[]);
       const code = page.getByRole('textbox',{name:'配对码',exact:true});
       try {
@@ -2118,8 +2325,8 @@ for (const [entry, outcome] of [['设置', 'immediate'], ['更多操作', 'lost'
         await capture(page,prefix+'-pairing',{address, deliveries:fixture.requests.length});
       } finally { finish.resolve(); }
       const configured = page.getByTestId('configured-computer');
-      await exact(configured,'已配对 · 在线 · 可写入面板').waitFor();
-      await exact(configured,address).waitFor();
+      await configuredLabel(configured,readyZh).waitFor();
+      await configuredLabel(configured,address).waitFor();
       assert.equal(await configured.count(),1);
       assert.equal(await code.count(),0);
       assert.deepEqual(fixture.management,handshake);
@@ -2127,7 +2334,7 @@ for (const [entry, outcome] of [['设置', 'immediate'], ['更多操作', 'lost'
       const destination = page.getByTestId('destination-computer');
       assert.equal(await page.getByTestId('destination-local').getAttribute('aria-checked'),'true');
       assert.equal(await destination.getAttribute('aria-checked'),'false');
-      assert.match(await destination.innerText(), /电脑 A[\s\S]*面板文稿/);
+      await page.getByRole('radio',{name:'电脑 A · ' + address + ' · ' + readyZh,exact:true,checked:false}).waitFor();
       await destination.click();
       await page.getByRole('radio',{name:/^电脑 A/,checked:true}).waitFor();
       await capture(page,prefix+'-selected',{address, management:fixture.management.map(([action])=>action),
@@ -2202,7 +2409,7 @@ for (const [entry, outcome] of [['设置', 'immediate'], ['更多操作', 'lost'
       if (needsLookup) {
         await voiceResult(page,'电脑结果待查，已保留原投递。').waitFor();
         const feedback = await checkDelivery(page,mark,'pending');
-        assert.equal(await voiceResult(page,'已写入面板文稿').count(),0);
+        assert.equal(await voiceResult(page,writtenToPanelZh).count(),0);
         assert.deepEqual(read(),expected);
         await capture(page,prefix+'-pending',{documents:read(),deliveryId:proof.deliveryId,receipt:rejectedProof ?? null,feedback});
         await button(page,'更多操作').click();
@@ -2217,7 +2424,7 @@ for (const [entry, outcome] of [['设置', 'immediate'], ['更多操作', 'lost'
         await lookup.click();
       }
 
-      await success(page,'已写入面板文稿');
+      await success(page,writtenToPanelZh);
       const feedback = await checkDelivery(page,mark,'computer');
       assert.ok(feedback.audio[0].request >= proofSentAt,'Success must follow the matching proof');
       await expectDeliverySounds(page,needsLookup ? ['pending','computer'] : ['computer']);
@@ -2231,7 +2438,7 @@ for (const [entry, outcome] of [['设置', 'immediate'], ['更多操作', 'lost'
 
       // Reopening the saved panel must not replay a confirmed delivery or its cue.
       await page.reload();
-      await page.getByTestId('app-toolbar').getByRole('heading',{name:'面板文稿',exact:true}).waitFor();
+      await page.getByTestId('app-toolbar').getByRole('heading',{name:binding.deviceName,exact:true}).waitFor();
       assert.equal(await page.getByRole('dialog').count(),0);
       await button(page,'更多操作').click();
       await menu.getByRole('button',{name:'发送到电脑',exact:true,disabled:false}).waitFor();
@@ -2245,22 +2452,16 @@ for (const [entry, outcome] of [['设置', 'immediate'], ['更多操作', 'lost'
 }
 
 test('fixed OpenDesk sends a second segment and still offers the rejected original after reload', async () => {
+  const rejectedText = '校验原段 🚀。', appliedText = '通过的第二段。';
   await withReceiver(390, 844, async (page, fixture) => {
-    const endpoint = 'https://asr.example.test/recognize';
-    const rejectedText = '校验原段 🚀。', appliedText = '通过的第二段。';
     const receipts = [];
     const originalTarget = '既有面板\n', control = '独立对照\n';
     const documents = {target:originalTarget, control};
-    let finals = 0;
-    await page.route(endpoint, route => {
-      if (route.request().method() === 'POST' && route.request().postDataBuffer()?.length) finals++;
-      return route.fulfill({headers:{'access-control-allow-origin':origin},
-        json:{lang:'zh', is_final:true, text:finals <= 1 ? rejectedText : appliedText}});
-    });
+    const {asr} = fixture;
     await button(page, 'Open settings').click();
     const settings = page.getByRole('dialog', {name:'Settings', exact:true});
     await button(settings, 'Change address').click();
-    await settings.getByRole('textbox', {name:'Recognition service address'}).fill(endpoint);
+    await settings.getByRole('textbox', {name:'Recognition service address'}).fill(streamEndpoint);
     await button(settings, 'Apply address').click();
     await settings.getByRole('switch', {name:'Authorize this speech recognition service'}).click();
     await button(settings, 'Close').click();
@@ -2283,24 +2484,25 @@ test('fixed OpenDesk sends a second segment and still offers the rejected origin
     };
     const voice = page.getByTestId('voice-pane');
     const stop = button(page, 'Stop');
-    const record = async () => {
+    const record = async index => {
       await voice.press('Enter');
       await stop.waitFor();
-      await page.waitForTimeout(400); // Feed the standard capture path synthetic PCM.
+      await asr.partial(page, index);
+      assert.equal(fixture.requests.length, index);
       await stop.click();
     };
     const rejected = await beginDelivery(page);
-    await record();
+    await record(0);
     await voiceResult(page, 'The computer did not insert the text. The original is saved.').waitFor();
     assert.deepEqual(documents, {target:originalTarget, control});
     assert.equal(await page.getByRole('dialog').count(), 0);
     await capture(page, 'segment-rejected', {documents, receipt:receipts[0], deliveryId:fixture.requests[0].body.deliveryId,
       feedback:await checkDelivery(page, rejected, 'failure', {recorded:true})});
     const sent = await beginDelivery(page);
-    await record();
-    await success(page, 'Written to the panel draft');
+    await record(1);
+    await success(page, writtenToPanel);
     await expectDeliverySounds(page, ['failure','computer']);
-    assert.equal(finals, 2);
+    asr.check(2);
     assert.deepEqual(documents, {target:originalTarget + appliedText + '\n', control});
     const [first, second] = fixture.requests.map(({body}) => body.deliveryId);
     assert.notEqual(first, second);
@@ -2317,7 +2519,7 @@ test('fixed OpenDesk sends a second segment and still offers the rejected origin
     assert.deepEqual(documents, {target:originalTarget + appliedText + '\n', control});
     assert.deepEqual(fixture.requests.map(r => r.method), ['POST','POST']);
     await capture(page, 'earlier-panel-rejection', {first, second, documents, copied:await page.evaluate(() => window.copiedReceiverText)});
-  }, {binding:panelBinding, microphone:true});
+  }, {binding:panelBinding, microphone:true, asrTranscripts:[rejectedText, appliedText]});
 });
 
 test('fixed OpenDesk sends honor disabled sounds and never reopen the send window on rejection', async () => {
@@ -2351,8 +2553,8 @@ test('fixed OpenDesk sends honor disabled sounds and never reopen the send windo
     };
     const sendAction = button(await openMore(page), 'Send to computer');
     const sent = await beginDelivery(page);
-    await sendDraft(page, 'Written to the panel draft', sendAction);
-    await success(page, 'Written to the panel draft');
+    await sendDraft(page, writtenToPanel, sendAction);
+    await success(page, writtenToPanel);
     assert.deepEqual(documents,{target:payload,control:'Untouched'});
     await capture(page, 'muted-success', {documents,receipt:reply,feedback:await checkDelivery(page, sent, null)});
     const action = button(await openMore(page), 'Send to computer');
@@ -2455,11 +2657,11 @@ test('fixed OpenDesk sends only to A and late proof leaves the new settings page
       await button(page, 'Open settings').click();
       await settings.waitFor();
     } finally { gate.resolve(); }
-    await voiceResult(page, 'Written to the panel draft').waitFor();
+    await voiceResult(page, writtenToPanel).waitFor();
     assert.ok(await settings.isVisible());
     await capture(page, 'late-query', {proof, methods:fixture.requests.map(r => r.method)});
     await button(settings, 'Close').click();
-    await success(page, 'Written to the panel draft');
+    await success(page, writtenToPanel);
     assert.equal(await button(await openMore(page), 'View delivery').count(), 0);
     assert.deepEqual(fixture.requests.map(r => r.method), ['POST','GET']);
   }, {binding:panelBinding, recording:'late-query'});
@@ -2505,14 +2707,14 @@ test('fixed OpenDesk sends the entire draft with one action and only queries a l
     await capture(page, 'draft-pending', {actions:await panel(page).getByRole('button').allTextContents()});
     await onlyOriginalQuery(page);
     await query(page).click();
-    await success(page, 'Written to the panel draft');
+    await success(page, writtenToPanel);
     assert.deepEqual(fixture.requests.map(r => r.method), ['POST', 'GET']);
     assert.equal(panelText, previous + draft);
     await expectDeliverySounds(page, ['computer']);
     await capture(page, 'draft-resolved', {previous, panelText, applied});
     await openComputers(page);
     await button(sheet(page), 'Send current draft').click();
-    await success(page, 'Written to the panel draft');
+    await success(page, writtenToPanel);
     assert.equal(panelText, previous + draft + draft);
     assert.deepEqual(fixture.requests.map(r => r.method), ['POST', 'GET', 'POST']);
     assert.notEqual(fixture.requests[0].body.deliveryId, fixture.requests[2].body.deliveryId);
@@ -2525,25 +2727,26 @@ test('configured computers can refresh in place and use manual pairing to replac
   await withReceiver(320, 568, async (page, fixture) => {
     await openComputers(page);
     const dialog = sheet(page);
-    const status = name => dialog.getByTestId('configured-computer-icon').and(dialog.getByRole('img', {name, exact: true}));
+    const status = value => configuredStatus(computer, value);
     const add = button(dialog, 'Add manually');
     const refresh = button(dialog, 'Refresh status');
     const edit = button(dialog, 'Edit computer');
     const header = dialog.getByRole('heading', {name: 'Destination for the next segment', exact: true});
     const computer = dialog.getByTestId('configured-computer');
     const icon = computer.getByTestId('configured-computer-icon');
-    async function readIcon(filename, label, tint) {
+    async function readIcon(filename, tint) {
       const source = await icon.locator('img').evaluate(async image => {
         await image.decode();
         return image.currentSrc;
       });
       const url = new URL(source);
-      assert.ok((url.searchParams.get('unstable_path') ?? url.pathname).endsWith('/' + filename + '.png'), source);
-      assert.notEqual(await icon.getAttribute('aria-hidden'), 'true');
-      assert.equal(await status(label).count(), 1);
+      const path = url.searchParams.get('unstable_path') ?? url.pathname;
+      assert.ok(path.replace(/[.][a-f0-9]{32}[.]png$/, '.png').endsWith('/' + filename + '.png'), source);
+      assert.equal(await icon.getAttribute('aria-hidden'), 'true');
+      assert.equal(await computer.getByRole('img').count(), 0);
       assert.equal(await icon.locator('feFlood').getAttribute('flood-color'), tint);
       const box = await icon.boundingBox();
-      const name = await exact(computer, pairing.deviceName).boundingBox();
+      const name = await computer.getByTestId('computer-row-name').boundingBox();
       assert.ok(box.width >= 20 && box.height >= 20 && box.x + box.width <= name.x);
       return source;
     }
@@ -2557,10 +2760,10 @@ test('configured computers can refresh in place and use manual pairing to replac
         width: box.width, height: box.height, border: parseFloat(borderLeftWidth)};
     });
 
-    await status('Paired · Online · Panel ready').waitFor();
-    await exact(computer, 'Paired · Online · Panel ready').waitFor();
-    await exact(computer, pairing.address).waitFor();
-    const onlineIcon = await readIcon('computer-check', 'Paired · Online · Panel ready', '#16634c');
+    await status('online').waitFor();
+    await configuredLabel(computer, pairing.address + ' · ' + readyEn).waitFor();
+    await expectCompactComputerRow(computer, pairing.deviceName, pairing.address);
+    const onlineIcon = await readIcon('computer-check', '#16634c');
     for (const name of ['Manage computer', 'Change computer', 'Unpair']) assert.equal(await button(dialog, name).count(), 0);
     assert.equal(await button(dialog, 'Remove computer').count(), 0);
     const controls = {refresh: await hitTarget(refresh), edit: await hitTarget(edit)};
@@ -2569,30 +2772,43 @@ test('configured computers can refresh in place and use manual pairing to replac
     assert.ok(refreshBox.x >= headerBox.x + headerBox.width && refreshBox.y <= headerBox.y);
     assert.ok((await edit.boundingBox()).y >= refreshBox.y + refreshBox.height);
     await capture(page, 'computer-list-online', {onlineIcon, controls});
-    await refresh.press('Enter');
+    const finishRefresh = Promise.withResolvers();
+    fixture.checkBinding = () => finishRefresh.promise;
+    try {
+      await refresh.press('Enter');
+      await status('checking').waitFor();
+      await configuredLabel(computer, pairing.address + ' · Checking the connection…').waitFor();
+      await expectCompactComputerRow(computer, pairing.deviceName, pairing.address);
+      await readIcon('computer', '#285987');
+    } finally {
+      fixture.checkBinding = undefined;
+      finishRefresh.resolve();
+    }
     await exact(dialog, 'Connection status updated').waitFor();
     await focused(refresh);
 
     fixture.binding = {...fixture.binding, online: false, receiveReady: false, applyReady: false};
     const reads = fixture.bindingReads;
     await refresh.press('Enter');
-    await status('Offline').waitFor();
+    await status('offline').waitFor();
     await exact(dialog, 'Could not refresh the connection status. Try again.').waitFor();
     await focused(refresh);
     assert.equal(fixture.bindingReads, reads + 1);
-    const offlineIcon = await readIcon('computer-x', 'Offline', '#54636b');
-    await exact(dialog, 'Offline').waitFor();
+    const offlineIcon = await readIcon('computer-x', '#54636b');
+    await configuredLabel(computer, pairing.address + ' · Offline').waitFor();
+    await expectCompactComputerRow(computer, pairing.deviceName, pairing.address);
     await capture(page, 'computer-list-offline', {offlineIcon});
 
     fixture.binding = {...fixture.binding, online: true, receiveReady: false, applyReady: false};
     await refresh.press('Enter');
-    await status('Paired · Online · Unavailable').waitFor();
-    await exact(computer, 'Paired · Online · Unavailable').waitFor();
-    const blockedIcon = await readIcon('computer', 'Paired · Online · Unavailable', '#8a5600');
+    await status('blocked').waitFor();
+    await configuredLabel(computer, pairing.address + ' · Paired · Online · Unavailable').waitFor();
+    await expectCompactComputerRow(computer, pairing.deviceName, pairing.address);
+    const blockedIcon = await readIcon('computer', '#8a5600');
     await capture(page, 'computer-list-blocked', {blockedIcon});
     fixture.binding = {...pairing, online: false, receiveReady: false, applyReady: false};
     await refresh.press('Enter');
-    await status('Offline').waitFor();
+    await status('offline').waitFor();
 
     await edit.press('Enter');
     await focused(address);
@@ -2622,7 +2838,7 @@ test('configured computers can refresh in place and use manual pairing to replac
     await button(dialog, 'Cancel').click();
     await focused(add);
     await exact(computer, pairing.deviceName).waitFor();
-    await status('Offline').waitFor();
+    await status('offline').waitFor();
     assert.equal(fixture.binding.targetDeviceId, pairing.targetDeviceId);
     assert.deepEqual(fixture.management, []);
     fixture.pairBinding = {...replacement, deviceName: 'Replacement Mac', targetDeviceId: '44444444-4444-4444-8444-444444444445'};
@@ -2652,7 +2868,7 @@ for (const [width, height, doubleText] of [[1280, 800], [390, 844], [844, 390], 
       const edit = button(dialog, 'Edit computer');
       await focused(close);
       const computer = dialog.getByTestId('configured-computer');
-      await computer.getByTestId('configured-computer-icon').and(computer.getByRole('img', {name: 'Online', exact: true})).waitFor();
+      await configuredStatus(computer, 'online').waitFor();
       await page.keyboard.press('Shift+Tab');
       await focused(edit);
       assert.ok(await edit.evaluate(node => node.matches(':focus-visible') && getComputedStyle(node).outlineStyle !== 'none'));
@@ -2683,10 +2899,11 @@ for (const [width, height, doubleText] of [[1280, 800], [390, 844], [844, 390], 
       await button(dialog, 'Cancel').press('Enter');
       await focused(edit);
 
-      const label = exact(computer, longName);
+      const label = computer.getByTestId('computer-row-name');
       if (doubleText) await doubleDialogText(dialog);
       await label.scrollIntoViewIfNeeded();
-      assert.ok(await label.evaluate(node => node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1));
+      await expectCompactComputerRow(computer, longName, pairing.address, {truncated: true, largeText: doubleText});
+      assert.ok((await edit.boundingBox()).height >= 44);
       assert.equal(await page.getByTestId('sheet-content').evaluate(node => node.scrollWidth - node.clientWidth), 0);
       assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]), [width, height]);
       await page.keyboard.press('Escape');
@@ -2772,7 +2989,7 @@ if (process.env.VOICE_IAT_PANEL_PORT) test('IAT live revisions stay out of local
         await shot(name + '-live');
         const release = performance.now();
         if (hold) await page.mouse.up(); else await tap('停止');
-        if (panelSelected) await success(page, '已写入面板文稿');
+        if (panelSelected) await success(page, writtenToPanelZh);
         draft += (draft ? ' ' : '') + text;
         await exact(page.getByTestId('draft-content'), draft).waitFor();
         assert.equal(fixture.requests.length, count + Number(panelSelected));
@@ -2789,13 +3006,13 @@ if (process.env.VOICE_IAT_PANEL_PORT) test('IAT live revisions stay out of local
       }
     }
     await tap('更多操作'); await tap('电脑连接'); await tap('发送当前文稿');
-    await success(page, '已写入面板文稿');
+    await success(page, writtenToPanelZh);
     assert.deepEqual(ledger.map(r => r.kind), ['segment', 'segment', 'draft']);
     assert.equal(new Set(ledger.map(r => r.id)).size, 3);
     assert.deepEqual(read(), {...initial, panelText:initial.panelText + (text + '\n').repeat(2) + draft});
     await shot('panel-full');
     await tap('更多操作'); await tap('发送到电脑');
-    await success(page, '已写入面板文稿');
+    await success(page, writtenToPanelZh);
     assert.equal(await page.getByTestId('receiver-delivery-preview').count(), 0);
     assert.deepEqual(ledger.map(r => r.kind), ['segment', 'segment', 'draft', 'draft']);
     assert.equal(new Set(ledger.map(r => r.id)).size, 4);
@@ -2829,7 +3046,7 @@ test('中文设置恢复、面板连续输入与原笔查证', async t => {
   const audit = {tabs:[], exits:[], images:{}, streams:[], writes:[], lookups:[], baseline};
   const hash = data => createHash('sha256').update(data).digest('hex');
   const finals = ['第一段，周六出发。', '第二段，改到周日。'];
-  const written = '已写入面板文稿';
+  const written = writtenToPanelZh;
   const long = process.env.VOICE_LONG_HOLD === '1';
   const words = ['今天我们先核对行程，','早上八点从家里出发，','带上两把雨伞和水杯，',
     '经过河边的书店，','沿着小路一直走到桥头，','然后左转，最后在北站见'];
@@ -2838,7 +3055,7 @@ test('中文设置恢复、面板连续输入与原笔查证', async t => {
     text_mode:'snapshot', text, is_final:final, through_samples:row.samples}));
   const prepare = async context => {
     context.on('response', async response => {
-      if (new URL(response.url()).pathname === '/index.ts.bundle') audit.bundle = hash(await response.body());
+      if (/[/](?:index[.]ts[.]bundle|index-[a-f0-9]{32}[.]js)$/.test(new URL(response.url()).pathname)) audit.bundle = hash(await response.body());
     });
     await context.routeWebSocket(endpoint, peer => {
       const index = audit.streams.length;
@@ -3000,7 +3217,7 @@ test('中文设置恢复、面板连续输入与原笔查证', async t => {
     await open('打开设置');
     await button(settings, '更改地址').click();
     await settings.getByRole('textbox', {name:'识别服务地址'}).fill('https://other.example.test/recognize');
-    await exact(settings, 'HTTPS /recognize · 整段转写').waitFor();
+    await exact(settings, 'HTTPS /recognize · 无法用于实时听写').waitFor();
     await tab(1);
     assert.match(await settings.getByTestId('input-checks').innerText(), /WSS · 实时转写/);
     await settings.getByTestId('input-checks').getByText('识别方式').click();
@@ -3036,8 +3253,8 @@ test('中文设置恢复、面板连续输入与原笔查证', async t => {
       } else if (i === 1) {
         const destination = settings.getByTestId('destination-computer');
         assert.equal(await destination.getAttribute('aria-checked'), 'true');
-        assert.match(await destination.innerText(), /测试电脑[\s\S]*松手或点「停止」[\s\S]*面板/);
-        assert.doesNotMatch(await destination.innerText(), /核对/);
+        await settings.getByRole('radio', {name:/^测试电脑.*松手或点「停止」后，终稿自动发送到这台电脑。$/, checked:true}).waitFor();
+        assert.doesNotMatch(await destination.getAttribute('aria-label'), /核对|面板|光标|电脑文稿|写入位置/);
         audit.checks = await settings.getByTestId('input-checks').innerText();
         audit.panel = await bounds('settings-drawer', settings.getByTestId('input-checks').getByRole('button').last());
         await shot('panel');
@@ -3119,8 +3336,17 @@ test('中文设置恢复、面板连续输入与原笔查证', async t => {
     for (const [index, final] of finals.entries()) {
       const before = read();
       const mark = await beginDelivery(page);
+      await page.evaluate(traceRecordingIds);
       if (!index) await hold(); else await page.getByTestId('voice-pane').press('Enter');
       await exact(caption, final.slice(0, 5)).waitFor();
+      // identify() reserves segment then attempt. Production omits the [voice-asr] console event.
+      const ids = await page.evaluate(() => window.finishSegmentTrace());
+      const stream = audit.streams[index];
+      assert.equal(ids.length, 2);
+      assert.notEqual(ids[0], ids[1]);
+      assert.equal(ids[1], stream.id);
+      if (stream.segment !== undefined) assert.equal(ids[0], stream.segment);
+      stream.segment = ids[0];
       assert.equal(await draft.innerText(), currentDraft);
       assert.equal(fixture.requests.length, index);
       assert.deepEqual(read(), before);
@@ -3250,7 +3476,7 @@ test('中文设置恢复、面板连续输入与原笔查证', async t => {
     await button(page, '保存文稿').click();
     audit.after = await page.evaluate(() => ({...window.probe, sounds:window.deliverySounds}));
     assert.deepEqual(audit.after.dialogs, []);
-    assert.ok(!audit.after.captions.some(s => s.includes(written)));
+    assert.ok(!audit.after.captions.some(s => s.includes(written.announcement)));
     assert.equal(audit.after.mic, 3);
     assert.equal(audit.streams.length, 3);
     assert.deepEqual(fixture.management, []);

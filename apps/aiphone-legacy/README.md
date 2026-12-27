@@ -6,9 +6,9 @@
 
 | 文件 | 内容 |
 | --- | --- |
-| [recovered/main.py](recovered/main.py) | Flask 服务、文字格式化、追加与替换逻辑、快捷指令匹配 |
-| [recovered/TextHelper.py](recovered/TextHelper.py) | Windows 键盘和剪贴板操作，包括粘贴、回车、退格和按标点查找删除边界 |
-| [recovered/config.txt](recovered/config.txt) | 原版 10 条指令，包括 4 条网页搜索、3 条本机应用指令和 3 条旧项目路径 |
+| [main.py](main.py) | Flask 服务、文字格式化、追加与替换逻辑、快捷指令匹配 |
+| [TextHelper.py](TextHelper.py) | Windows 键盘和剪贴板操作，包括粘贴、回车、退格和按标点查找删除边界 |
+| [config.txt](config.txt) | 原版 10 条指令，包括 4 条网页搜索、3 条本机应用指令和 3 条旧项目路径 |
 
 此目录归档 2020 年 Windows 版本，供查阅旧交互和数据格式。安装包和第三方运行库保存在原备份目录。旧配置中的手机版、电脑版和 App 路径指向当时的 Windows 开发目录，这些目录未随备份提供。备份内也未找到手机端或网页端的源码、模板和语音识别实现。
 
@@ -31,6 +31,8 @@
 | `preEnter`、`doEnter` | 插入文字前、后的回车次数。空文字配合列表或标题前缀时会跳过后置回车 |
 
 `config.txt` 以 UTF-8 保存，每行用全角冒号分隔指令名和目标。程序按文字开头匹配指令，搜索地址中的 `%s` 用指令后的文字替换。匹配成功后，电脑打开目标并返回 `open ok`。
+
+旧手机调用、独立本地预览、接收器范围和回执的区别见[接收操作矩阵](../../docs/voice-input-delivery-correction.zh-CN.md#旧接收操作矩阵)。运行时未读取旧手机的 `reSend`。`done` 和 `open ok` 只描述该分支返回，均无原字段或实际应用的读回证明。
 
 ## 来源和核验
 

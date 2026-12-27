@@ -1,5 +1,7 @@
 # 08 内网 FunASR 二遍识别
 
+作为独立实验保留。正式听写按 [P0 要求](../../docs/voice-input-product-requirements.md#p0-实时听写发布要求)停录只收尾已有识别。应用的正式预设与手填校验拒绝已通过部署配置声明的 08 目标。
+
 [方案 08](../../docs/research/voice-input/voice-input-architecture-evaluation.zh-CN.md) 使用独立进程。每次按住对应一条连接。在线 Paraformer 提供录中字幕，停录后离线 Paraformer 对本段全部 PCM 重新识别一次。服务只向该连接回复，没有电脑写入、音频落盘、重发或自动切换服务的逻辑。01 的 `streaming_server.py`、默认端口 `18767` 和启动任务保持原状。
 
 ## EGO 联调夹具
@@ -48,7 +50,7 @@ root="$HOME/Documents/Codex/gamejoypad-asr-streaming"
 
 ## 协议与边界
 
-本服务直接调用两个本地 AutoModel，按 [FunASR 二遍协议](https://github.com/modelscope/FunASR/blob/main/runtime/docs/websocket_protocol.md) 区分在线预览和离线修正。对手机保留项目的 `online` 快照协议，客户端通过地址选择 08。
+本服务直接调用两个本地 AutoModel，按 [FunASR 二遍协议](https://github.com/modelscope/FunASR/blob/main/runtime/docs/websocket_protocol.md) 区分在线预览和离线修正。保留项目的 `online` 快照协议供独立联调。
 
 1. 在 `/asr` 上发送 `{"mode":"online","is_speaking":true,"wav_name":"attempt","wav_format":"pcm","audio_fs":16000,"chunk_size":[5,10,5],"chunk_interval":10,"text_mode":"snapshot"}`。`wav_name` 每段原样回传。旧客户端未指定 `text_mode` 时只回整段终稿。
 2. 顺序发送 16 kHz 单声道 PCM16 小端二进制帧，每帧 2 至 1,920 字节，长度为偶数。每 9,600 个样本可产生整段预览，`is_final=false`，直接覆盖之前的字幕。真实在线模型按增量累积，离线结果可修正任意前文。

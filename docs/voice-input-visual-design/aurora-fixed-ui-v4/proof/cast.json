@@ -1,0 +1,129 @@
+{
+  "dir": "cast-GUMCPq",
+  "events": [
+    {
+      "name": "全屏待机",
+      "t": 0.055,
+      "layout": "full",
+      "scene": "polar",
+      "live": false,
+      "hint": "",
+      "key": null,
+      "bg": 1.194514
+    },
+    {
+      "name": "按住展开方向",
+      "t": 3.415,
+      "layout": "full",
+      "scene": "polar",
+      "live": true,
+      "hint": "guide",
+      "key": null,
+      "bg": 3.484332
+    },
+    {
+      "name": "滑向右上待办",
+      "t": 4.364,
+      "layout": "full",
+      "scene": "polar",
+      "live": true,
+      "hint": "guide",
+      "key": "todo",
+      "bg": 4.131046
+    },
+    {
+      "name": "向上取消",
+      "t": 7.226,
+      "layout": "full",
+      "scene": "polar",
+      "live": true,
+      "hint": "",
+      "key": "cancel",
+      "bg": 6.07438
+    },
+    {
+      "name": "松手取消",
+      "t": 7.865,
+      "layout": "full",
+      "scene": "polar",
+      "live": false,
+      "hint": "result",
+      "key": null,
+      "bg": 6.509543
+    },
+    {
+      "name": "半屏",
+      "t": 9.97,
+      "layout": "split",
+      "scene": "polar",
+      "live": false,
+      "hint": "",
+      "key": null,
+      "bg": 7.939705
+    },
+    {
+      "name": "按住展开方向",
+      "t": 13.143,
+      "layout": "split",
+      "scene": "polar",
+      "live": true,
+      "hint": "guide",
+      "key": null,
+      "bg": 2.048845
+    },
+    {
+      "name": "滑向右上待办",
+      "t": 14.46,
+      "layout": "split",
+      "scene": "polar",
+      "live": true,
+      "hint": "guide",
+      "key": "todo",
+      "bg": 2.925149
+    },
+    {
+      "name": "松手写入",
+      "t": 15.744,
+      "layout": "split",
+      "scene": "polar",
+      "live": false,
+      "hint": "result",
+      "key": null,
+      "bg": 3.814177
+    },
+    {
+      "name": "免长按模拟听写",
+      "t": 19.968,
+      "layout": "full",
+      "scene": "polar",
+      "live": true,
+      "hint": "guide",
+      "key": null,
+      "bg": 6.688148
+    },
+    {
+      "name": "停止模拟听写",
+      "t": 23.565,
+      "layout": "full",
+      "scene": "polar",
+      "live": false,
+      "hint": "result",
+      "key": null,
+      "bg": 0.344867
+    }
+  ],
+  "errors": [],
+  "frames": 986,
+  "time": 24.934387922286987,
+  "fps": 39.54378198787419,
+  "video": {
+    "size": [
+      720,
+      1280
+    ],
+    "frames": 420,
+    "dropped": 2,
+    "muted": true,
+    "rate": 0.68
+  }
+}

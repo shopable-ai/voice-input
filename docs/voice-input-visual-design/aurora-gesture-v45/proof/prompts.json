@@ -1,0 +1,236 @@
+{
+  "errors": [],
+  "rows": [
+    {
+      "type": "device",
+      "pass": true,
+      "dest": "computer",
+      "hint": "guide",
+      "rows": [
+        {
+          "text": "松手发送到随行电脑",
+          "clip": "none",
+          "box": [
+            0,
+            582.609375,
+            375,
+            22.390625
+          ],
+          "shown": true
+        },
+        {
+          "text": "滑动选格式　·　上滑取消",
+          "clip": "inset(50%)",
+          "box": [
+            0,
+            605,
+            1,
+            1
+          ],
+          "shown": false
+        }
+      ],
+      "state": "模拟听写　00:00",
+      "caption": "回来",
+      "cta": "simulationNotice gestures",
+      "gesture": "按住麦克风说话时会显示手势提示。滑动选格式，松手写入。上滑取消，滑回中心恢复普通文字。轻点录音区或用回车键开始免长按录音，再点停止。",
+      "waves": [
+        [
+          "flex",
+          8
+        ],
+        [
+          "flex",
+          8
+        ]
+      ],
+      "time": 2.834576,
+      "mask": "guide"
+    },
+    {
+      "type": "cancel",
+      "pass": true,
+      "dest": "computer",
+      "hint": "guide",
+      "rows": [
+        {
+          "text": "松手取消，滑回中心继续",
+          "clip": "none",
+          "box": [
+            0,
+            582.609375,
+            375,
+            22.390625
+          ],
+          "shown": true
+        },
+        {
+          "text": "",
+          "clip": "none",
+          "box": [
+            0,
+            605,
+            375,
+            0
+          ],
+          "shown": false
+        }
+      ],
+      "state": "模拟听写　00:01",
+      "caption": "回来的路上，去花",
+      "cta": "simulationNotice gestures",
+      "gesture": "按住麦克风说话时会显示手势提示。滑动选格式，松手写入。上滑取消，滑回中心恢复普通文字。轻点录音区或用回车键开始免长按录音，再点停止。",
+      "chosen": "cancel",
+      "waves": [
+        [
+          "none",
+          8
+        ],
+        [
+          "none",
+          8
+        ]
+      ],
+      "time": 3.65327,
+      "mask": "selected"
+    },
+    {
+      "type": "result",
+      "pass": true,
+      "dest": "computer",
+      "hint": "result",
+      "rows": [
+        {
+          "text": "已取消",
+          "clip": "none",
+          "box": [
+            0,
+            578.609375,
+            375,
+            26.390625
+          ],
+          "shown": true
+        },
+        {
+          "text": "",
+          "clip": "none",
+          "box": [
+            0,
+            605,
+            375,
+            0
+          ],
+          "shown": false
+        }
+      ],
+      "state": "发往随行电脑",
+      "caption": "",
+      "cta": "simulationNotice gestures state",
+      "gesture": "按住麦克风说话时会显示手势提示。滑动选格式，松手写入。上滑取消，滑回中心恢复普通文字。轻点录音区或用回车键开始免长按录音，再点停止。",
+      "waves": [
+        [
+          "flex",
+          8
+        ],
+        [
+          "none",
+          8
+        ]
+      ],
+      "time": 4.103588,
+      "mask": "off"
+    },
+    {
+      "type": "offline",
+      "pass": true,
+      "dest": "computer",
+      "hint": "error",
+      "rows": [
+        {
+          "text": "随行电脑离线",
+          "clip": "none",
+          "box": [
+            0,
+            558.8125,
+            375,
+            26.390625
+          ],
+          "shown": true
+        },
+        {
+          "text": "请检查电脑连接或切换到本地文稿",
+          "clip": "none",
+          "box": [
+            0,
+            585.203125,
+            375,
+            19.796875
+          ],
+          "shown": true
+        }
+      ],
+      "state": "随行电脑离线",
+      "caption": "",
+      "cta": "simulationNotice gestures state",
+      "gesture": "按住麦克风说话时会显示手势提示。滑动选格式，松手写入。上滑取消，滑回中心恢复普通文字。轻点录音区或用回车键开始免长按录音，再点停止。",
+      "waves": [
+        [
+          "flex",
+          8
+        ],
+        [
+          "none",
+          8
+        ]
+      ],
+      "time": 7.127661,
+      "mask": "off"
+    },
+    {
+      "type": "tap",
+      "pass": true,
+      "dest": "local",
+      "hint": "guide",
+      "rows": [
+        {
+          "text": "点「停止」写入本地文稿",
+          "clip": "none",
+          "box": [
+            0,
+            578.609375,
+            375,
+            26.390625
+          ],
+          "shown": true
+        },
+        {
+          "text": "",
+          "clip": "none",
+          "box": [
+            0,
+            605,
+            375,
+            0
+          ],
+          "shown": false
+        }
+      ],
+      "state": "停止　00:00",
+      "caption": "回来",
+      "cta": "simulationNotice gestures",
+      "gesture": "按住麦克风说话时会显示手势提示。滑动选格式，松手写入。上滑取消，滑回中心恢复普通文字。轻点录音区或用回车键开始免长按录音，再点停止。",
+      "waves": [
+        [
+          "flex",
+          8
+        ],
+        [
+          "flex",
+          8
+        ]
+      ],
+      "time": 0.74293,
+      "mask": "off"
+    }
+  ]
+}

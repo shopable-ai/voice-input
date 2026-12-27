@@ -25,9 +25,77 @@ const fromSource = createRequire(join(__dirname, '../src/App.tsx'));
 const core = load('core.ts', {'expo-crypto': {randomUUID}}, fromSource);
 const delivery = load('receiverDelivery.ts', {'./core': core}, fromSource);
 const actions = load('receiverDeliveryActions.ts', {'./receiverDelivery': delivery});
+const {asrRoute} = load('asrRoute.ts', {});
+const ASR_ENDPOINT = 'wss://example.test/asr';
 const touch = {identifier: 1, pageX: 80, pageY: 600};
 
-async function home(t, workstation) {
+test('F4.1/PC06 toolbar, pointing and connection radios identify the computer without exposing where it writes', () => {
+  const {translate} = require('../src/i18n');
+  const mocks = {'react/jsx-runtime':require('react/jsx-runtime'),
+    react:{useState:v=>[v,()=>{}], useRef:current=>({current}), useEffect(){}},
+    'react-native':{Platform:{OS:'android'},StyleSheet:{create:v=>v},useWindowDimensions:()=>({width:393,fontScale:1})},
+    './receiverDiscovery':load('receiverDiscovery.ts',{})};
+  const {DraftToolbar} = load('DraftToolbar.tsx',mocks);
+  mocks['./ComputerChoices'] = load('ComputerChoices.tsx',mocks);
+  mocks['./InputDestination'] = load('InputDestination.tsx',mocks);
+  const {computerDestination} = mocks['./ComputerChoices'];
+  const {InputDestination} = mocks['./InputDestination'];
+  const {ComputerSettings} = load('ComputerSettings.tsx',mocks);
+  function nodes(node) {
+    if (Array.isArray(node)) return node.flatMap(nodes);
+    if (!node?.props) return [];
+    if (node.type===InputDestination) return nodes(InputDestination(node.props));
+    return [node.props,...nodes(node.props.children)];
+  }
+  const name='办公电脑 $&', address='192.0.2.8:48448';
+  for (const locale of ['zh','en','ja']) {
+    const t=key=>translate(locale,key);
+    const toolbar=props=>nodes(DraftToolbar({t,...props}));
+    const heading=props=>toolbar(props).find(p=>p.accessibilityRole==='header');
+    assert.equal(heading({}).children,t('本地文稿'));
+    assert.equal(heading({receiverName:name,receiverMode:'offline'}).children,name);
+    assert.ok(toolbar({receiverName:name,receiverMode:'offline'}).some(p=>p.children===t('电脑离线')));
+    for (const mode of ['panel','focused']) {
+      assert.equal(t(computerDestination({mode})),t('已确认电脑'));
+      for (const pointing of [false,true]) {
+        const props={receiverName:name,receiverMode:mode,pointing};
+        assert.equal(heading(props).children,name);
+        assert.equal(heading(props).accessibilityLabel,name);
+        assert.deepEqual(toolbar(props).filter(p=>typeof p.children==='string').map(p=>p.children),pointing?[name,t('指向选机')]:[name]);
+      }
+      const target={name,address,deviceId:'one',status:'online',panelDraft:mode==='panel'};
+      const rows=nodes(ComputerSettings({t,native:{target},destination:{mode,paired:true,local:false,disabled:false}}));
+      const selected=rows.find(p=>p.testID==='destination-computer');
+      assert.equal(selected.accessibilityState.checked,true);
+      assert.equal(selected.accessibilityLabel,[name,address,t('在线'),t('松手或点「停止」后，终稿自动发送到这台电脑。')].join(' · '));
+      assert.equal(rows.find(p=>p.testID==='destination-local').accessibilityState.checked,false);
+      const unavailable = nodes(ComputerSettings({t,native:{target:{...target,reason:'请检查原输入框与光标。'}},
+        destination:{mode,paired:true,local:false,disabled:false}}));
+      assert.equal(unavailable.find(p=>p.testID==='destination-computer').accessibilityLabel,
+        [name,address,t('在线'),t('请检查电脑连接。')].join(' · '));
+    }
+  }
+});
+
+test('F5.5 only proved receipts announce a computer write and a changed binding still requires lookup', () => {
+  const receipt={state:'APPLIED',applyStatus:'PROVED',appliedAnchor:{rangeStart:0,rangeEnd:4}};
+  const status=entry=>actions.receiverDeliveryStatus({entry:{status:'ACKED',receipt,...entry},segment:null},false,false);
+  const panel={target:{kind:'opendesk-panel',label:'private window'}};
+  const direct={directFocusedInput:true};
+  assert.equal(status(panel),'已写入电脑');
+  assert.equal(status(direct),'电脑已完成写入');
+  assert.equal(status({...direct,purpose:'newline'}),'已在电脑换行');
+  for (const entry of [panel,direct,{}]) {
+    assert.match(status({...entry,receipt:{...receipt,appliedAnchor:undefined}}),/待查/);
+    assert.match(status({...entry,receipt:{state:'RECEIVED'}}),/等待/);
+    assert.match(status({...entry,receipt:{state:'RECEIVED',copyOnly:true}}),/仅供复制/);
+  }
+  const changed={...panel,receipt:null,panelChanged:true,status:'UNCONFIRMED'};
+  assert.equal(status(changed),'电脑接收设置已更改。结果待查，请查询原投递。');
+  assert.deepEqual(actions.receiverDeliveryActions({entry:changed,segment:null}),['query']);
+});
+
+async function home(t, workstation, recognitionFailures = []) {
   const db = new DatabaseSync(':memory:');
   const saved = new delivery.ReceiverDeliveryStore(db);
   const binding = {senderId: randomUUID(), targetDeviceId: randomUUID(), pairingEpoch: randomUUID(), pin: 'a'.repeat(64)};
@@ -69,15 +137,19 @@ async function home(t, workstation) {
         rangeUnit: 'utf8_bytes', rangeHash: identity.payloadHash, targetRef: 'macos_ax'}}};
   }
 
-  const settings = {endpoint: 'https://example.test/asr', authorized: true, lang: 'zh', uiLocale: 'zh', split: .4};
+  const settings = {endpoint: ASR_ENDPOINT, authorized: true, lang: 'zh', uiLocale: 'zh', split: .4};
   if (workstation) Object.assign(settings, workstation.settings);
   const store = {saveSettings:next=>Object.assign(settings,next), document: () => ({id: 'doc', body: '文稿'}), blockingPending: () => [], pendingFinal: () => null,
     settings: () => settings, automaticRefinement: () => null, trialSegments: () => [], receiver: () => saved};
+  const prepared = new Set();
   function createVoiceController(_store, _stream, update) {
     return {
       busy: false,
-      begin(_config, _preview, _invocation, onFinal, gate) {
+      begin(config, _preview, _invocation, onFinal, gate, socket) {
         if (this.busy || gate?.check()) return false;
+        assert.equal(config.endpoint, ASR_ENDPOINT);
+        assert.equal(socket?.readyState, WebSocket.OPEN);
+        assert.ok(prepared.delete(socket), 'capture starts with its own prepared WSS connection');
         starts.push(onFinal);
         this.busy = true;
         update({phase: 'recording', message: '', text: '字幕' + starts.length});
@@ -86,6 +158,8 @@ async function home(t, workstation) {
       finish(format) {
         this.busy = false;
         if(format==='cancel'){update({phase:'cancelled',text:'',message:''});return;}
+        const failure = recognitionFailures.shift();
+        if (failure) { update({phase:'failed',text:'',message:failure}); return; }
         const segment = {id: randomUUID(), payload: '语音' + starts.length};
         update({phase: 'committed', message: '', text: segment.payload});
         starts.at(-1)?.(segment);
@@ -109,8 +183,15 @@ async function home(t, workstation) {
     'expo-localization': {useLocales: () => [{languageTag: 'zh'}]}, 'react-native-safe-area-context': {useSafeAreaInsets: () => ({bottom: 0})},
     './core': core, './i18n': require('../src/i18n'), './receiverDelivery': delivery, './receiverDeliveryActions': actions,
     './storage': {DEFAULT_SETTINGS: settings}, './offlinePolicy': load('offlinePolicy.ts', {}),
-    './VoiceSettings': {speechRoute: () => ({kind: 'batch'}), speechProtocol: noop},
-    './asrReadiness': {ASR_CHECK_LIMIT_MS: 3000, prepareVoiceAsr: async () => undefined},
+    './AppOverlays': {AppOverlay: 'overlay', OverlayPanel: 'overlay-panel'},
+    './VoiceSettings': {speechRoute: asrRoute, speechProtocol: noop},
+    './asrReadiness': {ASR_CHECK_LIMIT_MS: 3000, prepareVoiceAsr: async (route, signal) => {
+      assert.deepEqual(route, {kind: 'stream', endpoint: ASR_ENDPOINT});
+      assert.equal(signal.aborted, false);
+      const socket = {readyState: WebSocket.OPEN, close() { prepared.delete(this); }};
+      prepared.add(socket);
+      return socket;
+    }},
     './xfyunSocket': {xfyunFailureMessages: {}}, './DraftToolbar': {DraftToolbar: 'toolbar', DraftToolbarMenu: 'menu'},
     './voiceRuntime': {isBrowser: false, useVoiceStream: noop, isControlledVoice: () => false, isCandidateTrialFixture: () => false,
       isCandidateTrialAvailable: () => false, getPermission: async () => true, openStore: async () => store, createVoiceController},
@@ -159,6 +240,32 @@ async function home(t, workstation) {
     receiptA, captureB, lookup, undo};
 }
 
+test('Android computer caption accepts a new tap after empty or incomplete speech, never after a second finger', async t => {
+  const h = await home(t, undefined, ['未识别到内容，可重说','识别未完成，请重说']);
+  const down = {nativeEvent:{touches:[touch]}};
+  const up = {nativeEvent:{touches:[],changedTouches:[touch]}};
+  const surface = () => { h.render(); return h.nodes.get('voice-transcript'); };
+  const initial = surface();
+  initial.onResponderGrant(down);
+  initial.onTouchStart?.({nativeEvent:{touches:[touch,{...touch,identifier:2}]}});
+  initial.onResponderRelease(up);
+  await settle();
+  assert.equal(h.starts.length,0);
+  h.captureB.resolve();
+  for (let i=1; i<=3; i++) {
+    const caption = surface();
+    caption.onResponderGrant(down);
+    caption.onResponderRelease(up);
+    await settle(); h.render();
+    assert.equal(h.starts.length,i);
+    assert.match(h.nodes.get('voice-transcript-caption').accessibilityLabel,/录音中/);
+    h.nodes.get('hands-free').onPress();
+    await settle(); h.render();
+    assert.doesNotMatch(h.nodes.get('voice-transcript-caption').accessibilityLabel,/录音中/);
+    assert.equal(h.posts.length,i===3 ? 1 : 0);
+  }
+});
+
 async function dispatchA(t) {
   const h = await home(t);
   await h.press(); await h.release();
@@ -174,6 +281,7 @@ test('focused voice B captures its own field and starts while A awaits its recei
   assert.equal(h.starts.length, 1, 'B cannot borrow the capture from A');
   h.captureB.resolve(); await settle();
   assert.equal(h.starts.length, 2);
+  assert.equal(h.posts.length, 1, 'the live caption for B cannot be sent before its final');
   assert.equal(h.render().onStartShouldSetResponder(), false);
   h.receiptA.resolve(); await settle(); h.render();
   assert.equal(h.nodes.get('voice-transcript-caption').text, '字幕2');
@@ -405,7 +513,7 @@ test('SE16/19 A loses its receipt, B succeeds, lookup only proves A by its origi
   w.lose=true;await h.press();await h.release();
   w.yaw=0;await h.press();await h.release();h.render();
   const caption=()=>h.nodes.get('voice-transcript-caption').children;
-  assert.match(caption(),/已写入电脑输入框/);
+  assert.equal(caption(),'电脑已完成写入');
   const panel=openLookup(h);
   assert.deepEqual(panel.receiver,w.devices[0].lane);
   assert.equal(panel.entry.wire.deliveryId,w.previous.deliveryId);
@@ -420,7 +528,7 @@ test('SE16/19 A loses its receipt, B succeeds, lookup only proves A by its origi
   assert.equal(h.saved.current(null,w.devices[0].lane).entry.receipt.state,'APPLIED');
   assert.deepEqual(w.calls.filter(c=>c.body?.kind==='applied').map(c=>c.i),[1]);
   assert.deepEqual(h.cues.map(e=>e.kind),['pending']);
-  assert.match(caption(),/已写入电脑输入框/);
+  assert.equal(caption(),'电脑已完成写入');
 });
 
 test('SE19 saved opt-in only survives the same paired destinations and calibration, independent of order and sound',()=>{
@@ -544,13 +652,17 @@ test('SE15 revocation during focus capture or before finalization cannot write u
   assert.deepEqual(w.calls.map(c=>c.route),['/v1/focused-input/invocations']);
 });
 
-test('SE19 upgraded single-panel sound settings reflect the authenticated destination without auto-enrollment',async t=>{
+test('PC06 upgraded single-panel sound settings stay in the settings tab without auto-enrollment',async t=>{
   const w=threeComputers(['panel']);
   Object.assign(w.receiver,connectionFor(w.rows[0]));
   delete w.settings.receiverProfiles;
   Object.assign(w.settings,{receiverAutoSendEpoch:w.rows[0].pairingEpoch,panelSelection:{key:w.devices[0].panelKey,pending:false}});
   const h=await home(t,w);
   h.nodes.get('rail').onDevices();h.render();
+  assert.equal(h.nodes.get('choices'),undefined);
+  h.nodes.get('toolbar').onSettings();h.render();
+  const tabs=h.nodes.get('overlay-panel').navigation.props.children;
+  tabs.find(tab=>tab.props.accessibilityLabel==='电脑连接').props.onPress();h.render();
   const choices=h.nodes.get('choices');assert.equal(choices.single,true);
   assert.equal(choices.devices[0].mode,'panel');assert.equal(choices.selected,w.devices[0].key);
   assert.equal(h.settings.receiverProfiles,undefined);assert.equal(h.settings.pointingEnabled,undefined);

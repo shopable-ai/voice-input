@@ -1,0 +1,354 @@
+[
+  {
+    "engine": "chromium",
+    "version": "148.0.7778.96",
+    "external": [],
+    "errors": [],
+    "layers": [
+      {
+        "sampleWidth": 638,
+        "sampleHeight": 1379,
+        "fields": [
+          136869,
+          79120,
+          39516
+        ],
+        "arcEnergy": 956563
+      },
+      {
+        "sampleWidth": 638,
+        "sampleHeight": 1379,
+        "fields": [
+          147911,
+          49949,
+          40382
+        ],
+        "arcEnergy": 256313
+      }
+    ],
+    "start": {
+      "plain": false,
+      "paused": false,
+      "sec": 0,
+      "mode": "both"
+    },
+    "running": {
+      "plain": false,
+      "paused": false,
+      "sec": 1.2662460000000002,
+      "mode": "both"
+    },
+    "pause": {
+      "plain": false,
+      "paused": true,
+      "sec": 1.3330460000000002,
+      "mode": "both"
+    },
+    "still": {
+      "plain": false,
+      "paused": true,
+      "sec": 1.3330460000000002,
+      "mode": "both"
+    },
+    "static": {
+      "plain": true,
+      "paused": true,
+      "sec": 1.3330460000000002,
+      "mode": "both"
+    },
+    "difference": [
+      {
+        "text": {
+          "peak": 0,
+          "mean": 0,
+          "pixelsOver3": 0
+        },
+        "mic": {
+          "peak": 0,
+          "mean": 0,
+          "pixelsOver3": 0
+        },
+        "wave": {
+          "peak": 0,
+          "mean": 0,
+          "pixelsOver3": 0
+        },
+        "star": {
+          "peak": 220,
+          "mean": 2.15,
+          "pixelsOver3": 3528
+        },
+        "ribbon": {
+          "peak": 61,
+          "mean": 11.93,
+          "pixelsOver3": 14021
+        },
+        "aurora": {
+          "peak": 106,
+          "mean": 11.64,
+          "pixelsOver3": 9034
+        },
+        "mountain": {
+          "peak": 0,
+          "mean": 0,
+          "pixelsOver3": 0
+        },
+        "reflection": {
+          "peak": 52,
+          "mean": 9.01,
+          "pixelsOver3": 8858
+        }
+      },
+      {
+        "text": {
+          "peak": 0,
+          "mean": 0,
+          "pixelsOver3": 0
+        },
+        "mic": {
+          "peak": 0,
+          "mean": 0,
+          "pixelsOver3": 0
+        },
+        "wave": {
+          "peak": 0,
+          "mean": 0,
+          "pixelsOver3": 0
+        },
+        "star": {
+          "peak": 138,
+          "mean": 0.32,
+          "pixelsOver3": 494
+        },
+        "ribbon": {
+          "peak": 60,
+          "mean": 8.21,
+          "pixelsOver3": 9495
+        },
+        "aurora": {
+          "peak": 99,
+          "mean": 12.19,
+          "pixelsOver3": 9322
+        },
+        "mountain": {
+          "peak": 0,
+          "mean": 0,
+          "pixelsOver3": 0
+        },
+        "reflection": {
+          "peak": 51,
+          "mean": 9.72,
+          "pixelsOver3": 9419
+        }
+      }
+    ],
+    "mobile": {
+      "plain": false,
+      "paused": true,
+      "sec": 3.5,
+      "mode": "3"
+    },
+    "v2": {
+      "plain": false,
+      "paused": true,
+      "sec": 3.5,
+      "mode": "2"
+    },
+    "v3": {
+      "plain": false,
+      "paused": true,
+      "sec": 3.5,
+      "mode": "3"
+    },
+    "fit": [
+      390,
+      844
+    ],
+    "reduce": {
+      "plain": false,
+      "paused": true,
+      "sec": 3.5,
+      "mode": "3"
+    },
+    "small": [
+      320,
+      568
+    ]
+  },
+  {
+    "engine": "webkit",
+    "version": "26.4",
+    "external": [],
+    "errors": [],
+    "layers": [
+      {
+        "sampleWidth": 638,
+        "sampleHeight": 1379,
+        "fields": [
+          137217,
+          79769,
+          39533
+        ],
+        "arcEnergy": 962048
+      },
+      {
+        "sampleWidth": 638,
+        "sampleHeight": 1379,
+        "fields": [
+          148401,
+          51026,
+          40374
+        ],
+        "arcEnergy": 257064
+      }
+    ],
+    "start": {
+      "plain": false,
+      "paused": false,
+      "sec": 0,
+      "mode": "both"
+    },
+    "running": {
+      "plain": false,
+      "paused": false,
+      "sec": 1.2440000000000004,
+      "mode": "both"
+    },
+    "pause": {
+      "plain": false,
+      "paused": true,
+      "sec": 1.3270000000000004,
+      "mode": "both"
+    },
+    "still": {
+      "plain": false,
+      "paused": true,
+      "sec": 1.3270000000000004,
+      "mode": "both"
+    },
+    "static": {
+      "plain": true,
+      "paused": true,
+      "sec": 1.3270000000000004,
+      "mode": "both"
+    },
+    "difference": [
+      {
+        "text": {
+          "peak": 0,
+          "mean": 0,
+          "pixelsOver3": 0
+        },
+        "mic": {
+          "peak": 0,
+          "mean": 0,
+          "pixelsOver3": 0
+        },
+        "wave": {
+          "peak": 0,
+          "mean": 0,
+          "pixelsOver3": 0
+        },
+        "star": {
+          "peak": 224,
+          "mean": 2.17,
+          "pixelsOver3": 3616
+        },
+        "ribbon": {
+          "peak": 61,
+          "mean": 12.03,
+          "pixelsOver3": 14144
+        },
+        "aurora": {
+          "peak": 104,
+          "mean": 11.67,
+          "pixelsOver3": 9065
+        },
+        "mountain": {
+          "peak": 0,
+          "mean": 0,
+          "pixelsOver3": 0
+        },
+        "reflection": {
+          "peak": 53,
+          "mean": 9.05,
+          "pixelsOver3": 8881
+        }
+      },
+      {
+        "text": {
+          "peak": 0,
+          "mean": 0,
+          "pixelsOver3": 0
+        },
+        "mic": {
+          "peak": 0,
+          "mean": 0,
+          "pixelsOver3": 0
+        },
+        "wave": {
+          "peak": 0,
+          "mean": 0,
+          "pixelsOver3": 0
+        },
+        "star": {
+          "peak": 140,
+          "mean": 0.32,
+          "pixelsOver3": 505
+        },
+        "ribbon": {
+          "peak": 60,
+          "mean": 8.29,
+          "pixelsOver3": 9582
+        },
+        "aurora": {
+          "peak": 98,
+          "mean": 12.23,
+          "pixelsOver3": 9347
+        },
+        "mountain": {
+          "peak": 0,
+          "mean": 0,
+          "pixelsOver3": 0
+        },
+        "reflection": {
+          "peak": 51,
+          "mean": 9.76,
+          "pixelsOver3": 9454
+        }
+      }
+    ],
+    "mobile": {
+      "plain": false,
+      "paused": true,
+      "sec": 3.5,
+      "mode": "3"
+    },
+    "v2": {
+      "plain": false,
+      "paused": true,
+      "sec": 3.5,
+      "mode": "2"
+    },
+    "v3": {
+      "plain": false,
+      "paused": true,
+      "sec": 3.5,
+      "mode": "3"
+    },
+    "fit": [
+      390,
+      844
+    ],
+    "reduce": {
+      "plain": false,
+      "paused": true,
+      "sec": 3.5,
+      "mode": "3"
+    },
+    "small": [
+      320,
+      568
+    ]
+  }
+]

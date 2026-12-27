@@ -1,0 +1,390 @@
+{
+  "source_snapshot": {
+    "head_now": "1bc8b581e548213abd093d9c4fd07c211fdd67e1",
+    "head_in_archive": "1bc8b581e548213abd093d9c4fd07c211fdd67e1",
+    "files": [
+      {
+        "file": "preview.html",
+        "expected": "be8cf860e1ce5bd246792cfe3d36b618529e0d8e91ca0385de44e8a850841ac8",
+        "actual": "be8cf860e1ce5bd246792cfe3d36b618529e0d8e91ca0385de44e8a850841ac8",
+        "pass": true
+      },
+      {
+        "file": "preview.css",
+        "expected": "ce426aa7fcdf6cabfdbc1db5ab7d3b6ef099b7eb680a5a2fb4399ce04dd75231",
+        "actual": "ce426aa7fcdf6cabfdbc1db5ab7d3b6ef099b7eb680a5a2fb4399ce04dd75231",
+        "pass": true
+      },
+      {
+        "file": "cloud.css",
+        "expected": "2132fb59b5dfbbb78f0a6e48e26fbe723e524910221767efe6d5938abf44ab1d",
+        "actual": "2132fb59b5dfbbb78f0a6e48e26fbe723e524910221767efe6d5938abf44ab1d",
+        "pass": true
+      },
+      {
+        "file": "preview.js",
+        "expected": "0ae55cb92cf545910c47a9aa9ccf22a692add5849bb827ceb85a165607ace070",
+        "actual": "0ae55cb92cf545910c47a9aa9ccf22a692add5849bb827ceb85a165607ace070",
+        "pass": true
+      },
+      {
+        "file": "cloudsea/dawn.png",
+        "expected": "d422759868702feba80875284ae0684ff9440cda38977ec82d6520147f0da758",
+        "actual": "d422759868702feba80875284ae0684ff9440cda38977ec82d6520147f0da758",
+        "pass": true
+      },
+      {
+        "file": "cloudsea/orb.svg",
+        "expected": "b14ac8ae215218d9128133557a980cff9cc38b0c9cccb8a1a76ac95815125f82",
+        "actual": "b14ac8ae215218d9128133557a980cff9cc38b0c9cccb8a1a76ac95815125f82",
+        "pass": true
+      }
+    ],
+    "frames": [
+      {
+        "name": "01-full-idle.png",
+        "expected": "c9bcab1e0e4343f04e816d68176d51765dabcc8b6b356e468d6b8f526879c0a3",
+        "actual": "c9bcab1e0e4343f04e816d68176d51765dabcc8b6b356e468d6b8f526879c0a3",
+        "pass": true
+      },
+      {
+        "name": "02-full-guide-stable.png",
+        "expected": "81bbc71e6fe1d95021c56aafc24f0f79d774f9f63ad2cfaa6d21177418526099",
+        "actual": "81bbc71e6fe1d95021c56aafc24f0f79d774f9f63ad2cfaa6d21177418526099",
+        "pass": true
+      },
+      {
+        "name": "03-full-todo.png",
+        "expected": "1e513b7ca22673fb4b3430a907b50963e52f8899cb374617de8d847c27086eaf",
+        "actual": "1e513b7ca22673fb4b3430a907b50963e52f8899cb374617de8d847c27086eaf",
+        "pass": true
+      },
+      {
+        "name": "04-half-idle.png",
+        "expected": "39be3b2565cbb4d857f72a813ac5a1a75ed4de4abe2b36fe5edbc3ff3e6fec92",
+        "actual": "39be3b2565cbb4d857f72a813ac5a1a75ed4de4abe2b36fe5edbc3ff3e6fec92",
+        "pass": true
+      },
+      {
+        "name": "05-half-todo.png",
+        "expected": "4d2da520fee563f2c5e49ff73fe0837051533a727a5768e4a2725a3e8acfe8c6",
+        "actual": "4d2da520fee563f2c5e49ff73fe0837051533a727a5768e4a2725a3e8acfe8c6",
+        "pass": true
+      }
+    ],
+    "board_hash_matches": true,
+    "prompt_hash_matches": true
+  },
+  "previous_asset_manifests": {
+    "aurora-star-trails-v3": {
+      "records": 7,
+      "passed": 7,
+      "failed": []
+    },
+    "aurora-veo-v3-motion-01": {
+      "records": 5,
+      "passed": 5,
+      "failed": []
+    },
+    "aurora-fixed-ui-v4": {
+      "records": 29,
+      "passed": 29,
+      "failed": []
+    },
+    "aurora-gesture-v42": {
+      "records": 80,
+      "passed": 80,
+      "failed": []
+    }
+  },
+  "skill_structural_validation": {
+    "validator": ".codex/skills/.system/skill-creator/scripts/quick_validate.py",
+    "exit_code": 0,
+    "stdout": "Skill is valid!",
+    "stderr": ""
+  },
+  "links": {
+    "count": 39,
+    "valid": 39,
+    "records": [
+      {
+        "from": ".agents/skills/voice-input-skin-workflow/SKILL.md",
+        "link": "../../../docs/voice-input-visual-design/reference-archive-cloudsea-20261227/actual-preview-v2/云海-全半屏五态历史档案.html",
+        "resolved": "docs/voice-input-visual-design/reference-archive-cloudsea-20261227/actual-preview-v2/云海-全半屏五态历史档案.html",
+        "exists": true
+      },
+      {
+        "from": ".agents/skills/voice-input-skin-workflow/SKILL.md",
+        "link": "../../../docs/voice-input-visual-design/reference-archive-cloudsea-20261227/actual-preview-v2/云海-全半屏五态真实参考图.jpg",
+        "resolved": "docs/voice-input-visual-design/reference-archive-cloudsea-20261227/actual-preview-v2/云海-全半屏五态真实参考图.jpg",
+        "exists": true
+      },
+      {
+        "from": ".agents/skills/voice-input-skin-workflow/SKILL.md",
+        "link": "../../../docs/voice-input-visual-design/reference-archive-cloudsea-20261227/actual-preview-v2/reference-manifest.json",
+        "resolved": "docs/voice-input-visual-design/reference-archive-cloudsea-20261227/actual-preview-v2/reference-manifest.json",
+        "exists": true
+      },
+      {
+        "from": ".agents/skills/voice-input-skin-workflow/SKILL.md",
+        "link": "../../../docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "resolved": "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "exists": true
+      },
+      {
+        "from": ".agents/skills/voice-input-skin-workflow/SKILL.md",
+        "link": "../../../docs/voice-input-visual-design/skin-workflow-learning-20261227/提示词与验收.md",
+        "resolved": "docs/voice-input-visual-design/skin-workflow-learning-20261227/提示词与验收.md",
+        "exists": true
+      },
+      {
+        "from": ".agents/skills/voice-input-skin-workflow/SKILL.md",
+        "link": "../../../docs/voice-input-visual-design/aurora-gesture-v42/云舒-V4.2-手势验证记录.md",
+        "resolved": "docs/voice-input-visual-design/aurora-gesture-v42/云舒-V4.2-手势验证记录.md",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "link": "../reference-archive-cloudsea-20261227/actual-preview-v2/云海-全半屏五态真实参考图.jpg",
+        "resolved": "docs/voice-input-visual-design/reference-archive-cloudsea-20261227/actual-preview-v2/云海-全半屏五态真实参考图.jpg",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "link": "../reference-archive-cloudsea-20261227/actual-preview-v2/云海-全半屏五态历史档案.html",
+        "resolved": "docs/voice-input-visual-design/reference-archive-cloudsea-20261227/actual-preview-v2/云海-全半屏五态历史档案.html",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "link": "../reference-archive-cloudsea-20261227/actual-preview-v2/极光-实际全半屏参考提示词.txt",
+        "resolved": "docs/voice-input-visual-design/reference-archive-cloudsea-20261227/actual-preview-v2/极光-实际全半屏参考提示词.txt",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "link": "../reference-archive-cloudsea-20261227/actual-preview-v2/reference-manifest.json",
+        "resolved": "docs/voice-input-visual-design/reference-archive-cloudsea-20261227/actual-preview-v2/reference-manifest.json",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "link": "../preview.html",
+        "resolved": "docs/voice-input-visual-design/preview.html",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "link": "../preview.js",
+        "resolved": "docs/voice-input-visual-design/preview.js",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "link": "../preview.css",
+        "resolved": "docs/voice-input-visual-design/preview.css",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "link": "../cloud.css",
+        "resolved": "docs/voice-input-visual-design/cloud.css",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "link": "../cloudsea/dawn.png",
+        "resolved": "docs/voice-input-visual-design/cloudsea/dawn.png",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "link": "../cloudsea/orb.svg",
+        "resolved": "docs/voice-input-visual-design/cloudsea/orb.svg",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "link": "../reference-archive-cloudsea-20261227/actual-preview-v2/archive-browser-proof.json",
+        "resolved": "docs/voice-input-visual-design/reference-archive-cloudsea-20261227/actual-preview-v2/archive-browser-proof.json",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "link": "../reference-archive-cloudsea-20261227/actual-preview-v2/stable-guide-proof.json",
+        "resolved": "docs/voice-input-visual-design/reference-archive-cloudsea-20261227/actual-preview-v2/stable-guide-proof.json",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "link": "../aurora-ice-lake-v1/README.md",
+        "resolved": "docs/voice-input-visual-design/aurora-ice-lake-v1/README.md",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "link": "../aurora-star-trails-v2/README.md",
+        "resolved": "docs/voice-input-visual-design/aurora-star-trails-v2/README.md",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "link": "../aurora-star-trails-v3/README.md",
+        "resolved": "docs/voice-input-visual-design/aurora-star-trails-v3/README.md",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "link": "../aurora-veo-v3-motion-01/README.md",
+        "resolved": "docs/voice-input-visual-design/aurora-veo-v3-motion-01/README.md",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "link": "../aurora-fixed-ui-v4/云舒-星轨极光-分层验证记录.md",
+        "resolved": "docs/voice-input-visual-design/aurora-fixed-ui-v4/云舒-星轨极光-分层验证记录.md",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "link": "../aurora-gesture-v42/云舒-V4.2-手势验证记录.md",
+        "resolved": "docs/voice-input-visual-design/aurora-gesture-v42/云舒-V4.2-手势验证记录.md",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "link": "提示词与验收.md",
+        "resolved": "docs/voice-input-visual-design/skin-workflow-learning-20261227/提示词与验收.md",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "link": "../../../.agents/skills/voice-input-skin-workflow/SKILL.md",
+        "resolved": ".agents/skills/voice-input-skin-workflow/SKILL.md",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "link": "提示词与验收.md",
+        "resolved": "docs/voice-input-visual-design/skin-workflow-learning-20261227/提示词与验收.md",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md",
+        "link": "source-verification.json",
+        "resolved": "docs/voice-input-visual-design/skin-workflow-learning-20261227/source-verification.json",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/提示词与验收.md",
+        "link": "../reference-archive-cloudsea-20261227/actual-preview-v2/云海-全半屏五态真实参考图.jpg",
+        "resolved": "docs/voice-input-visual-design/reference-archive-cloudsea-20261227/actual-preview-v2/云海-全半屏五态真实参考图.jpg",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/提示词与验收.md",
+        "link": "../reference-archive-cloudsea-20261227/actual-preview-v2/reference-manifest.json",
+        "resolved": "docs/voice-input-visual-design/reference-archive-cloudsea-20261227/actual-preview-v2/reference-manifest.json",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/提示词与验收.md",
+        "link": "../reference-archive-cloudsea-20261227/actual-preview-v2/云海-全半屏五态历史档案.html",
+        "resolved": "docs/voice-input-visual-design/reference-archive-cloudsea-20261227/actual-preview-v2/云海-全半屏五态历史档案.html",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/提示词与验收.md",
+        "link": "../aurora-gesture-v42/proof/test-run.log",
+        "resolved": "docs/voice-input-visual-design/aurora-gesture-v42/proof/test-run.log",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/提示词与验收.md",
+        "link": "../aurora-gesture-v42/proof/v41-delta.json",
+        "resolved": "docs/voice-input-visual-design/aurora-gesture-v42/proof/v41-delta.json",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/提示词与验收.md",
+        "link": "../aurora-gesture-v42/云舒-V4.2-极光手势实录.mp4",
+        "resolved": "docs/voice-input-visual-design/aurora-gesture-v42/云舒-V4.2-极光手势实录.mp4",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/提示词与验收.md",
+        "link": "../aurora-gesture-v42/proof/edges.json",
+        "resolved": "docs/voice-input-visual-design/aurora-gesture-v42/proof/edges.json",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/提示词与验收.md",
+        "link": "../aurora-gesture-v42/proof/reduced.json",
+        "resolved": "docs/voice-input-visual-design/aurora-gesture-v42/proof/reduced.json",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/提示词与验收.md",
+        "link": "../aurora-gesture-v42/proof/framing.json",
+        "resolved": "docs/voice-input-visual-design/aurora-gesture-v42/proof/framing.json",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/提示词与验收.md",
+        "link": "../aurora-gesture-v42/云舒-V4.2-手势验证记录.md",
+        "resolved": "docs/voice-input-visual-design/aurora-gesture-v42/云舒-V4.2-手势验证记录.md",
+        "exists": true
+      },
+      {
+        "from": "docs/voice-input-visual-design/skin-workflow-learning-20261227/forward-test-result.md",
+        "link": "forward-test-frozen.json",
+        "resolved": "docs/voice-input-visual-design/skin-workflow-learning-20261227/forward-test-frozen.json",
+        "exists": true
+      }
+    ]
+  },
+  "existing_v42_evidence_readback": {
+    "gesture_test_log": {
+      "ok": true,
+      "gestures": {
+        "full": 21,
+        "split": 21,
+        "passed": 42
+      },
+      "v41MaxPx": 0,
+      "report": "/Users/a0000/Documents/workspace/voice-input/docs/voice-input-visual-design/aurora-gesture-v42/proof/ui-audit.json",
+      "failures": [],
+      "differences": [],
+      "captured": 5
+    },
+    "boxes": 175,
+    "maxAbsDelta": 0,
+    "V41_integrity": {
+      "baseline": "ac064b3dd4d7f457b88fb97841a1666cacb2648d3961ea079bfb2ad0d41c84b3",
+      "newHTML": "730e39a68f3ee41b0eee5bbd04686da421061a0abd5598d9f79e6bfb6c5f0329",
+      "originalAfterRemovingTwoAdditions": "ac064b3dd4d7f457b88fb97841a1666cacb2648d3961ea079bfb2ad0d41c84b3"
+    },
+    "note": "仅回读已保存证据，未重新运行浏览器；不代表真机/视觉验收。"
+  },
+  "new_text_files": {
+    ".agents/skills/voice-input-skin-workflow/SKILL.md": "7c532bd20a8cf5779718e9cb5c7401861a11ac6f269855e3cc95ff85777ba22f",
+    "docs/voice-input-visual-design/skin-workflow-learning-20261227/经验与工作流.md": "6eb24b379f9a47aa6e6e4fb6e45ff6fc91baa8723ed94fb5120de6315a8e668d",
+    "docs/voice-input-visual-design/skin-workflow-learning-20261227/提示词与验收.md": "0b7c4456f4fb65f116af6ea014048962910dc5eacb86b3dc5dfdc86505f33650",
+    "docs/voice-input-visual-design/skin-workflow-learning-20261227/forward-test-frozen.json": "221eb55db63e2870b04b00a6bf47228c3c69ecc8a2fb14e674e66bf045c3be7c",
+    "docs/voice-input-visual-design/skin-workflow-learning-20261227/forward-test-result.md": "851710ec135c2a76289aa0ec185f2bb9f567536de1168488f42d550673543f50"
+  },
+  "skill_forward_test_and_local_correction": {
+    "original_hash": "65c1fa2111fdab1a6645374a22ef2efd7904b9b0cfabc6de3644000d0ee1a5ba",
+    "checked_result": "docs/voice-input-visual-design/skin-workflow-learning-20261227/forward-test-result.md",
+    "ratings": {
+      "satisfied": 3,
+      "partial": 2
+    },
+    "same_question_retested": false,
+    "final_hash": "7c532bd20a8cf5779718e9cb5c7401861a11ac6f269855e3cc95ff85777ba22f"
+  },
+  "skill_structural_validation_after_correction": {
+    "exit_code": 0,
+    "stdout": "Skill is valid!"
+  }
+}

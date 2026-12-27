@@ -74,7 +74,7 @@ async function main() {
   '{"baidu":true}',JSON.stringify({baidu:dedicated}).padEnd(4097)]) assert.deepEqual(asrPresets(malformed),[]);
  assert.deepEqual(asrPresets(JSON.stringify({'01':'wss://ASR.example:443/asr','04':'wss://asr.example/asr',
   '05':'wss://host.example/compare','06':'wss://polish.example/asr','07':'wss://secret@host.example/',
-  '08':'wss://local.example:443/asr'})), [{id:'08',label:'FunASR 二遍识别',endpoint:'wss://local.example/asr'}]);
+  '08':'wss://local.example:443/asr'})), []);
  assert.deepEqual(asrPresets(JSON.stringify({'01':'ws://127.0.0.1:18767/', '04':'wss://example.test/?token=value',
   '05':'https://host.example/recognize'})), []);
 

@@ -2,8 +2,9 @@ import {xfyunFailureMessage,type PreparedAsrSocket} from './xfyunSocket';
 import { FORMATS, CaptureLease, SegmentLifecycle, hash, uuid, reservation, renderAppend, formatFocusedFinal, type FinalCandidate, type Identity, type Format, type Lease, type Segment, type OpRow } from './core';
 import { Platform } from 'react-native';
 import { resolveAsrRoute } from './asr';
-import { gatewayFor, type AsrRoute } from './asrRoute';
+import { BATCH_ASR_UNSUPPORTED, gatewayFor, LIVE_ASR_REQUIRED, type AsrRoute } from './asrRoute';
 import { streamVoiceAsr as streamAsr } from './onlineAsr';
+import { hasDictationText } from './dictationText';
 import type { Store, Settings } from './storage';
 import type { VoiceCapture } from './capture';
 import {feedbackEvent,type FeedbackHooks,type FeedbackKind,type FeedbackEvidence} from './feedbackEvents';
@@ -19,7 +20,7 @@ export type CaptureGate={check:()=>string|undefined;blocked:(reason:string)=>voi
 type LocalCapture={row:OpRow;identity:Identity;plan:Plan;documentVersion:number;trial:CandidateTrial|null;preview?:never};
 type PreviewCapture={identity:Identity;preview:VoicePreview;invocation:boolean};
 type Context=(LocalCapture|PreviewCapture)&{
- seg:Segment;config:Settings;route:AsrRoute|{kind:'offline'};cancelled:boolean;
+ seg:Segment;config:Settings;route:Extract<AsrRoute,{kind:'stream'}>|{kind:'offline'};cancelled:boolean;
  start:Promise<void>;finish:Promise<void>|null;abort:AbortController;
  releasedAt:number|null;recordTimer:ReturnType<typeof setTimeout>|null;
  stream:ReturnType<typeof streamAsr>|null;startedAt:number|null;firstPreviewAt:number|null;
@@ -75,10 +76,10 @@ export class LocalVoiceController {
   return {...frozen,identityHash:hash(JSON.stringify(frozen))};
  }
 
- private reserve(settings:Settings,streaming:boolean,trial:CandidateTrial|null):LocalCapture{
+ private reserve(settings:Settings,trial:CandidateTrial|null):LocalCapture{
   const d=this.store.document();
   const plan=this.store.captureRefinement(settings,Boolean(trial));
-  const configVersion=(settings.offlineMandarin?'offline-sensevoice-20240717:':streaming?'stream-pcm-refinement-v1:':'http-wav-refinement-v1:')+plan.binding;
+  const configVersion=(settings.offlineMandarin?'offline-sensevoice-20240717:':'stream-pcm-refinement-v1:')+plan.binding;
   const identity=this.identify(d.id,d.generation,d.next_seq,configVersion);
   const row=this.store.journal.reserve(d.id,identity.segmentId,identity.identityHash);
   if(row.seq!==identity.sequence||row.generation!==identity.documentGeneration)throw Error('reservation-race');
@@ -88,7 +89,7 @@ export class LocalVoiceController {
  submitTrialFixture(text:string,format:Exclude<Format,'cancel'>){
   if(!this.measure||!this.trial||this.active||this.disposed||!text.trim()||text.length>12000||this.store.blockingPending().length)return;
   const confirmedAt=performance.now();
-  const item=this.reserve(this.store.settings(),false,this.trial);
+  const item=this.reserve(this.store.settings(),this.trial);
   this.saveTrial(item,{...reservation(item.row),text,formatIntent:format,finalRevision:1},confirmedAt);
   this.changed();
  }
@@ -149,16 +150,17 @@ export class LocalVoiceController {
   if(offline&&(settings.endpoint||settings.authorized||settings.lang!=='zh'||connectedSocket||
     (!gate&&(preview||invocation||onFinal||!(settings.localInputUnpaired||settings.localInputPairingEpoch)))||
     (gate&&!preview&&!onFinal)))return false;
+  let route:AsrRoute|{kind:'offline'};
+  try{route=offline?{kind:'offline'}:resolveAsrRoute(settings.endpoint)}catch{this.emit('failed',LIVE_ASR_REQUIRED);return false}
+  if(route.kind==='http'){this.emit('failed',BATCH_ASR_UNSUPPORTED);return false}
   if(!offline&&!settings.authorized){this.emit('failed','请先在设置中配置并授权实际识别服务');return false}
-  let route:Context['route'];
-  try{route=offline?{kind:'offline'}:resolveAsrRoute(settings.endpoint)}catch{this.emit('failed','需要已授权的 WSS 或 HTTPS /recognize 服务');return false}
   if(route.kind==='stream'&&settings.lang!=='zh'){this.emit('failed','当前流式服务使用中文识别，请在设置中选择中文');return false}
   try{
    if((this.trial?this.store.blockingPending():this.store.pending()).length){this.emit('failed','请先处理上次未确认的语音段');return false}
    const trial=onFinal||offline?null:this.trial;
    const item=preview&&(invocation||!trial)
-    ?{identity:this.identify('receiver-preview',1,1,offline?'receiver-offline-v1':route.kind==='stream'?'receiver-stream-v1':'receiver-wav-v1'),preview,invocation}
-    :this.reserve(settings,route.kind==='stream',trial);
+    ?{identity:this.identify('receiver-preview',1,1,offline?'receiver-offline-v1':'receiver-stream-v1'),preview,invocation}
+    :this.reserve(settings,trial);
    const c:Context={...item,seg:new SegmentLifecycle(item.identity,{hardWaitMs:FINAL_WAIT,structuredFormats:FORMATS,allowVerifiedSilenceUndo:false}),config:{...settings},route,cancelled:false,start:Promise.resolve(),finish:null,abort:new AbortController(),releasedAt:null,recordTimer:null,stream:null,startedAt:null,firstPreviewAt:null,failure:null,interrupted:false,format:'plain',onFinal,gate};
    c.connectedSocket=connectedSocket;
    this.active=c;
@@ -280,7 +282,11 @@ export class LocalVoiceController {
    const deadline=stoppedAt+FINAL_WAIT;
    this.event(c,'release',{intent:c.format,now:stoppedAt});
    const bytes=this.driver.finalizedBytes;
-   const frames=c.stream?(bytes%2===0&&bytes<=16000*2*65?bytes/2:0):await this.driver.batchFrames(uri);
+   const stream=c.stream;
+   const localFinalize=this.driver.recognizeBatch?.bind(this.driver);
+   if(c.route.kind==='stream'&&!stream)throw Error('live-asr-not-started');
+   if(c.route.kind==='offline'&&(!this.driver.batchFrames||!localFinalize))throw Error('offline-model-unavailable');
+   const frames=stream?(bytes%2===0&&bytes<=16000*2*65?bytes/2:0):await this.driver.batchFrames!(uri);
    if(c.cancelled)throw Error('cancelled');
    if(c.route.kind==='offline'&&frames>16000*RECORD_MAX/1000){
     this.discard(c);this.emit('failed','录音超时，未保存本段');return;
@@ -299,8 +305,8 @@ export class LocalVoiceController {
     if(c.abort.signal.aborted)onAbort();
     else c.abort.signal.addEventListener('abort',onAbort,{once:true});
    });
-   c.stream?.end(bytes);
-   const recognition=c.stream?c.stream.result:this.driver.recognizeBatch(c.config,uri,c.abort.signal).then(text=>({text,revision:1,framesSent:frames}));
+   stream?.end(bytes);
+   const recognition=stream?stream.result:localFinalize!(c.config,uri,c.abort.signal).then(text=>({text,revision:1,framesSent:frames}));
    const final=await Promise.race([recognition,timeout,cancelled]);
    if(c.cancelled||this.active!==c)throw Error('cancelled');
    const receivedAt=performance.now();
@@ -308,13 +314,14 @@ export class LocalVoiceController {
    if(final.framesSent!==frames)throw Error('final-capture-mismatch');
    if(timer!==null){clearTimeout(timer);timer=null}
    const raw=final.text;
+   const speechEvidence=hasDictationText(raw);
    // The server processes the ordered stream before returning its terminal
    // marker. The preceding partials have no corresponding coverage proof.
-   this.event(c,'snapshot',{now:receivedAt,revision:final.revision,throughFrame:frames,text:raw,kind:'utteranceFinal',fullSnapshot:true,speechEvidence:!!raw.trim()});
+   this.event(c,'snapshot',{now:receivedAt,revision:final.revision,throughFrame:frames,text:raw,kind:'utteranceFinal',fullSnapshot:true,speechEvidence});
    if(__DEV__&&c.stream&&c.startedAt!==null){
     console.info('[voice-asr]',JSON.stringify({firstPreviewMs:c.firstPreviewAt===null?null:Math.round(c.firstPreviewAt-c.startedAt),releaseToFinalMs:Math.round(receivedAt-c.releasedAt),frames,revision:final.revision}));
    }
-   if(!raw.trim()){
+   if(!speechEvidence){
     this.discard(c);this.emit('failed','未识别到内容，可重说');return;
    }
    if(c.seg.state!=='READY')throw Error('final-not-ready');
@@ -361,6 +368,7 @@ export class LocalVoiceController {
    else if(this.lease.state.resourceState==='QUARANTINED')this.emit('failed','录音资源异常，请重启应用');
    else if(c.cancelled)this.reportCancellation(c);
    else if(error instanceof Error&&error.message==='final-deadline')this.emit('failed','识别超时，请重说');
+   else if(error instanceof Error&&error.message==='offline-no-live-speech')this.emit('failed','停录前未识别到语音，请重说');
    else if(!candidate)this.emit('failed',xfyunFailureMessage(error)??'识别未完成，请重说');
    else this.emit('failed','本段未能写入文稿',candidate.text);
   }finally{

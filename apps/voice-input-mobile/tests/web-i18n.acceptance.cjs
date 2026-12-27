@@ -11,7 +11,6 @@ const assert = require('node:assert/strict');
 const { mkdirSync, statSync, writeFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 const { before, after, test } = require('node:test');
-const { setTimeout: delay } = require('node:timers/promises');
 const { chromium } = require('playwright');
 
 const origin = new URL(process.env.VOICE_WEB_ORIGIN ?? 'http://127.0.0.1:8096').origin;
@@ -35,6 +34,7 @@ const labels = {
     preferences: '偏好设置', appLanguage: '界面语言', system: '跟随系统', speechLanguage: '识别语言',
     openSettings: '打开设置', voiceSettings: '语音服务', textTools: '文字整理', companyHelp: '公司服务使用说明',
     refinement: '语音纠错与处理', streaming: '当前流式服务需要使用中文识别。', switchSpeech: '切换为中文识别',
+    streamBlocked: '当前流式服务使用中文识别，请在设置中选择中文',
     record: '免长按录音', stop: '停止', grantMic: '授权', retry: '重试',
     micDenied: '在浏览器的网站权限中允许麦克风，再点「重试」。',
     micMissing: '未检测到麦克风。连接设备后在设置中重试。',
@@ -51,6 +51,7 @@ const labels = {
     openSettings: 'Open settings', voiceSettings: 'Voice service', textTools: 'Text tools', companyHelp: 'How to use the company service',
     refinement: 'Text refinement', writeFailed: 'Could not save settings',
     streaming: 'This streaming service requires Chinese recognition.', switchSpeech: 'Switch recognition to Chinese',
+    streamBlocked: 'Select Chinese in settings for this streaming service',
     record: 'Start recording', stop: 'Stop', grantMic: 'Grant access', retry: 'Retry',
     micDenied: 'Allow microphone access in your browser’s site permissions, then select Retry.',
     micMissing: 'No microphone detected. Connect one and retry in Settings.',
@@ -67,6 +68,7 @@ const labels = {
     openSettings: '設定を開く', voiceSettings: '音声サービス', textTools: 'テキスト整形', companyHelp: '社内サービスの使い方',
     refinement: '音声テキストの補正', writeFailed: '設定を保存できません',
     streaming: 'このストリーミングサービスでは中国語での認識が必要です。', switchSpeech: '認識言語を中国語に切り替え',
+    streamBlocked: 'このストリーミングサービスでは設定で中国語を選択してください',
     record: '録音を開始', stop: '停止', grantMic: '許可', retry: '再試行',
     micDenied: 'ブラウザーのサイトの権限でマイクを許可してから、「再試行」を選んでください。',
     micMissing: 'マイクが見つかりません。マイクを接続して設定画面で再試行してください。',
@@ -670,14 +672,22 @@ test('Settings drawer shows one paired computer in landscape with a right-side d
     const dialog = await openSettings(page, t);
     await button(dialog, t.devices).click();
     const computer = dialog.getByTestId('configured-computer');
-    await computer.getByText('布局验收电脑', { exact: true }).waitFor();
+    const name = computer.getByTestId('computer-row-name');
+    const address = computer.getByTestId('computer-row-address');
+    await address.waitFor();
+    assert.equal(await name.innerText(), '布局验收电脑');
+    assert.equal(await address.innerText(), 'receiver.layout.invalid:8443');
+    assert.equal((await computer.innerText()).replace(/\s+/g, ''), '布局验收电脑receiver.layout.invalid:8443');
+    const [nameBox, addressBox] = await Promise.all([name.boundingBox(), address.boundingBox()]);
+    assert.ok(nameBox.x + nameBox.width <= addressBox.x &&
+      Math.min(nameBox.y + nameBox.height, addressBox.y + addressBox.height) > Math.max(nameBox.y, addressBox.y));
     assert.equal(await computer.count(), 1);
-    await dialog.getByRole('radio', {name:/布局验收电脑/, checked:true}).waitFor();
-    const online = computer.getByTestId('configured-computer-icon').and(computer.getByRole('img', { name: '在线', exact: true }));
+    await computer.getByRole('radio', {name:/^布局验收电脑 · receiver[.]layout[.]invalid:8443 · 在线/, checked:true}).waitFor();
+    const online = computer.getByTestId('configured-computer-icon').and(computer.locator('[data-status="online"]'));
     await online.waitFor();
     assert.match(await online.locator('img').getAttribute('src'), /computer-check[.]png/);
-    assert.equal(await online.getAttribute('aria-live'), 'polite');
-    await computer.getByText('receiver.layout.invalid:8443', { exact: true }).waitFor();
+    assert.equal(await online.getAttribute('aria-hidden'), 'true');
+    assert.equal(await computer.getByRole('img').count(), 0);
     assert.equal(await computer.getByText('录音时检查输入框', { exact: true }).count(), 0);
     const pane = dialog.getByTestId('sheet-content');
     await pane.evaluate(el => { el.scrollTop = el.scrollHeight; });
@@ -692,9 +702,11 @@ test('Settings drawer shows one paired computer in landscape with a right-side d
 const asrDirectoryPath = '/voice-input/asr-discovery.json';
 const asrHealthPath = '/voice-input/asr-health.json';
 const asrPrimary = { name: '夹具主服务', endpoint: 'wss://primary.asr-fixture.invalid/stream' };
-const asrBackup = { name: '夹具备用服务', endpoint: 'https://backup.asr-fixture.invalid/recognize' };
+const asrBackup = { name: '夹具旧版服务', endpoint: 'https://backup.asr-fixture.invalid/recognize' };
 const asrManual = 'https://manual.asr-fixture.invalid/recognize';
-const asrSaved = 'https://saved.asr-fixture.invalid/recognize';
+const asrSaved = 'wss://saved.asr-fixture.invalid/stream';
+const legacyProtocol = 'HTTPS /recognize · 无法用于实时听写';
+const legacyBlocked = '此地址只支持录音后转写，请在语音服务中配置 WSS 实时识别地址';
 const asrCopy = {
   find: '自动查找', cancel: '取消查找', change: '更改地址', searching: '正在查找识别服务…',
   filled: '已填入地址。请核对后应用。', choices: '找到多个识别服务，请选择。', empty: /^没有找到识别服务/,
@@ -854,14 +866,27 @@ test('ASR discovery validates a single draft, deduplicates choices, and saves on
 
     await button(dialog, t.apply).click();
     await checkAsrSaved(page, dialog, asrBackup.endpoint, false);
-    await saveAsrEvidence(page, '04-applied-awaiting-authorization', { saved: asrBackup.endpoint, authorized: false });
-    await authorization.click();
-    await checkAsrSaved(page, dialog, asrBackup.endpoint, true);
+    await dialog.getByTestId('asr-protocol').getByText(legacyProtocol, { exact: true }).waitFor();
+    await dialog.getByText(legacyBlocked, { exact: true }).waitFor();
+    assert.ok(await authorization.isDisabled(), 'Discovered legacy metadata cannot receive a new grant');
+    await saveAsrEvidence(page, '04-applied-legacy-incompatible', { saved: asrBackup.endpoint, authorized: false });
     await page.reload();
     await ready(page, 'zh');
     await openSettings(page, t);
-    await checkAsrSaved(page, dialog, asrBackup.endpoint, true);
-    await saveAsrEvidence(page, '05-explicit-authorization-readback', { saved: asrBackup.endpoint, authorized: true });
+    await checkAsrSaved(page, dialog, asrBackup.endpoint, false);
+    assert.ok(await authorization.isDisabled());
+
+    await button(dialog, asrCopy.change).click();
+    await address.fill(asrPrimary.endpoint);
+    await button(dialog, t.apply).click();
+    await checkAsrSaved(page, dialog, asrPrimary.endpoint, false);
+    await authorization.click();
+    await checkAsrSaved(page, dialog, asrPrimary.endpoint, true);
+    await page.reload();
+    await ready(page, 'zh');
+    await openSettings(page, t);
+    await checkAsrSaved(page, dialog, asrPrimary.endpoint, true);
+    await saveAsrEvidence(page, '05-explicit-authorization-readback', { saved: asrPrimary.endpoint, authorized: true });
   }));
 
 test('ASR address clears only after explicit removal and preserves the saved grant on failure or cancel', async () =>
@@ -928,7 +953,7 @@ test('ASR preview parity keeps real routes and opens the separate text model sel
     const language = dialog.getByTestId('asr-language-options');
     const configure = button(dialog, '去配置文字整理模型');
     const model = role(dialog, 'combobox', '模型服务');
-    assert.equal(await protocol.textContent(), '支持 WSS 实时转写或 HTTPS /recognize 整段转写。');
+    assert.equal(await protocol.textContent(), '在线听写需要 WSS 实时识别地址。');
     await saveAsrEvidence(page, '15-asr-unconfigured', { protocol: await protocol.textContent() });
     await opener.click();
     for (const value of ['wss://asr.example.invalid:0/ws', 'wss://asr..example.invalid/ws', 'wss://-asr.example.invalid/ws']) {
@@ -941,8 +966,10 @@ test('ASR preview parity keeps real routes and opens the separate text model sel
     }
     await address.fill('wss://asr.example.invalid/ws');
     assert.equal(await protocol.textContent(), 'WSS · 实时转写');
+    await address.fill(asrManual);
+    assert.equal(await protocol.textContent(), legacyProtocol);
     await address.fill(asrSaved);
-    assert.equal(await protocol.textContent(), 'HTTPS /recognize · 整段转写');
+    assert.equal(await protocol.textContent(), 'WSS · 实时转写');
     await address.press('Enter');
     const saved = asrStatus(dialog, '地址已应用。');
     await saved.waitFor();
@@ -969,11 +996,13 @@ test('ASR preview parity keeps real routes and opens the separate text model sel
 
     await configure.click();
     await focused(model);
-    assert.ok(await model.evaluate(el => {
+    await page.waitForFunction(() => {
+      const el = document.activeElement;
+      const pane = el?.closest('[data-testid="sheet-content"]')?.getBoundingClientRect();
+      if (!pane || el.tagName !== 'SELECT') return false;
       const bounds = el.getBoundingClientRect();
-      const pane = el.closest('[data-testid="sheet-content"]').getBoundingClientRect();
-      return bounds.top >= pane.top && bounds.bottom <= pane.bottom;
-    }), 'Model selector is visible inside the drawer');
+      return bounds.top >= pane.top - 1 && bounds.bottom <= pane.bottom + 1;
+    });
     await saveAsrEvidence(page, '17-text-model-link-focus', { saved: asrSaved, authorized: true, focused: '模型服务' });
     await button(dialog, t.voiceSettings).click();
     await checkAsrSaved(page, dialog, asrSaved, true);
@@ -1694,7 +1723,7 @@ test('French fallback, keyboard override and recovery preserve draft and speech 
     assert.equal(await role(page, 'textbox', en.source).inputValue(), source);
   }));
 
-test('L10N-03 HTTPS /recognize keeps the speech language across UI flips', async t => {
+test('L10N-03 WSS keeps the speech language across UI flips', async t => {
   const sample = process.env.VOICE_FIXTURE_WAV ?? resolve(__dirname, '../../prototype-preview/archive/gamejoypad-preview/sample.wav');
   assert.ok(statSync(sample, { throwIfNoEntry: false })?.isFile(), 'Missing WAV fixture at ' + sample);
   const wavBrowser = await chromium.launch({ channel: process.env.VOICE_BROWSER_CHANNEL, executablePath: process.env.VOICE_BROWSER_EXECUTABLE, args: [
@@ -1702,34 +1731,63 @@ test('L10N-03 HTTPS /recognize keeps the speech language across UI flips', async
   ] });
   t.after(() => wavBrowser.close());
 
-  const recognize = 'https://asr.example.test/recognize';
   for (const [lang, speechName] of [['zh', '中文'], ['en', 'English']]) {
-    await t.test('speech ' + lang + ' with Chinese, English and Japanese UI', async () =>
+    await t.test('speech ' + lang + ' with Chinese, English and Japanese UI', { timeout: 90_000 }, async () =>
       withPage([390, 844], labels.zh.systemLocale, async (page, context) => {
         await context.grantPermissions(['microphone'], { origin });
         const transcript = number => 'Fixture transcript ' + number;
-        let requestCount = 0;
+        const partial = number => 'Live fixture ' + number;
+        const streams = [];
+        let stopCount = 0;
         let failRecognition = false;
-        let finalResponseGate;
-        // The page route fulfills the fixture before the context blocks external traffic.
-        await page.route(recognize, async route => {
-          if (route.request().method() === 'HEAD') {
-            await route.fulfill({status:405, headers: {'access-control-allow-origin': origin, allow:'POST'}});
-            return;
-          }
-          const number = ++requestCount;
-          await finalResponseGate;
-          return route.fulfill({
-            headers: { 'access-control-allow-origin': origin }, status: failRecognition ? 503 : 200,
-            json: { lang, is_final: true, text: transcript(number) },
+        let pendingStop;
+        await context.routeWebSocket(endpoint, socket => {
+          const stream = { id: null, bytes: 0, stopped: false };
+          streams.push(stream);
+          const index = streams.length;
+          const reply = (text, final) => socket.send(JSON.stringify({ mode: 'online', wav_name: stream.id,
+            text_mode: 'snapshot', text, is_final: final, through_samples: stream.bytes / 2 }));
+          socket.onMessage(message => {
+            if (typeof message !== 'string') {
+              assert.ok(stream.id && !stream.stopped && message.byteLength > 0 && message.byteLength % 2 === 0);
+              const before = stream.bytes;
+              stream.bytes += message.byteLength;
+              // Chromium can deliver a quiet lead-in on a fresh page. Let the
+              // real capture activity gate see audio before posting snapshots.
+              if (before < 12_800 && stream.bytes >= 12_800) reply(partial(index), false);
+              if (before < 25_600 && stream.bytes >= 25_600) reply(partial(index) + ' continued', false);
+              return;
+            }
+            const control = JSON.parse(message);
+            if (control.is_speaking === true) {
+              assert.ok(!stream.id && control.wav_name && !streams.some(other => other.id === control.wav_name));
+              assert.equal(control.wav_format, 'pcm');
+              assert.equal(control.audio_fs, 16000);
+              stream.id = control.wav_name;
+            } else {
+              assert.deepEqual(control, { is_speaking: false });
+              assert.ok(stream.bytes > 0 && !stream.stopped);
+              stream.stopped = true;
+              const number = ++stopCount;
+              if (pendingStop) pendingStop.resolve();
+              else if (failRecognition) socket.close({ code: 1011 });
+              else reply(transcript(number), true);
+            }
           });
         });
+        const checkPartial = async index => {
+          const caption = page.getByTestId('voice-transcript-caption');
+          await caption.getByText(new RegExp('^' + partial(index) + '( continued)?$')).waitFor();
+          assert.equal(streams.length, index);
+          assert.equal(streams.at(-1).stopped, false);
+          assert.ok(streams.at(-1).bytes > 0);
+        };
         await page.goto(origin);
         await ready(page, 'zh');
         await selectLocalDraft(page, 'zh');
         let current = labels.zh;
         let settings = await openSettings(page, current);
-        await applyAddress(page, settings, current, recognize);
+        await applyAddress(page, settings, current);
         await button(settings, current.preferences).click();
         await role(role(settings, 'radiogroup', current.speechLanguage), 'radio', speechName).click();
 
@@ -1744,50 +1802,57 @@ test('L10N-03 HTTPS /recognize keeps the speech language across UI flips', async
           }
           await selected(role(settings, 'radiogroup', current.speechLanguage), speechName);
           await button(settings, current.voiceSettings).click();
-          assert.equal(await page.getByTestId('active-asr-address').textContent(), recognize);
+          assert.equal(await page.getByTestId('active-asr-address').textContent(), endpoint);
           assert.ok(await role(settings, 'switch', current.authorize).isChecked());
+          if (lang !== 'zh') await alert(settings, current.streaming).waitFor();
           await button(settings, current.close).click();
 
           const pane = page.getByTestId('voice-pane');
           const key = index % 2 === 0 ? 'Enter' : 'Space';
           await pane.press(key);
           const stop = button(page, current.stop);
+          const draft = page.getByTestId('draft-pane');
+          if (lang !== 'zh') {
+            await page.getByTestId('voice-transcript-caption').getByText(current.streamBlocked).waitFor();
+            assert.equal(await stop.count(), 0);
+            assert.equal(streams.length, 0, 'Unsupported English preference must not start an ASR stream');
+            assert.equal(await draft.getByText(transcript(1)).count(), 0);
+            continue;
+          }
           await stop.waitFor();
-          await delay(400); // Let the AudioWorklet collect PCM from the fixture before stopping.
-          const [request] = await Promise.all([page.waitForRequest(recognize), pane.press(key)]);
-          assert.equal(request.method(), 'POST');
-          const body = await new Response(request.postDataBuffer(), {
-            headers: { 'content-type': request.headers()['content-type'] },
-          }).formData();
-          assert.deepEqual(body.getAll('lang'), [lang], 'Multipart lang with ' + locale + ' UI');
-          const audio = body.get('audio');
-          assert.ok(audio instanceof File && audio.type === 'audio/wav' && audio.size > 44, 'The POST includes recorded WAV data');
-          const header = Buffer.from(await audio.slice(0, 12).arrayBuffer());
-          assert.equal(header.toString('ascii', 0, 4), 'RIFF');
-          assert.equal(header.toString('ascii', 8, 12), 'WAVE');
-          await page.getByTestId('draft-pane').getByText(transcript(index + 1)).waitFor();
+          await checkPartial(index + 1);
+          if (index === 0) await page.getByTestId('voice-transcript-caption')
+            .getByText(partial(1) + ' continued', { exact: true }).waitFor();
+          assert.equal(await draft.getByText(partial(index + 1)).count(), 0);
+          assert.equal(stopCount, index);
+          await pane.press(key);
+          await draft.getByText(transcript(index + 1)).waitFor();
           await page.waitForFunction(count => window.voiceCues.length === count, index + 1);
-          assert.equal(requestCount, index + 1, 'One upload per recording');
+          assert.equal(stopCount, index + 1, 'One stop marker per recording');
         }
-        assert.deepEqual(await page.evaluate(() => window.voiceCueAttempts), ['success', 'success', 'success']);
         if (lang !== 'zh') return;
+        assert.deepEqual(await page.evaluate(() => window.voiceCueAttempts), ['success', 'success', 'success']);
 
         const caption = page.getByTestId('voice-transcript');
         const draft = page.getByTestId('draft-pane');
-        const handle = await page.getByTestId('gesture-handle').boundingBox();
-        const x = handle.x + handle.width / 2;
-        const y = handle.y + handle.height / 2;
         const startHold = async () => {
+          const index = streams.length + 1;
+          const handle = await page.getByTestId('gesture-handle').boundingBox();
+          assert.ok(handle);
+          const x = handle.x + handle.width / 2, y = handle.y + handle.height / 2;
           await page.mouse.move(x, y);
           await page.mouse.down();
-          await caption.getByText('録音中', { exact: true }).waitFor();
-          await delay(400);
+          await checkPartial(index).catch(async error => {
+            throw new Error('Expected live caption on stream ' + index + '. Found ' + await caption.innerText() +
+              '. PCM bytes received: ' + (streams[index - 1]?.bytes ?? 0), { cause: error });
+          });
+          return {x, y};
         };
-        await startHold();
-        await page.mouse.move(x, y - 90, { steps: 5 });
+        const cancelHold = await startHold();
+        await page.mouse.move(cancelHold.x, cancelHold.y - 90, { steps: 5 });
         await page.mouse.up();
         await caption.getByText('区間をキャンセルしました', { exact: true }).waitFor();
-        assert.equal(requestCount, 3, 'A cancelled recording does not upload');
+        assert.equal(stopCount, 3, 'Cancelling a live recording sends no stop marker');
         assert.deepEqual(await page.evaluate(() => window.voiceCues), ['success', 'success', 'success']);
 
         failRecognition = true;
@@ -1797,7 +1862,7 @@ test('L10N-03 HTTPS /recognize keeps the speech language across UI flips', async
         await page.waitForFunction(() => window.voiceCues.length === 4);
         assert.deepEqual(await page.evaluate(() => window.voiceCues), ['success', 'success', 'success', 'failure']);
         assert.equal(await draft.textContent(), original);
-        assert.equal(requestCount, 4);
+        assert.equal(stopCount, 4);
         const gear = button(page, '音声設定を開く').and(page.getByTestId('voice-settings'));
         await gear.tap();
         settings = role(page, 'dialog', current.settings);
@@ -1813,17 +1878,18 @@ test('L10N-03 HTTPS /recognize keeps the speech language across UI flips', async
         assert.equal(await soundSwitch.isChecked(), false);
         await button(settings, current.close).tap();
         failRecognition = false;
-        await startHold();
+        const {x, y} = await startHold();
         const candidate = page.getByTestId('gesture-candidate');
         for (const [dx, label] of [[45, /^H3/], [80, /^H4/], [69, /^H4/], [60, /^H3/],
           [-45, /^H2/], [0, /標準/], [-50, /^H2/]]) {
           await page.mouse.move(x + dx, y);
           await candidate.getByText(label).waitFor();
-          assert.equal(requestCount, 4, 'Changing candidates keeps recording the same segment');
+          assert.equal(stopCount, 4);
+          assert.equal(streams.length, 6, 'Changing candidates keeps recording on the same socket');
         }
         await page.mouse.up();
         await draft.getByText(transcript(5), { exact: true }).waitFor();
-        assert.equal(requestCount, 5);
+        assert.equal(stopCount, 5);
         await button(page, current.edit).click();
         const markdown = await role(page, 'textbox', current.source).inputValue();
         assert.ok(markdown.endsWith('\n\n## ' + transcript(5) + '\n'), 'Release saved the final H2 candidate as Markdown');
@@ -1832,29 +1898,25 @@ test('L10N-03 HTTPS /recognize keeps the speech language across UI flips', async
 
         const voice = button(page, current.voice);
         for (const activate of [() => voice.press('Enter'), () => voice.press('Space'), () => voice.evaluate(el => el.click())]) {
-          const number = requestCount + 1;
+          const number = stopCount + 1;
+          const index = streams.length + 1;
           await activate();
           await button(page, current.stop).waitFor();
-          await delay(400);
+          await checkPartial(index);
           await activate();
           await draft.getByText(transcript(number)).waitFor();
-          assert.equal(requestCount, number, 'One upload per keyboard or accessibility activation pair');
+          assert.equal(stopCount, number, 'One stop marker per keyboard or accessibility activation pair');
         }
 
-        // Keep the next final pending until cancellation has discarded the recording.
-        const pendingFinal = Promise.withResolvers();
-        finalResponseGate = pendingFinal.promise;
-        try {
-          await voice.press('Enter');
-          await button(page, current.stop).waitFor();
-          await delay(400);
-          await Promise.all([page.waitForRequest(recognize), voice.press('Enter')]);
-          await button(page, '区間をキャンセル').tap();
-          await caption.getByText('区間をキャンセルしました', { exact: true }).waitFor();
-        } finally {
-          pendingFinal.resolve();
-        }
-        assert.equal(requestCount, 9);
+        // The peer withholds the final so the user can cancel while it is pending.
+        pendingStop = Promise.withResolvers();
+        await voice.press('Enter');
+        await button(page, current.stop).waitFor();
+        await checkPartial(10);
+        await Promise.all([pendingStop.promise, voice.press('Enter')]);
+        await button(page, '区間をキャンセル').tap();
+        await caption.getByText('区間をキャンセルしました', { exact: true }).waitFor();
+        assert.equal(stopCount, 9);
         await page.reload();
         await ready(page, 'ja');
         assert.equal(await page.getByRole('dialog').count(), 0);

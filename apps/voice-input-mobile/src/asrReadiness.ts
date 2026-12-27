@@ -1,4 +1,4 @@
-import { checkLanIat, probeBatchAsr } from './asrDiscovery';
+import { checkLanIat } from './asrDiscovery';
 import { lanIat, xfyunDirectRevision, type AsrRoute } from './asrRoute';
 
 import { openXfyunDirect } from './onlineAsr';
@@ -28,7 +28,8 @@ function openVoiceStream(endpoint: string, signal: AbortSignal, android: boolean
  });
 }
 
-export async function prepareVoiceAsr(route: AsrRoute, signal: AbortSignal, platform: string): Promise<PreparedAsrSocket | undefined> {
+export async function prepareVoiceAsr(route: AsrRoute, signal: AbortSignal, platform: string): Promise<PreparedAsrSocket> {
+ if (route.kind !== 'stream') throw Error('asr-requires-live-stream');
  const revision=xfyunDirectRevision(route.endpoint);
  if(revision){
   if(platform!=='android'||signal.aborted)throw Error('xfyun-direct-not-ready');
@@ -47,6 +48,5 @@ export async function prepareVoiceAsr(route: AsrRoute, signal: AbortSignal, plat
   });
  }
  if (lanIat && route.endpoint === lanIat.endpoint && await checkLanIat(signal) === 'disabled') throw Error('asr-disabled');
- if (route.kind === 'stream') return openVoiceStream(route.endpoint, signal, platform === 'android');
- if (!await probeBatchAsr(route.endpoint, signal, platform === 'web')) throw Error('asr-unreachable');
+ return openVoiceStream(route.endpoint, signal, platform === 'android');
 }

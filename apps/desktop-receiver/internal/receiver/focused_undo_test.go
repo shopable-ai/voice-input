@@ -318,27 +318,73 @@ func TestFocusedWriteLostReplyAndNewerUncertainty(t *testing.T) {
 }
 
 func TestFocusedUndoWaitsWhenLaterNewlineMayStillApply(t *testing.T) {
+	testFocusedUndoWaitsForPendingWrite(t, "newline", "\n")
+}
+
+func TestFocusedUndoWaitsWhenLaterDraftMayStillApply(t *testing.T) {
+	testFocusedUndoWaitsForPendingWrite(t, "draft", "全文")
+}
+
+func TestFocusedUndoWaitsWhenLaterSegmentMayStillApply(t *testing.T) {
+	testFocusedUndoWaitsForPendingWrite(t, "segment", "乙")
+}
+
+func testFocusedUndoWaitsForPendingWrite(t *testing.T, kind, payload string) {
+	t.Helper()
 	x := newRigMode(t, false)
 	x.pairForFocusedInput()
 	active := &testFocusedText{body: "AB", start: 1, end: 1}
 	x.enableFocusedFixture(&active)
 	d, proof := x.sendFocusedEdit(1, "segment", "甲")
-	if proof.State != "APPLIED" {
-		t.Fatalf("expected original proof, got %+v", proof)
+	if proof.State != "APPLIED" || proof.Apply != "PROVED" || active.body != "A甲B" || active.writes != 1 {
+		t.Fatalf("expected original proof, got %+v, field=%+v", proof, active)
 	}
 	x.s.mu.Lock()
 	active.writeDeferred = true
 	x.s.mu.Unlock()
-	nl, pending := x.sendFocusedEdit(2, "newline", "\n")
-	if pending.State != "UNKNOWN" || active.body != "A甲B" {
-		t.Fatalf("expected a dispatched LF with no synchronous change: %+v, %q", pending, active.body)
+	_, pending := x.sendFocusedEdit(2, kind, payload)
+	if pending.State != "UNKNOWN" || pending.Apply != "UNCERTAIN" || active.body != "A甲B" || active.writes != 1 {
+		t.Fatalf("expected a deferred %s: %+v, field=%+v", kind, pending, active)
 	}
 	path := segmentPath + "/" + d.ID + "/undo"
-	denial := object(t, x.remote("POST", path, undoRequest(proof), http.StatusLocked))
+	request := undoRequest(proof)
+	denial := object(t, x.remote("POST", path, request, http.StatusLocked))
 	if denial["error"].(map[string]any)["code"] != "APPLY_UNKNOWN" || active.writes != 1 || active.body != "A甲B" {
-		t.Fatalf("undo must wait for the uncertain LF: %v, %q, %d", denial, active.body, active.writes)
+		t.Fatalf("undo must wait for the uncertain %s: %v, %q, %d", kind, denial, active.body, active.writes)
 	}
-	if queried := receipt(t, x.remote("GET", segmentPath+"/"+nl.ID, nil, http.StatusOK)); queried.State != "UNKNOWN" {
-		t.Fatalf("query did not preserve the original LF receipt: %+v", queried)
+	x.remote("GET", "/v1/voice-input/operations/"+request.Operation, nil, http.StatusNotFound)
+	for _, want := range []Receipt{proof, pending} {
+		got := receipt(t, x.remote("GET", segmentPath+"/"+want.ID, nil, http.StatusOK))
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("blocked undo changed receipt: got %+v, want %+v", got, want)
+		}
+	}
+}
+
+func TestFocusedUndoIgnoresOtherPairingsPendingDraft(t *testing.T) {
+	x := newRigMode(t, false)
+	x.pairForFocusedInput()
+	other := *x
+	other.sender = UUID()
+	other.pairForFocusedInput()
+	main := &testFocusedText{body: "AB", start: 1, end: 1}
+	control := &testFocusedText{body: "control", writeDeferred: true}
+	active := main
+	x.enableFocusedFixture(&active)
+	d, proof := x.sendFocusedEdit(1, "segment", "甲")
+	x.s.mu.Lock()
+	active = control
+	x.s.mu.Unlock()
+	_, pending := other.sendFocusedEdit(1, "draft", "全文")
+	if pending.State != "UNKNOWN" || pending.Epoch == proof.Epoch || main.body != "A甲B" {
+		t.Fatalf("expected an independent pending draft: %+v, main=%q", pending, main.body)
+	}
+	x.s.mu.Lock()
+	active = main
+	x.s.mu.Unlock()
+	path := segmentPath + "/" + d.ID + "/undo"
+	r := receipt(t, x.remote("POST", path, undoRequest(proof), http.StatusOK))
+	if r.State != "UNDONE" || r.Apply != "UNDONE" || main.body != "AB" || main.writes != 2 || control.body != "control" || control.writes != 0 {
+		t.Fatalf("another pairing affected undo: %+v, main=%+v, control=%+v", r, main, control)
 	}
 }

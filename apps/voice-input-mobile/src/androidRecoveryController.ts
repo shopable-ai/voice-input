@@ -10,13 +10,16 @@ import type {CaptureGate, VoiceFinal, VoiceView} from './controller';
 import {feedbackEvent, type FeedbackEvidence, type FeedbackHooks, type FeedbackKind} from './feedbackEvents';
 import type {Settings, Store} from './storage';
 import {streamVoiceAsr as streamAsr} from './onlineAsr';
+import {hasDictationText} from './dictationText';
 import type {androidPcm} from './androidPcm';
 
 const FINAL_WAIT = 8000;
 const RECORD_MAX = 60000;
+const PCM_BYTES_PER_SECOND = 16000 * 2;
+const RECORD_MAX_BYTES = PCM_BYTES_PER_SECOND * RECORD_MAX / 1000;
 const MAX_RECORDINGS = 24;
 const MAX_PENDING_BYTES = 32 * 1024 * 1024;
-const MAX_PCM = 16000 * 2 * 65;
+const MAX_PCM = PCM_BYTES_PER_SECOND * 65;
 const MIN_PCM = 640;
 type Recorder = NonNullable<typeof androidPcm>;
 type Reader = ReturnType<Recorder['read']>;
@@ -29,7 +32,7 @@ type Attempt = {
 };
 type Capture = Attempt & {
  start:Promise<void>; stop:Promise<void>|null; limit:ReturnType<typeof setTimeout>|null;
- format:RecoveryRecording['format']; started:boolean; stopping:boolean;
+ format:RecoveryRecording['format']; startedAt:number|null; stopping:boolean;
  gate?:CaptureGate; receiverBlock?:string;
 };
 
@@ -138,7 +141,7 @@ export class AndroidRecoveryController {
   if(!settings.authorized)return this.rejectStart('识别服务未授权');
   if(settings.lang!=='zh')return this.rejectStart('当前流式服务使用中文识别，请在设置中选择中文');
   const route=routeFor(settings);
-  if(!route)return this.rejectStart('需要已授权的 WSS 或 HTTPS /recognize 服务');
+  if(!route)return this.rejectStart('请在语音服务中配置并授权 WSS 实时识别服务');
   try {
    const saved=this.store.settings();
    if(routeFor(saved)?.binding!==route.binding)return this.rejectStart(this.routeReason(saved,route.binding)==='authorization'
@@ -153,7 +156,7 @@ export class AndroidRecoveryController {
    const id=uuid(),token=uuid();
    this.db.reserve(this.store.document(),id,route.binding,token,!!onFinal);
    const capture:Capture={id,token,route,reader:null,stream:null,timer:null,reason:null,start:Promise.resolve(),
-    stop:null,limit:null,format:'plain',started:false,stopping:false,gate,connectedSocket,onFinal};
+    stop:null,limit:null,format:'plain',startedAt:null,stopping:false,gate,connectedSocket,onFinal};
    this.capture=capture;
    this.latestCaptureId=id;
    if(__DEV__)console.info('[voice-recovery]',JSON.stringify({id,attempt:token,event:'capture-requested'}));
@@ -182,8 +185,12 @@ export class AndroidRecoveryController {
    capture.reason=captureReason(Error(cause));
    void this.end(capture,'interrupt');
   });
-  capture.started=true;
+  capture.startedAt=performance.now();
   if(capture.stopping)return;
+  capture.limit=setTimeout(()=>{
+   // A time limit isn't a release. Keep the audio for explicit recovery only.
+   void this.end(capture,'interrupt');
+  },RECORD_MAX);
   checkReceiver();
   this.cue('start',capture.id,'captureStarted','CAPTURE_CONFIRMED');
   const settings=this.store.settings();
@@ -209,10 +216,6 @@ export class AndroidRecoveryController {
     return;
    }
   }else capture.reason??=this.routeReason(settings,capture.route.binding);
-  capture.limit=setTimeout(()=>{
-   // A time limit isn't a release. Keep the audio for explicit recovery only.
-   void this.end(capture,'interrupt');
-  },RECORD_MAX);
   this.emit('recording','录音中');
  }
 
@@ -230,9 +233,9 @@ export class AndroidRecoveryController {
    },error=>{
     attempt.reason??=failure(error);
     if(!connected)onConnectionFailure?.();
-    else if(this.capture===attempt&&!this.capture.stopping&&xfyunDirectRevision(attempt.route.endpoint)){
+    else if(this.capture===attempt&&!this.capture.stopping){
      // The live attempt is over. Keep recording locally until release so a retry has the full utterance.
-     this.emit('recording','讯飞识别中断，仍在本机录音');
+     this.emit('recording',xfyunDirectRevision(attempt.route.endpoint)?'讯飞识别中断，仍在本机录音':'流式识别中断，仍在本机录音');
     }
    },true,__DEV__?samples=>{
     console.info('[voice-recovery]',JSON.stringify({id:attempt.id,attempt:attempt.token,event:'stop-sent',samples}));
@@ -282,8 +285,10 @@ export class AndroidRecoveryController {
 
  private end(capture:Capture,mode:Mode) {
   if(capture.stop)return capture.stop;
+  // A Stop can reach JS before the timer callback even after the capture limit.
+  if(mode==='save'&&capture.startedAt!==null&&performance.now()-capture.startedAt>=RECORD_MAX)mode='interrupt';
   capture.stopping=true;
-  if(capture.limit)clearTimeout(capture.limit);
+  if(capture.limit!==null)clearTimeout(capture.limit);
   if(mode==='discard')this.stopStream(capture);
   this.emit('finalizing',mode==='discard'?'取消中…':'正在保存录音…');
   try{this.db.freezeFormat(capture.id,capture.format)}catch{capture.reason??='low-storage'}
@@ -296,10 +301,12 @@ export class AndroidRecoveryController {
   let audio:PcmRecording|null=null;
   try {
    await capture.start;
-   if(capture.started){
+   if(capture.startedAt!==null){
     try{audio=await this.pcm.stop(capture.id)}catch(error){capture.reason=captureReason(error)}
     if(!audio&&mode!=='discard')audio=await this.pcm.inspect(capture.id);
    }
+   // Sealed PCM includes the native buffer drain and covers time outside the JS clock check.
+   if(mode==='save'&&audio&&audio.bytes>RECORD_MAX_BYTES)mode='interrupt';
    if(capture.receiverBlock){
     this.db.discard(capture.id);
     this.emit('idle','');
@@ -426,7 +433,7 @@ export class AndroidRecoveryController {
    if(readyAt>=deadline)throw Error('final-deadline');
    if(final.framesSent*2!==audio.bytes)throw Error('final-capture-mismatch');
    if(__DEV__)console.info('[voice-recovery]',JSON.stringify({id:attempt.id,attempt:attempt.token,event:'final-accepted',samples:final.framesSent}));
-   if(!final.text.trim()){
+   if(!hasDictationText(final.text)){
     this.db.fail(attempt.id,'no-speech',attempt.token);
     this.reportFailure(attempt.id,'no-speech',true);
     if(__DEV__)console.info('[voice-recovery]',JSON.stringify({id:attempt.id,attempt:attempt.token,event:'attempt-failed',reason:'no-speech'}));

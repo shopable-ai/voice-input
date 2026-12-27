@@ -51,9 +51,9 @@ function sentPcm(frames){
  return Buffer.concat(frames.map(frame=>Buffer.from(frame.payload.audio.audio,'base64')));
 }
 
-function result(status,parts,header={}){
+function result(status,parts,header={},envelope={}){
  const text=parts===undefined?undefined:Buffer.from(JSON.stringify(parts)).toString('base64');
- return {type:'message',data:JSON.stringify({header:{code:0,status,sid:'fixture',...header},payload:{result:{text}}})};
+ return {type:'message',data:JSON.stringify({header:{code:0,status,sid:'fixture',...header},payload:{result:{...envelope,text}}})};
 }
 const words=(sn,text,other={})=>({sn,ws:[{cw:[{w:text},{w:'unused'}]}],...other});
 
@@ -87,6 +87,110 @@ test('cloud stream sends paced exact PCM, revisions, tail, and a single stop bef
  f.emit(result(2,words(3,'见。')));
  assert.deepEqual(await f.stream.result,{text:'改到周日见。',framesSent:1282,revision:4});
  assert.deepEqual(f.closed,[id]);assert.equal(f.listener(),null);assert.deepEqual(f.errors,[]);
+});
+
+for(const delay of [0,499,500,501,599,600,601])test('post-stop Xfyun revision at '+delay+' ms only finalizes the corrected text',async t=>{
+ const pcm=Buffer.alloc(1282);
+ const f=fixture(t,pcm);
+ const finals=[];
+ const settled=f.stream.result.then(final=>finals.push(final));
+ f.emit({type:'open'});
+ f.emit(result(1,words(0,'明天晚上')));
+ f.stream.end(pcm.length);
+ f.tick(40);
+ assert.deepEqual(f.stops,[641]);
+ assert.equal(f.sent.at(-1).header.status,2);
+ f.tick(delay);
+ await Promise.resolve();
+ assert.deepEqual(finals,[]);
+
+ const corrected=result(1,words(1,'明天，晚上',{pgs:'rpl',rg:[0,0]}));
+ f.emit(corrected);
+ f.emit(corrected);
+ await Promise.resolve();
+ assert.deepEqual(finals,[]);
+ assert.deepEqual(f.previews.map(snapshot=>snapshot.text),['明天晚上','明天，晚上']);
+
+ const late=f.listener();
+ assert.equal(typeof late,'function');
+ const terminal=result(2,words(2,'明天，晚上。',{pgs:'rpl',rg:[1,1]}));
+ f.emit(terminal);
+ await Promise.resolve();
+ assert.deepEqual(finals,[{text:'明天，晚上。',revision:3,framesSent:641}]);
+ await settled;
+ late({id,...terminal});
+ late({id,...result(2,words(3,'过时内容',{pgs:'rpl',rg:[2,2]}))});
+ assert.deepEqual(finals.map(final=>final.text),['明天，晚上。']);
+ assert.deepEqual(f.previews.map(snapshot=>snapshot.text),['明天晚上','明天，晚上']);
+ assert.deepEqual(f.closed,[id]);
+ assert.deepEqual(f.errors,[]);
+});
+
+test('stale numbered terminals cannot seal a newer preview',async t=>{
+ const f=fixture(t,Buffer.alloc(1280));
+ const sealed=t.mock.fn();
+ void f.stream.result.then(sealed,()=>{});
+ f.emit({type:'open'});
+ f.emit(result(1,words(0,'明天')));
+ f.emit(result(1,words(1,'晚上')));
+ f.stream.end(1280);
+ f.tick(40);
+ assert.deepEqual(f.stops,[640]);
+ f.emit(result(2,words(0,'明天')));
+ f.emit(result(2,undefined,{}, {seq:0}));
+ await Promise.resolve();
+ assert.equal(sealed.mock.callCount(),0);
+ assert.deepEqual(f.closed,[]);
+ f.emit(result(1,words(2,'明天，晚上',{pgs:'rpl',rg:[0,1]})));
+ // The second range may include fragments already removed by the first.
+ f.emit(result(2,words(3,'明天，晚上。',{pgs:'rpl',rg:[0,2]})));
+ assert.equal((await f.stream.result).text,'明天，晚上。');
+ assert.equal(sealed.mock.callCount(),1);
+});
+
+test('the latest identical result can carry a valid end marker once',async t=>{
+ const f=fixture(t,Buffer.alloc(1280));
+ const preview=words(1,'完整。');
+ f.emit({type:'open'});
+ f.emit(result(1,preview));
+ f.emit(result(1,preview));
+ f.stream.end(1280);
+ f.tick(40);
+ assert.deepEqual(f.stops,[640]);
+ f.emit(result(2,preview));
+ assert.equal((await f.stream.result).text,'完整。');
+ assert.deepEqual(f.previews.map(({text})=>text),['完整。']);
+});
+
+for(const [name,terminal] of [
+ ['conflicting current text',result(2,words(2,'不应写入'))],
+ ['conflicting current range',result(2,words(2,'晚上',{pgs:'rpl',rg:[0,0]}))],
+ ['replacement missing part of its baseline',result(2,words(3,'不应写入',{pgs:'rpl',rg:[0,2]}))],
+ ['replacement of its own sequence',result(2,words(3,'不应写入',{pgs:'rpl',rg:[3,3]}))],
+])test(name+' fails the direct stream without a final',async t=>{
+ const f=fixture(t,Buffer.alloc(1280));
+ f.emit({type:'open'});
+ f.emit(result(1,words(0,'明天')));
+ f.emit(result(1,words(2,'晚上')));
+ f.stream.end(1280);
+ f.tick(40);
+ assert.deepEqual(f.stops,[640]);
+ f.emit(terminal);
+ await assert.rejects(f.stream.result,/stream-contract-mismatch/);
+ assert.deepEqual(f.previews.map(({text})=>text),['明天','明天晚上']);
+});
+
+test('a fully superseded replacement range cannot append another version',async t=>{
+ const f=fixture(t,Buffer.alloc(1280));
+ f.emit({type:'open'});
+ f.emit(result(1,words(1,'明天晚上')));
+ f.emit(result(1,words(2,'明天，晚上',{pgs:'rpl',rg:[1,1]})));
+ f.stream.end(1280);
+ f.tick(40);
+ assert.deepEqual(f.stops,[640]);
+ f.emit(result(2,words(3,'明天，晚上。',{pgs:'rpl',rg:[1,1]})));
+ await assert.rejects(f.stream.result,/stream-contract-mismatch/);
+ assert.deepEqual(f.previews.map(({text})=>text),['明天晚上','明天，晚上']);
 });
 
 for(const [name,event] of [

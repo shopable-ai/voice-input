@@ -1,0 +1,84 @@
+{
+  "chromium-320x568": {
+    "ok": true,
+    "version": "148.0.7778.96",
+    "files": [
+      "chromium-320x568-checked.png"
+    ],
+    "paragraphs": {
+      "local": 1,
+      "测试电脑": 2,
+      "随行电脑": 3,
+      "书房电脑": 1
+    }
+  },
+  "chromium-390x844": {
+    "ok": true,
+    "version": "148.0.7778.96",
+    "files": [
+      "chromium-390x844-local-menu.png",
+      "chromium-390x844-selected.png",
+      "chromium-390x844-checked.png",
+      "chromium-390x844-wrong-code.png"
+    ],
+    "paragraphs": {
+      "local": 1,
+      "测试电脑": 2,
+      "随行电脑": 3,
+      "书房电脑": 1
+    }
+  },
+  "chromium-1152x900": {
+    "ok": true,
+    "version": "148.0.7778.96",
+    "files": [
+      "chromium-1152x900-written.png"
+    ],
+    "paragraphs": {
+      "local": 1,
+      "测试电脑": 2,
+      "随行电脑": 3,
+      "书房电脑": 1
+    }
+  },
+  "webkit-320x568": {
+    "ok": true,
+    "version": "26.4",
+    "files": [
+      "webkit-320x568-manage.png",
+      "webkit-320x568-paired.png"
+    ],
+    "paragraphs": {
+      "local": 1,
+      "测试电脑": 2,
+      "随行电脑": 3,
+      "书房电脑": 1
+    }
+  },
+  "webkit-390x844": {
+    "ok": true,
+    "version": "26.4",
+    "files": [
+      "webkit-390x844-offline.png"
+    ],
+    "paragraphs": {
+      "local": 1,
+      "测试电脑": 2,
+      "随行电脑": 3,
+      "书房电脑": 1
+    }
+  },
+  "webkit-1152x900": {
+    "ok": true,
+    "version": "26.4",
+    "files": [
+      "webkit-1152x900-left-menu.png"
+    ],
+    "paragraphs": {
+      "local": 1,
+      "测试电脑": 2,
+      "随行电脑": 3,
+      "书房电脑": 1
+    }
+  }
+}

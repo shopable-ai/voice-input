@@ -45,7 +45,8 @@ function decode(payload:string){
 
 class Transcript {
  private parts=new Map<number,string>();
- private sequence=-1;
+ private seen=new Set<number>();
+ private latest:{sequence:number;text:string;range:[number,number]|null}|undefined;
  private sid:string|undefined;
  accept(raw:string){
   if(raw.length>REPLY_LIMIT)throw Error();
@@ -64,26 +65,42 @@ class Transcript {
     const words=object(JSON.parse(decode(result.text)));
     if(words.ret!==undefined&&words.ret!==0)throw Error();
     const sequence=integer(words.sn??result.seq,0,999999),mode=words.pgs??result.pgs??'apd';
+    const latest=this.latest;
+    // A stale result must not contribute either text or its terminal status.
+    if(latest&&sequence<latest.sequence)return null;
     if(mode!=='apd'&&mode!=='rpl')throw Error();
-    if(sequence>this.sequence){
-     if(!Array.isArray(words.ws))throw Error();
-     const text=words.ws.map(token=>{
-      const choices=object(token).cw;
-      if(!Array.isArray(choices))throw Error();
-      const best=object(choices[0]).w;
-      if(typeof best!=='string')throw Error();
-      return best;
-     }).join('');
-     if(mode==='rpl'){
-      const range=words.rg??result.rg;
-      if(!Array.isArray(range)||range.length!==2)throw Error();
-      const start=integer(range[0],0,sequence),end=integer(range[1],start,sequence);
-      for(const key of this.parts.keys())if(key>=start&&key<=end)this.parts.delete(key);
+    if(!Array.isArray(words.ws))throw Error();
+    const text=words.ws.map(token=>{
+     const choices=object(token).cw;
+     if(!Array.isArray(choices))throw Error();
+     const best=object(choices[0]).w;
+     if(typeof best!=='string')throw Error();
+     return best;
+    }).join('');
+    let range:[number,number]|null=null;
+    if(mode==='rpl'){
+     const rg=words.rg??result.rg;
+     if(!Array.isArray(rg)||rg.length!==2)throw Error();
+     const start=integer(rg[0],0,sequence-1),end=integer(rg[1],start,sequence-1);
+     range=[start,end];
+    }
+    if(latest?.sequence===sequence){
+     if(text!==latest.text||range?.[0]!==latest.range?.[0]||range?.[1]!==latest.range?.[1])throw Error();
+    }else{
+     if(range){
+      const [start,end]=range;
+      // A previous replacement can remove parts without erasing their history.
+      if(end-start+1>this.seen.size)throw Error();
+      for(let key=start;key<=end;key++)if(!this.seen.has(key))throw Error();
+      const replaced=[...this.parts.keys()].filter(key=>key>=start&&key<=end);
+      if(!replaced.length)throw Error();
+      for(const key of replaced)this.parts.delete(key);
      }
      this.parts.set(sequence,text);
-     this.sequence=sequence;
+     this.seen.add(sequence);
+     this.latest={sequence,text,range};
     }
-   }
+   }else if(result.seq!==undefined&&integer(result.seq,0,999999)<(this.latest?.sequence??-1))return null;
   }
   if(this.parts.size>4096)throw Error();
   const text=[...this.parts.values()].join('');
@@ -168,6 +185,7 @@ export function streamXfyunIat(socket:XfyunSocket,
   if(!live)return;
   try{
    const snapshot=transcript.accept(event.data);
+   if(!snapshot)return;
    if(snapshot.final){
     if(!stopped||total!==sent)throw Error();
     close();resolve({text:snapshot.text,revision:++revision,framesSent:sent/2});return;

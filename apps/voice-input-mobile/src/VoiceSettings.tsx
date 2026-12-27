@@ -3,7 +3,7 @@ import {xfyunNative} from './xfyunNative';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, AppState, Image, Linking, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { localAsrDebugEndpoint, resolveAsrRoute } from './asr';
-import { forwardsToCloud, gatewayChoices, gatewayFor, lanIat, xfyunDirectRevision, XFYUN_DIRECT_LABEL } from './asrRoute';
+import { BATCH_ASR_UNSUPPORTED, forwardsToCloud, gatewayChoices, gatewayFor, lanIat, xfyunDirectRevision, XFYUN_DIRECT_LABEL } from './asrRoute';
 import { checkLanIat, discoverAsrServices, type AsrService, type IatStatus } from './asrDiscovery';
 import { NO_MICROPHONE } from './controller';
 import type { FeedbackKind } from './feedbackEvents';
@@ -100,9 +100,9 @@ export function speechRoute(endpoint: string, allowDirect = false) {
 }
 
 export function speechProtocol(route: ReturnType<typeof speechRoute>) {
-  if (!route) return '支持 WSS 实时转写或 HTTPS /recognize 整段转写。';
+  if (!route) return '在线听写需要 WSS 实时识别地址。';
   if (xfyunDirectRevision(route.endpoint)) return XFYUN_DIRECT_LABEL;
-  if (route.kind === 'http') return 'HTTPS /recognize · 整段转写';
+  if (route.kind === 'http') return 'HTTPS /recognize · 无法用于实时听写';
   return route.endpoint.startsWith('wss:') ? 'WSS · 实时转写' : 'WS · 实时转写';
 }
 
@@ -208,7 +208,7 @@ export function VoiceSettings({ section, locale, settings, offlineStatus, store,
   const iatReady = iatStatus === '04';
   const protocol = speechProtocol(draftRoute);
   const debugEndpoint = isBrowser ? null : localAsrDebugEndpoint;
-  const serviceStatus = settings.legacyUsbGrant ? '已保留原服务设置，本版本请使用本机普通话。' : (!route ? (settings.endpoint ? '当前地址无效' : '识别服务尚未配置') : !settings.authorized ? '识别服务未授权'
+  const serviceStatus = settings.legacyUsbGrant ? '已保留原服务设置，本版本请使用本机普通话。' : (!route ? (settings.endpoint ? '当前地址无效' : '识别服务尚未配置') : route.kind === 'http' ? BATCH_ASR_UNSUPPORTED : !settings.authorized ? '识别服务未授权'
     : recoveryServiceIssue === 'disconnected' ? '识别服务连接断开'
     : recoveryServiceIssue === 'overloaded' ? '识别服务拥塞' : '识别服务已授权');
   const previewMessage = !settings.voiceSound
@@ -373,7 +373,7 @@ export function VoiceSettings({ section, locale, settings, offlineStatus, store,
         addressField.current?.focus();
         return;
       }
-      patch = { endpoint, authorized: route?.endpoint === endpoint && settings.authorized };
+      patch = { endpoint, authorized: draftRoute?.kind === 'stream' && route?.endpoint === endpoint && settings.authorized };
       // Only applying a preset can park the last manual endpoint. Do not
       // store a draft, an obsolete USB address, or its microphone grant.
       if (draftGateway && route && !activeGateway && !settings.legacyUsbGrant &&
@@ -585,7 +585,7 @@ export function VoiceSettings({ section, locale, settings, offlineStatus, store,
           </View>
         </View>}
         {offlineStatus && <>
-          <Text style={styles.detail}>{t('边说边看最近几秒的字幕，停录后整段定稿。音频只在本机处理。')}</Text>
+          <Text style={styles.detail}>{t('边说边看本机字幕，停录后确认终稿。音频只在本机处理。')}</Text>
           <Text accessibilityLiveRegion="polite" testID="voice-service-status" style={styles.authorizedStatus}>{t(offlineStatus)}</Text>
           <Pressable testID="asr-online-options" accessibilityRole="button" accessibilityLanguage={language}
             accessibilityState={{expanded: onlineExpanded}} accessibilityLabel={copy.options}
@@ -634,7 +634,7 @@ export function VoiceSettings({ section, locale, settings, offlineStatus, store,
             returnKeyType="done"
             onFocus={() => { if (scan.current) endDiscovery(); }}
             onChangeText={value => { endDiscovery(); fillAddress(value); }} editable={canSave}
-            placeholder="wss://… / https://…" placeholderTextColor="#566b62" style={styles.input} />
+            placeholder="wss://…" placeholderTextColor="#566b62" style={styles.input} />
           : <Pressable ref={changeAddress} accessibilityRole="button" accessibilityLanguage={language}
             accessibilityLabel={t('更改地址')}
             {...(isBrowser ? { 'aria-describedby': 'asr-address-readback' } : { accessibilityHint: route?.endpoint || t('尚未配置') })}
@@ -680,18 +680,18 @@ export function VoiceSettings({ section, locale, settings, offlineStatus, store,
       <View style={styles.summary}>
         {editing && route && <Text style={styles.detail}>
           {t('当前地址')}{' · '}{activeGateway ? t(activeGateway.label) : copy.custom}{' · '}
-          {t(route.kind==='http'?'停录后整段转写':'实时转写')}{' · '}
+          {t(speechProtocol(route))}{' · '}
           <Text selectable testID="active-asr-address" style={styles.address}>{route.endpoint}</Text>
         </Text>}
         <Text testID={!offlineStatus && showServiceStatus ? 'voice-service-status' : 'asr-online-status'} accessibilityLiveRegion="polite"
-          accessibilityLanguage={language} style={[styles.detail, route && settings.authorized && !recoveryServiceIssue && styles.authorizedStatus]}>{t(serviceStatus)}</Text>
+          accessibilityLanguage={language} style={[styles.detail, route?.kind === 'stream' && settings.authorized && !recoveryServiceIssue && styles.authorizedStatus]}>{t(serviceStatus)}</Text>
         {(!route || settings.legacyUsbGrant) && !!settings.endpoint && <Text style={styles.detail}>{copy.invalid}</Text>}
         {route && !settings.legacyUsbGrant && <>
           {forwardsToCloud(activeGateway) && <Text style={styles.detail}>{t('此网关会把本段录音转交云端识别。')}</Text>}
-          {!activeGateway && !settings.authorized && <Text style={styles.detail}>{t('请先确认这个地址由谁接收和处理录音。')}</Text>}
-          {toggle('authorized', '授权此识别服务', changingRecipient || !!offlineStatus || (!!lanIat && activeGateway === lanIat && !iatReady))}
+          {route.kind === 'stream' && !activeGateway && !settings.authorized && <Text style={styles.detail}>{t('请先确认这个地址由谁接收和处理录音。')}</Text>}
+          {toggle('authorized', '授权此识别服务', route.kind !== 'stream' || changingRecipient || !!offlineStatus || (!!lanIat && activeGateway === lanIat && !iatReady))}
           {changingRecipient && <Text style={styles.detail}>{t('授权仅适用于上方当前地址。更改地址后需重新授权。')}</Text>}
-          {!offlineStatus && <Text style={styles.detail}>{settings.authorized ? copy.destination : t('授权后，录音音频将发送至当前地址。')}</Text>}
+          {!offlineStatus && route.kind === 'stream' && <Text style={styles.detail}>{settings.authorized ? copy.destination : t('授权后，录音音频将发送至当前地址。')}</Text>}
         </>}
       </View>
       {!searching && (gatewayChoices.length ? <View style={styles.services}>
@@ -773,7 +773,7 @@ export function VoiceSettings({ section, locale, settings, offlineStatus, store,
     </Pressable>
     {helpOpen && <View style={styles.help}>
       <Text style={styles.detail}>{t('连接 SO 公司局域网，点击「自动查找」。确认是公司提供的服务后，应用地址并开启「授权此识别服务」。')}</Text>
-      <Text style={styles.detail}>{t('找到多个服务时，请按公司 IT 提供的名称和地址核对。找不到或查找不可用时，请向 IT 索取完整的 WSS 或 HTTPS /recognize 地址，手动填入后应用。')}</Text>
+      <Text style={styles.detail}>{t('找到多个服务时，请按公司 IT 提供的名称和地址核对。也可以向 IT 索取完整的 WSS 实时识别地址，手动填入后应用。')}</Text>
       <Text style={styles.detail}>{t('电脑直写就绪时，轻点语音状态框开始录音，再点「停止」。按住中央手柄说话，松手结束。')}</Text>
       <Text style={styles.detail}>{t('首次使用请授权麦克风。流式 WSS 服务请选择中文识别。返回文稿界面，用一句非敏感文字试录。')}</Text>
     </View>}

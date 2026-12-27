@@ -131,7 +131,9 @@ def audio_frame(app_id, seq, status, pcm):
 class Transcript:
     def __init__(self):
         self.parts = {}
+        self.seen = set()
         self.sequence = -1
+        self.latest = None
         self.sid = None
 
     def accept(self, raw):
@@ -147,29 +149,64 @@ class Transcript:
             if type(code) is not int or code != 0 or type(status) is not int or status not in (0, 1, 2):
                 raise ValueError()
             envelope = event.get("payload", {}).get("result")
-            if envelope is not None and envelope.get("text"):
-                result = message_object(base64.b64decode(envelope["text"], validate=True).decode())
-                sequence = result.get("sn", envelope.get("seq"))
-                mode = result.get("pgs", envelope.get("pgs", "apd"))
-                if type(sequence) is not int or not 0 <= sequence <= 999999 or mode not in ("apd", "rpl"):
+            if envelope is not None:
+                encoded = envelope.get("text", "")
+                if not isinstance(encoded, str):
                     raise ValueError()
-                if sequence > self.sequence:
+                if encoded:
+                    result = message_object(base64.b64decode(encoded, validate=True).decode())
+                    ret = result.get("ret", 0)
+                    if type(ret) is not int or ret != 0:
+                        raise ValueError()
+                    sequence = result.get("sn", envelope.get("seq"))
+                    if type(sequence) is not int or not 0 <= sequence <= 999999:
+                        raise ValueError()
+                    # A stale result must not contribute either text or terminal status.
+                    if sequence < self.sequence:
+                        return None
+                    mode = result.get("pgs", envelope.get("pgs", "apd"))
+                    if mode not in ("apd", "rpl"):
+                        raise ValueError()
+                    if not isinstance(result["ws"], list):
+                        raise ValueError()
                     words = []
                     for token in result["ws"]:
                         best = token["cw"][0]["w"]
                         if not isinstance(best, str):
                             raise ValueError()
                         words.append(best)
+                    text, replacement = "".join(words), None
                     if mode == "rpl":
                         rg = result.get("rg", envelope.get("rg"))
                         if (not isinstance(rg, list) or len(rg) != 2 or any(type(n) is not int for n in rg)
-                                or not 0 <= rg[0] <= rg[1] <= sequence):
+                                or not 0 <= rg[0] <= rg[1] < sequence):
                             raise ValueError()
-                        for key in tuple(self.parts):
-                            if rg[0] <= key <= rg[1]:
+                        replacement = tuple(rg)
+                    if sequence == self.sequence:
+                        if self.latest != (text, replacement):
+                            raise ValueError()
+                    else:
+                        if replacement is not None:
+                            start, end = replacement
+                            # A previous replacement can remove parts without erasing their history.
+                            if end - start + 1 > len(self.seen) or any(
+                                    key not in self.seen for key in range(start, end + 1)):
+                                raise ValueError()
+                            replaced = [key for key in self.parts if start <= key <= end]
+                            if not replaced:
+                                raise ValueError()
+                            for key in replaced:
                                 del self.parts[key]
-                    self.parts[sequence] = "".join(words)
-                    self.sequence = sequence
+                        self.parts[sequence] = text
+                        self.seen.add(sequence)
+                        self.sequence = sequence
+                        self.latest = text, replacement
+                elif "seq" in envelope:
+                    sequence = envelope["seq"]
+                    if type(sequence) is not int or not 0 <= sequence <= 999999:
+                        raise ValueError()
+                    if sequence < self.sequence:
+                        return None
             text = "".join(self.parts[key] for key in sorted(self.parts))
             if len(text) > TEXT_LIMIT or len(self.parts) > 4096:
                 raise ValueError()
@@ -276,7 +313,10 @@ class Gateway:
             previous = ""
             try:
                 async for raw in upstream:
-                    text, final = transcript.accept(raw)
+                    result = transcript.accept(raw)
+                    if result is None:
+                        continue
+                    text, final = result
                     if final:
                         if deadline is None or downstream.close_code is not None:
                             raise UpstreamError("upstream ended before stop")

@@ -98,31 +98,6 @@ async function readJsonResponse(response: Awaited<ReturnType<typeof fetch>>): Pr
   }
 }
 
-export async function probeBatchAsr(endpoint: string, signal: AbortSignal, web: boolean): Promise<boolean> {
-  const init = { signal, credentials: 'omit', redirect: 'error', ...(web && { cache: 'no-store' }) } as const;
-  const healthUrl = new URL(healthPath, endpoint).href;
-  // Older deployments may omit the health route or its browser CORS headers.
-  const health = await fetch(healthUrl, init).catch(() => null);
-  if (health && health.status !== 404 && health.status !== 405) {
-    if (health.url !== healthUrl) {
-      void health.body?.cancel().catch(() => {});
-      return false;
-    }
-    const data = await readJsonResponse(health).catch(() => null) as {
-      version?: unknown; service?: unknown; ready?: unknown; endpoint?: unknown;
-    } | null;
-    return data?.version === 1 && data.service === 'voice-input-asr' &&
-      data.ready === true && data.endpoint === endpoint;
-  }
-  void health?.body?.cancel().catch(() => {});
-  if (signal.aborted) return false;
-  const response = await fetch(endpoint, { ...init, method: 'HEAD' }).catch(() => null);
-  if (!response || response.redirected || response.url !== endpoint) return false;
-  const allow = response.headers.get('allow');
-  // Flask exposes a POST-only route as 405 for HEAD. Some CORS gateways hide Allow.
-  return response.ok || response.status === 405 && (!allow || allow.split(/\s*,\s*/).includes('POST'));
-}
-
 function fixedOrigins(): string[] {
   const portText = process.env.EXPO_PUBLIC_VOICE_ASR_LAN_PORT?.trim() ?? '';
   const configuredHosts: string = process.env.EXPO_PUBLIC_VOICE_ASR_LAN_HOSTS ?? '';

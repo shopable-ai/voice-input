@@ -1,4 +1,3 @@
-import { recognizeAudio, type AsrConfig } from './asr';
 import { BrowserPcmActivity } from './browserPcmActivity';
 import type { VoiceCapture } from './capture';
 
@@ -158,27 +157,6 @@ export class BrowserPcmCapture implements VoiceCapture {
   if(!flushed&&!this.abortSignal?.aborted)this.interrupted?.();
   this.releaseGraph();
   return CAPTURE;
- }
-
- async batchFrames(){return this.bytes/2}
-
- recognizeBatch(config:AsrConfig,_uri:string,signal:AbortSignal){
-  const header=new ArrayBuffer(44),view=new DataView(header);
-  view.setUint32(0,0x52494646); // RIFF
-  view.setUint32(4,36+this.bytes,true);
-  view.setUint32(8,0x57415645); // WAVE
-  view.setUint32(12,0x666d7420); // fmt
-  view.setUint32(16,16,true);
-  view.setUint16(20,1,true);
-  view.setUint16(22,1,true);
-  view.setUint32(24,16000,true);
-  view.setUint32(28,32000,true);
-  view.setUint16(32,2,true);
-  view.setUint16(34,16,true);
-  view.setUint32(36,0x64617461); // data
-  view.setUint32(40,this.bytes,true);
-  const audio=new Blob([header,this.pcm.subarray(0,this.bytes)],{type:'audio/wav'});
-  return recognizeAudio(config,audio,signal);
  }
 
  listen(){}

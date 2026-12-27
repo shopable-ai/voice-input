@@ -1,0 +1,181 @@
+{
+  "checkedAt": "2026-12-27T10:37:59.748Z",
+  "source": "local design evidence",
+  "reference": 13,
+  "manifests": {
+    "aurora-star-trails-v3": {
+      "entries": 7,
+      "sha256": "701fe04f777847fe739f50a426a895bf87a6e49cfaa2efd5bc66760f6ff2b543"
+    },
+    "aurora-veo-v3-motion-01": {
+      "entries": 5,
+      "sha256": "0e9a20cd1ac33c1b85a4508054980007dfa47db22e3d79cbfbe832dc682e776b"
+    },
+    "aurora-fixed-ui-v4": {
+      "entries": 29,
+      "sha256": "781539664fe2a3168b6ee57816b9c2aaa3edffb7cbfdbf8e490875fdc502c41b"
+    },
+    "aurora-gesture-v42": {
+      "entries": 80,
+      "sha256": "616afaae6b66546b1699dfa361bfb97f0aa7df20169c0a098ebb80b775ec2267"
+    },
+    "aurora-gesture-v43": {
+      "entries": 142,
+      "sha256": "83e84fa1cbbe9815da1b129593f1edef89049bffa766dbc1c3032f755a404371"
+    },
+    "aurora-gesture-v44": {
+      "entries": 162,
+      "sha256": "61447a3d3ba36dc3a931c80c9ace78f64f562a9be84a0252335e7e38aadb7725"
+    },
+    "aurora-gesture-v45": {
+      "entries": 237,
+      "sha256": "3b4e4dc5a4902436576b38199724bf71fe13782bd34515001ceeebd4ecbbb240"
+    }
+  },
+  "library": [
+    {
+      "file": "云舒-V4.5-全半屏前后对照.jpg",
+      "sha256": "1c35d89524e368af156b670099e86e585b8c62ad2bf153fa3604f44cb88284ac",
+      "id": "libfile_fde3_f-dd3f1112a3308191a3bb93532fbe818c_fb95b2755c188191bfea7969098ae5e0",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-dd3f1112a3308191a3bb93532fbe818c_fb95b2755c188191bfea7969098ae5e0&account_id=personal"
+    },
+    {
+      "file": "云舒-V4.5-近远选中对照.jpg",
+      "sha256": "b075c5ea6271ae704b20fac10f037c1d107ab091c0ca323283c28da7ee980583",
+      "id": "libfile_fde3_f-0ebd9233e1c8819196c66a9fff9a87cd_fb95b2755c188191bfea7969098ae5e0",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-0ebd9233e1c8819196c66a9fff9a87cd_fb95b2755c188191bfea7969098ae5e0&account_id=personal"
+    },
+    {
+      "file": "云舒-V4.5-极光节点手势实录.mp4",
+      "sha256": "5dc84d0fc79739f2cddf81456ce307583d45c50adfe2ceaa396d4ac4233f3c0d",
+      "id": "libfile_fde3_f-520928fa134881919eaf971c2a488c7f_fb95b2755c188191bfea7969098ae5e0",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-520928fa134881919eaf971c2a488c7f_fb95b2755c188191bfea7969098ae5e0&account_id=personal"
+    },
+    {
+      "file": "云舒-星轨极光-V4.5-流光引导.html",
+      "sha256": "2950e049815d1d4c9d239a7f12f646b9055c3a3c3fa7ed96b1c1712aba262bae",
+      "id": "libfile_fde3_f-71d0e5287be8819188cbd8502a32eef7_fb95b2755c188191bfea7969098ae5e0",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-71d0e5287be8819188cbd8502a32eef7_fb95b2755c188191bfea7969098ae5e0&account_id=personal"
+    },
+    {
+      "file": "云舒-V4.5-三款光环等比对照.jpg",
+      "sha256": "9de7b4e6b5ec4822927e29255d9c857858f41bbdf1643b2e134390faf5deb6f1",
+      "id": "libfile_fde3_f-3dc0d7bb04dc8191a510b76b1351ad5b_fb95b2755c188191bfea7969098ae5e0",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-3dc0d7bb04dc8191a510b76b1351ad5b_fb95b2755c188191bfea7969098ae5e0&account_id=personal"
+    },
+    {
+      "file": "云舒-V4.5-三款光环近远选中.jpg",
+      "sha256": "d467a4f13b0077b968a86e24896263f12eed07a3dc7adc1719d9b62d30f4372d",
+      "id": "libfile_fde3_f-8c3912331bf881918a6dd73942d1c0c4_fb95b2755c188191bfea7969098ae5e0",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-8c3912331bf881918a6dd73942d1c0c4_fb95b2755c188191bfea7969098ae5e0&account_id=personal"
+    },
+    {
+      "file": "云舒-V4.2与V4.4及V4.5-同画幅对照.jpg",
+      "sha256": "b56d48f333e32796e7b635a2114a23f76435ae0780e7eb7a40f4b846d3586419",
+      "id": "libfile_fde3_f-bcb9dc470d888191a404ade7bc7d4936_fb95b2755c188191bfea7969098ae5e0",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-bcb9dc470d888191a404ade7bc7d4936_fb95b2755c188191bfea7969098ae5e0&account_id=personal"
+    },
+    {
+      "file": "云舒-V4.5-光环与距离验收.md",
+      "sha256": "d2de056f45702f2a79fc04e7a9b534f2b221f8dbf529a46bd22289c886cfd3a4",
+      "id": "libfile_fde3_f-946f410d5c6081918e52990521236ee4_fb95b2755c188191bfea7969098ae5e0",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-946f410d5c6081918e52990521236ee4_fb95b2755c188191bfea7969098ae5e0&account_id=personal"
+    }
+  ],
+  "audits": [
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "passed": 42,
+      "fixedBoxes": 105,
+      "deltaVsCloud": 0,
+      "deltaVsV44": 0,
+      "guideRows": 66,
+      "ok": true
+    },
+    {
+      "viewport": [
+        375,
+        667
+      ],
+      "passed": 42,
+      "fixedBoxes": 105,
+      "deltaVsCloud": 0,
+      "deltaVsV44": 0,
+      "guideRows": 66,
+      "ok": true
+    }
+  ],
+  "historical": {
+    "aurora-ice-lake-v1/README.md": "e4159287720f89f9508af1044b5499e1449a04d4da4334f9a29770d77d21e6ec",
+    "aurora-ice-lake-v1/云舒-极夜冰湖-全屏待机.png": "2a8361e787864415256215a464d4c944962d8fe36f0b3058c9aa12bad775a484",
+    "aurora-ice-lake-v1/云舒-极夜冰湖-对照审查与原提示词.md": "cb5cefd528622a697f292b9a40ac8ef7ccccb3bdb934f812122732321ea19639",
+    "aurora-star-trails-v2/README.md": "526501e8736e79f809269d77933515acacbe249a4bd187359370b3e3ce67af13",
+    "aurora-star-trails-v2/云舒-星轨极光-全屏待机-V2.png": "d324d4bfb24bf72d2564653ac625baf81657e05f7f377971d4573ff721612715",
+    "aurora-star-trails-v2/星轨极光-V2-原始提示词.txt": "7d2f947118201e7340d4d91d4738303172318b619dffcc1609f8a731c60c2274"
+  },
+  "differences": [],
+  "other": {
+    "rapid": 8,
+    "rapidErrors": [],
+    "copy": 5,
+    "copyErrors": [],
+    "contrast": 44,
+    "dimensions": [
+      {
+        "name": "final-390-full",
+        "minimumBoxGap": 26.41,
+        "minimumPadGap": 16.41,
+        "footerClearance": 145.63,
+        "check": true
+      },
+      {
+        "name": "final-390-split",
+        "minimumBoxGap": 23.62,
+        "minimumPadGap": 13.62,
+        "footerClearance": 46.39,
+        "check": true
+      },
+      {
+        "name": "final-375-full",
+        "minimumBoxGap": 30.64,
+        "minimumPadGap": 20.64,
+        "footerClearance": 109.24,
+        "check": true
+      },
+      {
+        "name": "final-375-split",
+        "minimumBoxGap": 17,
+        "minimumPadGap": 13.7,
+        "footerClearance": 38.12,
+        "check": true
+      }
+    ],
+    "movie": [
+      {
+        "codec_type": "video",
+        "width": 390,
+        "height": 932,
+        "duration": "30.750000",
+        "nb_frames": "1230"
+      }
+    ],
+    "playback": [
+      {
+        "ended": true,
+        "frameCount": 1230,
+        "dropped": 0,
+        "duration": 30.75,
+        "resolution": [
+          390,
+          932
+        ],
+        "muted": true,
+        "error": null
+      }
+    ]
+  },
+  "ok": true
+}
