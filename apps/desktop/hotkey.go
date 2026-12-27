@@ -444,6 +444,22 @@ func (a *HotkeyApp) startRecording() {
 	a.audioBuffer.Reset()
 	a.bufferMu.Unlock()
 
+	// 先确定输入设备，选择失败时不启动识别流。
+	capturer, err := audio.NewAudioCapturer(
+		a.cfg.AudioSampleRate,
+		a.cfg.AudioChannels,
+		a.cfg.AudioBufferSize,
+		a.cfg.AudioInputDevice,
+	)
+	if err != nil {
+		log.Printf("初始化音频采集失败: %v", err)
+		a.updatePopupText(audio.StartErrorMessage(err))
+		a.recordingMu.Lock()
+		a.recording = false
+		a.recordingMu.Unlock()
+		return
+	}
+
 	// WebSocket 模式
 	if a.cfg.ServiceType == config.ServiceTypeWebSocket {
 		if err := a.recognizer.StartStream("zh"); err != nil {
@@ -457,22 +473,14 @@ func (a *HotkeyApp) startRecording() {
 		}
 	}
 
-	// 音频采集
-	var err error
-	a.capturer, err = audio.NewAudioCapturer(
-		a.cfg.AudioSampleRate,
-		a.cfg.AudioChannels,
-		a.cfg.AudioBufferSize,
-	)
-	if err != nil {
-		log.Printf("初始化音频采集失败: %v", err)
-		a.recordingMu.Lock()
-		a.recording = false
+	// 连接过程中弹窗可能已关闭，确认仍需录音再打开输入流。
+	a.recordingMu.Lock()
+	if !a.recording {
 		a.recordingMu.Unlock()
+		capturer.Cleanup()
 		return
 	}
-
-	err = a.capturer.Start(func(audioData []byte) error {
+	err = capturer.Start(func(audioData []byte) error {
 		// 实时检测音量，转换为 0-100 级别传给前端
 		volume := calculateVolume(audioData)
 		// 将原始音量映射到 0-100 范围（假设最大音量约 5000）
@@ -503,12 +511,18 @@ func (a *HotkeyApp) startRecording() {
 	})
 
 	if err != nil {
-		log.Printf("启动音频采集失败: %v", err)
-		a.recordingMu.Lock()
 		a.recording = false
 		a.recordingMu.Unlock()
+		capturer.Cleanup()
+		if a.cfg.ServiceType == config.ServiceTypeWebSocket {
+			a.recognizer.StopStream()
+		}
+		log.Printf("启动音频采集失败: %v", err)
+		a.updatePopupText(audio.StartErrorMessage(err))
 		return
 	}
+	a.capturer = capturer
+	a.recordingMu.Unlock()
 
 	log.Println("✓ 开始录音")
 	a.updatePopupStatus("正在聆听...")
@@ -522,12 +536,12 @@ func (a *HotkeyApp) stopRecording() {
 		return
 	}
 	a.recording = false
+	capturer := a.capturer
+	a.capturer = nil
 	a.recordingMu.Unlock()
 
-	if a.capturer != nil {
-		a.capturer.Stop()
-		a.capturer.Cleanup()
-		a.capturer = nil
+	if capturer != nil {
+		capturer.Cleanup()
 	}
 
 	if a.cfg.ServiceType == config.ServiceTypeWebSocket {

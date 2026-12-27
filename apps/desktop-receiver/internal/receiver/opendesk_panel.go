@@ -151,6 +151,9 @@ func (s *Server) setPanelPaused(paused bool) bool {
 		}
 	}
 	s.paused = paused
+	if paused {
+		s.feedback.Invalidate()
+	}
 	// An idle session can be rebound after resume. Keep a handed-out attempt
 	// available for its original adapter to settle during the remaining lease.
 	if paused && s.external != nil && s.external.PendingKey == "" {

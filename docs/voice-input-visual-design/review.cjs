@@ -15,7 +15,7 @@ const body = ['周六早一点出发，沿着海岸线一直往南。赶在日�
 const phrase = '回来的路上，去花店买一束玫瑰。';
 const issues = [];
 const report = {};
-const size = width => ({width, height:width === 320 ? 568 : 844});
+const size = width => ({width, height:width === 320 ? 568 : width===1152 ? 900 : 844});
 const screen = async (page, id) => page.screenshot({ path:join(out, id+'.png'), animations:'disabled' });
 const focus = page => page.evaluate(() => document.activeElement.id);
 const draft = page => page.locator('#text p').allTextContents();
@@ -76,12 +76,14 @@ async function baseline(page, id) {
 }
 async function verifyLayout(page) {
   const errors = await page.evaluate(() => {
-    const checks = ['#home','header','#settings','#destination','#text','#caption','#tap','#choice','#outcome','.guide','#hold'];
+    const checks = ['#home','header','#settings','#destination','#local','#computer','#reading','#text','#caption','#tap','#choice','#outcome','.guide','#hold'];
     const errors=[];
     for (const el of document.querySelectorAll(checks.join(','))) {
       const r = el.getBoundingClientRect();
       if (!r.height) continue;
-      if (r.top < 0 || r.left < 0 || r.bottom > innerHeight+.1 || r.right > innerWidth+.1 || el.scrollWidth > el.clientWidth+1) errors.push(el.id||el.innerText);
+      if (r.top < 0 || r.left < 0 || r.bottom > innerHeight+.1 || r.right > innerWidth+.1 || el.scrollWidth > el.clientWidth+1) {
+        errors.push({element:el.id||el.innerText,rect:r.toJSON(),clientWidth:el.clientWidth,scrollWidth:el.scrollWidth});
+      }
     }
     const all = [...document.querySelectorAll('.guide,#hold,#tap,#caption,footer')].map(el=>el.getBoundingClientRect()).filter(r=>r.height>0);
     for(const [i,a] of all.entries()) for (const b of all.slice(i+1)) {
@@ -91,13 +93,109 @@ async function verifyLayout(page) {
   });
   assert.deepEqual(errors,[]);
 }
+const controls = ['computer','local','reading','settings'];
+async function verifyHeader(page,side) {
+  assert.equal(await page.locator('#target,#device,#targets').count(),0);
+  assert.deepEqual(await page.$$eval('header #destination[role=group] button:not(#devicePicker *)',els=>els.map(e=>e.id).sort()),['computer','local']);
+  const row = await page.$$eval('header button:not(#devicePicker *)',els=>els.map(el=>{
+    const {left,right,top,width,height}=el.getBoundingClientRect();
+    const glyph=el.querySelector('svg > use')?.getBoundingClientRect();
+    return {id:el.id,left,right,y:top+height/2,visible:getComputedStyle(el).visibility==='visible',
+      size:[width,height,Math.round(glyph?.width || 0),Math.round(glyph?.height || 0)]};
+  }).sort((a,b)=>a.left-b.left));
+  assert.deepEqual(row.map(b=>b.id).sort(),controls);
+  assert.equal(row[side==='left'?0:row.length-1].id,'settings');
+  const [x,,width]=await rect(page,'#hold');
+  assert.ok(Math.abs((row[0].left+row.at(-1).right)/2-(x+width/2))<=2,JSON.stringify(row));
+  for (const [i,b] of row.entries()) {
+    const [w,h,gw,gh]=b.size;
+    // The portrait phone glyph is narrower than the other icons.
+    assert.ok(b.visible && w>=44 && h>=44 && gw>0 && gh>0 && Math.max(gw,gh)>=13,JSON.stringify(b));
+    assert.ok(Math.abs(b.y-row[0].y)<1 && (!i || b.left>=row[i-1].right-.5),JSON.stringify(row));
+    assert.ok(b.left>=0 && b.right<=page.viewportSize().width+.1,JSON.stringify(b));
+  }
+  return row.map(b=>b.size);
+}
+async function verifyLocked(page,locked) {
+  for (const id of controls) assert.equal(await page.isDisabled('#'+id),locked,id);
+}
+async function verifyView(page,layout,hasDraft) {
+  const reading = layout==='text';
+  assert.equal(await page.getAttribute('#phone','data-layout'),layout);
+  assert.ok(await page.isVisible('#reading') && await page.isEnabled('#reading'));
+  assert.equal(await page.getAttribute('#reading','aria-pressed'),String(reading));
+  assert.equal(await page.$eval('#voice',el=>el.hidden),reading);
+  assert.equal(await page.isHidden('#voice'),reading);
+  assert.equal(await page.isVisible('#hold'),!reading);
+  assert.equal(await page.isVisible('#text'),hasDraft && layout!=='full');
+  const summary = hasDraft && layout==='full';
+  assert.equal(await page.isVisible('#summary'),summary);
+}
+const desk = '#deviceList [data-device=desk]';
+async function verifyDestination(page,selected,mode,{offline=false,expanded=false}={}) {
+  for (const id of ['local','computer']) assert.equal(await page.getAttribute('#'+id,'aria-pressed'),String(id===selected),id);
+  assert.equal(await page.getAttribute('#computer','aria-expanded'),String(expanded));
+  assert.equal(await page.isVisible('#devicePicker'),expanded);
+  assert.equal(await page.inputValue('#computerMode'),mode);
+  assert.equal(await page.getAttribute('#local','aria-label'),'本地文稿');
+  const label = selected==='local' ? '选择或配对电脑' : (mode==='panel' ? '测试电脑 · 面板' : '测试电脑 · 光标')+(offline?'（离线）':'');
+  assert.equal(await page.getAttribute('#computer','aria-label'),label);
+  assert.equal((await page.textContent('#computer')).trim(),'');
+  assert.deepEqual((await rect(page,'#computer')).slice(2),[54,44]);
+  assert.deepEqual((await rect(page,'#computer svg:first-child')).slice(2),[21,21]);
+  assert.deepEqual((await rect(page,'#computer .chevron')).slice(2),[14,14]);
+  if (expanded) {
+    assert.equal(await page.innerText(desk),'测试电脑');
+    assert.equal(await page.getAttribute(desk,'aria-pressed'),String(selected==='computer'));
+    assert.equal(await page.getAttribute(desk,'aria-description'),
+      (offline?'离线':'在线')+' · '+(mode==='panel'?'面板文稿':'电脑光标处'));
+    assert.equal(await page.isDisabled(desk),offline);
+  }
+  for (const attr of ['title','aria-description']) {
+    const hint = await page.getAttribute('#computer',attr);
+    assert.ok(hint?.trim() && hint!==label,attr);
+  }
+  assert.ok(await page.isHidden('#overlay'));
+}
+async function selectDestination(page,selected,mode,{key,from='local'}={}) {
+  if (selected==='computer') {
+    const before = await draft(page);
+    if (key) await page.keyboard.press(key);
+    else await page.tap('#computer');
+    await verifyDestination(page,from,mode,{expanded:true});
+    assert.deepEqual(await draft(page),before);
+    assert.equal(await page.locator(desk+':focus').count(),1);
+    if (key) await page.keyboard.press('Enter');
+    else await page.tap(desk);
+    assert.equal(await focus(page),'computer');
+  } else await page.tap('#local');
+  await verifyDestination(page,selected,mode);
+}
+async function openComputerSettings(page) {
+  await page.tap('#settings');
+  assert.ok(await page.isHidden('#computerMode') && await page.isHidden('#offline'));
+  await page.tap('#tabs button:nth-child(2)');
+  assert.ok(await page.isVisible('#panels select#computerMode'));
+  assert.ok(await page.isVisible('#panels #offline'));
+}
+async function setComputerMode(page,mode,selected,expectedDraft) {
+  await openComputerSettings(page);
+  await page.selectOption('#computerMode',mode);
+  // The active draft must already be correct before the drawer closes.
+  assert.deepEqual(await draft(page),expectedDraft);
+  await page.tap('#exit');
+  assert.equal(await focus(page),'settings');
+  await verifyDestination(page,selected,mode);
+  assert.deepEqual(await draft(page),expectedDraft);
+}
 async function design(page,id,theme) {
   const visit = () => page.goto(preview+'?sample&theme='+theme);
   const shot = state => screen(page,id+'-'+state);
   await visit();
   assert.deepEqual(await draft(page),body);
   assert.equal(await page.textContent('h1'),title);
-  assert.equal(await page.textContent('#target'),'本地文稿');
+  await verifyDestination(page,'local','cursor');
+  await verifyView(page,'split',true);
   const info = {gear:await rect(page,'#settings'),mic:await rect(page,'#hold'),document:await rect(page,'#draft'),target:await rect(page,'#destination')};
   await verifyLayout(page);
   await shot('idle');
@@ -121,11 +219,12 @@ async function design(page,id,theme) {
   await page.keyboard.press('Escape');
   assert.equal(await focus(page),'settings');
   assert.deepEqual(await draft(page),body);
-  await page.click('#destination');
+  await page.locator('#computer').focus();
+  await selectDestination(page,'computer','cursor',{key:'Enter'});
   await shot('targets');
-  await page.keyboard.press('Escape');
-  assert.equal(await focus(page),'destination');
+  await selectDestination(page,'local','cursor');
   const move = await press(page);
+  await verifyLocked(page,true);
   await page.waitForFunction(s=>document.querySelector('#caption').textContent===s, phrase);
   assert.deepEqual(await draft(page),body);
   for(const [dx,dy,key,state] of [[0,0,null,'live'],[-46,0,'h2','near'],[-95,0,'h1','far'],[0,55,'nl','line'],[0,109,'nn','double'],[0,-68,'cancel','cancel']]) {
@@ -137,6 +236,7 @@ async function design(page,id,theme) {
   await page.mouse.up();
   assert.deepEqual(await draft(page),body);
   assert.equal(await page.innerText('#choice'),'已取消本段');
+  await verifyLocked(page,false);
   await shot('cancelled');
   await press(page);
   await page.mouse.up();
@@ -150,6 +250,7 @@ async function design(page,id,theme) {
   await shot('stop');
   await page.click('#hold');
   assert.equal((await draft(page)).length,4);
+  assert.equal(await page.innerText('#choice'),'已写入本地文稿');
   assert.ok(await page.isHidden('#overlay'));
   await shot('stopped');
   await visit();
@@ -167,12 +268,10 @@ async function design(page,id,theme) {
 async function routes(page,id) {
   await page.goto(preview+'?sample&theme=rose');
   const shot = state => screen(page,id+'-'+state);
-  const select = async key => {
-    await page.click('#destination');
-    await page.click('[data-id='+key+']');
-    assert.equal(await focus(page),'destination');
-  };
-  await select('panel');
+  await verifyHeader(page,'left');
+  await verifyDestination(page,'local','cursor');
+  await setComputerMode(page,'panel','local',body);
+  await selectDestination(page,'computer','panel');
   await shot('panel');
   await page.tap('#tap');
   await page.tap('#tap');
@@ -180,19 +279,16 @@ async function routes(page,id) {
   assert.equal(await page.innerText('#choice'),'已模拟写入电脑面板');
   assert.ok(await page.isHidden('#overlay'));
   await shot('panel-result');
-  await select('cursor');
-  assert.deepEqual(await draft(page),body);
-  await page.click('#settings');
-  await page.click('#tabs button:nth-child(2)');
+  await setComputerMode(page,'cursor','computer',body);
+  await openComputerSettings(page);
   await page.check('#offline');
   await page.click('#exit');
   await page.tap('#hold');
   assert.equal(await page.innerText('#choice'),'测试电脑离线');
-  assert.equal(await page.innerText('#target'),'测试电脑 · 光标');
+  await verifyDestination(page,'computer','cursor',{offline:true});
   assert.deepEqual(await draft(page),body);
   await shot('offline');
-  await page.click('#settings');
-  await page.click('#tabs button:nth-child(2)');
+  await openComputerSettings(page);
   await page.uncheck('#offline');
   await page.click('#exit');
   const move = await press(page);
@@ -202,17 +298,20 @@ async function routes(page,id) {
   assert.equal(await page.innerText('#choice'),'已模拟写入电脑光标处');
   assert.ok(await page.isHidden('#overlay'));
   await shot('cursor-result');
-  await select('local');
+  await selectDestination(page,'local','cursor');
   assert.deepEqual(await draft(page),body);
-  await select('panel');
-  assert.deepEqual(await draft(page),[...body,phrase]);
-  await select('local');
+  await selectDestination(page,'computer','cursor');
+  assert.deepEqual(await draft(page),[...body,phrase+'\n\n']);
+  await setComputerMode(page,'panel','computer',[...body,phrase]);
+  await selectDestination(page,'local','panel');
+  assert.deepEqual(await draft(page),body);
   await page.click('#settings');
   await page.click('#tabs button:nth-child(3)');
   await page.selectOption('#side','right');
   await page.click('#exit');
   assert.equal(await focus(page),'settings');
   assert.ok((await rect(page,'#settings'))[0] > 200);
+  await verifyHeader(page,'right');
   await shot('right');
   const held = await press(page);
   for (const [x,y,f] of [[45,0,'h3'],[96,0,'h4'],[38,38,'bold'],[0,50,'nl'],[0,109,'nn'],[-45,45,'quote'],[-48,0,'h2'],[-85,0,'h1'],[-50,-50,'list'],[0,-55,'cancel'],[45,-45,'todo'],[0,0,null]]) {
@@ -232,11 +331,11 @@ async function routes(page,id) {
   assert.ok(await page.$eval('#text',el=>el.scrollTop>0));
   await shot('long');
   await page.click('#reading');
-  assert.ok(await page.isHidden('#voice'));
+  await verifyView(page,'text',true);
   await page.$eval('#text',el=>{el.scrollTop=0;});
   await shot('expanded');
   await page.click('#reading');
-  assert.ok(await page.isVisible('#hold'));
+  await verifyView(page,'split',true);
   assert.deepEqual(await draft(page),long);
   await page.evaluate(()=>{
     const p=document.getElementById('phone');
@@ -279,37 +378,102 @@ async function touch(page,id) {
 async function guidance(page,id) {
   const shot = state => screen(page,id+'-'+state);
   const hint = () => page.getAttribute('#phone','data-hint');
+  const checkWave = async () => {
+    const wave = page.locator('#tap svg.wave').first();
+    const button = await page.locator('#tap').boundingBox();
+    assert.ok(button.width>=44 && button.height>=44);
+    assert.deepEqual((await rect(page,'#tap svg.wave:first-child')).slice(2),[37,22]);
+    assert.deepEqual(await wave.locator('rect').evaluateAll(bars=>bars.map(bar=>bar.getBBox().height)),
+      [3,7,12,6,19,11,6,3]);
+    assert.equal(await wave.locator('rect').evaluateAll(bars=>bars.every(bar=>
+      bar.getBoundingClientRect().height>0 && getComputedStyle(bar).animationName==='idle-wave')),true);
+  };
   const visible = selector => page.$$eval(selector, els => els.filter(el => {
     const css = getComputedStyle(el);
     return el.getClientRects().length && css.visibility === 'visible' && +css.opacity > .99;
   }).map(el => el.dataset.key || el.id || el.tagName));
   const checkLive = async () => {
+    assert.ok(await page.isHidden('#reminder'));
     assert.deepEqual(await visible('header,#reading'),[]);
-    for (const el of ['#settings','#destination','#reading']) assert.ok(await page.isDisabled(el));
+    await verifyLocked(page,true);
+    assert.ok(await page.isHidden('#summary'));
     assert.deepEqual(await visible('#caption,#tap'),['tap','caption']);
     assert.ok(await page.isHidden('#overlay'));
     await verifyLayout(page);
   };
   const text = '明早六点，去山顶看日出。';
   await page.goto(preview);
-  const mic = await rect(page,'#hold');
-  const tap = await rect(page,'#tap');
+  // Sample the one-second intro before spending time on unrelated toolbar queries.
   assert.equal(await hint(),'guide');
   await verifyLayout(page);
-  await shot('intro');
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.guide')).opacity==='1');
+  const mic = await rect(page,'#hold');
+  const tap = await rect(page,'#tap');
   assert.equal((await visible('.guide')).length,11);
-  await page.waitForFunction(() => {
-    const opacity = +getComputedStyle(document.querySelector('.guide')).opacity;
-    return !document.querySelector('#phone').dataset.hint && opacity > 0 && opacity < 1;
-  }, null, {timeout:6500});
-  await page.waitForFunction(() => getComputedStyle(document.querySelector('.guide')).opacity === '0');
-  const fadedAt = await page.evaluate(() => performance.now());
-  assert.ok(fadedAt >= 5000 && fadedAt < 7500);
-  await shot('idle');
+  assert.ok(await page.isHidden('#reminder'));
+  await checkWave();
+  await shot('intro');
+  // Inspect the very first visible frame, before the reminder reaches full opacity.
+  const handoff = await page.waitForFunction(() => {
+    if (+getComputedStyle(document.querySelector('#reminder')).opacity === 0) return false;
+    const overlap = [...document.querySelectorAll('.guide,footer,#state')]
+      .filter(el => +getComputedStyle(el).opacity > 0).map(el => el.dataset.key || el.id || el.tagName);
+    return {fadedAt:performance.now(), overlap};
+  }, null, {timeout:3500});
+  const {fadedAt, overlap} = await handoff.jsonValue();
+  assert.deepEqual(overlap, [], 'The previous instructions must disappear before the reminder');
+  // One second of guidance plus the 600 ms fade, measured from navigation.
+  assert.ok(fadedAt >= 1550 && fadedAt < 3500, 'Reminder first visible at '+fadedAt);
+  const reminderTime = async phase => {
+    const time = await page.waitForFunction(phase => {
+      const style = getComputedStyle(document.querySelector('#reminder'));
+      const opacity = Number(style.opacity);
+      const current = opacity === 1 ? 'readable' : style.visibility === 'hidden' ? 'hidden' : 'fading';
+      return current === phase && performance.now();
+    },phase,{timeout:4500});
+    return time.jsonValue();
+  };
+  const readableAt = await reminderTime('readable');
+  await verifyView(page,'full',false);
+  await verifyDestination(page,'local','cursor');
+  await verifyLayout(page);
+  await checkWave();
+  await shot('reminder');
+  assert.equal(await page.innerText('#reminder'),'按住麦克风说话，手势提示会自动出现');
+  assert.ok(await page.$eval('#reminder',el=>{
+    const r = s => document.querySelector(s).getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return getComputedStyle(el).pointerEvents === 'none' && el.scrollWidth <= el.clientWidth &&
+      box.left >= r('#home').left && box.right <= r('#home').right &&
+      box.top > r('#hold').bottom && box.bottom < r('#tap').top;
+  }));
   assert.deepEqual(await visible('.guide,footer,#state'),[]);
   assert.deepEqual(await rect(page,'#hold'),mic);
+  assert.deepEqual(await draft(page),[]);
+  let readingMs, fadeMs;
+  if (page.viewportSize().width === 320) {
+    // Measure actual time at full opacity, excluding both transitions.
+    const fadingAt = await reminderTime('fading');
+    readingMs = Math.round(fadingAt - readableAt);
+    assert.ok(readingMs >= 2800 && readingMs < 3400, 'Reading time: '+readingMs);
+    fadeMs = Math.round(await reminderTime('hidden') - fadingAt);
+    assert.ok(fadeMs >= 1000 && fadeMs < 2000, 'Fade time: '+fadeMs);
+    assert.equal(await hint(),'');
+    await checkWave();
+    await shot('idle');
+  } else {
+    const drag = await press(page);
+    assert.ok(await page.isHidden('#reminder'));
+    await shot('rediscovered');
+    assert.equal((await visible('.guide')).length,11);
+    await drag(0,-80);
+    await page.mouse.up();
+    assert.deepEqual(await draft(page),[]);
+  }
   await page.reload();
-  assert.equal(await hint(),'');
+  assert.equal(await hint(),'guide');
+  assert.ok(await page.isHidden('#reminder'));
+  await checkWave();
   await page.tap('#settings');
   await page.tap('#tabs button:nth-child(3)');
   await page.tap('#replay');
@@ -317,9 +481,9 @@ async function guidance(page,id) {
   assert.equal(await hint(),'guide');
   const move = await press(page);
   await page.waitForFunction(() => document.querySelector('#caption').textContent.length >= 3);
+  assert.equal((await visible('.guide')).length,11);
   await shot('press');
   await checkLive();
-  assert.equal((await visible('.guide')).length,11);
   assert.ok((await rect(page,'#hold'))[2]<mic[2]);
   assert.deepEqual(await draft(page),[]);
   await page.waitForFunction(t=>document.querySelector('#caption').textContent===t,text);
@@ -337,6 +501,9 @@ async function guidance(page,id) {
   await shot('written');
   assert.equal(await hint(),'result');
   assert.deepEqual(await draft(page),['☐ '+text]);
+  assert.equal(await page.innerText('#choice'),'已写入本地文稿');
+  await verifyLocked(page,false);
+  await verifyView(page,'full',true);
   assert.deepEqual(await visible('header,#reading'),['HEADER','reading']);
   assert.deepEqual(await rect(page,'#hold'),mic);
   assert.ok(await page.isHidden('#overlay'));
@@ -353,6 +520,8 @@ async function guidance(page,id) {
   assert.ok(Math.abs(stop[0]+stop[2]/2 - tap[0]-tap[2]/2) < 2);
   await page.tap('#tap');
   assert.deepEqual(await draft(page),['☐ '+text,'带上相机和三脚架。']);
+  assert.equal(await page.innerText('#choice'),'已写入本地文稿');
+  assert.ok(await page.isHidden('#overlay'));
   await shot('stopped');
   const cancel = await press(page);
   await cancel(0,-80);
@@ -368,23 +537,54 @@ async function guidance(page,id) {
   await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(()=>document.getAnimations().length),0);
   await page.keyboard.press('Escape');
-  assert.ok(await page.isEnabled('#settings'));
+  await verifyLocked(page,false);
+  assert.equal(await page.innerText('#choice'),'已取消本段');
   assert.deepEqual(await draft(page),['☐ '+text,'带上相机和三脚架。']);
+  await setComputerMode(page,'panel','local',['☐ '+text,'带上相机和三脚架。']);
   await page.tap('#reading');
-  await page.tap('#destination');
-  await page.tap('[data-id=panel]');
-  assert.ok(await page.isVisible('#hold'));
+  await verifyView(page,'text',true);
+  await selectDestination(page,'computer','panel');
+  await verifyView(page,'full',false);
   assert.deepEqual(await draft(page),[]);
-  await page.tap('#settings');
-  await page.tap('#tabs button:nth-child(2)');
+  await openComputerSettings(page);
   await page.check('#offline');
   await page.tap('#exit');
   await page.tap('#tap');
   assert.equal(await hint(),'error');
+  assert.equal(await page.innerText('#choice'),'测试电脑离线');
+  await verifyDestination(page,'computer','panel',{offline:true});
   assert.deepEqual(await visible('footer,header'),['HEADER','FOOTER']);
   assert.deepEqual(await draft(page),[]);
   await shot('offline');
-  return {mic,segments:2,cancelled:2};
+  await page.tap('#local');
+  await verifyDestination(page,'local','panel',{offline:true});
+  await page.tap('#computer');
+  await verifyDestination(page,'local','panel',{offline:true,expanded:true});
+  if (await page.isEnabled(desk)) await page.tap(desk);
+  assert.equal(await page.getAttribute('#local','aria-pressed'),'true');
+  assert.equal(await page.getAttribute('#computer','aria-pressed'),'false');
+  assert.deepEqual(await draft(page),['☐ '+text,'带上相机和三脚架。']);
+  return {mic,segments:2,cancelled:2,fadedAt,readingMs,fadeMs};
+}
+async function checkSky(page,state,sparkCount=14) {
+  const layers = await page.evaluate(()=>{
+    const rays = document.querySelector('.rays');
+    const styles = Array.from(document.querySelectorAll('.mist i,.orbit > *,#sparks svg'),el=>getComputedStyle(el));
+    styles.push(getComputedStyle(rays,'::before'),getComputedStyle(rays,'::after'),
+      getComputedStyle(document.querySelector('.orbit'),'::before'));
+    return styles.map(s=>({name:s.animationName,state:s.animationPlayState,position:s.animationName==='rim'?s.rotate:s.transform}));
+  });
+  assert.equal(layers.length,10+sparkCount);
+  for (const layer of layers) assert.equal(layer.state,state,layer.name);
+  return layers;
+}
+// A running animation can still be hidden or stuck at one position.
+async function checkMovingSky(page,sparkCount=14) {
+  const before = await checkSky(page,'running',sparkCount);
+  await page.waitForTimeout(450);
+  const after = await checkSky(page,'running',sparkCount);
+  after.forEach((layer,i)=>assert.notEqual(layer.position,before[i].position,'Stationary '+layer.name));
+  if (sparkCount) assert.ok(await page.$eval('#sparks',el=>el.getClientRects().length && +getComputedStyle(el).opacity>0));
 }
 // Sample the rendered orbit at known times. A rotating texture alone would
 // move the highlight, and a matrix interpolation could cut across the ring.
@@ -396,65 +596,77 @@ async function orbitStudy(page,id) {
   const center = async selector => page.$eval(selector,e=>{
     const r=e.getBoundingClientRect(); return [r.x+r.width/2,r.y+r.height/2];
   });
-  const header = async () => {
-    const sizes=await page.$$eval('header button > svg', els=>els.map(e=>{
-      const r=e.getBoundingClientRect(), glyph=e.querySelector('use').getBoundingClientRect();
-      return [r.width,r.height,Math.round(glyph.width),Math.round(glyph.height)];
-    }));
-    for(const [w,h,gw,gh] of sizes) assert.ok(w>=44 && h>=44 && gw>=13 && gh>=13,JSON.stringify(sizes));
-    assert.deepEqual(sizes[0].slice(0,2),sizes[1].slice(0,2));
-    const [x] = await center('#hold');
-    assert.ok(Math.abs((await center('#target'))[0]-x)<=2);
-    const [a,y] = await center('#destination > svg'), [b,z] = await center('#settings > svg');
-    assert.ok(Math.abs(a+b-2*x)<2 && Math.abs(y-z)<1);
-    return sizes;
+  const verifyMotion = async state => {
+    await checkSky(page,state);
+    assert.equal(await page.$eval('#tap .wave rect',bar=>getComputedStyle(bar).animationPlayState),state);
   };
-  const paused = () => page.evaluate(()=>['.mist i','.mist i+i','.orbit b','.orbit i'].every(s=>
-    getComputedStyle(document.querySelector(s)).animationPlayState==='paused'));
+  let icons;
   for (const skin of ['rose','aurora','cloud']) {
     await page.goto(preview+'?theme='+skin);
     assert.deepEqual(await draft(page),[]);
-    assert.ok(await page.isHidden('#reading') && await page.isHidden('#text'));
+    await verifyView(page,skin==='cloud'?'full':'split',false);
+    await verifyDestination(page,'local','cursor');
+    icons=await verifyHeader(page,skin==='rose'?'left':'right');
   }
-  const icons=await header();
   await page.waitForFunction(()=>document.getAnimations().some(a=>a.animationName==='revolve' && a.currentTime>150));
-  const sky=await page.evaluate(()=>{
+  await shot('dawn');
+  await checkMovingSky(page);
+  await shot('drift');
+  const {tags,periods,sky}=await page.evaluate(()=>{
     const orbits = document.getAnimations().filter(a=>['revolve','mist-near','mist-far'].includes(a.animationName));
+    const elements = [...document.querySelectorAll('.orbit > *')];
+    const periods = elements.map(el=>{
+      const duration=getComputedStyle(el).animationDuration;
+      return parseFloat(duration)/(duration.endsWith('ms')?1000:1);
+    });
     const middle=e=>{const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]};
     const [x,y]=middle(document.querySelector('#hold'));
-    return [0,9,30,60,90,120].map(t=>{
+    const sky=[0,9,30,60,90,120].map(t=>{
       for(const a of orbits) a.currentTime=t*1000;
-      const bodies=[...document.querySelectorAll('.orbit > *')].map(el=>{
+      const bodies=elements.map(el=>{
         const [u,v]=middle(el), m=new DOMMatrix(getComputedStyle(el).transform);
         return [Math.hypot(u-x,v-y), Math.atan2(u-x,y-v)*180/Math.PI, Math.atan2(m.b,m.a)*180/Math.PI].map(n=>+n.toFixed(2));
       });
       return {t,bodies,mist:[...document.querySelectorAll('.mist i')].map(e=>+middle(e)[0].toFixed(2))};
     });
+    return {tags:elements.map(el=>el.localName),periods,sky};
   });
-  const d=(a,b)=>Math.abs((a-b+900)%360-180);
+  assert.deepEqual(tags,['i','i','i','b','b']);
+  assert.ok(periods.every(p=>Number.isFinite(p) && p>0),JSON.stringify(periods));
+  const radii=sky[0].bodies.map(([radius])=>radius);
+  for (const i of [1,3]) {
+    assert.equal(periods[i],periods[0]);
+    assert.ok(Math.abs(radii[i]-radii[0])<1,JSON.stringify(radii));
+  }
+  // Check inner tracks by distance, independent of which body is closer.
+  const [inner,middle]=[2,4].sort((a,b)=>radii[a]-radii[b]);
+  assert.ok(radii[inner]<radii[middle] && radii[middle]<radii[0],JSON.stringify(radii));
+  assert.ok(periods[inner]<periods[middle] && periods[middle]<periods[0],JSON.stringify({radii,periods}));
+  const d=(a,b)=>Math.abs(((a-b)%360+540)%360-180);
   for(const {t,bodies} of sky) {
     for(const [i,[radius,angle,light]] of bodies.entries()) {
       const [r0,a0,l0]=sky[0].bodies[i];
-      assert.ok(Math.abs(radius-r0)<1 && radius>65 && d(angle,a0+t*(i===2?4:3))<1 && d(light,l0)<1,JSON.stringify({t,i,radius,angle,light,r0,a0,l0}));
+      const expected=a0+t*360/periods[i];
+      assert.ok(Math.abs(radius-r0)<1 && radius>65 && d(angle,expected)<1 && d(light,l0)<1,JSON.stringify({t,i,radius,angle,expected,light,r0,l0}));
     }
-    assert.ok(d(bodies[3][1],bodies[4][1]+180)<1);
   }
   const shifts=sky[1].mist.map((n,i)=>+(n-sky[0].mist[i]).toFixed(1));
+  assert.equal(shifts.length,2);
   assert.ok(shifts[0]>1 && shifts[1]<-1);
   await page.reload();
   await page.evaluate(()=>document.getAnimations().forEach(a=>{if(a.animationName==='revolve'||a.animationName==='rim')a.currentTime=10000;}));
   await shot('orbit');
   const waveState = () => page.evaluate(()=>{
     const tray = document.querySelector('#tap .wave');
-    return [getComputedStyle(tray.firstChild).animationName,
+    return [getComputedStyle(tray.querySelector('rect')).animationName,
       document.querySelector('#hold .wave').getClientRects().length > 0,
       document.querySelector('#glyph').getAttribute('href')];
   });
-  assert.deepEqual(await waveState(),['glint',false,'#mic']);
+  assert.deepEqual(await waveState(),['idle-wave',false,'#mic']);
   await press(page);
   assert.deepEqual(await waveState(),['voice-level',true,'#mic']);
   assert.ok(await page.$eval('#tap .wave',e=>Number(getComputedStyle(e).getPropertyValue('--activity'))<.6));
-  assert.ok(await paused());
+  await checkMovingSky(page);
   // Simulate visibility events without changing another app's foreground tab.
   const background = hidden=>page.evaluate(value=>{
     if(value) Object.defineProperty(document,'hidden',{value,configurable:true});
@@ -462,39 +674,48 @@ async function orbitStudy(page,id) {
     document.dispatchEvent(new Event('visibilitychange'));
   },hidden);
   await background(true); await page.mouse.up();
-  assert.ok(await paused()); assert.deepEqual(await draft(page),[]);
-  await background(false); assert.ok(!(await paused()));
-  await page.tap('#settings'); assert.ok(await paused());
+  await verifyMotion('paused'); assert.deepEqual(await draft(page),[]);
+  await background(false); await verifyMotion('running');
+  await page.tap('#settings'); await verifyMotion('paused');
   await page.tap('#tabs button:nth-child(3)');
   await page.selectOption('#side','left'); await page.tap('#exit');
-  await header(); assert.equal(await focus(page),'settings');
-  const select=async key=>{await page.tap('#target');await page.tap('[data-id='+key+']');await header();};
+  await verifyHeader(page,'left'); assert.equal(await focus(page),'settings');
   const first='明早六点，去山顶看日出。';
-  await select('panel');
-  await page.tap('#tap'); assert.ok(await paused());
+  await setComputerMode(page,'panel','local',[]);
+  await selectDestination(page,'computer','panel');
+  await verifyHeader(page,'left');
+  await page.tap('#tap'); await checkMovingSky(page);
   assert.deepEqual(await waveState(),['voice-level',false,'#stop']);
   await page.waitForFunction(t=>document.querySelector('#caption').textContent===t,first);
   const live=await center('#caption');
+  assert.ok(Math.abs(live[0]-(await center('#hold'))[0])<=2);
   await page.tap('#hold');
   assert.deepEqual(await draft(page),[first]);
   assert.ok(await page.isHidden('#overlay'));
+  await verifyView(page,'full',true);
   const written=await center('#summary');
-  assert.ok(await page.isVisible('#summary') && written.every((v,i)=>Math.abs(v-live[i])<=2));
+  assert.ok(written.every((v,i)=>Math.abs(v-live[i])<=2));
   assert.equal(await page.innerText('#choice'),'已模拟写入电脑面板');
   await shot('panel');
-  await select('cursor'); assert.deepEqual(await draft(page),[]);
+  await setComputerMode(page,'cursor','computer',[]);
+  await verifyHeader(page,'left');
+  await verifyView(page,'full',false);
   await page.tap('#tap'); await page.tap('#tap');
   assert.deepEqual(await draft(page),[first]);
   assert.equal(await page.innerText('#choice'),'已模拟写入电脑光标处');
   assert.ok(await page.isHidden('#overlay'));
   await shot('cursor');
-  await select('local'); assert.deepEqual(await draft(page),[]);
+  await selectDestination(page,'local','cursor');
+  await verifyHeader(page,'left');
+  await verifyView(page,'full',false);
+  assert.deepEqual(await draft(page),[]);
   await page.tap('#tap'); await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
   assert.deepEqual(await draft(page),[]);
   for(let step=0;step<24;step++) {await page.tap('#tap'); await page.tap('#tap');}
   const all=await draft(page);
   assert.ok(all.join('').length>100 && all.length===24);
-  assert.ok(await page.isHidden('#text'));
+  assert.deepEqual(await page.$eval('#phone',e=>[e.scrollLeft,e.scrollTop]),[0,0]);
+  await verifyView(page,'full',true);
   assert.equal(await page.textContent('#summary'),all.slice(-2).join('\n'));
   assert.ok(await page.$eval('#summary',el=>{
     const r=el.getBoundingClientRect(),last=el.firstElementChild.getBoundingClientRect();
@@ -502,20 +723,29 @@ async function orbitStudy(page,id) {
       getComputedStyle(el).overflowY==='clip' && Math.abs(r.bottom-last.bottom)<1;
   }));
   await page.waitForTimeout(450); await shot('tail');
-  await page.tap('#summary'); assert.ok(await paused());
+  await page.tap('#summary');
+  await verifyView(page,'text',true);
+  await verifyMotion('paused');
   assert.deepEqual(await draft(page),all);
   assert.ok(await page.$eval('#text',el=>el.scrollHeight>el.clientHeight && el.scrollTop===0));
   await shot('reader');
   await page.$eval('#text',el=>{el.scrollTop=el.scrollHeight;});
   assert.ok(await page.$eval('#text',el=>el.scrollTop>0)); await shot('end');
-  await page.keyboard.press('Escape'); assert.ok(await page.isVisible('#hold'));
-  await select('panel'); assert.deepEqual(await draft(page),[first]);
+  await page.keyboard.press('Escape');
+  await verifyView(page,'full',true);
+  await verifyMotion('running');
+  assert.deepEqual(await draft(page),all);
+  await setComputerMode(page,'panel','local',all);
+  await selectDestination(page,'computer','panel');
+  await verifyHeader(page,'left');
+  assert.deepEqual(await draft(page),[first]);
   await page.goto(preview+'?sample'); assert.deepEqual(await draft(page),body);
   await page.evaluate(()=>{
     const phone=document.querySelector('#phone');
     for(const [s,n] of Object.entries({t:24,b:18,l:8,r:4})) phone.style.setProperty('--safe-'+s,n+'px');
   });
-  await header();
+  await verifyHeader(page,'right');
+  await verifyView(page,'full',true);
   assert.ok(await page.evaluate(()=>{
     const r=s=>document.querySelector(s).getBoundingClientRect();
     return r('#summary').top>=r('header').bottom && r('#summary').bottom<r('.orbit').top && r('#tap').bottom<=innerHeight-18;
@@ -527,28 +757,223 @@ async function orbitStudy(page,id) {
   await page.tap('#tap');assert.equal(await page.evaluate(()=>document.getAnimations().length),0);
   await shot('still'); await page.keyboard.press('Escape');
   assert.deepEqual(await draft(page),body);
-  return {icons,live,written,shifts,orbits:sky,segments:all.length};
+  return {icons,live,written,shifts,periods,orbits:sky,segments:all.length};
 }
+// Use the same file in phone and desktop viewports. No media permissions.
+async function layouts(page,id) {
+  const {height,width}=page.viewportSize();
+  const shot=async state=>{
+    await page.waitForTimeout(270);
+    await page.screenshot({path:join(out,id+'-'+state+'.png')});
+  };
+  await page.goto(preview+'?sample=long');
+  const original=await draft(page);
+  assert.ok(original.length>8);
+  async function check(mode) {
+    await verifyView(page,mode,true);
+    assert.deepEqual(await draft(page),original);
+    assert.ok(await page.isHidden('#overlay') && !await page.locator('.live').count());
+    assert.ok(await page.evaluate(()=>{
+      const root=document.scrollingElement, p=document.querySelector('#phone');
+      const r=s=>document.querySelector(s).getBoundingClientRect();
+      return !p.scrollLeft && !p.scrollTop && root.scrollWidth<=innerWidth && root.scrollHeight<=innerHeight &&
+        r('#divider').height>=44 && r('#divider').bottom<=r('#phone').bottom && r('#text').bottom<=r('#divider').top+.5;
+    }),mode);
+  }
+  const slide=async (fraction,cancel=false)=>{
+    const [x,y,w,h]=await rect(page,'#divider');
+    await page.mouse.move(x+w/2,y+h/2);
+    await page.mouse.down();
+    await page.mouse.move(width/2,height*fraction,{steps:6});
+    await checkSky(page,'paused');
+    const edge=await rect(page,'#divider');
+    assert.ok(Math.abs(edge[1]+edge[3]/2-height*fraction)<4,JSON.stringify(edge));
+    if(cancel) await page.keyboard.press('Escape');
+    await page.mouse.up();
+  };
+  await check('full');
+  await slide(.43); await check('split');
+  await slide(.85,true); await check('split');
+  await checkSky(page,'running');
+  await selectDestination(page,'computer','cursor');
+  await selectDestination(page,'local','cursor');
+  const region=()=>page.$eval('#text',e=>[e.scrollTop,e.scrollHeight,e.clientHeight,getComputedStyle(e).scrollbarWidth]);
+  const [top,content,view,bar]=await region();
+  assert.ok(content>view && view>42 && top===0 && bar==='none',JSON.stringify([top,content,view,bar]));
+  await shot('split');
+  await page.focus('#text');
+  // Measure from the last scroll event, independently of the fade duration.
+  await page.evaluate(()=>{
+    const thumb=document.querySelector('#thumb');
+    let last;
+    document.querySelector('#text').addEventListener('scroll',()=>{last=performance.now()});
+    const observer=new MutationObserver(()=>{
+      if (thumb.classList.contains('visible')) return;
+      thumb.dataset.delay=String(Math.round(performance.now()-last));
+      observer.disconnect();
+    });
+    observer.observe(thumb,{attributes:true,attributeFilter:['class']});
+  });
+  await page.keyboard.press('PageDown');
+  await page.waitForFunction(()=>document.getElementById('text').scrollTop>0 && getComputedStyle(document.getElementById('thumb')).opacity>.6);
+  await page.screenshot({path:join(out,id+'-scroll.png')});
+  await page.waitForFunction(()=>getComputedStyle(document.getElementById('thumb')).opacity==='0');
+  const thumbDelay=Number(await page.getAttribute('#thumb','data-delay'));
+  assert.ok(thumbDelay>=630 && thumbDelay<=850,String(thumbDelay));
+  await page.evaluate(()=>document.getElementById('text').blur());
+  await shot('rest');
+  await page.focus('#text');
+  await page.keyboard.press('Home');
+  await page.waitForFunction(()=>!document.getElementById('text').scrollTop);
+  await slide(.93); await check('text');
+  assert.ok((await region())[2]>view);
+  await shot('text');
+  await page.tap('#divider'); await check('split');
+  await page.tap('#reading'); await check('text');
+  await page.keyboard.press('Escape'); await check('split');
+  await slide(.08); await check('full');
+  await page.focus('#divider');
+  for(const [key,mode] of [['ArrowDown','split'],['End','text'],['ArrowUp','split'],['Home','full']]) {
+    await page.keyboard.press(key); await check(mode);
+  }
+  // Real touch cancellation and a drag passing through the microphone.
+  if (page.context().browser().browserType()===chromium) {
+    const touch=await page.context().newCDPSession(page);
+    const send=(type,y)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints:y?[{id:1,x:width/2,y}]:[]});
+    const [,y,,h]=await rect(page,'#divider');
+    for(const ending of ['touchCancel','touchEnd']) {
+      await send('touchStart',y+h/2);
+      await send('touchMove',height*.48);
+      await send('touchMove',height*.93);
+      await send(ending);
+      await check(ending==='touchEnd'?'text':'full');
+    }
+    await touch.detach();
+    await page.tap('#reading'); await check('full');
+  }
+  await page.goto(preview);
+  await page.focus('#local');
+  await selectDestination(page,'computer','cursor',{key:'ArrowRight'});
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await focus(page),'local');
+  await verifyDestination(page,'computer','cursor');
+  await page.keyboard.press('Enter'); await verifyDestination(page,'local','cursor');
+  await page.tap('#divider'); await verifyView(page,'split',false);
+  await page.tap('#tap'); await verifyLocked(page,true);
+  await checkSky(page,'running');
+  assert.ok(await page.isHidden('#divider') && await page.isDisabled('#divider'));
+  await page.tap('#tap');
+  assert.deepEqual(await draft(page),['明早六点，去山顶看日出。']);
+  assert.ok(await page.isHidden('#overlay'));
+  assert.equal(await page.innerText('#choice'),'已写入本地文稿');
+  await shot('written');
+  await selectDestination(page,'computer','cursor'); assert.deepEqual(await draft(page),[]);
+  await selectDestination(page,'computer','cursor',{from:'computer'});
+  await openComputerSettings(page);
+  await shot('computer');
+  await page.tap('#tabs button:nth-child(3)');
+  await page.selectOption('#layout','full');
+  await shot('preferences');
+  for(const effect of ['heart','paw','off','star']) {
+    await page.selectOption('#effect',effect);
+    const count=await page.locator('#sparks svg').count();
+    if(effect==='off') assert.equal(count,0);
+    else {
+      assert.ok(count>0);
+      assert.equal(await page.locator('#sparks use').first().getAttribute('href'),'#'+effect);
+    }
+    await page.tap('#exit');
+    await verifyView(page,'full',false);
+    await shot(effect);
+    await checkSky(page,'running',count);
+    await press(page);
+    await checkMovingSky(page,count);
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await page.tap('#settings');
+    await checkSky(page,'paused',count);
+    await page.tap('#tabs button:nth-child(3)');
+  }
+  await page.tap('#exit');
+  assert.deepEqual(await draft(page),[]);
+  return {segments:original.length,document:[content,view],thumbDelay};
+}
+async function desktop(page,id) {
+  await page.goto(preview);
+  await page.click('#effects [data-value=paw]');
+  await page.click('#layouts [data-value=split]');
+  await page.click('#sample');
+  await verifyView(page,'split',true);
+  assert.equal(await page.inputValue('#effect'),'paw');
+  await page.click('#layouts [data-value=text]');
+  await verifyView(page,'text',true);
+  await page.click('#divider');
+  await verifyView(page,'split',true);
+  for(const theme of ['rose','aurora','cloud']) {
+    await page.click('#themes [data-value='+theme+']');
+    assert.equal(await page.isVisible('#effects'),theme==='cloud');
+    for(const mode of ['full','text','split']) {
+      await page.click('#layouts [data-value='+mode+']');
+      await verifyView(page,mode,true);
+    }
+  }
+  await page.click('#sample');
+  await page.click('#effects [data-value=star]');
+  await page.click('#layouts [data-value=full]');
+  await page.mouse.move(1,1);
+  await verifyView(page,'full',false);
+  assert.equal(await page.evaluate(()=>document.scrollingElement.scrollHeight),900);
+  await page.waitForTimeout(700);
+  await page.screenshot({path:join(out,id+'.png')});
+  const mic = await rect(page,'#hold');
+  const move = await press(page);
+  await page.waitForFunction(()=>!document.querySelector('#phone').dataset.hint);
+  await checkMovingSky(page);
+  await page.screenshot({path:join(out,id+'-listening.png')});
+  await move(52,-52);
+  await checkSky(page,'running');
+  await page.mouse.up();
+  await checkSky(page,'running');
+  assert.deepEqual(await draft(page),['☐ 明早六点，去山顶看日出。']);
+  return {mic};
+}
+let active;
+for (const signal of ['SIGINT','SIGTERM']) process.once(signal,async()=>{
+  try { await active?.close(); } finally { process.exit(130); }
+});
 async function run(engine, cases) {
-  const browser = await engine.launch();
+  const browser = active = await engine.launch();
   try {
     report[engine.name()] = browser.version();
-    await Promise.all(cases.map(async ([width,theme,fn]) => {
+    const check = async ([width,theme,fn]) => {
       const id = theme+'-'+width;
-      const page = await browser.newPage({viewport:size(width),hasTouch:true,isMobile:true});
+      const page = await browser.newPage({viewport:size(width),hasTouch:fn!==desktop,isMobile:fn!==desktop});
       page.setDefaultTimeout(5000);
       page.on('pageerror',err=>issues.push(String(err)));
       page.on('request',r=>{ if (r.url().startsWith('http')) issues.push(r.url()); });
       try { report[id] = await fn(page,id,theme); }
       catch(e) { await screen(page,id+'-error');issues.push(id+' '+e.stack); }
       finally { await page.close(); }
-    }));
+    };
+    // Sample the short hint transitions without competing with other screenshot runs.
+    for (const item of cases.filter(([, ,fn]) => fn === guidance)) await check(item);
+    const other = cases.filter(([, ,fn]) => fn !== guidance);
+    for(let i=0;i<other.length;i+=4) await Promise.all(other.slice(i,i+4).map(check));
   } finally { await browser.close(); }
 }
 (async () => {
-  await run(chromium,[320,390].flatMap(w=>[['cloud',guidance],['orbit',orbitStudy],['simple',baseline],['rose',design],['aurora',design],['touch',touch],['routes',routes]].map(([t,f])=>[w,t,f])));
-  await run(webkit,[320,390].flatMap(w=>[[w,'webkit',routes],[w,'webkit-cloud',guidance],[w,'webkit-orbit',orbitStudy]]));
+  for (const engine of [chromium,webkit]) {
+    const prefix=engine===chromium?'':'webkit-';
+    const cases=[[320,prefix+'layouts',layouts],[390,prefix+'layouts',layouts],[1152,prefix+'desk',desktop]];
+    if (!process.argv.includes('--layouts-only')) {
+      for(const w of [320,390]) {
+        cases.push([w,prefix+'cloud',guidance],[w,prefix+'orbit',orbitStudy],[w,engine===chromium?'routes':'webkit',routes]);
+        if(engine===chromium) cases.push([w,'simple',baseline],[w,'rose',design],[w,'aurora',design],[w,'touch',touch]);
+      }
+    }
+    await run(engine,cases);
+  }
   assert.deepEqual(issues,[]);
-  writeFileSync(join(out,'layout.json'),JSON.stringify(report,Object.keys(report).concat(['gear','mic','document','target','drawer','close','white','tail','scroll','segments','commits','cancelled','icons','live','written','shifts','orbits','t','bodies','mist']).sort(),2)+'\n');
+  writeFileSync(join(out,'layout.json'),JSON.stringify(report,Object.keys(report).concat(['gear','mic','document','target','drawer','close','white','tail','scroll','segments','commits','cancelled','icons','live','written','shifts','periods','orbits','t','bodies','mist','fadedAt','readingMs','fadeMs','thumbDelay']).sort(),2)+'\n');
   console.log('Passed:',Object.keys(report));
 })().catch(e=>{console.error(e); process.exitCode=1;});

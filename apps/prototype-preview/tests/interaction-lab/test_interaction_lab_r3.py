@@ -176,6 +176,11 @@ with sync_playwright() as pw:
         return 'old failure survives new capture; later same-target row waits'
     check('MP-07','concurrent failure feedback',concurrent)
     def boundary():
+        expect(p).to_have_title('语链 · 连续录音实验室 R3')
+        expect(p.locator('.brand .mark')).to_have_text('语')
+        expect(p.locator('.brand h1')).to_have_text('语链 · 交互体验实验室')
+        expect(p.locator('#phone')).to_have_attribute('title','语链 手机预览')
+        assert frame().title()=='语链 · 手机语音输入 R2.3'
         reset();assert frame().evaluate('typeof window.__voiceR23')=='undefined'
         assert frame().evaluate("(()=>{try{localStorage.getItem('voice-gesture-demo-r2');return false}catch(e){return e.name==='SecurityError'}})()")
         p.set_viewport_size({'width':350,'height':760});p.locator('#size').select_option('430x932')

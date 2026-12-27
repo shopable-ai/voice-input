@@ -24,6 +24,8 @@ const DELIVERY_HANDOFF_MS=450;
 const PLAYBACK_START_TIMEOUT_MS=450;
 const PREPARE_TIMEOUT_MS=600;
 const PLAYER_POLL_MS=30;
+// Player gain only. Keep live headset cues about 12 dB below the same samples in practice.
+const CAPTURE_GESTURE_GAIN=.25;
 // Other events (including a blocked recording) reuse the failure sound and keep their own haptics.
 function isAudioOnly(item:RoutedFeedback){
  const {kind,stage}=item.event;
@@ -271,6 +273,8 @@ export function useVoiceFeedback(prefs:{current:Prefs}) {
     if(isShortAndroidCue(e.kind)){
      // Clear playWhenReady from a previous completion before reattaching the source.
      if(player.isLoaded)player.pause();
+     // The same player is reused for live gestures, practice and Settings previews.
+     if(isBoundary(e.kind))player.volume=duringCapture?CAPTURE_GESTURE_GAIN:1;
      player.replace(shortSources[e.kind]);
     }else await player.seekTo(0);
     if(!valid()){finish();return}
@@ -333,8 +337,8 @@ export function useVoiceFeedback(prefs:{current:Prefs}) {
   if(audioOnly&&s.audio.includes(item))watchQueuedPolicy();
  },[prefs,drainAudio,enqueueHaptic,stopAudio,watchQueuedPolicy]);
  const emit=useCallback((event:FeedbackEvent)=>route({event},true,true),[route]);
- const emitDelivery=useCallback((event:FeedbackEvent,onUnavailable:(status:PracticeAudioBlock)=>void)=>
-  route({event,delivery:true,onUnavailable},true,false),[route]);
+ const emitDelivery=useCallback((event:FeedbackEvent,onUnavailable:(status:PracticeAudioBlock)=>void, phoneSound=true)=>
+  route({event,delivery:true,onUnavailable},phoneSound,false),[route]);
  const emitReceiverFailure=useCallback((onHint:(message:string)=>void)=>{
   if(AppState.currentState!=='active')return;
   const {voiceSound,haptic}=prefs.current;

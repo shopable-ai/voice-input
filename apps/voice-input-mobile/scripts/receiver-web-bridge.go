@@ -179,7 +179,7 @@ func pair(ctx context.Context, client *http.Client, state *tls.ConnectionState, 
 	if _, err := rand.Read(nonce[:]); err != nil {
 		return failure("bridge-unavailable")
 	}
-	start := pairingcode.Start{Version: 1, Sender: req.SenderID, Target: req.DeviceID, Name: "Huajiuxu Web", Nonce: pairingcode.Encode(nonce[:])}
+	start := pairingcode.Start{Version: 1, Sender: req.SenderID, Target: req.DeviceID, Name: "Yulian Web", Nonce: pairingcode.Encode(nonce[:])}
 	channel, err := pairingcode.Channel(state, nonce[:])
 	if err != nil {
 		return failure("tls-certificate-invalid")
@@ -254,7 +254,7 @@ func autoPairStart(ctx context.Context, client *http.Client, state tls.Connectio
 	tokenDigest := sha256.Sum256([]byte(req.Token))
 	data, _ := json.Marshal(map[string]any{
 		"version": 1, "senderId": req.SenderID, "targetDeviceId": req.DeviceID,
-		"name": "Huajiuxu Web", "nonce": pairingcode.Encode(nonce[:]), "tokenDigest": hex.EncodeToString(tokenDigest[:]),
+		"name": "Yulian Web", "nonce": pairingcode.Encode(nonce[:]), "tokenDigest": hex.EncodeToString(tokenDigest[:]),
 	})
 	reply := roundTrip(ctx, client, req.Endpoint, "POST", "/v1/pairing/auto/start", "", "", data)
 	if reply.Status != 200 || reply.Error != "" {

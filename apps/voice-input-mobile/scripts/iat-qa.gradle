@@ -19,12 +19,23 @@ if (System.getenv('EXPO_PUBLIC_VOICE_IAT_ORIGIN') && System.getenv('EXPO_PUBLIC_
 allprojects {
     pluginManager.withPlugin('com.android.application') {
         if (path != ':app') return
+        // The original private overlay includes obsolete launcher strings. Keep
+        // the trust resources private and take the channel labels from this repo.
+        def qaRes = layout.buildDirectory.dir('generated/res/iatQa').get().asFile
+        def prepareQaRes = tasks.register('prepareIatQaResources', Sync) {
+            from(new File(qaDir, 'qa-res')) {
+                exclude 'values/strings.xml', 'values-zh-rCN/strings.xml'
+            }
+            from('src/iatQa/res')
+            into(qaRes)
+        }
+        tasks.named('preBuild').configure { dependsOn(prepareQaRes) }
         androidComponents.finalizeDsl { extension ->
             extension.defaultConfig.applicationId = config.android.package
             extension.defaultConfig.versionCode = config.android.versionCode
             extension.defaultConfig.versionName = config.version
             extension.sourceSets.release.manifest.srcFile(new File(qaDir, 'AndroidManifest.xml'))
-            extension.sourceSets.release.res.srcDir(new File(qaDir, 'qa-res'))
+            extension.sourceSets.release.res.srcDir(qaRes)
         }
         pluginManager.withPlugin('com.facebook.react') {
             extensions.getByName('react').nodeExecutableAndArgs.set(['env', 'EXPO_PUBLIC_VOICE_IAT_ORIGIN=' + origin, 'node'])

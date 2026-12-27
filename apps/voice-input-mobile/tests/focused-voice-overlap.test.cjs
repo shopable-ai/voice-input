@@ -27,7 +27,7 @@ const delivery = load('receiverDelivery.ts', {'./core': core}, fromSource);
 const actions = load('receiverDeliveryActions.ts', {'./receiverDelivery': delivery});
 const touch = {identifier: 1, pageX: 80, pageY: 600};
 
-async function home(t) {
+async function home(t, workstation) {
   const db = new DatabaseSync(':memory:');
   const saved = new delivery.ReceiverDeliveryStore(db);
   const binding = {senderId: randomUUID(), targetDeviceId: randomUUID(), pairingEpoch: randomUUID(), pin: 'a'.repeat(64)};
@@ -41,8 +41,9 @@ async function home(t) {
   t.after(async () => {
     captureB.resolve(); receiptA.resolve(); lookup.resolve(); undo.resolve(); await settle(); db.close();
   });
-  async function exchangeOnce(request) {
-    const reply = {attemptId: request.attemptId, verifiedPin: binding.pin, status: 200};
+  async function exchangeOnce(request, signal) {
+    const reply = {attemptId: request.attemptId, verifiedPin: request.expectedPin, status: 200};
+    if (workstation) return workstation.exchange(request, reply, signal);
     if (request.route === '/v1/focused-input/invocations') {
       const id = randomUUID();
       captures.push(id);
@@ -69,7 +70,8 @@ async function home(t) {
   }
 
   const settings = {endpoint: 'https://example.test/asr', authorized: true, lang: 'zh', uiLocale: 'zh', split: .4};
-  const store = {document: () => ({id: 'doc', body: '文稿'}), blockingPending: () => [], pendingFinal: () => null,
+  if (workstation) Object.assign(settings, workstation.settings);
+  const store = {saveSettings:next=>Object.assign(settings,next), document: () => ({id: 'doc', body: '文稿'}), blockingPending: () => [], pendingFinal: () => null,
     settings: () => settings, automaticRefinement: () => null, trialSegments: () => [], receiver: () => saved};
   function createVoiceController(_store, _stream, update) {
     return {
@@ -81,11 +83,12 @@ async function home(t) {
         update({phase: 'recording', message: '', text: '字幕' + starts.length});
         return true;
       },
-      finish() {
+      finish(format) {
         this.busy = false;
+        if(format==='cancel'){update({phase:'cancelled',text:'',message:''});return;}
         const segment = {id: randomUUID(), payload: '语音' + starts.length};
         update({phase: 'committed', message: '', text: segment.payload});
-        starts.at(-1)(segment);
+        starts.at(-1)?.(segment);
       },
     };
   }
@@ -111,14 +114,22 @@ async function home(t) {
     './xfyunSocket': {xfyunFailureMessages: {}}, './DraftToolbar': {DraftToolbar: 'toolbar', DraftToolbarMenu: 'menu'},
     './voiceRuntime': {isBrowser: false, useVoiceStream: noop, isControlledVoice: () => false, isCandidateTrialFixture: () => false,
       isCandidateTrialAvailable: () => false, getPermission: async () => true, openStore: async () => store, createVoiceController},
-    './voiceFeedback': {useVoiceFeedback: () => ({emit: noop, emitDelivery: event => cues.push(event), emitCaptureBlocked: noop, clearGesture: noop})},
+    './voiceFeedback': {readFeedbackAudioBlock:()=>null, useVoiceFeedback: () => ({emit: noop, emitDelivery: (event,_,sound=true) => sound && cues.push(event), emitCaptureBlocked: noop, clearGesture: noop})},
     './feedbackEvents': load('feedbackEvents.ts', {}), './gestureRings': {useGestureRings: () => ({reset: noop})},
     './webPointer': {useWebPointer: noop}, './gestureBoundaryFeedback': {createGestureBoundaryFeedback: () => ({end: noop})},
     './refinement/useNativeSegmentReview': {useNativeSegmentReview: noop},
     './refinement/automaticRefinement': {AutomaticRefinement: class {setGrant() {} getSnapshot() {return {};}}, captureFocusedDictionary: () => null},
   };
+  if (workstation) {
+    modules['./receiverProfiles'] = profiles;
+    modules['./receiverCues'] = load('receiverCues.ts', modules);
+    modules['./DraftToolbar'].DeviceRail = 'rail';
+    modules['./ReceiverDeliveryPanel'] = {ReceiverDeliveryPanel:'lookup'};
+    modules['./ComputerChoices'] = {ComputerChoices:'choices'};
+    Object.assign(receiver, workstation.receiver);
+  }
   modules['./useReceiverConnection'] = {...load('useReceiverConnection.ts', modules),
-    receiverTransport: {exchangeOnce}, useReceiverConnection: () => receiver};
+    receiverTransport: {exchangeOnce}, useReceiverConnection: () => receiver, sampleDirection:workstation?.sample};
   const Main = load('App.tsx', modules).default().props.children.type;
   function render() {
     cursor = 0; nodes.clear();
@@ -127,6 +138,7 @@ async function home(t) {
       if (!node?.props) return;
       nodes.set(node.props.testID ?? node.type, node.props);
       visit(node.props.children);
+      if(node.type==='menu') visit(node.props.recovery);
     }
     visit(Main()); mounted = true;
     for (const effect of effects.splice(0)) effect();
@@ -139,8 +151,8 @@ async function home(t) {
     pane.onResponderGrant({nativeEvent: {touches: [touch]}});
     await settle();
   }
-  async function release() {
-    render().onResponderRelease({nativeEvent: {touches: [], changedTouches: [touch]}});
+  async function release(point = touch) {
+    render().onResponderRelease({nativeEvent: {touches: [], changedTouches: [point]}});
     await settle();
   }
   return {press, release, render, nodes, receiver, settings, saved, captures, posts, queries, undos, starts, cues,
@@ -266,3 +278,329 @@ for (const kind of ['draft', 'newline']) {
     assert.equal(h.render().onStartShouldSetResponder(), true);
   });
 }
+
+const profiles = load('receiverProfiles.ts', {'./core':core, './pointing':load('pointing.ts',{})});
+const {authenticatedPanelKey,connectionFor} = load('useReceiverConnection.ts', {'./core':core,'react-native':{Platform:{OS:'ios'}}});
+
+// Real home actions, direction algorithm and SQLite dispatch. Sensors, microphone and peers are fixtures.
+function threeComputers(modes = ['panel','focused','panel']) {
+  const senderId = randomUUID(), rows = [], checks = [], calls = [], fields = ['A:','B:','C:'];
+  const devices = modes.map((mode,i) => {
+    const id = randomUUID(), name = '电脑'+'ABC'[i];
+    const lane = {senderId, targetDeviceId:randomUUID(), pairingEpoch:randomUUID(), pin:'abc'[i].repeat(64)};
+    const target = mode==='panel' ? {kind:'opendesk-panel',label:name,id,bindingId:id} : null;
+    const capabilities = {panelDraftV1:!!target, directFocusedInput:!target, focusedInputCaptureV1:!target};
+    rows.push({...lane, state:'ACTIVE', address:name+'.test:8443',deviceName:name, online:true, receiveReady:true, applyReady:true, capabilities, target});
+    const panelKey=target && authenticatedPanelKey({binding:lane,health:{status:'online',target,...capabilities}});
+    return {lane,key:profiles.profileKey(lane),mode,panelKey,cue:i+1,
+      range:{yaw:[-20,0,24][i],pitch:0,halfWidth:[13,15,16][i],halfHeight:[9,7,10][i]}};
+  });
+  const index = lane=>devices.findIndex(d=>delivery.sameReceiverLane(d.lane,lane));
+  const computers = devices.map(({lane},i)=>({binding:lane,target:{name:rows[i].deviceName,address:rows[i].address},health:{status:'online'}}));
+  const receiver = {multi:true,computers,cancelSelectionCheck(){},async selectComputer(lane){
+    const selected=connectionFor(rows[index(lane)]);
+    Object.assign(this,selected);
+    return selected;
+  },authenticate:async lane=>{
+    const i=index(lane);checks.push(i);return rows[i];
+  }};
+  const settings = {voiceSound:true, pointingEnabled:profiles.pointingSet(devices),
+    receiverProfiles:profiles.readProfiles(Object.fromEntries(devices.map(d=>[d.key,d])))};
+  const w = {receiver, settings, checks, calls, fields, rows, devices, yaw:-14, samples:0,
+    sample:async()=>{w.samples++;return {yaw:w.yaw,pitch:0};},
+    exchange:async(req,reply,signal)=>{
+      const i=index({...req,pin:req.expectedPin});
+      calls.push({i,...req,signal});
+      if(req.route==='/v1/voice-input/feedback')return {...reply,feedback:{played:true}};
+      if(req.route==='/v1/focused-input/invocations'){
+        const id=randomUUID();
+        return {...reply,invocation:{applyReady:!w.noFocus,target:{kind:'macos_ax',id,invocationId:id,label:'original'}}};
+      }
+      if(req.method==='GET')return w.allowLookup?{...reply,receipt:w.previous}:{...reply,status:404};
+      const {kind,payload,formatVersion,bindingId,...identity}=req.body;
+      const rangeStart=Buffer.byteLength(fields[i]);fields[i]+=payload;
+      const receipt={...identity,receiptId:randomUUID(),revision:2,state:'APPLIED',applyStatus:'PROVED',
+        appliedAnchor:{documentId:bindingId||identity.invocationId,documentGeneration:1,revision:identity.sequence,
+          rangeStart,rangeEnd:Buffer.byteLength(fields[i]),rangeUnit:'utf8_bytes',rangeHash:identity.payloadHash,
+          targetRef:bindingId?'opendesk-panel':'macos_ax'}};
+      if(w.lose){w.previous=receipt;w.lose=false;throw Error('lost');}
+      if(w.delay)await w.delay.promise;
+      return {...reply,status:202,receipt};
+    }};
+  return w;
+}
+
+test('SE19 A C B A locks one panel or invocation per press, preserves payload and emits one addressed cue',async t=>{
+  const w=threeComputers(), h=await home(t,w);
+  for(const [i,yaw] of [[0,-14],[2,14],[1,9],[0,-30]]){
+    w.yaw=yaw;
+    await h.press();h.render();
+    assert.equal(h.nodes.get('toolbar').receiverName,w.rows[i].deviceName);
+    w.yaw=24-yaw;
+    await h.release();
+    h.starts.at(-1)({id:randomUUID(),payload:'重复'});await settle();
+  }
+  const posts=w.calls.filter(c=>c.route==='/v1/voice-input/segments');
+  const cues=w.calls.filter(c=>c.body?.kind==='applied');
+  assert.deepEqual(w.fields,['A:语音1\n语音4\n','B:语音3','C:语音2\n']);
+  assert.deepEqual(posts.map(c=>c.i),[0,2,1,0]);
+  assert.deepEqual(cues.map(c=>c.body.tone),[1,3,2,1]);
+  assert.deepEqual(cues.map(c=>c.body.deliveryId),posts.map(c=>c.body.deliveryId));
+  assert.ok(cues.every(c=>!('payload' in c.body)));
+  assert.equal(new Set(posts.map(c=>c.body.deliveryId)).size,4);
+  assert.deepEqual(h.cues,[]);assert.equal(w.samples,4);
+  assert.deepEqual(posts.map(c=>c.body.sequence),[1,1,1,2]);
+  assert.ok(posts.every(c=>delivery.isAppliedReceipt(h.saved.current(null,w.devices[c.i].lane).entry.receipt)));
+});
+
+test('SE15/18 offline C, tied headings, stale panel and missing focus never open the microphone or promote B',async t=>{
+  const w=threeComputers(),h=await home(t,w);
+  for(const yaw of [-10,12,13,13.5,50,NaN]){w.yaw=yaw;await h.press();}
+  assert.deepEqual(w.checks,[]);
+  w.yaw=14;w.rows[2].online=false;await h.press();h.render();
+  assert.match(h.nodes.get('voice-transcript-caption').children,/电脑C 离线/);
+  w.yaw=-20;w.rows[0].target.id=randomUUID();await h.press();
+  w.yaw=0;w.noFocus=true;await h.press();
+  assert.deepEqual(w.checks,[2,0,1]);assert.equal(h.starts.length,0);
+  assert.deepEqual(w.calls.map(c=>c.route),['/v1/focused-input/invocations']);
+  assert.deepEqual(w.fields,['A:','B:','C:']);
+});
+
+test('SE14 cancel, tap and stop, then explicit local all leave other fields untouched',async t=>{
+  const w=threeComputers(),h=await home(t,w);
+  await h.press();await h.release({...touch,pageY:350});
+  assert.deepEqual(w.fields,['A:','B:','C:']);
+  w.yaw=24;h.render().onAccessibilityAction({nativeEvent:{actionName:'activate'}});await settle();
+  w.yaw=0;h.render().onAccessibilityAction({nativeEvent:{actionName:'activate'}});await settle();
+  assert.deepEqual(w.fields,['A:','B:','C:语音2\n']);
+  h.render();h.nodes.get('rail').onLocal();h.render();
+  assert.equal(h.settings.pointingEnabled,undefined);
+  await h.press();await h.release();assert.equal(w.samples,2);
+  assert.deepEqual(w.fields,['A:','B:','C:语音2\n']);
+});
+
+test('SE16 an old receipt does not interrupt the next microphone or play on either device',async t=>{
+  const w=threeComputers(['focused','focused','focused']), h=await home(t,w);
+  w.delay=Promise.withResolvers();await h.press();await h.release();
+  w.yaw=24;await h.press();w.delay.resolve();await settle();h.render();
+  assert.equal(h.nodes.get('voice-transcript-caption').text,'字幕2');
+  assert.equal(w.calls.filter(c=>c.body?.kind==='applied').length,0);
+  await h.release();assert.deepEqual(w.fields,['A:语音1','B:','C:语音2']);
+  assert.deepEqual(w.calls.filter(c=>c.body?.kind==='applied').map(c=>c.i),[2]);assert.deepEqual(h.cues,[]);
+});
+
+
+function openLookup(h) {
+  h.render();
+  assert.equal(h.nodes.get('toolbar').menuOpen,false);
+  h.nodes.get('toolbar').onMore();h.render();
+  const recovery=h.nodes.get('menu').computerActions.find(a=>a.name==='delivery');
+  assert.equal(recovery?.label,'查看投递');
+  recovery.onPress();h.render();
+  return h.nodes.get('lookup');
+}
+
+test('SE16/19 A loses its receipt, B succeeds, lookup only proves A by its original identity without replacing B',async t=>{
+  const w=threeComputers(),h=await home(t,w);
+  w.lose=true;await h.press();await h.release();
+  w.yaw=0;await h.press();await h.release();h.render();
+  const caption=()=>h.nodes.get('voice-transcript-caption').children;
+  assert.match(caption(),/已写入电脑输入框/);
+  const panel=openLookup(h);
+  assert.deepEqual(panel.receiver,w.devices[0].lane);
+  assert.equal(panel.entry.wire.deliveryId,w.previous.deliveryId);
+  assert.deepEqual(actions.receiverDeliveryActions(panel),['query']);
+  const before=w.calls.length, checks=w.checks.slice();
+  w.allowLookup=true;w.yaw=24;await panel.onAction('query');await settle();h.render();
+  assert.deepEqual(w.checks,checks,'looking up A must not probe the current computer B');
+  assert.deepEqual(w.calls.slice(before).map(c=>[c.i,c.method,c.route.split('/').at(-1)]),[[0,'GET',w.previous.deliveryId]]);
+  assert.equal(h.nodes.get('toolbar').menuOpen,false);
+  assert.equal(h.nodes.has('lookup'),false);
+  assert.deepEqual(w.fields,['A:语音1\n','B:语音2','C:']);
+  assert.equal(h.saved.current(null,w.devices[0].lane).entry.receipt.state,'APPLIED');
+  assert.deepEqual(w.calls.filter(c=>c.body?.kind==='applied').map(c=>c.i),[1]);
+  assert.deepEqual(h.cues.map(e=>e.kind),['pending']);
+  assert.match(caption(),/已写入电脑输入框/);
+});
+
+test('SE19 saved opt-in only survives the same paired destinations and calibration, independent of order and sound',()=>{
+  const w=threeComputers();
+  const saved=JSON.parse(JSON.stringify(w.settings));
+  const read=profiles.readProfiles(saved.receiverProfiles);
+  const list=w.devices.map(({key,lane})=>({key,lane,...read[key]}));
+  const select=devices=>profiles.pointedDevice({yaw:14,pitch:0},devices,saved.pointingEnabled);
+  assert.equal(select(list.slice().reverse().map(d=>({...d,cue:'name'}))).key,list[2].key);
+  for(const patch of [{key:randomUUID()},{mode:undefined},{range:undefined},{panelKey:'d'.repeat(64)},
+    {range:{...list[2].range,halfHeight:8}}])assert.throws(()=>select([...list.slice(0,2),{...list[2],...patch}]));
+  assert.throws(()=>select(list.slice(0,2)));
+  assert.throws(()=>select([...list,{key:randomUUID()}]));
+});
+
+test('SE15/19 re-pairing cannot redirect an unconfirmed lookup or promote another direction',async t=>{
+  const w=threeComputers(),h=await home(t,w);
+  w.lose=true;await h.press();await h.release();
+  const before=w.calls.length;
+  const row=w.receiver.computers[0];
+  row.binding={...row.binding,pairingEpoch:randomUUID()};
+  await h.press();
+  const panel=openLookup(h);
+  assert.equal(panel.receiver,null);
+  await panel.onAction('query');await settle();
+  assert.equal(h.starts.length,1);assert.equal(w.calls.length,before);
+  assert.equal(panel.entry.wire.deliveryId,w.previous.deliveryId);
+});
+
+test('SE16 the current original-ID lookup closes and cues exactly once, without another write',async t=>{
+  const w=threeComputers(),h=await home(t,w);
+  w.lose=true;await h.press();await h.release();
+  const panel=openLookup(h);
+  w.allowLookup=true;await panel.onAction('query');await settle();h.render();
+  assert.equal(h.nodes.get('toolbar').menuOpen,false);
+  assert.deepEqual(w.calls.filter(c=>c.body?.kind==='applied').map(c=>[c.i,c.body.deliveryId]),[[0,w.previous.deliveryId]]);
+  assert.deepEqual(w.fields,['A:语音1\n','B:','C:']);
+});
+
+test('SE16 starting a new segment aborts an in-flight playback request before auth or capture',async t=>{
+  const w=threeComputers(),h=await home(t,w),exchange=w.exchange;
+  let pending;
+  w.exchange=async(req,reply,signal)=>{
+    if(req.body?.kind!=='applied')return exchange(req,reply,signal);
+    pending=signal;
+    await new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));
+    throw Error('cancelled');
+  };
+  await h.press();await h.release();assert.equal(pending.aborted,false);
+  w.yaw=0;await h.press();h.render();assert.equal(pending.aborted,true);
+  assert.equal(h.starts.length,2);assert.equal(h.nodes.get('voice-transcript-caption').text,'字幕2');
+  await h.release({...touch,pageY:350});assert.deepEqual(h.cues,[]);
+});
+
+test('SE16 muted and failed computer cues never retry, play the phone or undo proven text',async t=>{
+  const w=threeComputers(),h=await home(t,w),exchange=w.exchange;
+  const failures=[{status:404},{status:403},{status:200,feedback:{played:false}},null];
+  const plays=[];
+  w.exchange=async(req,reply,signal)=>{
+    if(req.body?.kind!=='applied')return exchange(req,reply,signal);
+    plays.push(req);const response=failures.shift();
+    if(!response)throw Error('timeout');
+    return {...reply,...response};
+  };
+  const profile=h.settings.receiverProfiles[w.devices[0].key];
+  for(const cue of ['silent','name',1,1,1]){
+    profile.cue=cue;await h.press();await h.release();h.render();
+    assert.equal(h.nodes.get('toolbar').menuOpen,false);
+  }
+  assert.equal(w.calls.filter(c=>c.body?.payload).length,5);
+  assert.deepEqual(plays.map(p=>p.body.mode),['name','tone','tone','tone']);
+  assert.equal('tone' in plays[0].body,false);assert.equal(new Set(plays.map(p=>p.attemptId)).size,4);
+  assert.deepEqual(h.cues,[]);
+});
+
+test('SE16 RECEIVED, wrong field or wrong payload proof never plays a success cue',async t=>{
+  for(const fault of ['received','field','payload']){
+    const w=threeComputers(),h=await home(t,w),exchange=w.exchange;
+    w.exchange=async(...args)=>{
+      const res=await exchange(...args);
+      if(res.receipt){
+        if(fault==='received'){
+          delete res.receipt.appliedAnchor;
+          Object.assign(res.receipt,{state:'RECEIVED',applyStatus:'NOT_REQUESTED'});
+        }else if(fault==='field')res.receipt.appliedAnchor.documentId=randomUUID();
+        else res.receipt.appliedAnchor.rangeHash='0'.repeat(64);
+      }
+      return res;
+    };
+    await h.press();await h.release();h.render();
+    assert.equal(w.calls.filter(c=>c.body?.kind==='applied').length,0);
+    assert.ok(!h.cues.some(c=>c.kind==='computer'));
+    assert.equal(h.nodes.get('toolbar').menuOpen,false);
+    const result=h.saved.current(null,w.devices[0].lane).entry;
+    assert.ok(!delivery.isAppliedReceipt(result.receipt));
+    if(fault==='received')assert.equal(result.receipt?.state,'RECEIVED');
+  }
+});
+
+test('SE14/19 explicit selection exits pointing, keeps calibrated peers and invalidates only a changed panel',async t=>{
+  const w=threeComputers(),h=await home(t,w);
+  const select=async i=>{h.render();h.nodes.get('rail').devices[i].onPress();await settle();h.render();};
+  w.yaw=24;
+  for(const i of [0,1,0]){
+    await select(i);assert.equal(h.settings.pointingEnabled,undefined);
+    await h.press();await h.release();
+  }
+  assert.deepEqual(w.fields,['A:语音1\n语音3\n','B:语音2','C:']);assert.equal(w.samples,0);
+  assert.deepEqual(w.calls.filter(c=>c.body?.kind==='applied').map(c=>c.i),[0,1,0]);
+  w.rows[0].target.id=w.rows[0].target.bindingId=randomUUID();await select(0);
+  assert.deepEqual(w.devices.map(d=>!!h.settings.receiverProfiles[d.key].range),[false,true,true]);
+});
+
+test('SE15 revocation during focus capture or before finalization cannot write using a stale locked connection',async t=>{
+  const w=threeComputers(),h=await home(t,w);
+  w.yaw=0;await h.press();
+  w.receiver.computers[1].health.status='reauthorize';
+  await h.release();
+  assert.equal(h.starts.length,1);
+  assert.deepEqual(w.fields,['A:','B:','C:']);
+  assert.deepEqual(w.calls.map(c=>c.route),['/v1/focused-input/invocations']);
+});
+
+test('SE19 upgraded single-panel sound settings reflect the authenticated destination without auto-enrollment',async t=>{
+  const w=threeComputers(['panel']);
+  Object.assign(w.receiver,connectionFor(w.rows[0]));
+  delete w.settings.receiverProfiles;
+  Object.assign(w.settings,{receiverAutoSendEpoch:w.rows[0].pairingEpoch,panelSelection:{key:w.devices[0].panelKey,pending:false}});
+  const h=await home(t,w);
+  h.nodes.get('rail').onDevices();h.render();
+  const choices=h.nodes.get('choices');assert.equal(choices.single,true);
+  assert.equal(choices.devices[0].mode,'panel');assert.equal(choices.selected,w.devices[0].key);
+  assert.equal(h.settings.receiverProfiles,undefined);assert.equal(h.settings.pointingEnabled,undefined);
+  assert.equal(w.calls.length,0);assert.equal(w.samples,0);
+});
+
+test('SE16 playback acknowledgment must match the attempt, pairing pin and explicit player result',async()=>{
+  const {requestComputerCue}=load('receiverCues.ts',{'./core':core,'./receiverDelivery':delivery});
+  const w=threeComputers(), lane=w.devices[0].lane;
+  const ids=new Set();
+  for(const override of [{attemptId:randomUUID()},{verifiedPin:'0'.repeat(64)},{status:404},{feedback:{played:false}},{}]){
+    const result=await requestComputerCue({exchangeOnce:async req=>{
+      assert.equal(req.method,'POST');assert.equal(req.body.kind,'identify');
+      assert.deepEqual(Object.keys(req.body).sort(),['kind','mode','operationId']);
+      ids.add(req.body.operationId);
+      return {status:200,attemptId:req.attemptId,verifiedPin:req.expectedPin,feedback:{played:true},...override};
+    }},lane,'name',new AbortController().signal);
+    assert.equal(result,Object.keys(override).length===0);
+  }
+  assert.equal(ids.size,5);
+});
+
+test('SE14/16 only voice capture samples direction; LF, verified undo and full draft use the locked computer',async t=>{
+  const w=threeComputers();
+  Object.assign(w.rows[1].capabilities,{focusedInputNewlineV1:true,focusedInputUndoV1:true});
+  const h=await home(t,w),exchange=w.exchange;
+  w.yaw=0;await h.press();await h.release();
+  const original=h.saved.current(null,w.devices[1].lane).entry;
+  assert.equal(original.receipt.state,'APPLIED');
+  w.yaw=24;
+  h.render().onAccessibilityAction({nativeEvent:{actionName:'newline'}});await settle();
+  assert.deepEqual(w.fields,['A:','B:语音1\n','C:']);
+  let undos=0;
+  w.exchange=async(req,reply,signal)=>{
+    if(!req.route.endsWith('/undo'))return exchange(req,reply,signal);
+    assert.equal(req.targetDeviceId,w.devices[1].lane.targetDeviceId);
+    assert.equal(req.body.deliveryId,original.wire.deliveryId);
+    assert.deepEqual(req.body.appliedAnchor,original.receipt.appliedAnchor);
+    const {rangeStart,rangeEnd}=req.body.appliedAnchor;
+    const bytes=Buffer.from(w.fields[1]);
+    assert.equal(bytes.subarray(rangeStart,rangeEnd).toString(),original.wire.payload);
+    w.fields[1]=Buffer.concat([bytes.subarray(0,rangeStart),bytes.subarray(rangeEnd)]).toString();undos++;
+    return {...reply,receipt:{...original.receipt,revision:3,state:'UNDONE',applyStatus:'UNDONE'}};
+  };
+  w.yaw=-20;h.render().onAccessibilityAction({nativeEvent:{actionName:'undo'}});await settle();
+  assert.equal(undos,1);assert.deepEqual(w.fields,['A:','B:\n','C:']);
+  h.render();h.nodes.get('toolbar').onMore();h.render();h.nodes.get('menu').onSend();await settle();h.render();
+  assert.equal(h.nodes.get('toolbar').menuOpen,false);
+  assert.deepEqual(w.fields,['A:','B:\n文稿','C:']);
+  assert.equal(h.starts.length,1);assert.equal(w.samples,1);
+  assert.ok(w.calls.every(c=>c.i===1));
+  assert.deepEqual(w.calls.filter(c=>c.body?.kind==='applied').map(c=>c.i),[1,1]);
+});

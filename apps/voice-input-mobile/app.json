@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Huajiuxu",
+    "name": "Yulian",
     "slug": "voice-input-mobile",
     "version": "0.1.0",
     "orientation": "default",
@@ -24,14 +24,14 @@
       "bundleIdentifier": "com.shopable.voiceinput.mobile",
       "supportsTablet": true,
       "infoPlist": {
-        "NSLocalNetworkUsageDescription": "Huajiuxu uses the local network to connect to speech recognition services and computers you authorize."
+        "NSLocalNetworkUsageDescription": "Yulian uses the local network to connect to speech recognition services and computers you authorize."
       }
     },
     "plugins": [
       [
         "expo-audio",
         {
-          "microphonePermission": "Huajiuxu uses the microphone only when you start voice input.",
+          "microphonePermission": "Yulian uses the microphone only when you start voice input.",
           "enableBackgroundRecording": false,
           "enableBackgroundPlayback": false
         }

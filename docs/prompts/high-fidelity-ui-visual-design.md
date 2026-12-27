@@ -4,6 +4,8 @@
 适用范围：网站、Web App、浏览器扩展、移动 App、桌面应用、产品主题与视觉皮肤。  
 性质：跨项目复用的执行提示词，不是 Voice Input 专用 PRD。
 
+延伸阅读（2026-12-26） · [云海原始提示词与同屏对照](../voice-input-visual-design/cloudsea-design-notes.zh-CN.md) · [反复改稿仍不满意时怎样换方向](ui-composition-review.zh-CN.md)
+
 ## 0. 直接复制执行（默认 IMAGE-FIRST）
 
 以下是独立可用的启动提示词。复制这一段到支持图片生成的新对话，同时附上待优化页面的截图；不必先发送整份文档。这里要求的“图片”是图像生成模型实际产出的完整界面视觉稿，不是配色卡、CSS 渲染、SVG、搜索图片或图片提示词。

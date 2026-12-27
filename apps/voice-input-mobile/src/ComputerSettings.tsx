@@ -3,6 +3,8 @@ import { AccessibilityInfo, Image, Keyboard, Platform, Pressable, StyleSheet, Te
 import * as Network from 'expo-network';
 import { candidateAddress, isReceiverAddress, receiverCandidateKey, visibleReceiverCandidates, type ReceiverCandidate, type ReceiverSearchState } from './receiverDiscovery';
 import type {ReceiverTarget} from './receiverDelivery';
+import { computerTitle, type ComputerSelection } from './ComputerChoices';
+import { InputDestination, destinationNote, type InputDestinationProps } from './InputDestination';
 
 const web = Platform.OS === 'web';
 type ButtonNode = React.ComponentRef<typeof View>;
@@ -17,6 +19,7 @@ function focusControl(node: ButtonNode | null) {
 
 export type AuthorizedReceiverTarget = {
   deviceId: string;
+  epoch?: string;
   name: string;
   address: string;
   destination?: ReceiverTarget;
@@ -40,19 +43,20 @@ export type ReceiverPairingForm = {
 
 export type NativeComputerSettings = {
   target: AuthorizedReceiverTarget | null;
+  targets?: AuthorizedReceiverTarget[];
   targetLoading?: boolean;
   bindingReadFailed?: boolean;
   pairing: ReceiverPairingForm | null;
   revoking?: boolean;
   // Error and reason values are user-facing text or translation keys supplied by the controller.
   actionError?: string;
-  onStartPairing(source?: ReceiverCandidate | 'edit' | 'discovery'): void;
+  onStartPairing(source?: ReceiverCandidate | 'edit' | 'discovery', edit?: AuthorizedReceiverTarget): void;
   onAddressChange(address: string): void;
   onCodeChange(code: string): void;
   onPair(input: { address: string; code: string }): void;
   onInspectIdentity?(address: string): void;
   onCancelPairing(): boolean;
-  onRevoke(deviceId: string): void;
+  onRevoke(deviceId: string, epoch?: string): void;
   onRefreshTarget?(): Promise<boolean>;
 };
 
@@ -66,7 +70,7 @@ const searchMessages = {
 const targetMessages: Record<AuthorizedReceiverTarget['status'], string> = {
   checking: '正在检查连接…',
   online: '在线',
-  blocked: '暂无法使用',
+  blocked: '已配对 · 在线 · 暂无法使用',
   offline: '离线',
   pending: '配对待确认',
   reauthorize: '需要重新配对',
@@ -112,19 +116,24 @@ function PairingField({ label, labelWidth, stacked, divided, onBlur, ...input }:
   </View>;
 }
 
-export function ReceiverDiscoveryResults({ t, discovery, target, onRescan, onManual, onSelect }: {
+export function ReceiverDiscoveryResults({ t, discovery, target, targets, onRescan, onManual, onSelect }: {
   t: (key: string) => string;
   discovery: ReceiverSearchState;
   target?: AuthorizedReceiverTarget | null;
+  targets?: AuthorizedReceiverTarget[];
   onRescan(): void;
   onManual?: () => void;
   onSelect?: (candidate: ReceiverCandidate) => void;
 }) {
   const { width, fontScale } = useWindowDimensions();
   const stacked = stackControls(width, fontScale);
-  const candidates = discovery.status === 'found' ? visibleReceiverCandidates(discovery.candidates, target) : [];
+  const known = targets ?? (target ? [target] : []);
+  const candidates = discovery.status === 'found' ? visibleReceiverCandidates(discovery.candidates).filter(candidate =>
+    !known.some(item => candidate.deviceId ? candidate.deviceId === item.deviceId
+      : candidateAddress(candidate).toLowerCase() === item.address.toLowerCase())) : [];
+  const refreshed = discovery.status === 'found' ? discovery.refreshed ?? 0 : 0;
   const message = discovery.status === 'error' && discovery.error ? discovery.error
-    : target && (discovery.status === 'empty' || (discovery.status === 'found' && !candidates.length)) ? '没有发现其他电脑。'
+    : known.length && (discovery.status === 'empty' || (discovery.status === 'found' && !candidates.length)) ? '没有发现其他电脑。'
       : searchMessages[discovery.status];
   const select = t('选择');
   const rowStyle = [styles.field, styles.candidate, styles.divider, stacked && styles.stackedCandidate];
@@ -137,8 +146,8 @@ export function ReceiverDiscoveryResults({ t, discovery, target, onRescan, onMan
       <Text style={[styles.candidateAddress, web && styles.wrap]}>{address}</Text>
     </View>;
     const key = receiverCandidateKey(candidate);
-    if (!onSelect) return <View key={key} style={rowStyle}>{details}</View>;
-    return <Pressable key={key} accessibilityRole="button" accessibilityLabel={[select, candidate.name, address].join(', ')}
+    if (!onSelect) return <View key={key} testID="discovered-computer" style={rowStyle}>{details}</View>;
+    return <Pressable key={key} testID="discovered-computer" accessibilityRole="button" accessibilityLabel={[select, candidate.name, address].join(', ')}
       onPress={() => onSelect(candidate)} style={({ pressed }) => [...rowStyle, pressed && styles.pressed]}>
       {details}
       <Text accessible={false} style={styles.select}>{select}</Text>
@@ -146,25 +155,35 @@ export function ReceiverDiscoveryResults({ t, discovery, target, onRescan, onMan
   }
   return <View testID="receiver-discovery-results">
     <View style={styles.row}>
-      <Text accessibilityLiveRegion="polite" role="status" style={[styles.discoveryStatus, discovery.status === 'error' && styles.error]}>
-        {t(message).replace('{count}', String(candidates.length))}
-      </Text>
+      <View accessibilityLiveRegion="polite" role="status" style={styles.listSummary}>
+        {refreshed > 0 && <Text testID="discovery-refreshed" style={styles.heading}>
+          {t('已连接 {count} 台已配对电脑').replace('{count}', String(refreshed))}
+        </Text>}
+        <Text style={[styles.discoveryStatus, discovery.status === 'error' && styles.error]}>
+          {t(message).replace('{count}', String(candidates.length))}
+        </Text>
+      </View>
       <Pressable accessibilityRole="button" accessibilityLabel={t('重新查找')}
         aria-busy={discovery.status === 'searching'} onPress={onRescan}
         style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
         <Image accessible={false} source={require('../assets/toolbar/refresh.png')} style={styles.refreshIcon} />
       </Pressable>
     </View>
+    {discovery.status === 'found' && discovery.identityConflict && <Text accessibilityLiveRegion="polite" style={[styles.note, styles.error]}>
+      {t('同一地址出现不同的电脑身份，已隐藏该地址。请核对电脑上的连接地址后重新查找。')}
+    </Text>}
     {candidates.length > 0 && <View style={styles.results}>{candidates.map(renderReceiver)}</View>}
-    {candidates.length > 0 && <Text style={styles.note}>{t(web
-      ? '选择电脑后，自动配对开启时会直接连接，否则请输入该电脑显示的六位码。' : '选择电脑仅填写连接信息。配对成功后才会选用。')}</Text>}
+    {candidates.length > 0 && <Text style={styles.note}>{t(candidates.some(candidate => candidate.deviceId)
+      ? '选择电脑后，自动配对开启时会直接连接，否则请输入该电脑显示的六位码。' : '选择后会填入地址。请用电脑上的六位码配对。')}</Text>}
     {onManual && <View style={styles.actions}><ComputerButton label={t('手动填写')} onPress={onManual} stretch /></View>}
   </View>;
 }
 
-export function ComputerSettings({ t, native, bridgeLoading, onRetryBridge, deliveryBusy, onConfirmationChange, findButton, onFind }: {
+export function ComputerSettings({ t, native, destination, choices, bridgeLoading, onRetryBridge, deliveryBusy, onConfirmationChange, findButton, onFind }: {
   t: (key: string) => string;
   native?: NativeComputerSettings;
+  destination?: InputDestinationProps;
+  choices?: ComputerSelection;
   bridgeLoading: boolean;
   onRetryBridge(): void;
   deliveryBusy?: boolean;
@@ -177,7 +196,7 @@ export function ComputerSettings({ t, native, bridgeLoading, onRetryBridge, deli
   const [refreshing, setRefreshing] = useState(false);
   const [statusRefresh, setStatusRefresh] = useState<{ deviceId: string; result: 'pending' | 'updated' | 'failed' }>();
   const [addressBlurred, setAddressBlurred] = useState(false);
-  const [revokeDeviceId, setRevokeDeviceId] = useState<string | null>(null);
+  const [revokeTarget, setRevokeTarget] = useState<AuthorizedReceiverTarget | null>(null);
   const addButton = useRef<ButtonNode>(null);
   const editButton = useRef<ButtonNode>(null);
   const revokeButton = useRef<ButtonNode>(null);
@@ -191,16 +210,21 @@ export function ComputerSettings({ t, native, bridgeLoading, onRetryBridge, deli
   const receiver = native;
   const stackActions = stackControls(width, fontScale);
   const labelWidth = 52 * fontScale;
-  const target = receiver?.target;
+  // A pending pairing may coexist with an active one on the same computer.
+  // Keep both manageable. Never merge by name, host or port.
+  const records = receiver?.targets ?? (receiver?.target ? [receiver.target] : []);
+  const targets = records.filter((item, index) => index === records.findIndex(other =>
+    other.deviceId === item.deviceId && other.epoch === item.epoch));
+  const editTarget = useRef<AuthorizedReceiverTarget | undefined>(undefined);
+  const target = receiver?.pairing && pairingOpener.current === 'edit'
+    ? targets.find(item => item.deviceId === editTarget.current?.deviceId && item.epoch === editTarget.current.epoch)
+    : receiver?.target || targets[0];
   const pairing = receiver?.pairing;
   const discovered = pairing?.discovered;
   const editingTarget = !!target && !!pairing && pairingOpener.current === 'edit';
   const pairingBusy = pairing?.status === 'pairing';
-  const targetOnline = target?.status === 'online';
-  const statusText = target ? t(targetOnline && target.panelDraft
-    ? '已配对 · 在线 · 可写入面板' : targetMessages[target.status]) : '';
   const targetMutationPending = pairingBusy || !!receiver?.revoking;
-  const confirmingRevoke = !!target && target.deviceId === revokeDeviceId;
+  const confirmingRevoke = !!target && target.deviceId === revokeTarget?.deviceId && target.epoch === revokeTarget.epoch;
   const discoveryLocked = targetMutationPending || !!(deliveryBusy || pairing || confirmingRevoke);
   const actionsLocked = discoveryLocked || !!receiver?.targetLoading;
   const validPairAddress = !!pairing && isReceiverAddress(pairing.address);
@@ -260,6 +284,13 @@ export function ComputerSettings({ t, native, bridgeLoading, onRetryBridge, deli
 
   useEffect(() => { if (!web) void refreshIp(); }, []);
 
+  // A later scan, selection or address edit supersedes the last manual check.
+  useEffect(() => {
+    if (!statusRefresh || statusRefresh.result === 'pending') return;
+    if (statusRefresh.deviceId !== target?.deviceId || target.status === 'checking' ||
+        (statusRefresh.result === 'failed' && target.status === 'online')) setStatusRefresh(undefined);
+  }, [statusRefresh, target?.deviceId, target?.status]);
+
   useEffect(() => {
     const opener = returnAfterPairingCancel.current;
     if (actionsLocked || !opener) return;
@@ -272,11 +303,12 @@ export function ComputerSettings({ t, native, bridgeLoading, onRetryBridge, deli
     return () => cancelAnimationFrame(frame);
   }, [actionsLocked, findButton]);
 
-  function startPairing(opener: 'manual' | 'edit') {
+  function startPairing(opener: 'manual' | 'edit', edit?: AuthorizedReceiverTarget) {
+    editTarget.current = edit;
     pairingOpener.current = opener;
     returnAfterPairingCancel.current = null;
     setAddressBlurred(false);
-    receiver?.onStartPairing(opener === 'edit' ? 'edit' : undefined);
+    receiver?.onStartPairing(opener === 'edit' ? 'edit' : undefined, edit);
   }
 
   function cancelPairing() {
@@ -318,18 +350,17 @@ export function ComputerSettings({ t, native, bridgeLoading, onRetryBridge, deli
       <ComputerButton label={t('取消')} disabled={pairing.committing} onPress={cancelPairing} />
     </View>
     <View style={styles.fields}>
-      <PairingField ref={addressInput} label={t('地址')} labelWidth={labelWidth} stacked={stackActions} accessibilityState={{ disabled: targetMutationPending }}
+      <PairingField ref={addressInput} label={t('地址')} labelWidth={labelWidth} stacked={stackActions} accessibilityState={{ disabled: targetMutationPending || !!pairing.automatic }}
         autoFocus={!focusCode} autoCapitalize="none" autoCorrect={false} inputMode="url" disableFullscreenUI
         placeholder="192.168.1.101:8088" placeholderTextColor="#6b7972"
         onBlur={() => { if (pairing.address.trim()) setAddressBlurred(true); }}
         returnKeyType="next" blurOnSubmit={web ? false : undefined} submitBehavior="submit" onSubmitEditing={submitAddress}
-        editable={!targetMutationPending} value={pairing.address} onChangeText={receiver.onAddressChange} />
-      {!pairing.automatic && <PairingField key={codeLocked ? 'locked' : 'code'} ref={codeInput} label={t('配对码')} labelWidth={labelWidth} stacked={stackActions} divided
-        accessibilityState={{ disabled: targetMutationPending || codeLocked }} autoFocus={!codeLocked && (focusCode || addressChecked)}
-        tabIndex={codeLocked ? -1 : undefined}
+        editable={!targetMutationPending && !pairing.automatic} value={pairing.address} onChangeText={receiver.onAddressChange} />
+      {!pairing.automatic && !codeLocked && <PairingField ref={codeInput} label={t('配对码')} labelWidth={labelWidth} stacked={stackActions} divided
+        accessibilityState={{ disabled: targetMutationPending }} autoFocus={focusCode || addressChecked}
         autoComplete="off" importantForAutofill="no" inputMode="numeric" autoCorrect={false} spellCheck={false} disableFullscreenUI returnKeyType="done"
         placeholder={t('电脑显示的六位码')} placeholderTextColor="#6b7972"
-        submitBehavior="submit" onSubmitEditing={submitPairing} editable={!targetMutationPending && !codeLocked} value={pairing.code}
+        submitBehavior="submit" onSubmitEditing={submitPairing} editable={!targetMutationPending} value={pairing.code}
         onChangeText={value => receiver.onCodeChange(value.replace(/[^0-9]/g, '').slice(0, 6))} /> }
       <View style={[styles.field, web && styles.webPairingRow, styles.divider, stackActions && styles.stackedField]}>
         <Text style={[styles.prefixLabel, !stackActions && (web ? styles.webLabel : { width: labelWidth })]}>{t('名称')}</Text>
@@ -342,22 +373,21 @@ export function ComputerSettings({ t, native, bridgeLoading, onRetryBridge, deli
         <Text selectable style={[styles.candidateAddress, web && styles.wrap]}>{pairing.identity.fingerprint.match(/.{1,8}/g)?.join(' ')}</Text>
       </View>}
     </View>
-    {codeLocked && !pairingError && !pairingBusy && <Text style={styles.note}>{t(web
-      ? '先检查电脑身份，再输入电脑上显示的六位配对码。' : '先检查这个地址是否属于已配对电脑。')}</Text>}
-    {web && pairing.discovered && !codeLocked && !pairingError && !pairingBusy && <Text style={styles.note}>{t('请输入电脑上「连接手机」显示的六位码。')}</Text>}
+    {codeLocked && !pairingError && !pairingBusy && <Text style={styles.note}>{t('先检查这个地址是否属于已配对电脑。')}</Text>}
+    {pairing.discovered && !codeLocked && !pairingError && !pairingBusy && <Text style={styles.note}>{t('请输入电脑上「连接手机」显示的六位码。')}</Text>}
     {(pairingBusy || !!pairingError) && <Text accessibilityLiveRegion="polite" role="status"
       style={[styles.note, !pairingBusy && styles.error]}>
-      {t(pairingBusy ? '正在配对…' : pairingError)}
+      {t(pairingBusy ? codeLocked ? '正在检查连接…' : '正在配对…' : pairingError)}
     </Text>}
     <View style={[styles.actions, stackActions && styles.stack]}>
       {codeLocked && <ComputerButton label={t(web ? '检查电脑身份' : '检查连接')} disabled={!canInspect}
         stretch={!stackActions} onPress={submitAddress} />}
-      {!pairing.automatic && <ComputerButton label={t('配对')} primary disabled={!canPair} stretch={!stackActions} onPress={submitPairing} />}
+      {!pairing.automatic && !codeLocked && <ComputerButton label={t('配对')} primary disabled={!canPair} stretch={!stackActions} onPress={submitPairing} />}
       {editingTarget && target && <Pressable ref={revokeButton} accessibilityRole="button" accessibilityLabel={t('删除电脑')}
         accessibilityState={{ disabled: targetMutationPending }} disabled={targetMutationPending}
         onPress={() => {
           Keyboard.dismiss();
-          setRevokeDeviceId(target.deviceId);
+          setRevokeTarget(target);
         }} style={({ pressed }) => [styles.iconButton, styles.deleteButton, pressed && styles.pressed]}>
         <Image accessible={false} source={require('../assets/toolbar/trash.png')}
           style={[styles.actionIcon, styles.trashIcon, targetMutationPending && styles.mutedIcon]} />
@@ -365,16 +395,115 @@ export function ComputerSettings({ t, native, bridgeLoading, onRetryBridge, deli
     </View>
   </View>;
 
+  const pairedCount = targets.filter(item => item.status !== 'pending' && item.status !== 'reauthorize').length;
+  const onlineCount = targets.filter(item => item.status === 'online' || item.status === 'blocked').length;
+  const heading = <View style={[styles.row, styles.listHeader]}>
+    <View style={styles.listSummary}>
+      <Text accessibilityRole="header" style={styles.heading}>{t(destination ? '下一段文字去向' : '已配置电脑')}</Text>
+      {receiver && !receiver.bindingReadFailed && <Text testID="computer-counts" accessibilityLiveRegion="polite" style={styles.candidateAddress}>
+        {receiver.targetLoading ? t('正在检查连接…') : t('已配对 {count} 台 · 在线 {online} 台')
+          .replace('{count}', String(pairedCount)).replace('{online}', String(onlineCount))}
+      </Text>}
+      {target && statusRefresh?.deviceId === target.deviceId && statusRefresh.result !== 'pending' &&
+        <Text role="status" accessibilityLiveRegion="polite" style={styles.candidateAddress}>
+          {t(statusRefresh.result === 'updated' || target.status === 'blocked' ? '已刷新连接状态' : '无法刷新连接状态。请重试。')}
+        </Text>}
+    </View>
+    {target && receiver?.onRefreshTarget && <Pressable accessibilityRole="button" accessibilityLabel={t('刷新状态')}
+      accessibilityHint={t('刷新状态只检查连接，不发送文稿。')}
+      accessibilityState={{ disabled: actionsLocked, busy: target.status === 'checking' }}
+      onPress={() => void refreshStatus()}
+      style={({ pressed }) => [styles.iconButton, pressed && !actionsLocked && styles.pressed]}>
+      <Image accessible={false} source={require('../assets/toolbar/refresh.png')}
+        style={[styles.refreshIcon, actionsLocked && styles.mutedIcon]} />
+    </Pressable>}
+  </View>;
+
+  function computerRow(item: AuthorizedReceiverTarget) {
+    const editing = editingTarget && editTarget.current?.deviceId === item.deviceId && editTarget.current.epoch === item.epoch;
+    const device = choices?.devices.find(({lane}) => lane.targetDeviceId === item.deviceId && lane.pairingEpoch === item.epoch);
+    const current = receiver?.target?.deviceId === item.deviceId && receiver.target.epoch === item.epoch;
+    const selectable = !!destination && item.status !== 'pending' && (choices ? !!device : current && destination.paired);
+    const selected = selectable && !destination.local && !destination.pointing && (!choices || device?.key === choices.selected);
+    const disabled = actionsLocked || item.status === 'reauthorize' || (choices?.disabled ?? destination?.disabled ?? true);
+    const name = device ? computerTitle(device) : item.name;
+    const online = item.status === 'online';
+    const status = t(online && item.panelDraft ? '已配对 · 在线 · 可写入面板' : targetMessages[item.status]);
+    const detail = item.reason || (current && destination?.problem) || (online && selectable && targets.length === 1
+      ? destinationNote(item.panelDraft ? 'panel' : destination.mode) : undefined);
+    const summary = <>
+      <Image testID="configured-computer-icon" accessible accessibilityRole="image" accessibilityLabel={status}
+        accessibilityLiveRegion="polite"
+        source={online ? require('../assets/toolbar/computer-check.png')
+          : item.status === 'blocked' || item.status === 'checking' ? require('../assets/toolbar/computer.png')
+            : require('../assets/toolbar/computer-x.png')}
+        style={[styles.statusIcon, online && styles.onlineStatusIcon, item.status === 'blocked' && styles.blockedStatusIcon]} />
+      <View style={styles.deviceSummary}>
+        <View style={styles.deviceDetails}>
+          <Text style={[styles.deviceName, web && styles.wrap]}>{name}</Text>
+          {selected && <Text style={styles.selectedLabel}>{t('已选')}</Text>}
+        </View>
+        <Text style={[styles.statusDetail, web && styles.wrap]}>{item.address}</Text>
+        <Text style={[styles.statusDetail, online && styles.ready]}>{status}</Text>
+        {detail && <Text style={styles.reason}>{t(detail)}</Text>}
+      </View>
+    </>;
+    return <View key={item.deviceId + ':' + item.epoch} testID="configured-computer"
+      style={[styles.deviceItem, selected && styles.selectedItem]}>
+      <View style={styles.deviceRow}>
+        {selectable ? <Pressable testID="destination-computer" accessibilityRole="radio"
+          accessibilityLabel={[name, item.address, status, detail && t(detail)].filter(Boolean).join(' · ')}
+          accessibilityState={{checked: selected, selected, disabled}} aria-checked={selected} disabled={disabled}
+          onPress={() => device && choices ? choices.onSelect(device) : destination.onSelect(true)}
+          style={({pressed}) => [styles.deviceChoice, pressed && styles.pressed]}>{summary}</Pressable>
+          : <View style={styles.deviceChoice}>{summary}</View>}
+        <Pressable ref={targets.length === 1 || (item.deviceId === editTarget.current?.deviceId && item.epoch === editTarget.current.epoch)
+          ? editButton : undefined} accessibilityRole="button"
+          accessibilityLabel={t('编辑电脑') + (targets.length > 1 ? ' ' + name + ' ' + item.address : '')} aria-expanded={editing}
+          accessibilityState={{ disabled: actionsLocked, expanded: editing }} disabled={actionsLocked}
+          onPress={() => startPairing('edit', item)}
+          style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
+          <Image accessible={false} source={require('../assets/toolbar/edit.png')}
+            style={[styles.editIcon, actionsLocked && styles.mutedIcon]} />
+        </Pressable>
+      </View>
+      {targets.length === 1 && online && item.panelDraft && <Text style={styles.deviceReason}>
+        {t('刷新状态只检查连接，不发送文稿。')}
+      </Text>}
+    </View>;
+  }
+
+  const rows = receiver && <>
+    {targets.length ? targets.map(computerRow) : <>
+      <Text testID="configured-computer-empty" accessibilityLiveRegion="polite" role="status" style={styles.empty}>
+        {t(receiver.targetLoading ? '正在读取接收目标…' : receiver.bindingReadFailed
+          ? '无法读取手机上的电脑配对。' : '尚未配置电脑')}
+      </Text>
+      {receiver.bindingReadFailed && !receiver.targetLoading && <View style={styles.actions}>
+        <ComputerButton label={t('重试')} onPress={receiver.onRefreshTarget} disabled={actionsLocked} stretch />
+      </View>}
+    </>}
+    {receiver.bindingReadFailed && target && !receiver.targetLoading &&
+      <Text accessibilityLiveRegion="polite" role="status" style={[styles.note, styles.error]}>
+        {t('无法读取手机上的电脑配对。')}
+      </Text>}
+    {(receiver.actionError || receiver.revoking) &&
+      <Text accessibilityLiveRegion="polite" role="status" style={[styles.note, receiver.actionError && styles.error]}>
+        {t(receiver.actionError || '正在撤销配对…')}
+      </Text>}
+  </>;
+
   return <View testID="computer-settings-content" style={styles.content}>
-    <View>
+    <View style={!!pairing && styles.hidden}>
       <View testID="receiver-discovery-heading" style={[styles.row, stackActions && styles.stack]}>
         <Text accessibilityRole="header" style={styles.heading}>{t('局域网发现')}</Text>
         {!web && <View style={[styles.ip, stackActions && styles.stackedIp]}>
-          <Text accessibilityLiveRegion="polite" style={styles.status}>{refreshing || ip === null ? t('读取手机 IP…') : ip || t('无法读取')}</Text>
+          <Text accessibilityLiveRegion="polite" style={styles.status}>{refreshing || ip === null ? t('读取手机 IP…') : t('手机 IP') + ' · ' + (ip || t('无法读取'))}</Text>
         </View>}
       </View>
       <View style={[styles.actions, stackActions && styles.stack]}>
         <ComputerButton buttonRef={findButton} label={t('查找电脑')} primary find onPress={() => {
+          setStatusRefresh(undefined);
           if (!web) void refreshIp();
           onFind();
         }}
@@ -393,93 +522,27 @@ export function ComputerSettings({ t, native, bridgeLoading, onRetryBridge, deli
 
     {pairingForm}
     {confirmingRevoke && <View style={styles.form}>
+      {targets.length > 1 && <Text style={styles.heading}>{target.name} · {target.address} · {t(targetMessages[target.status])}</Text>}
       <Text accessibilityLiveRegion="polite" role="status" style={styles.note}>
         {t('删除后将解除配对。再次使用需要重新配对。')}
       </Text>
       <View style={[styles.actions, stackActions && styles.stack]}>
         <ComputerButton buttonRef={cancelRevokeButton} label={t('取消')} onPress={() => {
-          setRevokeDeviceId(null);
+          setRevokeTarget(null);
           requestAnimationFrame(() => focusControl(revokeButton.current));
         }} stretch={!stackActions} />
         <ComputerButton label={t('确认删除')} disabled={targetMutationPending} onPress={() => {
           submittedRevoke.current = true;
-          setRevokeDeviceId(null);
+          setRevokeTarget(null);
           cancelPairing();
           returnAfterPairingCancel.current = null;
-          receiver?.onRevoke(target.deviceId);
+          receiver?.onRevoke(target.deviceId, target.epoch);
         }} stretch={!stackActions} />
       </View>
     </View>}
 
-    {receiver && <View style={styles.deviceList}>
-      <View style={[styles.row, styles.listHeader]}>
-        <View style={styles.listSummary}>
-          <Text accessibilityRole="header" style={styles.heading}>{t('已配置电脑')}</Text>
-          {target && statusRefresh?.deviceId === target.deviceId && <Text role="status" accessibilityLiveRegion="polite" style={styles.candidateAddress}>
-            {t(statusRefresh.result === 'pending' ? '正在检查连接…' : statusRefresh.result === 'updated' || target.status === 'blocked'
-              ? '已刷新连接状态' : '无法刷新连接状态。请重试。')}
-          </Text>}
-        </View>
-        {target && receiver.onRefreshTarget && <Pressable accessibilityRole="button" accessibilityLabel={t('刷新状态')}
-          accessibilityState={{ disabled: actionsLocked, busy: target.status === 'checking' }}
-          onPress={() => void refreshStatus()}
-          style={({ pressed }) => [styles.iconButton, pressed && !actionsLocked && styles.pressed]}>
-          <Image accessible={false} source={require('../assets/toolbar/refresh.png')}
-            style={[styles.refreshIcon, actionsLocked && styles.mutedIcon]} />
-        </Pressable>}
-      </View>
-      <View style={styles.dividerList}>
-        {target ?
-          <View testID="configured-computer" style={styles.deviceItem}>
-            <View style={styles.deviceRow}>
-              <Image testID="configured-computer-icon" accessible accessibilityRole="image"
-                accessibilityLabel={target.status === 'blocked' ? t('已配对 · 在线 · 暂无法使用') : statusText}
-                accessibilityLiveRegion="polite"
-                source={targetOnline ? require('../assets/toolbar/computer-check.png')
-                  : target.status === 'blocked' || target.status === 'checking' ? require('../assets/toolbar/computer.png')
-                    : require('../assets/toolbar/computer-x.png')}
-                style={[styles.statusIcon, targetOnline && styles.onlineStatusIcon, target.status === 'blocked' && styles.blockedStatusIcon]} />
-              <View style={styles.deviceSummary}>
-                <Text style={[styles.deviceName, web && styles.wrap]}>{target.name}</Text>
-                <View style={styles.deviceDetails}>
-                  <Text style={[styles.statusDetail, web && styles.wrap]}>{target.address}</Text>
-                  {(!targetOnline || target.panelDraft) && <Text accessible={false} aria-hidden
-                    style={styles.statusDetail}>{statusText}</Text>}
-                </View>
-              </View>
-              <Pressable ref={editButton} accessibilityRole="button" accessibilityLabel={t('编辑电脑')} aria-expanded={editingTarget}
-                accessibilityState={{ disabled: actionsLocked, expanded: editingTarget }} disabled={actionsLocked}
-                onPress={() => startPairing('edit')}
-                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
-                <Image accessible={false} source={require('../assets/toolbar/edit.png')}
-                  style={[styles.editIcon, actionsLocked && styles.mutedIcon]} />
-              </Pressable>
-            </View>
-            {target.panelDraft && <Text style={[styles.note, styles.deviceReason]}>{t('当前接收目标是 OpenDesk 面板文稿。要写入备忘录等应用，请连接支持聚焦直写的接收器。')}</Text>}
-            {targetOnline && target.panelDraft && <Text style={[styles.note, styles.deviceReason]}>
-              {t('在电脑上打开 OpenDesk 语音输入接收器，查看「面板文稿」（旧版为「接收文字」）。刷新状态只检查连接，不发送文稿。')}
-            </Text>}
-            {target.reason && <Text style={[styles.note, styles.deviceReason]}>{t(target.reason)}</Text>}
-          </View>
-        : <>
-          <Text testID="configured-computer-empty" accessibilityLiveRegion="polite" role="status" style={styles.empty}>
-            {t(receiver.targetLoading ? '正在读取接收目标…' : receiver.bindingReadFailed
-              ? '无法读取手机上的电脑配对。' : '尚未配置电脑')}
-          </Text>
-          {receiver.bindingReadFailed && !receiver.targetLoading && <View style={styles.actions}>
-            <ComputerButton label={t('重试')} onPress={receiver.onRefreshTarget} disabled={actionsLocked} stretch />
-          </View>}
-        </>}
-      </View>
-      {receiver.bindingReadFailed && target && !receiver.targetLoading &&
-        <Text accessibilityLiveRegion="polite" role="status" style={[styles.note, styles.error]}>
-          {t('无法读取手机上的电脑配对。')}
-        </Text>}
-      {(receiver.actionError || receiver.revoking) &&
-        <Text accessibilityLiveRegion="polite" role="status" style={[styles.note, receiver.actionError && styles.error]}>
-          {t(receiver.actionError || '正在撤销配对…')}
-        </Text>}
-    </View>}
+    {destination ? <InputDestination {...destination} t={t} header={heading}>{rows}</InputDestination>
+      : receiver && <View style={styles.deviceList}>{heading}{rows}</View>}
   </View>;
 }
 
@@ -518,7 +581,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff', transform: [{ rotate: '45deg' }] },
   note: { fontSize: 12, lineHeight: 17, color: '#536b60', marginTop: 7 },
   error: { color: '#a43d3d' },
-  form: { marginTop: 18, paddingBottom: 15, borderBottomWidth: 1, borderBottomColor: '#e3eae6' },
+  form: { paddingBottom: 15, borderBottomWidth: 1, borderBottomColor: '#e3eae6' },
   fields: { marginTop: 7, borderWidth: 1, borderColor: '#d6e1dc', borderRadius: 10, overflow: 'hidden' },
   field: { flexDirection: 'row', minHeight: 48, alignItems: 'center', gap: 6, paddingHorizontal: 10 },
   results: { marginTop: 8 },
@@ -544,19 +607,23 @@ const styles = StyleSheet.create({
   stackedInput: { flex: 0 },
   identity: { gap: 3, paddingVertical: 8, paddingHorizontal: 10, backgroundColor: '#f0f7f3' },
   divider: { borderTopWidth: 1, borderTopColor: '#e5ebe8' },
-  deviceList: { marginTop: 18 },
-  listHeader: { minHeight: 20, marginBottom: 5 },
-  listSummary: { flex: 1, minWidth: 0 },
-  dividerList: { borderTopWidth: 1, borderTopColor: '#e7ece9' },
-  deviceItem: { borderBottomWidth: 1, borderBottomColor: '#edf0ef', backgroundColor: '#f0f7f3' },
-  deviceRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 5 },
+  deviceList: { marginTop: 12, gap: 6 },
+  listHeader: { minHeight: 24 },
+  listSummary: { flex: 1, minWidth: 0, gap: 2 },
+  deviceItem: { borderWidth: 1, borderColor: '#dbe6e1', borderRadius: 10 },
+  selectedItem: { backgroundColor: '#edf7f3', borderColor: '#75ab98' },
+  deviceRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  deviceChoice: { flex: 1, minWidth: 0, minHeight: 48, flexDirection: 'row', gap: 8, paddingLeft: 9, paddingVertical: 9, borderRadius: 9 },
   statusIcon: { width: 20, height: 20, flexShrink: 0, tintColor: '#54636b' },
   onlineStatusIcon: { tintColor: '#16634c' },
   blockedStatusIcon: { tintColor: '#8a5600' },
-  deviceSummary: { flex: 1, minWidth: 0, gap: 1, paddingVertical: 4 },
-  deviceName: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: '#087c71' },
+  deviceSummary: { flex: 1, minWidth: 0, gap: 2 },
+  deviceName: { minWidth: 0, flexShrink: 1, fontSize: 15, lineHeight: 21, fontWeight: '600', color: '#1c3c33' },
   deviceDetails: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8 },
-  statusDetail: { flexShrink: 1, fontSize: 12, color: '#536b60' },
-  deviceReason: { marginHorizontal: 10, paddingBottom: 8 },
+  selectedLabel: { fontWeight: '600', fontSize: 13, color: '#087062', flexShrink: 1 },
+  statusDetail: { fontSize: 13, color: '#4c655b' },
+  ready: { color: '#16634c' },
+  reason: { fontSize: 12, lineHeight: 17, marginTop: 2, color: '#4c655b' },
+  deviceReason: { fontSize: 12, lineHeight: 17, color: '#536b60', marginHorizontal: 10, paddingBottom: 8 },
   empty: { paddingVertical: 13, fontSize: 13, lineHeight: 19.5, color: '#63776c' },
 });

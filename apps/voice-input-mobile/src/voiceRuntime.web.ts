@@ -13,6 +13,7 @@ type ControlledVoice = {
 };
 
 export const isBrowser = true;
+export {lastMicrophoneInput} from './browserCapture';
 export const isCandidateTrialAvailable = () => __DEV__ && process.env.EXPO_PUBLIC_VOICE_REFINEMENT_TRIAL === '1';
 export const isCandidateTrialFixture = () => isCandidateTrialAvailable() && new URLSearchParams(window.location.search).get('refinement-fixture') === '1';
 const controlledVoice = () => __DEV__ && typeof window !== 'undefined'

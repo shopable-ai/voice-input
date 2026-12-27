@@ -5,6 +5,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.system.Os
 import android.system.OsConstants
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -25,11 +26,16 @@ internal data class ReceiverBinding(
   val deviceName: String? = null,
   val directFocusedInput: Boolean = false,
   val focusedInputCaptureV1: Boolean = false,
+  val panelDraftV1: Boolean = false,
+  val openDeskInvocation: Boolean = false,
 ) {
+  val identity get() = ReceiverIdentity(targetDeviceId, epoch)
+
   fun json() = JSONObject().put("address", address).put("senderId", senderId)
     .put("targetDeviceId", targetDeviceId).put("clientToken", token).put("pin", pin)
     .put("pairingEpoch", epoch).put("deviceName", deviceName)
     .put("directFocusedInput", directFocusedInput).put("focusedInputCaptureV1", focusedInputCaptureV1)
+    .put("panelDraftV1", panelDraftV1).put("openDeskInvocation", openDeskInvocation)
 
   companion object {
     fun parse(json: JSONObject) = ReceiverBinding(
@@ -37,17 +43,71 @@ internal data class ReceiverBinding(
       json.getString("clientToken"), json.getString("pin"), json.optString("pairingEpoch"),
       json.optString("deviceName").ifBlank { null },
       json.optBoolean("directFocusedInput"), json.optBoolean("focusedInputCaptureV1"),
+      json.optBoolean("panelDraftV1"), json.optBoolean("openDeskInvocation"),
     )
   }
 }
 
+internal data class ReceiverIdentity(val targetDeviceId: String, val epoch: String)
+
 internal data class ReceiverVaultState(
   val senderId: String = UUID.randomUUID().toString(),
-  val active: ReceiverBinding? = null,
-  val pending: ReceiverBinding? = null,
-)
+  val bindings: List<ReceiverBinding> = emptyList(),
+  val selected: ReceiverIdentity? = null,
+  // No credentials survive revocation. A rediscovered ID needs an explicit
+  // code-based pairing, even after a cold start with auto-pairing enabled.
+  val requiresCode: Set<String> = emptySet(),
+) {
+  init {
+    // An uncertain re-pair may coexist with the old active authorization.
+    require(bindings.all { it.senderId == senderId && it.targetDeviceId.isNotEmpty() })
+    require(bindings.distinctBy { it.targetDeviceId to it.epoch.isEmpty() }.size == bindings.size)
+    require(selected == null || (selected.epoch.isNotEmpty() && bindings.any { it.identity == selected }))
+  }
 
-internal class ReceiverVault(context: Context) {
+  fun lookup(identity: ReceiverIdentity) = bindings.singleOrNull { it.identity == identity }
+    ?: throw ReceiverFailure("binding-unavailable")
+
+  fun without(binding: ReceiverBinding) = copy(bindings = bindings - binding,
+    selected = selected?.takeUnless { it == binding.identity })
+
+  fun revoked(binding: ReceiverBinding) = without(binding).copy(requiresCode = requiresCode + binding.targetDeviceId)
+
+  fun json() = JSONObject().put("version", 2).put("senderId", senderId)
+    .put("bindings", JSONArray().apply { bindings.forEach { put(it.json()) } })
+    .put("requiresCode", JSONArray().apply { requiresCode.forEach { put(it) } })
+    .put("selected", selected?.let { JSONObject().put("targetDeviceId", it.targetDeviceId).put("pairingEpoch", it.epoch) })
+
+  companion object {
+    fun parse(json: JSONObject): ReceiverVaultState {
+      val senderId = json.getString("senderId")
+      if (!json.has("version")) {
+        val active = json.optJSONObject("active")?.let(ReceiverBinding::parse)
+        val pending = json.optJSONObject("pending")?.let(ReceiverBinding::parse)
+        require(pending == null || pending.epoch.isEmpty())
+        return ReceiverVaultState(senderId, listOfNotNull(active, pending), active?.identity)
+      }
+      require(json.getInt("version") == 2)
+      val array = json.getJSONArray("bindings")
+      val selected = json.optJSONObject("selected")?.let {
+        ReceiverIdentity(it.getString("targetDeviceId"), it.getString("pairingEpoch"))
+      }
+      val requiresCode = if (!json.has("requiresCode")) emptySet() else json.getJSONArray("requiresCode").let { ids ->
+        List(ids.length()) { ids.getString(it) }.toSet()
+      }
+      return ReceiverVaultState(senderId, List(array.length()) { ReceiverBinding.parse(array.getJSONObject(it)) }, selected, requiresCode)
+    }
+  }
+}
+
+internal interface ReceiverStore {
+  fun read(): ReceiverVaultState?
+  fun write(state: ReceiverVaultState)
+}
+
+internal class ReceiverVault(context: Context) : ReceiverStore {
+  // Keep the v1 key, AAD and sealed envelope. Migrate the JSON on the next mutation.
+  private val maxFileSize = 256 * 1024L
   private val directory = context.noBackupFilesDir
   private val file = File(directory, "voice-receiver-binding-v1.enc")
   private val alias = "voice-input.receiver-binding.v1"
@@ -66,9 +126,9 @@ internal class ReceiverVault(context: Context) {
     }.generateKey()
   }
 
-  fun read(): ReceiverVaultState? {
+  override fun read(): ReceiverVaultState? {
     if (!file.exists()) return null
-    check(file.length() in 29..16384)
+    check(file.length() in 29..maxFileSize)
     val bytes = file.readBytes()
     check(bytes[0] == 1.toByte())
     val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -76,21 +136,17 @@ internal class ReceiverVault(context: Context) {
     cipher.updateAAD(aad)
     val plain = cipher.doFinal(bytes, 13, bytes.size - 13)
     try {
-      val json = JSONObject(plain.toString(Charsets.UTF_8))
-      return ReceiverVaultState(json.getString("senderId"),
-        json.optJSONObject("active")?.let(ReceiverBinding::parse),
-        json.optJSONObject("pending")?.let(ReceiverBinding::parse))
+      return ReceiverVaultState.parse(JSONObject(plain.toString(Charsets.UTF_8)))
     } finally { plain.fill(0) }
   }
 
-  fun write(state: ReceiverVaultState) {
+  override fun write(state: ReceiverVaultState) {
     val cipher = Cipher.getInstance("AES/GCM/NoPadding")
     cipher.init(Cipher.ENCRYPT_MODE, key(!file.exists()))
     cipher.updateAAD(aad)
-    val plain = JSONObject().put("senderId", state.senderId).put("active", state.active?.json())
-      .put("pending", state.pending?.json()).toString().toByteArray()
+    val plain = state.json().toString().toByteArray()
     val sealed = try { cipher.doFinal(plain) } finally { plain.fill(0) }
-    check(cipher.iv.size == 12)
+    check(cipher.iv.size == 12 && 13L + sealed.size <= maxFileSize)
     // Report write, sync and rename failures to CPace before it can send finish.
     val temp = File.createTempFile("voice-receiver-", ".enc", directory)
     try {
@@ -103,14 +159,6 @@ internal class ReceiverVault(context: Context) {
       Os.rename(temp.path, file.path)
       syncDirectory()
     } finally { temp.delete() }
-  }
-
-  fun clearUnreadable() {
-    if (file.exists()) {
-      check(file.delete())
-      syncDirectory()
-    }
-    keyStore().deleteEntry(alias)
   }
 
   private fun syncDirectory() {

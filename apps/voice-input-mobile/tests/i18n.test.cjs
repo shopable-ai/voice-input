@@ -18,15 +18,20 @@ assert.equal(resolveLocale('system',undefined),'en');
 assert.equal(resolveLocale('en','zh-CN'),'en');
 assert.equal(resolveLocale('ja','en-US'),'ja');
 const expo=require('../app.json').expo;
-assert.equal(expo.name,'Huajiuxu');
-const draftConflict='暂时打不开本地文稿。如果还开着其他「话就绪」页面，请关闭那一页，再点「重试」。';
-for(const [locale,brand] of Object.entries({zh:'话就绪',en:'Huajiuxu',ja:'Huajiuxu'})){
- assert.equal(translate(locale,'话就绪'),brand);
+assert.equal(expo.name,'Yulian');
+const iosRoot=path.resolve(__dirname,'../ios/VoiceInput');
+const infoPlist=fs.readFileSync(path.join(iosRoot,'Info.plist'),'utf8');
+const draftConflict='暂时打不开本地文稿。如果还开着其他「语链」页面，请关闭那一页，再点「重试」。';
+for(const [locale,brand] of Object.entries({zh:'语链',en:'Yulian',ja:'Yulian'})){
+ assert.equal(translate(locale,'语链'),brand);
  assert.ok(translate(locale,draftConflict).includes(brand));
  const ios=require(path.resolve(__dirname,'..',expo.locales[languageTags[locale]])).ios;
+ const native=fs.readFileSync(path.join(iosRoot,'Supporting',languageTags[locale]+'.lproj','InfoPlist.strings'),'utf8');
  assert.equal(ios.CFBundleDisplayName,brand);
- for(const key of ['NSMicrophoneUsageDescription','NSLocalNetworkUsageDescription']){
+ for(const key of ['CFBundleDisplayName','NSMicrophoneUsageDescription','NSLocalNetworkUsageDescription']){
   assert.ok(ios[key].includes(brand),locale+' '+key);
+  assert.ok(native.includes('"'+key+'" = '+JSON.stringify(ios[key])+';'),locale+' native '+key);
+  if(locale==='en') assert.ok(infoPlist.replace(/>\s+</g,'><').includes('<key>'+key+'</key><string>'+ios[key]+'</string>'),key);
  }
 }
 for(const f of FORMATS){assert.equal(formatLabel('zh',f),LABELS[f]);for(const l of ['en','ja'])assert.ok(formatLabel(l,f));}
@@ -50,12 +55,31 @@ messages.push('正在查找电脑…','暂时无法查找电脑。请重试。',
 const receiverMessages=[
  '没有找到电脑。请确认两台设备在同一局域网且电脑已开启接收，再查找或手动填写地址。',
  '请输入电脑上「连接手机」显示的六位码。','例如 办公电脑','OpenDesk · 面板文稿',
- '在电脑上打开 OpenDesk 语音输入接收器，查看「面板文稿」（旧版为「接收文字」）。刷新状态只检查连接，不发送文稿。',
- '松手或点「停止」后，本段自动发送到电脑。请在 OpenDesk 的「面板文稿」中查看。',
+ '这台电脑使用 OpenDesk 面板文稿。要在备忘录等应用的原光标处输入，请连接支持聚焦直写的接收器。',
+ '刷新状态只检查连接，不发送文稿。',
+ '松手或点「停止」后，本段自动写入面板文稿，不会写到其他应用的光标处。',
 ];
 messages.push(...receiverMessages);
+const counts='已配对 {count} 台 · 在线 {online} 台';
+const refreshed='已连接 {count} 台已配对电脑';
+const tried='已试指 {tried}/{total} 台。请核对结果，指错时先重新校准。';
+messages.push(tried,'指向选机','已启用','未启用','请先手选确认去向','未校准','已校准','已试指','校准方向','试指',
+ '取消试指','关闭指向选机','确认启用','至少配对两台电脑后才能启用。','请为每台电脑确认去向并校准，再逐台试指。',
+ '坐在平时的位置，用手机顶边指向电脑。试指只核对去向，不写入文字。','请先配对电脑，并手选确认各台的文字去向。');
+messages.push(counts,refreshed,'手机 IP','已选','尚未配置电脑','没有发现其他电脑。','手动填写',
+ '选择后会填入地址。请用电脑上的六位码配对。','先检查这个地址是否属于已配对电脑。',
+ '已启用指向选机。手选电脑或本地文稿即可退出。','手选电脑','逐台点选，确认面板或光标去向。手选后退出指向选机。',
+ '写入成功提示','展开','收起','手机提示','短音一','短音二','短音三','报电脑名','静音','未确认去向','光标直写',
+ '（提示音已关闭）','提示音已关闭，可在偏好设置中开启。','电脑提示需接收器支持，启用后手机不再提示成功。报名字使用电脑端名称。');
 for(const locale of ['zh','en','ja']){
- for(const message of receiverMessages)assert.doesNotMatch(translate(locale,message),/Mac|Windows|Wi-Fi/i);
+ assert.deepEqual(translate(locale,counts).match(/\{\w+\}/g),['{count}','{online}']);
+ assert.deepEqual(translate(locale,refreshed).match(/\{\w+\}/g),['{count}']);
+ assert.deepEqual(translate(locale,tried).match(/\{\w+\}/g),['{tried}','{total}']);
+ assert.notEqual(translate(locale,'展开'),translate(locale,'收起'));
+ assert.equal(new Set(['手机提示','短音一','短音二','短音三','报电脑名','静音'].map(key=>translate(locale,key))).size,6);
+}
+for(const locale of ['zh','en','ja']){
+ for(const message of receiverMessages)assert.doesNotMatch(translate(locale,message),/Mac|Windows|Wi-Fi|接收文字|Received text|受信テキスト|查看「面板文稿」|Check Panel draft|「パネルの下書き」で確認/i);
  assert.match(translate(locale,'请在 Mac 的「隐私与安全性 → 辅助功能」中授权接收器。'),/Mac/);
  assert.match(translate(locale,'在 Mac 上聚焦要写入的可编辑输入框，然后按 ⌃⇧V。'),/Mac.*⌃⇧V/);
 }

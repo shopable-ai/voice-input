@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-26",
+  "scope": "disposable isolated project",
+  "installer": "7.3.0",
+  "modules": {
+    "core-tools": "7.3.0",
+    "method": "7.3.0"
+  },
+  "globalModules": [],
+  "setup": true,
+  "scripts": "current",
+  "skills": {
+    "bmad-advanced-elicitation": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "commit": "2047f07bc848a1f92fa28790237092cf3d260427",
+      "skillPath": "skills/core-tools/bmad-advanced-elicitation/SKILL.md"
+    },
+    "bmad-party-mode": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "commit": "2047f07bc848a1f92fa28790237092cf3d260427",
+      "skillPath": "skills/core-tools/bmad-party-mode/SKILL.md"
+    }
+  },
+  "method_ids": {
+    "7": "Assumption Audit",
+    "33": "Map Is Not the Territory",
+    "15": "Subtraction",
+    "6": "Second-Order Thinking"
+  },
+  "role_resolution": {
+    "active": "anti-consensus-club",
+    "party_mode": "session",
+    "memory_enabled": false
+  },
+  "roles": [
+    "Wildcard",
+    "Level",
+    "Killjoy",
+    "Splinter"
+  ]
+}

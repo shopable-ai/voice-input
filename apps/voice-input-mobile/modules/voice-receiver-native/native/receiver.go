@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/shopable-ai/voice-input/apps/desktop-receiver/internal/feedback"
 	"github.com/shopable-ai/voice-input/apps/desktop-receiver/internal/pairingcode"
 )
 
@@ -57,13 +58,15 @@ type dispatchRequest struct {
 }
 
 type bridgeRequest struct {
-	Address      string  `json:"address"`
-	Code         string  `json:"code"`
-	Sender       string  `json:"senderId"`
-	Name         string  `json:"name"`
-	Binding      binding `json:"binding"`
-	ExchangeJSON string  `json:"exchangeJSON"`
-	OperationID  string  `json:"operationId"`
+	Address      string          `json:"address"`
+	Code         string          `json:"code"`
+	Sender       string          `json:"senderId"`
+	Name         string          `json:"name"`
+	DeviceID     string          `json:"deviceId,omitempty"`
+	ExpectedPin  json.RawMessage `json:"expectedPin,omitempty"`
+	Binding      binding         `json:"binding"`
+	ExchangeJSON string          `json:"exchangeJSON"`
+	OperationID  string          `json:"operationId"`
 }
 
 type receiverTarget struct {
@@ -106,6 +109,7 @@ type health struct {
 	ApplyReady         bool                 `json:"applyReady"`
 	Capabilities       receiverCapabilities `json:"capabilities"`
 	Target             *receiverTarget      `json:"target"`
+	TargetBindingID    json.RawMessage      `json:"targetBindingId,omitempty"`
 	ApplyBlockReason   json.RawMessage      `json:"applyBlockReason,omitempty"`
 	ReceiveBlockReason json.RawMessage      `json:"receiveBlockReason,omitempty"`
 	Name               string               `json:"name"`
@@ -155,6 +159,13 @@ func run(ctx context.Context, op string, input []byte, save func(string, pairing
 	u, err := endpoint(in.Address)
 	if err != nil {
 		return failure("invalid-address")
+	}
+	if op == "pair-discovered" {
+		ip, err := netip.ParseAddr(u.Hostname())
+		if err != nil || ip.Is4In6() || !(ip.IsPrivate() || ip.IsLinkLocalUnicast() && (ip.Is4() || ip.Zone() != "")) {
+			return failure("invalid-address")
+		}
+		return pairDiscovered(ctx, u, in, save)
 	}
 	if op == "pair" {
 		if !pairingcode.ValidCode(in.Code) || !uuidPattern.MatchString(in.Sender) {
@@ -238,19 +249,31 @@ func networkReason(ctx context.Context, err error) string {
 	}
 }
 
-// All authenticated requests use a new, direct socket. On each one the only
-// accepted identity is the leaf SPKI already authenticated through CPace.
+// Requests using a stored binding always require the exact saved SPKI.
 func pinnedClient(ctx context.Context, u *url.URL, pin string) (*http.Client, func(), string, error) {
+	if pin == "" {
+		return nil, nil, "", errIdentity
+	}
+	client, closeClient, _, err := receiverClient(ctx, u, pin)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	return client, closeClient, pin, nil
+}
+
+// Only the initial device info lookup may omit the pin. The returned TLS
+// state belongs to the single socket used by the HTTP transport.
+func receiverClient(ctx context.Context, u *url.URL, pin string) (*http.Client, func(), tls.ConnectionState, error) {
 	dialer := &tls.Dialer{NetDialer: &net.Dialer{Timeout: 3 * time.Second}, Config: &tls.Config{
 		MinVersion: tls.VersionTLS13, MaxVersion: tls.VersionTLS13, ServerName: u.Hostname(),
 		NextProtos:         []string{"http/1.1"},
-		InsecureSkipVerify: true, // VerifyConnection supplies CPace's trust root for this self-issued certificate.
+		InsecureSkipVerify: true, // VerifyConnection checks the self-issued leaf and any required pin.
 		VerifyConnection: func(state tls.ConnectionState) error {
 			if state.Version != tls.VersionTLS13 || len(state.PeerCertificates) == 0 {
 				return errTLS
 			}
 			leaf := state.PeerCertificates[0]
-			if subtle.ConstantTimeCompare([]byte(pairingcode.SPKI(leaf)), []byte(pin)) != 1 {
+			if pin != "" && subtle.ConstantTimeCompare([]byte(pairingcode.SPKI(leaf)), []byte(pin)) != 1 {
 				return errIdentity
 			}
 			now := time.Now()
@@ -263,9 +286,9 @@ func pinnedClient(ctx context.Context, u *url.URL, pin string) (*http.Client, fu
 	}}
 	conn, err := dialer.DialContext(ctx, "tcp", u.Host)
 	if err != nil {
-		return nil, nil, "", err
+		return nil, nil, tls.ConnectionState{}, err
 	}
-	actualPin := pairingcode.SPKI(conn.(*tls.Conn).ConnectionState().PeerCertificates[0])
+	state := conn.(*tls.Conn).ConnectionState()
 	var taken atomic.Bool
 	transport := &http.Transport{
 		DisableCompression: true, MaxResponseHeaderBytes: 32 * 1024,
@@ -283,7 +306,7 @@ func pinnedClient(ctx context.Context, u *url.URL, pin string) (*http.Client, fu
 		return http.ErrUseLastResponse
 	}}
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
-	return client, func() { stop(); _ = conn.Close(); transport.CloseIdleConnections() }, actualPin, nil
+	return client, func() { stop(); _ = conn.Close(); transport.CloseIdleConnections() }, state, nil
 }
 
 func roundTrip(ctx context.Context, client *http.Client, method, address, token, epoch string, body []byte, closeAfter bool, limit int64) (int, []byte, error) {
@@ -350,6 +373,10 @@ func checkHealth(ctx context.Context, u *url.URL, b binding) map[string]any {
 		!uuidPattern.MatchString(h.Epoch) || (b.Epoch != "" && h.Epoch != b.Epoch) {
 		return failure("identity-mismatch")
 	}
+	var targetBindingID string
+	if json.Unmarshal(h.TargetBindingID, &targetBindingID) != nil || !uuidPattern.MatchString(targetBindingID) {
+		h.TargetBindingID = nil
+	}
 	h.Name = ""
 	nameCtx, endName := context.WithTimeout(ctx, 600*time.Millisecond)
 	defer endName()
@@ -380,6 +407,10 @@ func validDispatch(r dispatchRequest, b binding) bool {
 	if r.Method != "POST" {
 		return false
 	}
+	if r.Route == feedback.Path {
+		_, ok := feedback.Parse(r.Body)
+		return ok
+	}
 	if r.Route == focusedInvocationRoute {
 		var body map[string]json.RawMessage
 		return json.Unmarshal(r.Body, &body) == nil && body != nil && len(body) == 0
@@ -408,6 +439,11 @@ func validDispatch(r dispatchRequest, b binding) bool {
 }
 
 func exchange(ctx context.Context, u *url.URL, b binding, r dispatchRequest) map[string]any {
+	if r.Route == feedback.Path {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 4*time.Second)
+		defer cancel()
+	}
 	client, closeClient, pin, err := pinnedClient(ctx, u, b.Pin)
 	if err != nil {
 		return failure(networkReason(ctx, err))
@@ -416,6 +452,18 @@ func exchange(ctx context.Context, u *url.URL, b binding, r dispatchRequest) map
 	status, data, err := roundTrip(ctx, client, r.Method, u.String()+r.Route, b.Token, b.Epoch, r.Body, true, maxPayload)
 	if err != nil {
 		return failure(networkReason(ctx, err))
+	}
+	if r.Route == feedback.Path {
+		// This response cannot enter the delivery receipt or outbox path.
+		q, _ := feedback.Parse(r.Body)
+		result := q.Result("unavailable")
+		if status == http.StatusOK {
+			var ok bool
+			if result, ok = q.ParseResult(data); !ok {
+				return failure("invalid-feedback-response")
+			}
+		}
+		return map[string]any{"attemptId": r.Attempt, "verifiedPin": pin, "status": status, "feedback": result}
 	}
 	if r.Route == focusedInvocationRoute {
 		var invocation struct {

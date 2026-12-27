@@ -23,7 +23,7 @@ func TestBonjourInstanceName(t *testing.T) {
 	if !strings.HasPrefix(first, "电脑 Voice 🧪") || !strings.HasSuffix(first, " [1234567890abcdef]") || first == second {
 		t.Fatalf("instance labels lost the display name or uniqueness: %q, %q", first, second)
 	}
-	if got := bonjourInstanceName("\x00 	", "1234567890abcdef"); got != "Huajiuxu Receiver [1234567890abcdef]" {
+	if got := bonjourInstanceName("\x00 	", "1234567890abcdef"); got != "Yulian Receiver [1234567890abcdef]" {
 		t.Fatalf("blank display name fallback: %q", got)
 	}
 }

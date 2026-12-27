@@ -49,7 +49,7 @@ async function open(t, { hasTouch = false, reject = false, record = true, config
   await context.route('**/voice-input/receiver/binding', route => route.fulfill({ body:'null', contentType:'application/json' }));
   if (configure) await context.grantPermissions(['microphone'], { origin });
   await context.addInitScript(({ reject, record, vibration }) => {
-    window.feedbackAudit = { media: [], vibrations: [], microphones: 0, pcmConnections: [], moves: [] };
+    window.feedbackAudit = { media: [], vibrations: [], microphones: 0, inputs: [], screens: 0, pcmConnections: [], moves: [] };
     const audit = window.feedbackAudit;
     const tracks = [];
     let lastMedia;
@@ -57,9 +57,13 @@ async function open(t, { hasTouch = false, reject = false, record = true, config
       if (event.buttons) audit.moves.push([performance.now(), event.clientX, event.clientY, event.pointerType]);
     }, true);
     const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getDisplayMedia = async () => { audit.screens++; throw Error('Unexpected screen capture'); };
     navigator.mediaDevices.getUserMedia = async (...args) => {
       audit.microphones++;
       const stream = await gum(...args);
+      const input = stream.getAudioTracks();
+      const {echoCancellation, noiseSuppression} = input[0].getSettings();
+      audit.inputs.push({requested:args[0], audio:input.length, video:stream.getVideoTracks().length, echoCancellation, noiseSuppression});
       tracks.push(...stream.getAudioTracks());
       return stream;
     };
@@ -492,6 +496,58 @@ test('rejected practice playback without vibration leaves a live status and cand
   save('web-playback-rejection.json', { ...result, consoleErrors });
 });
 
+test('Web microphone check shows the last actual input and handles unknown DSP without requesting playback audio', {skip:physicalOutput}, async t => {
+  const {page,consoleErrors}=await open(t,{configure:true,local:false});
+  await page.evaluate(()=>{
+    const media=navigator.mediaDevices, gum=media.getUserMedia.bind(media);
+    window.checkedInputs=[];
+    media.getUserMedia=async constraints=>{
+      const stream=await gum(constraints);
+      const track=stream.getAudioTracks()[0];
+      const index=window.checkedInputs.length;
+      window.checkedInputs.push(track);
+      Object.defineProperty(track,'label',{value:index ? '' : 'USB Mic'});
+      track.getSettings=()=>index ? {} : {echoCancellation:'all'};
+      return stream;
+    };
+  });
+  await button(page,'打开设置').click();
+  const dialog=page.getByRole('dialog',{name:'设置',exact:true});
+  assert.equal((await audit(page)).microphones,0);
+  const input=dialog.getByTestId('microphone-input');
+  await button(dialog,'检查麦克风').click();
+  await input.getByText(/USB Mic/).waitFor();
+  assert.match(await input.innerText(),/回声消除已开启/);
+  await input.scrollIntoViewIfNeeded();
+  await screenshot(page,'input-echo.png');
+  await button(dialog,'检查麦克风').click();
+  await input.getByText(/浏览器未提供名称/).waitFor();
+  assert.match(await input.innerText(),/未确认回声消除/);
+  await input.scrollIntoViewIfNeeded();
+  await screenshot(page,'input-unknown.png');
+  await page.evaluate(()=>{
+    const media=navigator.mediaDevices, gum=media.getUserMedia.bind(media);
+    media.getUserMedia=async constraints=>{
+      const stream=await gum(constraints);
+      const extra=stream.getAudioTracks()[0].clone();
+      window.checkedInputs.push(extra);
+      stream.addTrack(extra);
+      return stream;
+    };
+  });
+  await button(dialog,'检查麦克风').click();
+  await dialog.getByText('麦克风无法使用',{exact:true}).waitFor();
+  assert.equal(await input.count(),0);
+  assert.deepEqual(await page.evaluate(()=>window.checkedInputs.map(track=>track.readyState)),Array(4).fill('ended'));
+  const result=await audit(page);
+  assert.equal(result.microphones,3);
+  assert.equal(result.screens,0);
+  assert.deepEqual(result.pcmConnections,[]);
+  assert.ok(result.media.every(entry=>entry.asset==='voice-failure' && entry.liveTracks===0));
+  assert.deepEqual(consoleErrors,[]);
+  save('input-check.json',result);
+});
+
 test('rejected Web start playback still allows PCM capture and releases the track', { skip: physicalOutput }, async t => {
   const { page } = await open(t, { configure: true, reject: 'voice-start', record: false });
   await page.route(recognize, route => route.fulfill({status:405, headers: {'access-control-allow-origin': origin, allow:'POST'}}));
@@ -562,6 +618,12 @@ for (const physical of [false, true]) test(physical
   assert.equal(result.pcmConnections.length, 1);
   assert.ok(result.pcmConnections[0] >= start.start + start.events.ended.afterMs + 95);
   assert.equal(result.microphones, 1);
+  assert.equal(result.screens,0);
+  const [input]=result.inputs;
+  assert.equal(input.audio,1);
+  assert.equal(input.video,0);
+  assert.deepEqual(input.requested,{audio:{channelCount:{ideal:1},echoCancellation:{ideal:true},
+    noiseSuppression:{ideal:true},advanced:[{echoCancellation:'all'}]},video:false});
   assert.deepEqual(consoleErrors, []);
   assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
   assert.equal(wav.toString('ascii', 36, 40), 'data');

@@ -102,7 +102,7 @@ func managementAddress(dir string) (string, error) {
 	return address, nil
 }
 
-func managementStatus(dir string) (string, error) {
+func managementStatus(dir string, reportSafety bool) (string, error) {
 	_, response, err := managementResponse(dir)
 	if err != nil {
 		return "", err
@@ -116,7 +116,13 @@ func managementStatus(dir string) (string, error) {
 		return "", errors.New("live focused management status is unavailable")
 	}
 	switch state.Input.Status {
-	case "ready", "unsafe-focused-target":
+	case "unsafe-focused-target":
+		if reportSafety {
+			return "unsafe_focused_target", nil
+		}
+		// Older shells understand only management readiness. Keep the pairing UI reachable.
+		fallthrough
+	case "ready":
 		return "ready", nil
 	case "permission-required":
 		return "accessibility_required", nil

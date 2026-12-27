@@ -8,14 +8,17 @@ import java.util.Objects;
 public class AndroidFeedbackAudioPolicyTest {
   public static void main(String[] args) {
     for (int ringerMode : new int[] { RINGER_MODE_NORMAL, RINGER_MODE_VIBRATE }) {
-      expect(null, feedbackPlaybackBlock(ringerMode, () -> false, () -> null));
-      expect("mediaMuted", feedbackPlaybackBlock(ringerMode, () -> true, () -> {
+      expect("captureBusy", feedbackPlaybackBlock(ringerMode, true, () -> {
+        throw new AssertionError("Unconfirmed microphone release must block before the media check");
+      }, () -> null));
+      expect(null, feedbackPlaybackBlock(ringerMode, false, () -> false, () -> null));
+      expect("mediaMuted", feedbackPlaybackBlock(ringerMode, false, () -> true, () -> {
         throw new AssertionError("Muted media must skip the route query");
       }));
-      expect("noOutput", feedbackPlaybackBlock(ringerMode, () -> false, () -> "noOutput"));
-      expect("captureRoute", feedbackPlaybackBlock(ringerMode, () -> false, () -> "captureRoute"));
+      expect("noOutput", feedbackPlaybackBlock(ringerMode, false, () -> false, () -> "noOutput"));
+      expect("captureRoute", feedbackPlaybackBlock(ringerMode, false, () -> false, () -> "captureRoute"));
     }
-    expect("ringerSilent", feedbackPlaybackBlock(RINGER_MODE_SILENT, () -> {
+    expect("ringerSilent", feedbackPlaybackBlock(RINGER_MODE_SILENT, false, () -> {
       throw new AssertionError("Silent mode must block before the media check");
     }, () -> null));
     System.out.println("Android feedback playback policy passed");

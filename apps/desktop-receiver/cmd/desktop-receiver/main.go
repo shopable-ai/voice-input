@@ -28,7 +28,7 @@ import (
 	"github.com/shopable-ai/voice-input/apps/desktop-receiver/internal/receiver"
 )
 
-const defaultReceiverName = "Huajiuxu Receiver"
+const defaultReceiverName = receiver.DefaultReceiverName
 
 type identity struct {
 	Device string
@@ -123,9 +123,11 @@ func run() error {
 	listen := flag.String("listen", "127.0.0.1:0", "explicit LAN IP:port or loopback")
 	dir := flag.String("state-dir", "", "private state directory")
 	name := flag.String("name", defaultReceiverName, "device display name")
+	muteFeedback := flag.Bool("mute-feedback", false, "disable phone-requested receiver sounds and identity announcements")
 	dev := flag.Bool("dev-loopback", false, "ephemeral test identity, loopback only; no real LAN use")
 	openUI := flag.Bool("open-management", false, "open management for a running receiver with this state directory")
 	statusUI := flag.Bool("management-status", false, "report the live focused receiver's management readiness")
+	reportSafety := flag.Bool("report-input-safety", false, "distinguish blocked focused writes in -management-status")
 	keychainInteraction := flag.Bool("keychain-user-interaction", false, "allow macOS to request Keychain authorization during this launch")
 	noBonjour := flag.Bool("no-bonjour", false, "disable LAN discovery; keep manual pairing available")
 	rememberPort := flag.Bool("remember-lan-port", false, "persist the automatically allocated LAN port in this receiver state directory")
@@ -138,6 +140,9 @@ func run() error {
 	openDeskAdapter := *openDesk || *openDeskExternal
 	if (*openDesk && *openDeskExternal) || (openDeskAdapter && *vscodeCandidate) {
 		return errors.New("-enable-opendesk, -enable-opendesk-external and -enable-vscode-candidate are mutually exclusive")
+	}
+	if *reportSafety && !*statusUI {
+		return errors.New("-report-input-safety requires -management-status")
 	}
 	if *openUI && *statusUI {
 		return errors.New("-open-management and -management-status are mutually exclusive")
@@ -153,7 +158,7 @@ func run() error {
 		if *openUI {
 			return openManagement(state)
 		}
-		status, err := managementStatus(state)
+		status, err := managementStatus(state, *reportSafety)
 		if err == nil {
 			fmt.Println(status)
 		}
@@ -258,6 +263,8 @@ func run() error {
 	}
 	if *dev {
 		s.EnableLegacyPairingFixture()
+	} else if !*muteFeedback {
+		s.EnableSystemFeedback()
 	}
 	if !openDeskAdapter {
 		if *dev || *legacyNativeBinding || *vscodeCandidate {

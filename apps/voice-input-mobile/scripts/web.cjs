@@ -89,7 +89,7 @@ server.on('upgrade', (request, socket, head) => {
 const expo = spawn(process.execPath, [require.resolve('expo/bin/cli'), 'start', '--web', '--localhost', '--port', String(metroPort)], {
   env: { ...process.env, BROWSER: 'none' }, stdio: 'inherit',
 });
-server.listen(port, lan?.address ?? host, () => console.log('Huajiuxu Web: ' + (lan?.origin ?? 'http://' + host + ':' + port)));
+server.listen(port, lan?.address ?? host, () => console.log('Yulian Web: ' + (lan?.origin ?? 'http://' + host + ':' + port)));
 server.on('error', error => {
   console.error(error.message);
   void asrDiscovery.close();

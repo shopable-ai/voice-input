@@ -70,7 +70,7 @@ type Outbox = {
 };
 export type Exchange = {
   attemptId: string; senderId: string; targetDeviceId: string; pairingEpoch: string;
-  expectedPin: string; method: 'GET' | 'POST'; route: string; body?: Wire | UndoRequest | Record<string, never>;
+  expectedPin: string; method: 'GET' | 'POST'; route: string; body?: Wire | UndoRequest | import('./receiverCues').FeedbackBody | Record<string, never>;
 };
 export type ReceiverTransport = {
   exchangeOnce: (request: Exchange, signal?: AbortSignal) => Promise<unknown>;
@@ -289,7 +289,7 @@ export class ReceiverDeliveryStore {
     const attempt = uuid();
     activeAttempt = attempt;
     try {
-      const {target} = this.inspect(deliveryId);
+      const {target, receipt: prior} = this.inspect(deliveryId);
       if (target?.kind === 'opendesk-panel' && action === 'retry') throw Error('action-not-allowed');
       let panelChanged = false;
       const verifiedTransport: ReceiverTransport = target ? {
@@ -311,7 +311,10 @@ export class ReceiverDeliveryStore {
         },
       } : transport;
       const result = await createReceiverDispatcher(this.outbox, verifiedTransport)(deliveryId, attempt, action, signal);
-      return target ? {...result, target, ...(panelChanged ? {panelChanged:true as const} : {})} : result;
+      const panelProof = target?.kind === 'opendesk-panel' && !isAppliedReceipt(prior) &&
+        result.status === 'ACKED' && isAppliedReceipt(result.receipt);
+      return target ? {...result, target, ...(panelProof ? {newlyProved:true as const} : {}),
+        ...(panelChanged ? {panelChanged:true as const} : {})} : result;
     } finally {
       activeAttempt = null;
     }

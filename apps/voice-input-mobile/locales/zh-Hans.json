@@ -1,7 +1,7 @@
 {
   "ios": {
-    "CFBundleDisplayName": "话就绪",
-    "NSMicrophoneUsageDescription": "话就绪仅在您主动开始语音输入时使用麦克风。",
-    "NSLocalNetworkUsageDescription": "话就绪通过局域网连接您授权的语音识别服务和电脑。"
+    "CFBundleDisplayName": "语链",
+    "NSMicrophoneUsageDescription": "语链仅在您主动开始语音输入时使用麦克风。",
+    "NSLocalNetworkUsageDescription": "语链通过局域网连接您授权的语音识别服务和电脑。"
   }
 }

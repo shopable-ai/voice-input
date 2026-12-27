@@ -1,9 +1,9 @@
 ---
 name: voice-input-opportunity-radar
-description: 为语后输入法（话就绪）挖掘使用场景、区分使用者与付费者、设计需求和价格验证，或把证据转成官网文案。适用于机会雷达、市场细分、定位与卖点取舍。
+description: 为语链挖掘使用场景、区分使用者与付费者、设计需求和价格验证，或把证据转成官网文案。适用于机会雷达、市场细分、定位与卖点取舍。
 ---
 
-# 话就绪的市场机会判断
+# 语链的市场机会判断
 
 先明确这次要做的决策，例如下轮找谁试、首页讲哪个任务、谁会续费。优先读[上一轮机会分析](../../../docs/research/voice-input/OPPORTUNITY-RADAR.zh-CN.md)和[交付记录](../../../docs/voice-input-delivery-verification.zh-CN.md)，按目标平台核对[功能树](../../../docs/voice-input-product-requirements.md)。涉及文案时再对照[官网](../../../apps/prototype-preview/website/index.html)和[网站需求](../../../docs/voice-input-website-prd.zh-CN.md)。
 

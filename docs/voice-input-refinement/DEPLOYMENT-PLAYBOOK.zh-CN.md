@@ -1,4 +1,4 @@
-# 话就绪本地纠错部署手册与企业试点
+# 语链本地纠错部署手册与企业试点
 
 2026-12-02。此页为设计决策和部署指南，不是发布或实机验收。实测走 [shopme 试验](README.md)，不改变[手机正式门禁](../../apps/voice-input-mobile/NEXT.md)。
 
@@ -16,13 +16,13 @@
 | 可选模型包 | 权重下载/保留 | 真实证据与限制 |
 | --- | ---: | --- |
 | 不装 | 0 GB 模型权重 | 不代表整个 App 体积；可选获授权的电脑或企业端点 |
-| MiniCPM5-2B LiteRT-LM int4 | 约 1.55 GB | 上游在 Galaxy S26、iPhone 17 Pro 跑通 CPU/GPU，话就绪仍需真机验收 |
+| MiniCPM5-2B LiteRT-LM int4 | 约 1.55 GB | 上游在 Galaxy S26、iPhone 17 Pro 跑通 CPU/GPU，语链仍需真机验收 |
 | MiniCPM5-1B LiteRT-LM int4 | 约 0.79 GB | 上游表中仅列 Mac 验证；作为 2B 超预算时的待测备选 |
 | MiniCPM5-2B int8 | 约 2.60 GB | 不作为首轮手机包；上游 iOS 大段内存映射存在额外限制 |
 
 [OpenBMB 手机部署与基准](https://github.com/OpenBMB/MiniCPM/blob/main/docs/deployment/litert.md) · [Apple 应用内存限制](https://developer.apple.com/documentation/xcode/reducing-your-app-s-memory-use) · [模型许可证](https://huggingface.co/openbmb/MiniCPM5-2B#license)
 
-上游 Galaxy S26 的 int4 试验峰值 RSS：GPU 1.14 GB、CPU 2.12 GB（205-token 输入，每项两轮）。这是基准进程口径，不是整机 GPU 内存，也不含话就绪、录音与 ASR。不能从包体积推算 RAM，不能把上游首 token 当 App P95。iPhone 实际 App 峰值与 Pixel 5 可用性都未验证。
+上游 Galaxy S26 的 int4 试验峰值 RSS：GPU 1.14 GB、CPU 2.12 GB（205-token 输入，每项两轮）。这是基准进程口径，不是整机 GPU 内存，也不含语链、录音与 ASR。不能从包体积推算 RAM，不能把上游首 token 当 App P95。iPhone 实际 App 峰值与 Pixel 5 可用性都未验证。
 
 2B 技术验证先设 **4 GB 剩余空间准入**，给暂存及编译缓存留余量，不是预计永久占用。模型按需下载，可取消/删除；校验后在同卷原子移动，实测更新回滚需要的暂存峰值。分别量安装包增量、下载量、运行后磁盘占用与峰值 RAM。单会话、关推理链、短上下文，后台或低内存取消并释放。设备分层验证现有 Pixel 5 基线、一个代表性中端安卓和兼容级别的 iPhone/Android，测冷/热、录音/ASR 同时运行、20 分钟续跑、温升耗电、低内存、切后台和断网。越线禁用本地模型，不影响基础功能。
 

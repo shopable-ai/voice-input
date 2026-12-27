@@ -1,8 +1,12 @@
-# 话就绪 · 手机交互预览
+# 语链 · 手机交互预览
+
+预览可直接打开。部分历史截图和逐项验收链接指向本地归档。
+
+[语链显示名称复验与六张原图](tests/evidence/brand-yulian-2026-12-26/README.md) · [交互体验实验室](tests/interaction-lab/voice-input-interaction-lab.html) · [桌面接收模拟](desktop-receiver-preview.html) · [动效实验室](voice-input-motion-lab.html)
 
 **[手机视觉方案与原图](../../docs/voice-input-visual-design/README.md)** · [12 月 2 日的 5 张玫瑰整图、极光晶耀及同期原稿](../../docs/voice-input-visual-design/2026-12-02/README.md)
 
-**[话就绪官网交互预览](website/index.html)** · [官网 PRD、入口和验收条件](../../docs/voice-input-website-prd.zh-CN.md) · [第四轮验收和原图](tests/evidence/website-2026-12-26-r4/README.md) · [竞品与设计依据](../../docs/research/voice-input/WEBSITE-AND-GROWTH.zh-CN.md)。单个 HTML 可离线打开。首屏循环播放口述任务、八向手势、多台电脑规划与灵感速记，支持暂停，手选后继续轮换。[和 AI 做产品](website/index.html?scene=product)与[陪孩子编游戏](website/index.html?scene=family)各有两轮口述对照。见[市场机会与付费验证](../../docs/research/voice-input/OPPORTUNITY-RADAR.zh-CN.md)和[轮播复验](tests/evidence/website-2026-12-26-market/README.md)。点击 [手势排版](website/index.html?scene=format)、[多台电脑](website/index.html?scene=devices) 或 [灵感速记](website/index.html?scene=idea) 可从不同主张和第一幕开始。原手机原型仍从 [voice-input.html](voice-input.html) 进入。
+**[语链官网交互预览](website/index.html)** · [官网 PRD、入口和验收条件](../../docs/voice-input-website-prd.zh-CN.md) · [第四轮验收和原图](tests/evidence/website-2026-12-26-r4/README.md) · [竞品与设计依据](../../docs/research/voice-input/WEBSITE-AND-GROWTH.zh-CN.md)。单个 HTML 可离线打开。首屏循环播放口述任务、八向手势、多台电脑规划与灵感速记，支持暂停，手选后继续轮换。[和 AI 做产品](website/index.html?scene=product)与[陪孩子编游戏](website/index.html?scene=family)各有两轮口述对照。见[市场机会与付费验证](../../docs/research/voice-input/OPPORTUNITY-RADAR.zh-CN.md)和[轮播复验](tests/evidence/website-2026-12-26-market/README.md)。点击 [手势排版](website/index.html?scene=format)、[多台电脑](website/index.html?scene=devices) 或 [灵感速记](website/index.html?scene=idea) 可从不同主张和第一幕开始。原手机原型仍从 [voice-input.html](voice-input.html) 进入。
 
 **历史验收** · [第三轮](tests/evidence/website-2026-12-26-r3/README.md) · [第二轮](tests/evidence/website-2026-12-26-r2/README.md) · [首版](tests/evidence/website-2026-12-26/README.md)
 

@@ -4,8 +4,36 @@ const assert = require('node:assert/strict');
 // of each HTMLMediaElement. Headless Chrome cannot prove speaker audibility.
 function installReceiverProbe() {
   const play = HTMLMediaElement.prototype.play;
-  const analysers = new WeakMap();
-  let context;
+  const sources = new WeakMap();
+  const context = new AudioContext();
+  let meterReady = false;
+  let meterError;
+  // The render thread keeps playing while the page is busy. A 265 ms clip can
+  // finish before the playing listener or the first animation frame runs.
+  const moduleUrl = URL.createObjectURL(new Blob([`
+    registerProcessor('receiver-peak', class extends AudioWorkletProcessor {
+      constructor({processorOptions}) {
+        super();
+        this.result = new Int32Array(processorOptions);
+        this.peak = 0;
+      }
+      process([channels]) {
+        if (Atomics.load(this.result, 2)) return false;
+        for (const samples of channels) for (let i = 0; i < samples.length; i++) {
+          const sample = Math.abs(samples[i]);
+          if (sample > 0.001 && Atomics.load(this.result, 1) === 0) {
+            Atomics.store(this.result, 1, currentFrame + i + 1);
+          }
+          this.peak = Math.max(this.peak, sample);
+        }
+        Atomics.store(this.result, 0, Math.floor(this.peak * 1e6));
+        return true;
+      }
+    });
+  `], {type:'text/javascript'}));
+  window.receiverProbeReady = context.audioWorklet.addModule(moduleUrl).then(
+    () => { meterReady = true; }, error => { meterError = String(error); }
+  ).finally(() => URL.revokeObjectURL(moduleUrl));
   const sounds = window.deliverySounds = [];
   const events = window.receiverEvents = {audio:[], vibrations:[], windows:[]};
   Object.defineProperty(navigator, 'vibrate', {configurable:true, value(pattern) {
@@ -20,30 +48,42 @@ function installReceiverProbe() {
     sounds.push(name);
     const row = {name, request:Date.now(), muted:this.muted, volume:this.volume, peak:0};
     events.audio.push(row);
-    context ??= new AudioContext();
-    if (context.state === 'suspended') void context.resume();
-    if (!analysers.has(this)) {
-      const analyser = context.createAnalyser();
-      context.createMediaElementSource(this).connect(analyser).connect(context.destination);
-      analysers.set(this, analyser);
-    }
-    const analyser = analysers.get(this), values = new Float32Array(analyser.fftSize);
     const listeners = new AbortController();
-    const sample = () => {
-      if (listeners.signal.aborted || this.paused || this.ended) return;
-      analyser.getFloatTimeDomainData(values);
-      for (const x of values) row.peak = Math.max(row.peak, Math.abs(x));
-      if (this.currentTime > 0 && row.peak > 0.001) row.firstSignal ??= Date.now();
-      requestAnimationFrame(sample);
+    let source, meter, result;
+    try {
+      if (!meterReady) throw new Error(meterError ?? 'Audio meter is still loading');
+      // Give each play its own accumulator so a replay cannot reuse an old peak.
+      result = new Int32Array(new SharedArrayBuffer(3 * Int32Array.BYTES_PER_ELEMENT));
+      meter = new AudioWorkletNode(context, 'receiver-peak', {processorOptions:result.buffer});
+      if (!sources.has(this)) {
+        const node = context.createMediaElementSource(this);
+        node.connect(context.destination);
+        sources.set(this, node);
+      }
+      source = sources.get(this);
+      row.requestFrame = Math.round(context.currentTime * context.sampleRate);
+      // The meter's output is silent. Only the direct source path plays to the destination.
+      source.connect(meter).connect(context.destination);
+      if (context.state === 'suspended') void context.resume().catch(error => { row.probeError = String(error); });
+    } catch (error) { row.probeError = String(error); }
+    const stop = () => {
+      if (listeners.signal.aborted) return;
+      listeners.abort();
+      if (result) Atomics.store(result, 2, 1);
+      if (source && meter) {
+        row.peak = Atomics.load(result, 0) / 1e6;
+        row.firstSignalFrame = Atomics.load(result, 1) - 1;
+        source.disconnect(meter);
+        meter.disconnect();
+      }
     };
     for (const type of ['playing','pause','ended','error']) this.addEventListener(type, () => {
       row[type] = Date.now();
-      if (type === 'playing') sample();
       if (type === 'ended') Object.assign(row, {time:this.currentTime, duration:this.duration});
-      if (type === 'ended' || type === 'error' || (type === 'pause' && !this.ended)) listeners.abort();
+      if (type === 'ended' || type === 'error' || (type === 'pause' && !this.ended)) stop();
     }, {signal:listeners.signal, once:true});
     const promise = play.call(this);
-    promise.catch(error => { row.error = error.name; listeners.abort(); });
+    promise.catch(error => { row.error = error.name; stop(); });
     return promise;
   };
 
@@ -73,7 +113,10 @@ function installReceiverProbe() {
 }
 
 async function beginDelivery(page) {
-  return page.evaluate(() => window.beginDelivery());
+  return page.evaluate(async () => {
+    await window.receiverProbeReady;
+    return window.beginDelivery();
+  });
 }
 
 async function checkDelivery(page, mark, cue, {recorded=false, menu=false}={}) {
@@ -94,7 +137,8 @@ async function checkDelivery(page, mark, cue, {recorded=false, menu=false}={}) {
   if (!menu) assert.equal(await page.locator('[role="dialog"],[role="alertdialog"],[data-testid="sheet-backdrop"],[data-testid="receiver-delivery-preview"],[data-testid="receiver-delivery"]').count(), 0);
   assert.deepEqual(result.audio.map(a => a.name), cue ? [cue] : [], JSON.stringify(result));
   for (const a of result.audio) {
-    assert.ok(!a.error && !a.muted && a.volume > 0 && a.playing <= a.firstSignal && a.firstSignal <= a.ended &&
+    assert.ok(!a.error && !a.probeError && !a.muted && a.volume > 0 && a.request <= a.playing && a.playing <= a.ended &&
+      a.firstSignalFrame >= a.requestFrame &&
       a.peak > 0.001 && a.time > 0 && Math.abs(a.time - a.duration) < 0.02, JSON.stringify(a));
   }
   // Distinguish the application's independent confirmed-start and stop pulses.

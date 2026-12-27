@@ -1,4 +1,4 @@
-# 语后输入法官网首页与用户增长后的功能选择
+# 语链官网首页与用户增长后的功能选择
 
 2026 年 12 月 26 日 · [打开官网交互预览](../../../apps/prototype-preview/website/index.html) · [第三轮验收及原图](../../../apps/prototype-preview/tests/evidence/website-2026-12-26-r3/README.md) · [第二轮验收及原图](../../../apps/prototype-preview/tests/evidence/website-2026-12-26-r2/README.md) · [首版记录](../../../apps/prototype-preview/tests/evidence/website-2026-12-26/README.md) · [既有手机到电脑专项](PHONE-TO-DESKTOP-COMPETITORS.zh-CN.md)
 
@@ -42,7 +42,7 @@
 | [Chrome 语音识别示例与说明](https://developer.chrome.com/blog/voice-driven-web-apps-introduction-to-the-web-speech-api) | 示例区分临时字幕和定稿。文档中的代码示例标注为 Apache 2.0，独立演示页面的完整代码许可未确认。未开麦或运行语音识别。 | 用不同位置和阶段区分手机上仍在更新的模拟字幕与去向里稳定的成稿。网页用预设文字，未集成 Web Speech API。 |
 | [极光晶耀旧图](../../../apps/prototype-preview/极光晶耀语音手势控制界面.png) · [动效实验室](../../../apps/prototype-preview/voice-input-motion-lab.html) · [视觉档案](../../voice-input-visual-design/README.md) | 旧图有晶体山景、光带、球形麦克风与波形。实验室可切换五套模拟主题，复现了极光夜航。用户记得的玫瑰花瓣原稿仍未找到。 | 以晶体麦克风为操作焦点，把极光改为沿底部经过的光带。旧图方向文字只是占位。网页用可点的正文、标题、列表体验排版。 |
 
-**文案取舍。** 预览试用[话就绪（Huajiuxu）](../../product-naming.md)。名称强调说完有可用文字，产品用途由紧邻的标题解释。开场聚焦给电脑发文字，再展示「交代给 AI」「工作消息」「灵感速记」。预设任务体现用户能把事交代清楚并保留限制。网页不会代为执行命令，发到接收面板也不代表已发送给 AI 或同事。
+**文案取舍。** 官网和 App 统一用[语链（Yulian）](../../product-naming.md)。名字取设备连接和语言处理两层意思，紧邻的标题说明当下的用途。开场聚焦给电脑发文字，再展示「交代给 AI」「工作消息」「灵感速记」。预设任务体现用户能把事交代清楚并保留限制。网页不会代为执行命令，发到接收面板也不代表已发送给 AI 或同事。
 
 ## 2. 首页目录与分场景入口
 

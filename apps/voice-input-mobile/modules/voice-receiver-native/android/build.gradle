@@ -77,7 +77,8 @@ def desktopReceiver = file('../../../../desktop-receiver')
 def buildReceiver = tasks.register('buildVoiceReceiverNative', BuildVoiceReceiver) {
   bridgeSources.set(layout.projectDirectory.dir('../native'))
   pairingSources.from(new File(desktopReceiver, 'go.mod'), new File(desktopReceiver, 'go.sum'),
-    fileTree(new File(desktopReceiver, 'internal/pairingcode')))
+    fileTree(new File(desktopReceiver, 'internal/pairingcode')),
+    fileTree(new File(desktopReceiver, 'internal/feedback')))
   architectures.set(providers.gradleProperty('reactNativeArchitectures')
     .orElse('armeabi-v7a,arm64-v8a,x86,x86_64').map { it.split(',').collect { abi -> abi.trim() } })
   ndkVersion.set(providers.provider { android.ndkVersion })

@@ -1,4 +1,4 @@
-# 话就绪 · 交互体验实验室 R3
+# 语链 · 交互体验实验室 R3
 
 **状态：R3 Chromium 21/21 通过；真人 UX 与独立评分门禁仍待验收。** 被测提交 `625d0afb6eacd298bd506429eec890faa7373e49`。详见 [本轮实际验收与可下载成品](R3-BROWSER-ACCEPTANCE.zh-CN.md)。 本轮基线 `53f5c66129edc8bc25044eed30349a0e334aa6aa`，正式 HTML blob `6f83da9df369c9f5ec472717a747871ba35e3f66`。独立实验；不改正式产品、原生 ASR、模型、电脑接收器或生产授权。
 

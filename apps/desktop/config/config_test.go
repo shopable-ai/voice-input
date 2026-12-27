@@ -1,10 +1,38 @@
 package config
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
 )
+
+func TestAudioInputDeviceConfig(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	t.Setenv("CONFIG_FILE", path)
+	if err := os.WriteFile(path, []byte(`{"audio_input_device":" Test Input "}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := Load().AudioInputDevice; got != " Test Input " {
+		t.Fatalf("device name changed during load: %q", got)
+	}
+	for _, name := range []string{"输入 A", ""} {
+		cfg := Config{AudioInputDevice: name}
+		if err := cfg.Save(path); err != nil {
+			t.Fatal(err)
+		}
+		if got := Load().AudioInputDevice; got != name {
+			t.Fatalf("got %q after saving %q", got, name)
+		}
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(data, []byte("audio_input_device")) {
+		t.Fatal("empty audio_input_device should be omitted")
+	}
+}
 
 func TestPackagedConfigPrecedence(t *testing.T) {
 	t.Setenv("CONFIG_FILE", "")

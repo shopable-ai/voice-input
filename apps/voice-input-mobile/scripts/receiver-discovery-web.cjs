@@ -72,6 +72,8 @@ async function resolveInstance(spawnProcess, { networkInterface, name }, signal)
   const args = ['-i', networkInterface, '-t', '1', '-m', '-L', name, SERVICE_TYPE, DOMAIN];
   const output = await runDnsSd(spawnProcess, args, 1250, signal);
   const lines = output.split('\n');
+  const hosts = new Map();
+  let resolved = false;
   for (const [index, line] of lines.entries()) {
     const match = RESOLVE_LINE.exec(line);
     if (!match || match[3] !== networkInterface) continue;
@@ -80,18 +82,24 @@ async function resolveInstance(spawnProcess, { networkInterface, name }, signal)
     if (port < 1 || port > 65535 || host.length > 253 || !host.split('.').every(label =>
       /^[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?$/i.test(label))) continue;
     const attributes = lines[index + 1]?.trim().split(/\s+/) ?? [];
-    const deviceId = attributes.map(value => RECEIVER_ID.exec(value)?.[1]).find(Boolean);
+    resolved = true;
+    if (attributes.some(value => value.startsWith('major=') && value !== 'major=1')) continue;
+    const ids = attributes.map(value => RECEIVER_ID.exec(value)?.[1]).filter(Boolean);
     const legacyId = / \[([a-f0-9]{16})\]$/.exec(name)?.[1];
-    if (!deviceId && legacyId && host === 'voice-input-' + legacyId + '.local') return null;
-    let label = name.replace(/[\u202a-\u202e\u2066-\u2069]/g, '').trim();
-    if (deviceId && legacyId && deviceId.replaceAll('-', '').startsWith(legacyId)) label = label.slice(0, -19).trimEnd();
-    const address = await resolveReceiverIp(spawnProcess, host, networkInterface, signal);
-    return { name: label || address, host: address, port, ...(deviceId && { deviceId }) };
+    if (!ids.length && legacyId && host === 'voice-input-' + legacyId + '.local') continue;
+    // dns-sd may report an SRV update while the previous port is still cached.
+    if (!hosts.has(host)) hosts.set(host, { host, networkInterface, services: new Map() });
+    for (const deviceId of ids.length ? ids : [undefined]) {
+      let label = name.replace(/[\u202a-\u202e\u2066-\u2069]/g, '').trim();
+      if (deviceId && legacyId && deviceId.replaceAll('-', '').startsWith(legacyId)) label = label.slice(0, -19).trimEnd();
+      hosts.get(host).services.set(port + ':' + deviceId, { name: label, port, ...(deviceId && { deviceId }) });
+    }
   }
-  throw new Error('Bonjour advertisement could not be resolved');
+  if (!resolved) throw new Error('Bonjour advertisement could not be resolved');
+  return [...hosts.values()];
 }
 
-async function resolveReceiverIp(spawnProcess, host, networkInterface, signal) {
+async function resolveReceiverIps(spawnProcess, { host, networkInterface, services }, signal) {
   const args = ['-i', networkInterface, '-fmc', '-t', '1', '-G', 'v4v6', host + '.'];
   const output = await runDnsSd(spawnProcess, args, 1250, signal);
   const addresses = new Set();
@@ -109,31 +117,60 @@ async function resolveReceiverIp(spawnProcess, host, networkInterface, signal) {
     if (action === 'Add' && Number(ttl) > 0) addresses.add(normalizedIp);
     else addresses.delete(normalizedIp);
   }
-  const address = [...addresses].find(isIPv4) ?? addresses.values().next().value;
-  if (!address) throw new Error('Bonjour address could not be resolved');
-  return address;
+  if (!addresses.size) throw new Error('Bonjour address could not be resolved');
+  return [...addresses].sort((a, b) => Number(isIPv4(b)) - Number(isIPv4(a)))
+    .map((ip, index) => ({ ip, services, primary: index === 0 }));
+}
+
+// Give each instance a first choice before filling the directory with alternates.
+function interleave(groups) {
+  const items = [];
+  const length = Math.max(0, ...groups.map(group => group.length));
+  for (let i = 0; i < length; i++) {
+    for (const group of groups) if (i < group.length) items.push(group[i]);
+  }
+  return items;
+}
+
+async function lookupGroups(spawnProcess, items, lookup, signal) {
+  const groups = [];
+  for (let offset = 0; offset < items.length; offset += PARALLEL_LOOKUPS) {
+    signal.throwIfAborted();
+    const lookups = items.slice(offset, offset + PARALLEL_LOOKUPS).map(item => lookup(spawnProcess, item, signal));
+    for (const result of await Promise.allSettled(lookups)) {
+      if (result.status === 'fulfilled') groups.push(result.value);
+    }
+  }
+  signal.throwIfAborted();
+  if (items.length && !groups.length) throw new Error('Bonjour resolve unavailable');
+  return interleave(groups);
 }
 
 async function browseReceivers(spawnProcess, signal) {
   const output = await runDnsSd(spawnProcess, ['-m', '-t', '2', '-B', SERVICE_TYPE, DOMAIN], 2500, signal);
-  const instances = activeInstances(output);
-  const candidates = new Map();
-  let resolved = false;
-  for (let offset = 0; offset < instances.length; offset += PARALLEL_LOOKUPS) {
-    signal.throwIfAborted();
-    const lookups = instances.slice(offset, offset + PARALLEL_LOOKUPS)
-      .map(instance => resolveInstance(spawnProcess, instance, signal));
-    for (const result of await Promise.allSettled(lookups)) {
-      if (result.status !== 'fulfilled') continue;
-      resolved = true;
-      if (!result.value) continue;
-      const { name, host, port, deviceId } = result.value;
-      candidates.set(JSON.stringify([name, host, port, deviceId]), result.value);
+  const hosts = await lookupGroups(spawnProcess, activeInstances(output), resolveInstance, signal);
+  const results = await lookupGroups(spawnProcess, hosts.slice(0, MAX_LOOKUPS), resolveReceiverIps, signal);
+  const endpoints = new Map();
+  for (const { ip, services, primary } of results) {
+    for (const service of services.values()) {
+      // Anonymous announcements have no stable identity for grouping by device.
+      if (!primary && !service.deviceId) continue;
+      const key = ip + ':' + service.port;
+      if (!endpoints.has(key)) {
+        if (endpoints.size >= MAX_LOOKUPS) continue;
+        endpoints.set(key, new Map());
+      }
+      const name = service.name || ip;
+      endpoints.get(key).set(JSON.stringify([name, service.deviceId]), { ...service, name, host: ip });
     }
   }
-  signal.throwIfAborted();
-  if (instances.length && !resolved) throw new Error('Bonjour resolve unavailable');
-  return [...candidates.values()];
+  // Never truncate one side of a conflict. The client rejects disputed addresses
+  // before grouping by identity and selecting candidates for authenticated health.
+  const candidates = [];
+  for (const group of endpoints.values()) {
+    if (candidates.length + group.size <= MAX_LOOKUPS) candidates.push(...group.values());
+  }
+  return candidates;
 }
 
 function isLocalRequest(request) {

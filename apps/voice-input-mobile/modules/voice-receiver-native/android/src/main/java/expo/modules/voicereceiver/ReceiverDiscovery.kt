@@ -10,6 +10,7 @@ import android.os.Looper
 import android.os.SystemClock
 import java.net.Inet4Address
 import java.net.Inet6Address
+import java.net.InetAddress
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.util.concurrent.CountDownLatch
@@ -23,6 +24,36 @@ internal data class ReceiverCandidate(
 }
 
 internal class ReceiverFailure(val reason: String) : Exception(reason)
+
+// Preserve contradictory IDs for the discovery UI. Only unambiguous endpoints
+// are eligible for the native, authenticated reconnect path.
+internal fun receiverEndpoints(records: List<ReceiverCandidate>, reconnect: Boolean): List<ReceiverCandidate> =
+  records.groupBy { it.address }.values.flatMap { group ->
+    val identified = group.filter { it.deviceId != null }.distinctBy { it.deviceId }
+    when {
+      identified.isEmpty() -> listOf(group.firstOrNull { !it.legacy } ?: group.first())
+      reconnect && identified.size > 1 -> emptyList()
+      else -> identified
+    }
+  }
+
+private val receiverId = Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")
+private val legacySuffix = Regex(" \\[[a-f0-9]{16}\\]$")
+
+internal fun resolvedReceiver(name: String, host: String, port: Int, major: String?, id: String?): ReceiverCandidate? {
+  if (port !in 1..65535 || (major != null && major != "1")) return null
+  val deviceId = id?.takeIf(receiverId::matches)
+  val instanceId = deviceId?.replace("-", "")?.take(16)
+  val displayName = if (instanceId != null) name.removeSuffix(" [$instanceId]") else name
+  return ReceiverCandidate(displayName, host, port, deviceId, major == "1" && deviceId == null && legacySuffix.containsMatchIn(name))
+}
+
+// Android 14+ can resolve several interfaces in one callback. The first IPv4
+// address can already be stale, so keep the other endpoints for pinned health.
+internal fun receiverHosts(addresses: List<InetAddress>): List<String> = addresses
+  .filter { !it.isAnyLocalAddress && !it.isMulticastAddress && !it.isLoopbackAddress &&
+    (it !is Inet6Address || !it.isLinkLocalAddress || it.scopeId != 0) }
+  .sortedBy { it !is Inet4Address }.mapNotNull { it.hostAddress }.distinct()
 
 internal data class AsrBonjourCandidate(val name: String, val endpoint: String) {
   fun publicData() = mapOf("name" to name, "endpoint" to endpoint)
@@ -45,8 +76,10 @@ internal object ReceiverDiscovery {
   private var asrLookup: Lookup<AsrBonjourCandidate>? = null
 
   fun find(context: Context, useCache: Boolean = false): List<ReceiverCandidate> = synchronized(scanLock) {
-    if (useCache) last?.takeIf { SystemClock.elapsedRealtime() - it.time < 15_000 }?.let { return it.candidates }
-    val scan = Lookup(context, receiverType, ::receiverCandidate)
+    if (useCache) last?.takeIf { SystemClock.elapsedRealtime() - it.time < 15_000 }?.let {
+      return receiverEndpoints(it.candidates, reconnect = true)
+    }
+    val scan = Lookup(context, receiverType, ::receiverCandidates)
     try {
       main.post(scan::start)
       scan.done.await(4_500, TimeUnit.MILLISECONDS)
@@ -54,9 +87,9 @@ internal object ReceiverDiscovery {
       main.post { scan.finish() }
     }
     scan.failure?.let { throw it }
-    val candidates = scan.snapshot().distinctBy { it.address }
+    val candidates = scan.snapshot().flatten()
     last = Scan(SystemClock.elapsedRealtime(), candidates)
-    candidates
+    receiverEndpoints(candidates, reconnect = useCache)
   }
 
   fun findAsr(context: Context, complete: (Result<List<AsrBonjourCandidate>>) -> Unit) {
@@ -88,6 +121,7 @@ internal object ReceiverDiscovery {
     private var manager: NsdManager? = null
     private var multicastLock: WifiManager.MulticastLock? = null
     private var resolving: NsdManager.ResolveListener? = null
+    private var resolvingName: String? = null
     private var closed = false
     private val timeout = Runnable { finish() }
 
@@ -142,6 +176,7 @@ internal object ReceiverDiscovery {
       main.post {
         if (closed) return@post
         waiting.remove(info.serviceName)
+        if (resolvingName == info.serviceName) resolvingName = null
         synchronized(results) { results.remove(info.serviceName.trim()) }
       }
     }
@@ -167,9 +202,12 @@ internal object ReceiverDiscovery {
         override fun onServiceResolved(info: NsdServiceInfo) = complete(info)
         private fun complete(result: NsdServiceInfo?) {
           main.post {
+            if (resolving !== this) return@post
+            val stillAdvertised = resolvingName == info.serviceName
+            resolvingName = null
             resolving = null
             if (legacyResolve === this) legacyResolve = null
-            if (!closed) {
+            if (!closed && stillAdvertised) {
               result?.let(candidate)?.let {
                 synchronized(results) { if (results.size < maxCandidates) results[info.serviceName.trim()] = it }
               }
@@ -180,6 +218,7 @@ internal object ReceiverDiscovery {
         }
       }
       resolving = listener
+      resolvingName = info.serviceName
       if (legacy) legacyResolve = listener
       try { nsd.resolveService(info, listener) }
       catch (_: SecurityException) {
@@ -195,23 +234,12 @@ internal object ReceiverDiscovery {
       name.none { it.isISOControl() || it in '\u202a'..'\u202e' || it in '\u2066'..'\u2069' }
   }
 
-  private val receiverId = Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")
-  private val legacySuffix = Regex(" \\[[a-f0-9]{16}\\]$")
-
-  private fun receiverCandidate(info: NsdServiceInfo): ReceiverCandidate? {
+  private fun receiverCandidates(info: NsdServiceInfo): List<ReceiverCandidate>? {
     val name = serviceName(info) ?: return null
     val major = info.attributes["major"]?.toString(Charsets.US_ASCII)
-    if (info.port !in 1..65535 || (major != null && major != "1")) return null
+    val id = info.attributes["id"]?.toString(Charsets.US_ASCII)
     val addresses = if (Build.VERSION.SDK_INT >= 34) info.hostAddresses else listOfNotNull(info.host)
-    val ordered = addresses.sortedBy { it !is Inet4Address }
-    val host = ordered.firstOrNull { address ->
-      !address.isAnyLocalAddress && !address.isMulticastAddress && !address.isLoopbackAddress &&
-        (address !is Inet6Address || !address.isLinkLocalAddress || address.scopeId != 0)
-    }?.hostAddress ?: return null
-    val deviceId = info.attributes["id"]?.toString(Charsets.US_ASCII)?.takeIf(receiverId::matches)
-    val instanceId = deviceId?.replace("-", "")?.take(16)
-    val displayName = if (instanceId != null) name.removeSuffix(" [$instanceId]") else name
-    return ReceiverCandidate(displayName, host, info.port, deviceId, major == "1" && deviceId == null && legacySuffix.containsMatchIn(name))
+    return receiverHosts(addresses).mapNotNull { resolvedReceiver(name, it, info.port, major, id) }.ifEmpty { null }
   }
 
   private fun asrCandidate(info: NsdServiceInfo): AsrBonjourCandidate? {

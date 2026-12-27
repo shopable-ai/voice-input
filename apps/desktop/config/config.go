@@ -36,9 +36,10 @@ type Config struct {
 	AutoFixPunctuation bool   `json:"auto_fix_punctuation,omitempty"`
 
 	// 音频配置
-	AudioSampleRate int `json:"audio_sample_rate,omitempty"`
-	AudioChannels   int `json:"audio_channels,omitempty"`
-	AudioBufferSize int `json:"audio_buffer_size,omitempty"`
+	AudioInputDevice string `json:"audio_input_device,omitempty"`
+	AudioSampleRate  int    `json:"audio_sample_rate,omitempty"`
+	AudioChannels    int    `json:"audio_channels,omitempty"`
+	AudioBufferSize  int    `json:"audio_buffer_size,omitempty"`
 }
 
 // 默认配置文件路径
@@ -183,6 +184,9 @@ func mergeConfig(dst, src *Config) {
 	if src.AutoFixPunctuation {
 		dst.AutoFixPunctuation = true
 	}
+	if src.AudioInputDevice != "" {
+		dst.AudioInputDevice = src.AudioInputDevice
+	}
 	if src.AudioSampleRate != 0 {
 		dst.AudioSampleRate = src.AudioSampleRate
 	}
@@ -287,6 +291,7 @@ func (c *Config) Save(filePath string) error {
 		APIKey             string `json:"api_key,omitempty"`
 		APIBaseURL         string `json:"api_base_url,omitempty"`
 		AutoFixPunctuation bool   `json:"auto_fix_punctuation,omitempty"`
+		AudioInputDevice   string `json:"audio_input_device,omitempty"`
 		AudioSampleRate    int    `json:"audio_sample_rate,omitempty"`
 		AudioChannels      int    `json:"audio_channels,omitempty"`
 		AudioBufferSize    int    `json:"audio_buffer_size,omitempty"`
@@ -298,6 +303,7 @@ func (c *Config) Save(filePath string) error {
 		APIKey:             c.APIKey,
 		APIBaseURL:         c.APIBaseURL,
 		AutoFixPunctuation: c.AutoFixPunctuation,
+		AudioInputDevice:   c.AudioInputDevice,
 		AudioSampleRate:    c.AudioSampleRate,
 		AudioChannels:      c.AudioChannels,
 		AudioBufferSize:    c.AudioBufferSize,

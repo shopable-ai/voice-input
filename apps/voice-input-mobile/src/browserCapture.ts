@@ -4,7 +4,24 @@ import type { VoiceCapture } from './capture';
 
 const MAX_BYTES = 16000 * 2 * 65;
 const CAPTURE = 'browser-pcm';
-const constraints = {audio: {channelCount: {ideal: 1}}, video: false};
+// Only ask for microphone input. Browser DSP is optional, even when requested.
+const constraints = {audio: {
+ channelCount:{ideal:1}, echoCancellation:{ideal:true}, noiseSuppression:{ideal:true},
+ // Prefer cancellation of local system playback as well as remote call audio.
+ // An unsupported advanced constraint set is ignored, preserving the basic request.
+ advanced:[{echoCancellation:'all'}],
+}, video:false};
+
+// The OS may expose a virtual mix as an input. Keep the last actual label in this
+// page only, so the user can check it without another recording or device scan.
+let lastInput:{name:string; echo:boolean}|null=null;
+export const lastMicrophoneInput=()=>lastInput;
+function checkMicrophone(stream:MediaStream){
+ const tracks=stream.getAudioTracks();
+ if(tracks.length!==1||tracks[0].readyState!=='live')throw Error('browser-mic-not-live');
+ const track=tracks[0], echo=track.getSettings?.().echoCancellation;
+ lastInput={name:track.label?.trim() || '',echo:echo===true||echo==='all'};
+}
 
 function waitForSpeakerTail(context:AudioContext,signal:AbortSignal){
  if(signal.aborted)return;
@@ -25,7 +42,7 @@ export function browserCaptureAvailable() {
 export async function requestBrowserMicrophone() {
  if (!browserCaptureAvailable()) return false;
  const stream = await navigator.mediaDevices.getUserMedia(constraints);
- stream.getTracks().forEach(track => track.stop());
+ try{checkMicrophone(stream)}finally{stream.getTracks().forEach(track => track.stop())}
  return true;
 }
 
@@ -61,6 +78,7 @@ export class BrowserPcmCapture implements VoiceCapture {
     return null;
    }
    this.media=stream;
+   checkMicrophone(stream);
    return stream;
   });
   let aborted!:()=>void;

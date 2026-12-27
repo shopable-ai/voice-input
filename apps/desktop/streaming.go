@@ -57,7 +57,7 @@ func (s *desktopStreaming) start(id int) {
 		return
 	}
 
-	capturer, err := audio.NewAudioCapturer(s.cfg.AudioSampleRate, s.cfg.AudioChannels, s.cfg.AudioBufferSize)
+	capturer, err := audio.NewAudioCapturer(s.cfg.AudioSampleRate, s.cfg.AudioChannels, s.cfg.AudioBufferSize, s.cfg.AudioInputDevice)
 	if err != nil {
 		s.microphoneError(id, err)
 		return
@@ -104,7 +104,7 @@ func (s *desktopStreaming) start(id int) {
 
 func (s *desktopStreaming) microphoneError(id int, err error) {
 	log.Printf("无法开始流式录音 %d: %v", id, err)
-	s.window.FinishStreaming(id, "", "无法开始录音。请检查麦克风输入和权限后重试。")
+	s.window.FinishStreaming(id, "", audio.StartErrorMessage(err))
 }
 
 func (h *streamingHold) capture(ctx context.Context, pcm []byte) error {

@@ -60,6 +60,19 @@ FUNASR_SERVICE_URL=http://127.0.0.1:8765 FUNASR_USE_REMOTE=true ./apps/desktop/s
 
 The command assumes the default HTTP service type. With WebSocket, select the WebSocket JSON example and use `CONFIG_FILE` to pass your edited copy. The launcher leaves the SSH tunnel and remote service lifecycle under your control.
 
+## 选择录音输入
+
+默认使用系统默认输入。如需指定设备，在仓库根目录运行以下命令。第二条命令只在本机列出可选的 PortAudio 输入名称，输出 JSON 数组后退出，不开录、不启动或请求识别服务。
+
+```sh
+./apps/desktop/start.sh --build-only
+./apps/desktop/build/funasr-demo -list-audio-inputs
+```
+
+在现用的 `apps/desktop/config.json` 或 `CONFIG_FILE` 指向的 JSON 文件中加入 `"audio_input_device": "示例输入"`，保留原识别服务配置。把示例值换成列表中的完整字符串，重启 GameJoyPad。WebSocket 流式、HTTP 整段和快捷键录音使用同一设置。
+
+名称区分大小写并保留空格。列表只包含有输入通道且名称唯一的设备。指定的输入缺失、只有输出通道或与其他输入重名时，录音会报错并停止，不会切换到默认设备。删除该字段或设置为空字符串可恢复系统默认。此设置只选择本应用的输入，不修改系统设置，也不判断声音来自谁或哪种物理来源。
+
 ## Release scripts
 
 `build-client.sh` builds client archives. `build-release.sh` and `build-release.bat` also stage the Python backend as `python-service/` next to the executable, the layout supported by existing release bundles. Cross-platform builds require CGO toolchains and native libraries for each target.

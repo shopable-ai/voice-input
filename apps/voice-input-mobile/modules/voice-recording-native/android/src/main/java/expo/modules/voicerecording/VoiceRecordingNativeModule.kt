@@ -77,7 +77,7 @@ class VoiceRecordingNativeModule : Module() {
 
   private fun feedbackAudioBlock(duringCapture: Boolean): String? {
     val audio = context().getSystemService(AudioManager::class.java) ?: return "unavailable"
-    return feedbackPlaybackBlock(audio.ringerMode, {
+    return feedbackPlaybackBlock(audio.ringerMode, releaseFailed, {
       audio.isStreamMute(AudioManager.STREAM_MUSIC) || audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0
     }) {
       when {

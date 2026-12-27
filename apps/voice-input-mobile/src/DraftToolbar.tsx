@@ -47,6 +47,7 @@ type ToolbarProps = {
   onMore: () => void;
   onToggleDevices: () => void;
   onLayout: (event: LayoutChangeEvent) => void;
+  pointing?: boolean;
   receiverName?: string;
   receiverMode?: 'offline' | 'panel' | 'focused';
   choosingInput?: boolean;
@@ -78,13 +79,13 @@ function ToolbarButton({ icon, label, language, onPress, disabled=false, expande
   </Pressable>;
 }
 
-export function DraftToolbar({ t, language, full, editing, busy, menuOpen, devicesExpanded, canToggleDevices, canEdit, canCopy, settingsOpen, settingsButtonRef, editButtonRef, moreButtonRef, devicesButtonRef, onSettings, onRevoke, onEdit, onCopy, onFull, onMore, onToggleDevices, onLayout, receiverName, receiverMode, choosingInput, inputStatus, trialStatus, segmentsButtonRef, onSegments }: ToolbarProps) {
+export function DraftToolbar({ t, language, full, editing, busy, menuOpen, devicesExpanded, canToggleDevices, canEdit, canCopy, settingsOpen, settingsButtonRef, editButtonRef, moreButtonRef, devicesButtonRef, onSettings, onRevoke, onEdit, onCopy, onFull, onMore, onToggleDevices, onLayout, pointing, receiverName, receiverMode, choosingInput, inputStatus, trialStatus, segmentsButtonRef, onSegments }: ToolbarProps) {
   const { width, fontScale } = useWindowDimensions();
   const stacked = width - 18 - (full ? 4 : 6) * 44 < 66 * fontScale;
-  const inputMode = choosingInput ? t('选择输入方式')
+  const inputMode = pointing ? receiverName ? receiverName+' · '+(receiverMode==='panel'?'面板文稿':'光标') : '请对准电脑' : choosingInput ? t('选择输入方式')
     : receiverMode === 'offline' && receiverName ? receiverName
     : inputStatus ? t(inputStatus) : receiverName ? t('输入到 {computer}').replace('{computer}', () => receiverName) : t('本地写入');
-  const title = t(choosingInput ? '话就绪' : receiverMode === 'offline' ? '电脑离线'
+  const title = t(pointing ? '指向选机' : choosingInput ? '语链' : receiverMode === 'offline' ? '电脑离线'
     : receiverMode === 'panel' ? '面板文稿' : inputStatus || receiverMode === 'focused' ? '电脑直写' : '本地文稿');
   return <View testID="app-toolbar" onLayout={onLayout} style={[styles.header, stacked && styles.headerStacked]}>
     <View style={[styles.identity, stacked && styles.identityStacked]}>

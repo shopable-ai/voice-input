@@ -61,6 +61,9 @@ func (s *Server) sendDeliveryReceipt(w http.ResponseWriter, key string, e Entry)
 		e = s.st.Entries[key]
 	}
 	send(w, http.StatusOK, e.clientReceipt())
+	if e.Receipt.State == "APPLIED" && e.Receipt.Apply == "PROVED" {
+		s.feedback.Sent(e.Receipt.ReceiptID)
+	}
 }
 
 // No pull committed an intent. This job can never be handed out again.

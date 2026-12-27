@@ -34,6 +34,7 @@ export interface VoiceController {
 }
 
 export const isBrowser = false;
+export const lastMicrophoneInput = (): {name:string; echo:boolean}|null => null;
 export const isCandidateTrialAvailable = () => false;
 export const isCandidateTrialFixture = () => false;
 export const isControlledVoice = () => false;

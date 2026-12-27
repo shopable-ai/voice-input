@@ -8,7 +8,7 @@
       name="description"
       content="对手机说出想法，文字送到已配对的 Mac 面板。核对后复制给 AI 做产品，或陪孩子一起编游戏。也可在 Android 手机上留稿。"
     />
-    <title>话就绪 · 给电脑发文字，对手机说就行</title>
+    <title>语链 · 给电脑发文字，对手机说就行</title>
     <style>
       :root {
         --ink: #112648;
@@ -1642,7 +1642,7 @@
         </svg>
         <header class="wrap">
           <a class="brand" href="#home"
-            ><svg class="mark" aria-hidden="true"><use href="#brand" /></svg>话就绪</a
+            ><svg class="mark" aria-hidden="true"><use href="#brand" /></svg>语链</a
           >
           <nav class="nav-links" id="mainNav" aria-label="主导航">
             <a href="#features">功能介绍</a><a href="#scenarios">使用场景</a><a href="#privacy">隐私与数据</a
@@ -1937,7 +1937,7 @@
           </details>
           <details>
             <summary>AI 已经能听我说话，为什么还要先写成文字？</summary>
-            <p>随口问一句，直接聊就好。做产品时，同一份需求可能要发给 AI 和同事。你可以先在 Mac 面板核对数字和限制，再复制到各自的对话里，自己决定何时提交。话就绪不会代你执行任务，也不会增加其他服务的额度。</p>
+            <p>随口问一句，直接聊就好。做产品时，同一份需求可能要发给 AI 和同事。你可以先在 Mac 面板核对数字和限制，再复制到各自的对话里，自己决定何时提交。语链不会代你执行任务，也不会增加其他服务的额度。</p>
           </details>
           <details>
             <summary>孩子还不会打字，能一起创作吗？</summary>
@@ -1990,7 +1990,7 @@
     </main>
     <footer class="wrap footer-row">
       <a href="#home" class="brand"
-        ><svg class="mark" aria-hidden="true"><use href="#brand" /></svg>话就绪</a
+        ><svg class="mark" aria-hidden="true"><use href="#brand" /></svg>语链</a
       >
       <div class="endlinks">
         <button data-guide="mac">连接 Mac</button><a href="#privacy">隐私与数据</a><a href="#faq">常见问题</a
@@ -2006,7 +2006,7 @@
         </button>
       </div>
       <div class="guide-body">
-        <p class="hint">话就绪的 Android 测试版暂未开放下载。已安装的用户可选择下方指南。</p>
+        <p class="hint">语链的 Android 测试版暂未开放下载。已安装的用户可选择下方指南。</p>
         <div class="guide-options" role="group" aria-label="选择使用方式查看步骤">
           <button data-mode="local" aria-pressed="true" aria-controls="localGuide">
             <svg class="i" aria-hidden="true"><use href="#phone" /></svg>
@@ -2179,7 +2179,7 @@
         $('#headline em').textContent = landing.headline[1];
         $('.hero .intro').replaceChildren(landing.intro[0]);
         if (landing.intro[1]) $('.hero .intro').append(document.createElement('br'), landing.intro[1]);
-        document.title = '话就绪 · ' + landing.headline.join('');
+        document.title = '语链 · ' + landing.headline.join('');
       }
       if (landing.tip) $('#first-line').textContent = landing.tip;
       for (const btn of all('header [data-guide],.actions [data-guide],.closer [data-guide]')) btn.dataset.guide = landing.guide;
@@ -2454,7 +2454,7 @@
             result: '当天约满时，显示明天的空位。',
             emphasis: ['明天的空位', '明天的空位'],
             keep: '补充约满时的处理方式', change: '只复制这次补充',
-            prompt: '你来决定何时把这条补充发给 AI。话就绪只负责准备文字。',
+            prompt: '你来决定何时把这条补充发给 AI。语链只负责准备文字。',
           },
         },
         family: {

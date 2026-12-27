@@ -14,12 +14,12 @@ import (
 
 func TestManagementStatusChecksLiveFocusedReceiver(t *testing.T) {
 	for _, tc := range []struct {
-		name, body, want string
+		name, body, want, detailed string
 	}{
-		{"ready", `{"focusedInput":true,"input":{"status":"ready"}}`, "ready"},
-		{"needs permission", `{"focusedInput":true,"input":{"status":"permission-required"}}`, "accessibility_required"},
-		{"blocked writes with live management", `{"focusedInput":true,"input":{"status":"unsafe-focused-target"}}`, "ready"},
-		{"legacy instance", `{"input":{"status":"ready"}}`, ""},
+		{"ready", `{"focusedInput":true,"input":{"status":"ready"}}`, "ready", "ready"},
+		{"needs permission", `{"focusedInput":true,"input":{"status":"permission-required"}}`, "accessibility_required", "accessibility_required"},
+		{"blocked writes with live management", `{"focusedInput":true,"input":{"status":"unsafe-focused-target"}}`, "ready", "unsafe_focused_target"},
+		{"legacy instance", `{"input":{"status":"ready"}}`, "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			const token = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
@@ -35,9 +35,13 @@ func TestManagementStatusChecksLiveFocusedReceiver(t *testing.T) {
 			if err := publishManagement(dir, server.URL+"/#"+token); err != nil {
 				t.Fatal(err)
 			}
-			got, err := managementStatus(dir)
+			got, err := managementStatus(dir, false)
 			if got != tc.want || (err != nil) != (tc.want == "") {
 				t.Fatalf("managementStatus = %q, %v; want %q", got, err, tc.want)
+			}
+			want := tc.detailed
+			if got, err := managementStatus(dir, true); got != want || (err != nil) != (want == "") {
+				t.Fatalf("managementStatus with input safety = %q, %v; want %q", got, err, want)
 			}
 		})
 	}

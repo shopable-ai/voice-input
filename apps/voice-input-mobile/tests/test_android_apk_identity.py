@@ -32,8 +32,8 @@ class AndroidUpdateIdentity(TestCase):
         self.code = app['android']['versionCode']
         self.badging = f"""package: name='{verifier.PACKAGE}' versionCode='{self.code}' versionName='{app['version']}'
 launchable-activity: name='{verifier.LAUNCHER}'
-application-label:'Huajiuxu'
-application-label-zh-CN:'话就绪'
+application-label:'Yulian'
+application-label-zh-CN:'语链'
 """
         self.run_tool = self.enterContext(patch.object(verifier, 'run'))
 
@@ -45,21 +45,24 @@ application-label-zh-CN:'话就绪'
     def test_launcher_resources(self):
         source = ROOT / 'android/app/src'
         label = '{http://schemas.android.com/apk/res/android}label'
-        for variant, default, chinese in [('main', 'Huajiuxu', '话就绪'),
-                                          ('debug', 'Huajiuxu (Dev)', '话就绪（开发版）')]:
-            app = ElementTree.parse(source / variant / 'AndroidManifest.xml').find('application')
+        for variant, default, chinese in [('main', 'Yulian', '语链'),
+                                          ('iatQa', 'Yulian (Test)', '语链内测'),
+                                          ('debug', 'Yulian (Dev)', '语链开发')]:
+            manifest = 'main' if variant == 'iatQa' else variant
+            app = ElementTree.parse(source / manifest / 'AndroidManifest.xml').find('application')
             self.assertEqual(app.get(label, '@string/app_name' if variant == 'debug' else None), '@string/app_name')
             for directory, expected in [('values', default), ('values-zh-rCN', chinese)]:
                 resources = ElementTree.parse(source / variant / 'res' / directory / 'strings.xml')
                 self.assertEqual(resources.findtext("string[@name='app_name']"), expected)
 
     def test_standard_labels(self):
-        for default, chinese in [('YuHou Voice Input', '语后输入法'), ('Huajiuxu', '语后本机'),
-                                 ('语后本机', '语后本机'), ('Huajiuxu (Dev)', '话就绪（开发版）')]:
-            candidate = self.badging.replace('Huajiuxu', default).replace('话就绪', chinese)
+        for default, chinese in [('YuHou Voice Input', '语后输入法'), ('Huajiuxu', '话就绪'),
+                                 ('Yulian', '语练'), ('Yulian (Test)', '语链内测'),
+                                 ('语后本机', '语后本机'), ('Yulian (Dev)', '语链开发')]:
+            candidate = self.badging.replace('Yulian', default).replace('语链', chinese)
             self.rejects('Unexpected launcher labels', candidate)
         # Old installed names do not change the package or the required signing checks.
-        old = self.badging.replace('Huajiuxu', 'YuHou Voice Input').replace('话就绪', '语后输入法')
+        old = self.badging.replace('Yulian', 'YuHou Voice Input').replace('语链', '语后输入法')
         self.rejects('No verified signing certificate', self.badging, old, '')
 
     def test_private_labels_are_channel_specific(self):
@@ -70,9 +73,11 @@ application-label-zh-CN:'话就绪'
         (self.args.iat_qa_dir / 'app.json').write_text(json.dumps(app))
         qa = self.badging.replace(verifier.PACKAGE, package, 1)
         self.rejects('Unexpected launcher labels', qa)
-        self.rejects('Unexpected launcher labels', qa.replace('话就绪', '语后本机'))
-        private = qa.replace('Huajiuxu', '语后本机').replace('话就绪', '语后本机')
-        self.rejects('No verified signing certificate', private, private, '')
+        old = qa.replace('Yulian', '语后本机').replace('语链', '语后本机')
+        self.rejects('Unexpected launcher labels', old)
+        self.rejects('Unexpected launcher labels', qa.replace('语链', '语链内测'))
+        private = qa.replace('Yulian', 'Yulian (Test)').replace('语链', '语链内测')
+        self.rejects('No verified signing certificate', private, old, '')
 
     def test_other_package(self):
         other = self.badging.replace(verifier.PACKAGE, 'other.package')

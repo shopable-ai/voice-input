@@ -52,6 +52,13 @@ type App struct {
 }
 
 func main() {
+	if handled, err := audio.ListInputsIfRequested(os.Args[1:], os.Stdout); handled {
+		if err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+
 	// 设置中文字体（修复乱码问题）
 	// 使用 Arial Unicode MS 支持中文显示
 	fontPath := "/System/Library/Fonts/Supplemental/Arial Unicode.ttf"
@@ -191,6 +198,7 @@ func (a *App) startRecording() error {
 		a.cfg.AudioSampleRate,
 		a.cfg.AudioChannels,
 		a.cfg.AudioBufferSize,
+		a.cfg.AudioInputDevice,
 	)
 	if err != nil {
 		a.mu.Lock()
@@ -287,7 +295,9 @@ func (a *App) startRecording() error {
 	})
 
 	if err != nil {
+		a.capturer.Cleanup()
 		a.mu.Lock()
+		a.capturer = nil
 		a.recording = false
 		a.mu.Unlock()
 		return err

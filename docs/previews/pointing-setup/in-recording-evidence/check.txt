@@ -1,0 +1,7 @@
+buffer {"expected":53,"total":53,"candidate":10,"eligible":10,"clearDictation":10,"normal":10,"falseWrite":1,"settings":37}
+signal {"expected":49,"total":53,"candidate":7,"eligible":10,"clearDictation":10,"normal":10,"falseWrite":1,"settings":37}
+old {"expected":20,"total":53,"candidate":0,"eligible":10,"clearDictation":10,"normal":10,"falseWrite":29,"settings":37}
+Model: 53/53 expected outcomes, including the preserved false-write counterexample.
+1200 px: 53 scenarios across three paths, plus explicit setup, recovery and cancel.
+375 px: 53 scenarios across three paths, plus explicit setup, recovery and cancel.
+320 px: 53 scenarios across three paths, plus explicit setup, recovery and cancel.

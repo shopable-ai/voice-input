@@ -7,7 +7,7 @@ const { PassThrough } = require('node:stream');
 const { test } = require('node:test');
 const { RECEIVER_DISCOVERY_PATH, createReceiverDiscoveryWeb } = require('../scripts/receiver-discovery-web.cjs');
 const { candidateAddress, discoverReceivers, isReceiverAddress, newReceiverCandidates, normalizeReceiverAddressInput,
-  receiverAddressForForm, receiverAddressForNative, visibleReceiverCandidates } = require('../src/receiverDiscovery.ts');
+  receiverAddresses, receiverAddressForForm, receiverAddressForNative, receiverEndpoints, visibleReceiverCandidates } = require('../src/receiverDiscovery.ts');
 
 test('manual address accepts an HTTPS clipboard value and common Chinese keyboard punctuation', () => {
   for (const [input, expected] of [
@@ -194,6 +194,84 @@ test('legacy per-process announcements stay out of discovery while stable identi
   assert.equal(isReceiverAddress(candidateAddress(candidate)), true);
 });
 
+test('Bonjour SRV preserves 48448, distinct 48449 and the legacy fallback through the Web directory', async t => {
+  const a = {name:'电脑 A', host:'192.168.1.40', port:48448, deviceId:'44444444-4444-4444-8444-444444444444'};
+  const b = {...a, port:48449, deviceId:'22222222-2222-4222-8222-222222222222'};
+  const legacy = {name:a.name, host:a.host, port:a.port};
+  const moved = {...b, host:'192.168.1.41'};
+  const records = [legacy,a,b,moved,{...b,port:49999}].map((pc,i) => ({
+    pc, iface:String(i+1), major:i===4?'2':'1',
+    label:pc.deviceId ? pc.name+' ['+pc.deviceId.replaceAll('-','').slice(0,16)+']' : pc.name,
+  }));
+  const dns = stubDnsSd(call => {
+    if (call.args.includes('-B')) return call.finish(start+records.map(r=>row(r.label,r.iface)).join(''));
+    const {pc,iface,major} = records[Number(call.args[1])-1];
+    if (call.args.includes('-G')) return call.finish(addressRecord(iface,call.args.at(-1),pc.host));
+    call.finish(resolution(iface,'receiver.local.:'+pc.port)+(pc.deviceId?' major='+major+' id='+pc.deviceId+'\n':''));
+  });
+  const route = await openRoute(t,dns);
+  const {body} = await route.request();
+  t.mock.method(globalThis,'fetch',async()=>Response.json(body));
+  const directory = await discoverReceivers(new AbortController().signal);
+  assert.deepEqual(directory,[legacy,a,b,moved]);
+  assert.deepEqual(visibleReceiverCandidates(directory),[a,b]);
+  assert.deepEqual(visibleReceiverCandidates(directory,{address:candidateAddress(a),deviceId:a.deviceId}),[b]);
+  assert.deepEqual(visibleReceiverCandidates([{...legacy,port:48449},legacy]),[legacy]);
+  console.info('synthetic DNS-SD',JSON.stringify({records,directory,rows:visibleReceiverCandidates(directory).map(candidateAddress)}));
+});
+
+test('PC05 keeps all live addresses and port updates for the same Bonjour identity before row deduplication', async t => {
+  const deviceId = '12345678-90ab-4def-8123-123456789abc';
+  const dns = stubDnsSd(call => {
+    if (call.args.includes('-B')) return call.finish(start + row('Mac'));
+    if (call.args.includes('-G')) {
+      const record = (ip, action) => addressRecord('4', call.args.at(-1), ip, action);
+      return call.finish(record('fd00::9') + record('192.168.1.50') + record('192.168.1.51') +
+        record('192.168.1.52') + record('192.168.1.52', 'Rmv') + record('192.168.1.51') + record('8.8.8.8'));
+    }
+    const srv = port => resolution('4', 'receiver.local.:' + port) + ' major=1 id=' + deviceId + '\n';
+    call.finish(srv(48448) + srv(48449) + srv(48449));
+  });
+  const route = await openRoute(t, dns);
+  const { body } = await route.request();
+  t.mock.method(globalThis, 'fetch', async () => Response.json(body));
+  const directory = await discoverReceivers(new AbortController().signal);
+  assert.deepEqual(directory.map(candidateAddress).sort(), [
+    '192.168.1.50:48448', '192.168.1.50:48449', '192.168.1.51:48448', '192.168.1.51:48449',
+    '[fd00::9]:48448', '[fd00::9]:48449',
+  ]);
+  assert.ok(directory.every(pc => pc.deviceId === deviceId && pc.name === 'Mac'));
+  assert.deepEqual(receiverAddresses(receiverEndpoints(directory).endpoints, deviceId), directory.map(candidateAddress));
+  assert.equal(visibleReceiverCandidates(directory).length, 1);
+  assert.deepEqual(visibleReceiverCandidates(directory, { deviceId, address: '192.168.1.50:48448' }), []);
+  assert.equal(dns.calls.length, 3);
+});
+
+test('PC04 bounds address fan-out without hiding another instance or exposing a disputed address', async t => {
+  const ids = ['12345678-90ab-4def-8123-123456789abc', 'fedcba98-7654-4321-8123-123456789abc'];
+  const dns = stubDnsSd(call => {
+    if (call.args.includes('-B')) return call.finish(start + row('Mac', '4') + row('Mac', '5'));
+    const network = call.args[1];
+    if (call.args.includes('-G')) {
+      const record = n => addressRecord(network, call.args.at(-1), '192.168.1.' + n);
+      return call.finish(network === '4' ? Array.from({ length: 24 }, (_, i) => record(i + 1)).join('') : record(100) + record(20));
+    }
+    call.finish(resolution(network) + ' major=1 id=' + ids[Number(network) - 4] + '\n');
+  });
+  const route = await openRoute(t, dns);
+  const { body } = await route.request();
+  t.mock.method(globalThis, 'fetch', async () => Response.json(body));
+  const directory = await discoverReceivers(new AbortController().signal);
+  assert.equal(directory.length, 16);
+  assert.equal(visibleReceiverCandidates(directory).length, 2);
+  assert.ok(directory.some(pc => pc.host === '192.168.1.100' && pc.deviceId === ids[1]));
+  // The first instance's 20th address is the second instance's second address.
+  assert.deepEqual(directory.filter(pc => pc.host === '192.168.1.20').map(pc => pc.deviceId).sort(), ids);
+  const { endpoints, identityConflict } = receiverEndpoints(directory);
+  assert.equal(identityConflict, true);
+  assert.ok(endpoints.every(pc => pc.host !== '192.168.1.20'));
+});
+
 test('one candidate per device and no second row for the current pairing, including across addresses', () => {
   const a = { name: 'Same Mac', host: 'a.local', port: 8443, deviceId: '12345678-90ab-4def-8123-123456789abc' };
   const b = { ...a, host: 'b.local', deviceId: 'fedcba98-7654-4321-8123-123456789abc' };
@@ -205,20 +283,23 @@ test('one candidate per device and no second row for the current pairing, includ
   assert.deepEqual(newReceiverCandidates([legacy, a, moved, b]), [a, b]);
   assert.deepEqual(newReceiverCandidates([a, legacy, b]), [a, b]);
   const alternateId = { ...b, host: a.host };
-  assert.equal(newReceiverCandidates([alternateId, a]).length, 1);
+  for (const conflict of [[alternateId, a], [a, alternateId, legacy, a]]) {
+    assert.deepEqual(newReceiverCandidates(conflict), []);
+    assert.deepEqual(visibleReceiverCandidates([...conflict, b]), [b]);
+  }
   const target = { deviceId: a.deviceId, address: 'a.local:8443' };
   assert.deepEqual(newReceiverCandidates([alternateId, a, b], target), [b]);
   assert.deepEqual(newReceiverCandidates([alternateId], target), [alternateId]);
 });
 
-test('shows one selectable receiver per IP after identity and address filtering', () => {
+test('keeps distinct IDs at different ports on one IP and collapses repeated or legacy advertisements', () => {
   const first = { name: 'Mac', host: '192.168.1.50', port: 8443, deviceId: '12345678-90ab-4def-8123-123456789abc' };
   const second = { ...first, port: 8444, deviceId: 'fedcba98-7654-4321-8123-123456789abc' };
   const otherHost = { ...first, host: '192.168.1.51', deviceId: '871462bd-9e81-42cb-be1e-3a2912da4583' };
   const duplicate = { ...first, port: 8445 };
-  assert.deepEqual(visibleReceiverCandidates([first, first, otherHost, duplicate, second]), [first, otherHost]);
-  assert.deepEqual(visibleReceiverCandidates([second, otherHost, first]), [first, otherHost]);
-  assert.equal(candidateAddress(visibleReceiverCandidates([second, first])[0]), '192.168.1.50:8443');
+  assert.deepEqual(visibleReceiverCandidates([first, first, otherHost, duplicate, second]), [first, otherHost, second]);
+  assert.deepEqual(visibleReceiverCandidates([second, otherHost, first]), [second, otherHost, first]);
+  assert.deepEqual(visibleReceiverCandidates([{...first, deviceId:undefined}, first, second]), [first, second]);
   const target = { deviceId: first.deviceId, address: candidateAddress(first) };
   assert.deepEqual(visibleReceiverCandidates([first, second, otherHost, duplicate], target), [second, otherHost]);
   const scoped = { name: 'IPv6', host: 'fe80::1%en0', port: 8443 };

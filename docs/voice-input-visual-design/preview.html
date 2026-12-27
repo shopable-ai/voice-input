@@ -3,10 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>云海晨光 · 话就绪设计预览</title>
+<title>云海晨光 · 语链设计预览</title>
 <link rel="stylesheet" href="preview.css">
 <link rel="stylesheet" href="cloud.css">
 <script src="preview.js" defer></script>
+<script src="piano.js" defer></script>
+<script src="meow-data.js" defer></script>
+<script src="meow.js" defer></script>
+<script src="interaction.js" defer></script>
 </head>
 <body>
 <svg class="symbols" aria-hidden="true">
@@ -14,28 +18,74 @@
     <stop stop-color="#fffdef"/><stop offset=".63" stop-color="white" stop-opacity=".06"/><stop offset="1" stop-color="white" stop-opacity=".36"/>
   </linearGradient>
   <symbol id="gear" viewBox="0 0 24 24"><path d="M10 2h4l.5 2 2 .9 1.9-1 2.7 2.8-1 1.9.8 2 2 .5v3.8l-2 .5-.8 2 1 1.9-2.7 2.8-1.9-1-2 .9-.5 2h-4l-.5-2-2-.9-1.9 1-2.7-2.8 1-1.9-.8-2-2-.5v-3.8l2-.5.8-2-1-1.9 2.7-2.8 1.9 1 2-.9z" transform="translate(.96 .04) scale(.92)"/><circle cx="12" cy="12" r="3.6"/></symbol>
-  <symbol id="paper" viewBox="0 0 24 24"><rect x="4" y="2.5" width="16" height="19" rx="3"/><path d="M8 8h8m-8 4h8m-8 4h4"/></symbol>
+  <symbol id="mobile" viewBox="0 0 24 24"><rect x="5.5" y="2" width="13" height="20" rx="3"/><path d="M10 18.5h4"/></symbol>
+  <symbol id="paper" viewBox="0 0 24 24"><path d="M14 2.5H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-11zM14 3v5.5h5.5M8 12h8m-8 4h6"/></symbol>
+  <symbol id="voiceView" viewBox="0 0 24 24"><rect x="2.5" y="3" width="19" height="18" rx="3"/><path d="M7 11v2M10.3 8v8M13.7 10v4M17 11v2"/></symbol>
+  <symbol id="split" viewBox="0 0 24 24"><rect x="2.5" y="3" width="19" height="18" rx="3"/><path d="M3 12h18M7 7.5h10M11 16.5h2"/></symbol>
   <symbol id="screen" viewBox="0 0 24 24"><rect x="2.2" y="3.8" width="19.6" height="13.4" rx="2.2"/><path d="M8 21h8m-4-3v3"/></symbol>
-  <symbol id="drop" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="laptop" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="12" rx="2"/><path d="m4 16-2.5 3q-.5 1 1 1h19q1.5 0 1-1L20 16m-10 1.8h4"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
   <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
-  <symbol id="expand" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-6.5 6.5M10 20H4v-6M4 20l6.5-6.5"/></symbol>
+  <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21C10 19 1 13 1 7.6 1 1 9 0 12 6 15 0 23 1 23 7.6 23 13 14 19 12 21Z"/></symbol>
+  <symbol id="paw" viewBox="0 0 24 24"><ellipse cx="3.7" cy="10" rx="2.4" ry="3.3" transform="rotate(-24 3.7 10)"/><ellipse cx="9" cy="5.5" rx="2.45" ry="3.55"/><ellipse cx="15.4" cy="5.5" rx="2.45" ry="3.55"/><ellipse cx="20.3" cy="10" rx="2.4" ry="3.3" transform="rotate(24 20.3 10)"/><path d="M12 10c-4 0-9 7-7 10s4 1 7 1 5 2 7-1-3-10-7-10Z"/></symbol>
+  <symbol id="star" viewBox="0 0 24 24"><path d="M12 0C13.4 9.4 14.6 10.6 24 12 14.6 13.4 13.4 14.6 12 24 10.6 14.6 9.4 13.4 0 12 9.4 10.6 10.6 9.4 12 0Z"/></symbol>
   <symbol id="mic" viewBox="0 0 32 32"><rect x="11" y="2.5" width="10" height="18" rx="5"/><path d="M6 13.5v2a10 10 0 0 0 20 0v-2M16 26v4m-4 0h8"/></symbol>
   <symbol id="stop" viewBox="0 0 32 32"><rect x="6" y="6" width="20" height="20" rx="4" fill="currentColor"/></symbol>
 </svg>
-<main id="phone" class="cloud">
-  <div class="mist" aria-hidden="true"><i></i><i></i></div>
-  <section id="home" aria-label="话就绪模拟预览">
+<main id="phone" class="cloud" data-layout="full">
+  <div class="mist" aria-hidden="true"><div class="rays"></div><i></i><i></i></div>
+  <section id="home" aria-label="语链模拟预览">
     <header>
-      <button id="settings" aria-haspopup="dialog" aria-label="打开设置"><svg><use href="#gear"/></svg><span>设置</span></button>
-      <button id="destination" aria-haspopup="dialog"><svg><use id="device" href="#paper"/></svg><span class="route"><span id="target"></span><svg class="chevron"><use href="#drop"/></svg></span></button>
+      <div id="destination" role="group" aria-label="下一段文字去向">
+        <button id="local" aria-label="本地文稿" title="留在手机" aria-pressed="true"><svg aria-hidden="true"><use href="#mobile"/></svg></button>
+        <button id="computer" aria-label="选择或配对电脑" aria-pressed="false" aria-expanded="false" aria-controls="devicePicker" aria-haspopup="dialog" aria-description="点按展开或收起电脑列表">
+          <svg aria-hidden="true"><use href="#screen"/></svg><svg class="chevron" aria-hidden="true"><use href="#chevron"/></svg>
+        </button>
+      </div>
+      <div id="tools">
+        <button id="reading" aria-label="纯文本" title="纯文本" aria-controls="draft" aria-pressed="false"><svg aria-hidden="true"><use href="#paper"/></svg></button>
+        <button id="settings" aria-haspopup="dialog" aria-label="打开设置" title="设置"><svg aria-hidden="true"><use href="#gear"/></svg></button>
+      </div>
     </header>
+    <div id="pickerBackdrop" aria-hidden="true" hidden></div>
+    <section id="devicePicker" role="dialog" aria-label="选择电脑" hidden>
+      <div id="deviceList" role="group" aria-label="已配对电脑"></div>
+      <p id="deviceNotice" role="status"></p>
+      <div class="pickerActions">
+        <button id="pairComputer" aria-label="配对新电脑" title="配对新电脑"><svg aria-hidden="true"><use href="#plus"/></svg></button>
+        <button id="manageComputers" aria-label="连接设置" title="连接设置"><svg aria-hidden="true"><use href="#gear"/></svg></button>
+      </div>
+    </section>
+    <template id="deviceItem">
+      <button class="deviceRow">
+        <span class="presence" aria-hidden="true"></span>
+        <b></b>
+        <svg class="check" aria-hidden="true"><use href="#check"/></svg>
+      </button>
+    </template>
+    <button id="summary" aria-label="阅读全文" aria-describedby="tail" aria-controls="draft" hidden><span id="tail"></span></button>
     <article id="draft" aria-label="当前文稿">
-      <div class="heading"><h1>海边的周末</h1><button id="reading" aria-label="展开文稿" aria-controls="text" aria-pressed="false"><span id="summary"><span></span></span><svg><use href="#expand"/></svg></button></div>
-      <div id="text" tabindex="0" aria-label="文稿内容"></div>
+      <h1>海边的周末</h1>
+      <div class="page"><div id="text" tabindex="0" aria-label="文稿内容"></div><i id="thumb" aria-hidden="true"></i></div>
     </article>
+    <button id="divider" aria-controls="draft voice" aria-label="半屏语音"><span class="grip"></span><span class="restore"><svg aria-hidden="true"><use href="#mic"/></svg>半屏语音</span></button>
     <section id="voice" aria-label="语音输入">
       <div id="status">
-        <button id="tap" aria-label="轻点模拟录音"><span class="wave" aria-hidden="true"></span><span id="state">轻点录音</span><span id="cue"></span><span class="wave" aria-hidden="true"></span></button>
+        <button id="tap" aria-label="轻点模拟录音">
+          <svg class="wave" aria-hidden="true" viewBox="0 0 37 22" preserveAspectRatio="none">
+            <rect x="0" y="9.5" width="2" height="3" rx="1" style="--i:0"/>
+            <rect x="5" y="7.5" width="2" height="7" rx="1" style="--i:1"/>
+            <rect x="10" y="5" width="2" height="12" rx="1" style="--i:2"/>
+            <rect x="15" y="8" width="2" height="6" rx="1" style="--i:3"/>
+            <rect x="20" y="1.5" width="2" height="19" rx="1" style="--i:4"/>
+            <rect x="25" y="5.5" width="2" height="11" rx="1" style="--i:5"/>
+            <rect x="30" y="8" width="2" height="6" rx="1" style="--i:6"/>
+            <rect x="35" y="9.5" width="2" height="3" rx="1" style="--i:7"/>
+          </svg>
+          <span id="state">轻点录音</span><span id="cue"></span>
+        </button>
         <div id="caption" aria-live="polite"></div>
       </div>
       <div id="stage">
@@ -49,21 +99,57 @@
           <div class="guide east" data-key="h3">H3</div><div class="guide east far" data-key="h4">H4</div>
           <div class="guide south" data-key="nl">换行</div><div class="guide south far" data-key="nn">双换行</div>
         </div>
-        <button id="hold" aria-label="按住说话" aria-describedby="gestures"><svg><use id="glyph" href="#mic"/></svg><span class="wave" aria-hidden="true"></span></button>
+        <button id="hold" aria-label="按住说话" aria-describedby="gestures"><span id="sparks" aria-hidden="true"></span><svg><use id="glyph" href="#mic"/></svg><span class="wave" aria-hidden="true"></span></button>
       </div>
-      <span id="gestures" hidden>按住说话，松手写入。上滑取消，滑回中心恢复普通文字。轻点录音区或用回车键开始免长按录音，再点停止。</span>
+      <span id="gestures" hidden>按住麦克风说话时会显示手势提示。滑动选格式，松手写入。上滑取消，滑回中心恢复普通文字。轻点录音区或用回车键开始免长按录音，再点停止。</span>
       <footer aria-live="polite" aria-atomic="true"><strong id="choice">按住说话</strong><div id="outcome"></div></footer>
+      <div role="status"><span id="reminder"><b>按住麦克风说话</b>，手势提示会自动出现</span></div>
     </section>
   </section>
   <div id="overlay" hidden>
     <section role="dialog" aria-modal="true" aria-labelledby="title" id="dialog">
-      <div class="bar"><h2 id="title"></h2><button aria-label="关闭" id="exit"><svg><use href="#close"/></svg></button></div>
+      <div class="bar"><h2 id="title">设置</h2><button aria-label="关闭" id="exit"><svg><use href="#close"/></svg></button></div>
       <nav aria-label="设置分类" id="tabs"><button>语音服务</button><button>电脑连接</button><button>偏好设置</button><button>文字整理</button></nav>
       <div id="panels">
-        <section><h3>模拟听写</h3><p>按住麦克风，或轻点录音后点「停止」。预览播放预设文字，不会打开麦克风。</p><p>识别语言为普通话。所有更改仅在本页保留。</p></section>
-        <section hidden><h3>测试电脑 · 模拟</h3><p>面板和光标分别写入两份示例文稿。可从首页顶部切换去向。</p><label>模拟电脑离线<input id="offline" type="checkbox"></label></section>
+        <section><h3>模拟听写</h3><p>按住麦克风，或轻点录音后点「停止」。这里演示预设文字，不会打开麦克风。</p><p>听写开始时会停止试听，手势音自动变轻。想安静输入，可在「偏好设置」里选择轻振或关闭手势反馈。</p><p>识别语言为普通话。所有更改仅在本页保留。</p></section>
+        <section id="connections" hidden>
+          <div id="knownComputers">
+            <h3>已配对电脑 · 模拟</h3>
+            <div id="deviceOptions">
+              <label>管理电脑<select id="editComputer"></select></label>
+              <label>写入位置<select id="computerMode"><option value="cursor">电脑光标处</option><option value="panel">面板文稿</option></select></label>
+              <label>模拟电脑离线<input id="offline" type="checkbox"></label>
+            </div>
+            <p id="connectionInfo" role="status"></p>
+            <button id="findComputer" class="connectionAction"><svg aria-hidden="true"><use href="#plus"/></svg>配对新电脑</button>
+          </div>
+          <div id="pairing" hidden>
+            <h3>配对新电脑</h3>
+            <p></p>
+            <div id="nearby"><button><svg aria-hidden="true"><use href="#screen"/></svg>书房电脑</button></div>
+            <form id="codeForm" hidden>
+              <label for="pairCode">六位配对码</label>
+              <input id="pairCode" inputmode="numeric" autocomplete="off" maxlength="6" aria-describedby="codeHint codeError">
+              <p id="codeHint">演示码 <b>028461</b></p>
+              <p id="codeError" role="alert"></p>
+              <button class="connectionAction" type="submit">配对</button>
+            </form>
+            <button id="cancelPair">取消配对</button>
+          </div>
+        </section>
         <section hidden>
           <label>视觉方案<select id="skin"><option value="cloud">云海晨光</option><option value="rose">玫瑰花语</option><option value="aurora">极光山湖</option></select></label>
+          <label>语音区域<select id="layout"><option value="full">全屏语音</option><option value="split">半屏语音</option><option value="text">纯文本</option></select></label>
+          <label>球内光效<select id="effect"><option value="star">星尘</option><option value="heart">爱心</option><option value="paw">爪印</option><option value="off">关闭</option></select></label>
+          <label>手势反馈<select id="interaction" aria-describedby="feedbackHint"><option value="piano">钢琴键</option><option value="meow">喵喵叫</option><option value="haptic">轻振</option><option value="off">关闭</option></select></label>
+          <div id="feedbackDemo" class="player" hidden>
+            <div class="piece" hidden><b></b><span></span></div>
+            <div class="actions">
+              <button class="step" id="tryFeedback">弹一拍</button>
+              <button class="listen">试听整曲</button><button class="nextSong">下一首</button>
+            </div>
+            <small id="feedbackHint" role="status"></small>
+          </div>
           <label>设置位置<select id="side"><option value="left">左上</option><option value="right">右上</option></select></label>
           <label>减少动态效果<input type="checkbox" id="still"></label>
           <button id="replay">重看手势提示</button>
@@ -73,23 +159,31 @@
         </section>
         <section hidden><h3>保留原文</h3><p>只应用手势选中的排版。预览不调用文字整理服务。</p></section>
       </div>
-      <div id="targets" hidden>
-        <button data-id="local">本地文稿<small>只写在手机</small></button>
-        <button data-id="panel">测试电脑 · 面板<small>写入面板文稿</small></button>
-        <button data-id="cursor">测试电脑 · 光标<small>写入开始时聚焦的输入框</small></button>
-        <p>三个去向均为模拟，互不影响。</p>
-      </div>
     </section>
   </div>
 </main>
 <aside class="studio">
-  <div class="signature"><span class="wave" aria-hidden="true"></span> 话就绪　/　设计预览</div>
+  <div class="signature"><span class="wave" aria-hidden="true"></span> 语链　/　设计预览</div>
   <h2 id="name">云海晨光</h2>
   <p id="tip">按住语音球，拖动选择排版。<br>松手写入，上滑取消。</p>
-  <div class="switch" id="themes" aria-label="视觉方案"><button data-value="cloud">云海</button><button data-value="rose">玫瑰</button><button data-value="aurora">极光</button></div>
-  <div class="switch" id="positions"><button data-value="left">左上设置</button><button data-value="right">右上设置</button></div>
+  <div class="switch" id="themes" role="group" aria-label="视觉方案"><button data-value="cloud">云海</button><button data-value="rose">玫瑰</button><button data-value="aurora">极光</button></div>
+  <div class="switch" id="layouts" role="group" aria-label="语音区域"><button data-value="full">全屏语音</button><button data-value="split">半屏语音</button><button data-value="text">纯文本</button></div>
+  <div class="switch" id="effects" role="group" aria-label="球内光效"><button data-value="star">星尘</button><button data-value="heart">爱心</button><button data-value="paw">爪印</button><button data-value="off">关</button></div>
+  <div class="switch" id="feedbackModes" role="group" aria-label="手势反馈" aria-describedby="studioHint">
+    <button data-value="piano"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 17V6l12-3v12M9 10l12-3"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="18" cy="15" rx="3" ry="2.5"/></svg>钢琴键</button>
+    <button data-value="meow"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11 4 3l5 4q3-1 6 0l5-4 1 8c3 13-21 13-18 0Z"/><path d="M8 12v1m8-1v1m-6 3 2-1 2 1"/></svg>喵喵叫</button>
+    <button data-value="haptic">轻振</button><button data-value="off">关闭</button>
+  </div>
+  <div id="studioFeedback" class="player">
+    <div class="piece" hidden><b></b><span></span></div>
+    <div class="actions">
+      <button class="step" id="studioTry">弹一拍</button>
+      <button class="listen">试听整曲</button><button class="nextSong">下一首</button>
+    </div>
+    <small id="studioHint" role="status"></small>
+  </div>
   <button id="again"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 6M4 5v6h6"/></svg>重看手势提示</button>
-  <p class="fine">使用模拟字幕，麦克风和电脑均未连接。<br>刷新即可重置文稿。</p>
+  <p class="fine">点电脑图标展开列表，选好后自动收起。<br>仅模拟配对和听写，刷新会清空文稿。</p>
   <div class="references"><a id="sample" href="?sample">试读长稿</a><a href="compare.html">早期三版对照 ↗</a></div>
 </aside>
 </body>

@@ -5,7 +5,7 @@ export type ReceiverCandidate = { name: string; host: string; port: number; devi
 export type ReceiverSearchState =
   | { status: 'idle' | 'searching' | 'empty' }
   | { status: 'error'; error?: string }
-  | { status: 'found'; candidates: ReceiverCandidate[] };
+  | { status: 'found'; candidates: ReceiverCandidate[]; identityConflict?: boolean; refreshed?: number };
 
 export function candidateAddress({ host, port }: ReceiverCandidate): string {
   const authority = host.includes(':') ? '[' + host + ']' : host;
@@ -26,19 +26,35 @@ export function receiverCandidateKey(candidate: ReceiverCandidate): string {
   return candidate.deviceId || candidateAddress(candidate).toLowerCase();
 }
 
-export function newReceiverCandidates(candidates: ReceiverCandidate[], target?: { deviceId: string; address: string } | null): ReceiverCandidate[] {
-  const byAddress = new Map<string, ReceiverCandidate>();
+// Resolve conflicts before filtering known computers. A later repeat or an
+// anonymous record cannot make a disputed address selectable again.
+export function receiverEndpoints(candidates: ReceiverCandidate[]) {
+  const byAddress = new Map<string, ReceiverCandidate | null>();
   for (const candidate of candidates) {
     const address = candidateAddress(candidate).toLowerCase();
     const previous = byAddress.get(address);
-    if (!previous || (candidate.deviceId && (!previous.deviceId || candidate.deviceId === target?.deviceId))) {
+    if (previous === null) continue;
+    if (previous?.deviceId && candidate.deviceId && previous.deviceId !== candidate.deviceId) {
+      byAddress.set(address, null);
+    } else if (!previous || (candidate.deviceId && !previous.deviceId)) {
       byAddress.set(address, candidate);
     }
   }
+  const endpoints = [...byAddress.values()].filter(candidate => candidate !== null);
+  return {endpoints, identityConflict: endpoints.length !== byAddress.size};
+}
+
+// Keep every hint for the existing credential until authentication. Collapsing
+// to one endpoint per ID here could leave only a stale address after a move.
+export function receiverAddresses(endpoints: ReceiverCandidate[], deviceId: string) {
+  return endpoints.filter(candidate => candidate.deviceId === deviceId).map(candidateAddress).slice(0, maxCandidates);
+}
+
+export function newReceiverCandidates(candidates: ReceiverCandidate[], target?: { deviceId: string; address: string } | null): ReceiverCandidate[] {
   const seen = new Set<string>();
-  return [...byAddress].flatMap(([address, candidate]) => {
+  return receiverEndpoints(candidates).endpoints.flatMap(candidate => {
     const key = receiverCandidateKey(candidate);
-    const alreadyPaired = target && (candidate.deviceId ? candidate.deviceId === target.deviceId : address === target.address.toLowerCase());
+    const alreadyPaired = target && (candidate.deviceId ? candidate.deviceId === target.deviceId : key === target.address.toLowerCase());
     if (alreadyPaired || seen.has(key)) return [];
     seen.add(key);
     return [candidate];
@@ -46,16 +62,22 @@ export function newReceiverCandidates(candidates: ReceiverCandidate[], target?: 
 }
 
 export function visibleReceiverCandidates(candidates: ReceiverCandidate[], target?: { deviceId: string; address: string } | null): ReceiverCandidate[] {
-  const byHost = new Map<string, ReceiverCandidate>();
+  const visible = new Map<string, ReceiverCandidate>();
   for (const candidate of newReceiverCandidates(candidates, target)) {
+    // Distinct receivers can share a host. Only legacy advertisements lack
+    // an identity and need the older one-port-per-host fallback.
+    if (candidate.deviceId) {
+      visible.set(candidate.deviceId, candidate);
+      continue;
+    }
     const { host, port } = candidate;
     const scopeStart = host.indexOf('%');
     const key = scopeStart === -1 ? host.toLowerCase() : host.slice(0, scopeStart).toLowerCase() + host.slice(scopeStart);
-    const previous = byHost.get(key);
+    const previous = visible.get(key);
     // Prefer the lowest available port so a change in announcement order does not switch rows.
-    if (!previous || port < previous.port) byHost.set(key, candidate);
+    if (!previous || port < previous.port) visible.set(key, candidate);
   }
-  return [...byHost.values()];
+  return [...visible.values()];
 }
 
 export function normalizeReceiverAddressInput(value: string): string {

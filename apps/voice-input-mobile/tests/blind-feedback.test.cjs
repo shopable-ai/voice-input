@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),{test}=require('node:test'),{readFileSync}=require('node:fs'),Module=require('node:module'),ts=require('typescript');
 const {setImmediate:settle}=require('node:timers/promises');
 function harness(t){
- const preloaded=[],log=[],modes=[],playback=new Map(),seeks=new Map();
+ const preloaded=[],log=[],modes=[],levels=[],playback=new Map(),seeks=new Map();
  let supportsHaptics=true,audioBlock,captureRoute='captureRoute',ringerMode='normal',expoPlaysInSilentMode=true;
  const load=Module._load,compile=Module._extensions['.ts'],wav=Module._extensions['.wav'],mp3=Module._extensions['.mp3'];
  const RN={AppState:{currentState:'active'},Platform:{OS:'android'},Vibration:{vibrate:p=>log.push(['vibrate',p]),cancel:()=>log.push(['vibrate-cancel'])}};
@@ -16,12 +16,13 @@ function harness(t){
    if(update.didJustFinish)log.push(['ended',path]);
    listener?.(update);
   };
-  const p={get currentStatus(){return audio.readStatus?.(path)},
+  const p={volume:1,get currentStatus(){return audio.readStatus?.(path)},
    duration:.1,replace:source=>{path=source;log.push(['replace',path]);audio.onReplace?.()},seekTo:async()=>{log.push(['seek',path]);await seeks.get(path)?.()},
    addListener:(name,next)=>{assert.equal(name,'playbackStatusUpdate');listener=next;return {remove:()=>{listener=undefined}}},
    play:()=>{
     // ExpoAudio silently declines playback in both non-ring modes when the option is off.
     if(!expoPlaysInSilentMode&&ringerMode!=='normal')return;
+    levels.push([path,p.volume]);
     log.push(['play',path]);
     const control=playback.get(path);if(control){control(status);return}
     status({playing:true,isBuffering:false,currentTime:.01});
@@ -55,7 +56,7 @@ function harness(t){
  }
  finally{Module._load=load;if(compile)Module._extensions['.ts']=compile;else delete Module._extensions['.ts'];if(wav)Module._extensions['.wav']=wav;else delete Module._extensions['.wav'];if(mp3)Module._extensions['.mp3']=mp3;else delete Module._extensions['.mp3']}
  t.after(()=>q.clear());
- return {q,prefs,log,modes,playback,seeks,audio,preloaded,event:feedbackEvent,createBoundary,ringTier,appState:RN.AppState,
+ return {q,prefs,log,modes,levels,playback,seeks,audio,preloaded,event:feedbackEvent,createBoundary,ringTier,appState:RN.AppState,
   unsupported:()=>{supportsHaptics=false},blockAudio:block=>{audioBlock=block},captureRoute:block=>{captureRoute=block},
   setRingerMode:mode=>{ringerMode=mode},
   gesture:(kind,practice=false,current=()=>true)=>q.prepareGesture(practice)(kind,current),
@@ -463,6 +464,30 @@ test('Android capture plays a current cue only after mic start and on an allowed
  assert.ok(h.log.some(([action,sample])=>action==='pause'&&sample==='gesture-cancel.wav'));
  h.modes.shift()();await settle();
  assert.deepEqual(h.play(),['gesture-cancel.wav','voice-failure.mp3']);
+});
+
+test('only live headset gestures are attenuated, including after preview reuses the same player',async t=>{
+ const h=harness(t),{q,event}=h;
+ const cues=['near','far','return','cancelCandidate'];
+ const samples=['near','far','return','cancel'].map(name=>'gesture-'+name+'.wav');
+ h.captureRoute(null);
+ for(const [index,stage] of ['live','preview','practice','live'].entries()){
+  if(stage==='live'){
+   await q.holdCapture();q.emit(event('start','mic-'+index,'captureStarted','CAPTURE_CONFIRMED'));
+  }
+  for(const cue of cues){
+   if(stage==='preview')q.preview(cue,assert.fail);
+   else h.gesture(cue,stage==='practice');
+   await settle();
+   if(stage!=='live'){h.modes.shift()();await settle()}
+   t.mock.timers.tick(200);await settle();
+  }
+  assert.deepEqual(h.levels.splice(0),samples.map(name=>[name,stage==='live' ? .25 : 1]));
+  if(stage==='live')q.releaseCapture();
+ }
+ q.emitDelivery(event('computer','mic','receiverApplied'),assert.fail);
+ await settle();h.modes.shift()();await settle();
+ assert.deepEqual(h.levels,[['voice-computer.wav',1]]);
 });
 
 test('changing to speaker during source loading blocks the pending live cue',async t=>{

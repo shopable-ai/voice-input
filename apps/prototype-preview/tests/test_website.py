@@ -74,7 +74,7 @@ def verify(browser, engine, width, height, shots, alternate_motion=False):
         fits()
 
     def check_guide(mode):
-        expect(at('#guide .hint')).to_contain_text('暂未开放下载')
+        expect(at('#guide .hint')).to_contain_text('语链的 Android 测试版暂未开放下载')
         expect(at('[data-mode="local"]')).to_contain_text('麦克风')
         expect(at('[data-mode="local"]')).not_to_contain_text('Android 12')
         expect(at('[data-mode="mac"]')).to_contain_text('Android 12 及以上，同一局域网')
@@ -87,9 +87,8 @@ def verify(browser, engine, width, height, shots, alternate_motion=False):
     try:
         page.goto(SITE)
         fits()
-        expect(page).to_have_title('话就绪 · 给电脑发文字，对手机说就行')
-        for brand in at('.brand').all():
-            expect(brand).to_have_text('话就绪')
+        expect(page).to_have_title('语链 · 给电脑发文字，对手机说就行')
+        expect(at('.brand')).to_have_text(['语链', '语链'])
         assert page.evaluate('''() => [...document.querySelectorAll('a[href^="#"],svg use')]
           .every(a=>!!document.getElementById(a.getAttribute('href').slice(1)))''')
         assert page.evaluate('''() => document.querySelector('.spoken').getBoundingClientRect().bottom <
@@ -373,7 +372,7 @@ def verify_stories(browser, engine, width, height, shots):
             'family': '孩子出主意，一起编游戏。', 'idea': '灵感来了，随口记下来。',
             'devices': '换台电脑，接着说。', 'format': '一边说话，一边排版。',
         }
-        expect(page).to_have_title('话就绪 · ' + titles[scene])
+        expect(page).to_have_title('语链 · ' + titles[scene])
 
     def press(selector):
         if mobile:
@@ -462,7 +461,7 @@ def verify_stories(browser, engine, width, height, shots):
             if name != 'code':
                 shot(name)
             press('header [data-guide]')
-            expect(at('#guide .hint')).to_contain_text('暂未开放下载')
+            expect(at('#guide .hint')).to_contain_text('语链的 Android 测试版暂未开放下载')
             expect(at(f'[data-mode="{guide}"]')).to_have_attribute('aria-pressed', 'true')
             press('.close')
             if name == 'idea':

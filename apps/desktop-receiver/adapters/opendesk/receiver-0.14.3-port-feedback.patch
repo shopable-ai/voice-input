@@ -1,0 +1,113 @@
+diff --git a/apps/voice-input-receiver/main.js b/apps/voice-input-receiver/main.js
+index ce2b628..3f91555 100644
+--- a/apps/voice-input-receiver/main.js
++++ b/apps/voice-input-receiver/main.js
+@@ -69,13 +69,22 @@ const pairingPanel = VoiceReceiverPairingPanel(pairingWindow, localOnly ? null :
+       await toast.close();
+     }
+   },
+-  async notifyWaiting(available, paused) {
++  async notifyWaiting(available, paused, {failure, updateOnly} = {}) {
+     const options = available ? {
+       message: paused ? '手机连接已暂停' : '手机配对暂未就绪',
+       caption: '就绪后会自动打开。可在菜单栏取消等待。',
+       timeoutMs: 6500,
+     } : {message: '手机配对不可用', caption: '请检查当前 OpenDesk 版本后重试。', timeoutMs: 6500};
+-    if (waitingToast) await waitingToast.close();
++    if (available && !paused && failure) {
++      options.message = failure === 'port' ? '手机连接端口 48448 已被占用' : '手机连接失败，请检查网络和端口 48448';
++      options.caption = '会自动重试。可在菜单栏取消等待。';
++    }
++    if (waitingToast) {
++      const result = await waitingToast.update({message: options.message, caption: options.caption});
++      if (result?.reason !== 'closed') return;
++      waitingToast = null;
++    }
++    if (updateOnly) return;
+     waitingToast = await ui.toast(options);
+   },
+ });
+diff --git a/apps/voice-input-receiver/pairing-panel.js b/apps/voice-input-receiver/pairing-panel.js
+index 0db982b..e4e1c12 100644
+--- a/apps/voice-input-receiver/pairing-panel.js
++++ b/apps/voice-input-receiver/pairing-panel.js
+@@ -2,6 +2,19 @@
+ 
+ const VOICE_RECEIVER_LAN_INTERFACE = 'en0';
+ 
++// App Shell normally sets APP_SHELL_ERROR and preserves Go's listen error in message.
++function voiceReceiverPortInUse(error, address) {
++  if (error?.operation != null && error.operation !== 'voiceInputPairing.enable') return false;
++  if (error?.address != null && error.address !== address) return false;
++  if (error?.port != null && String(error.port) !== '48448') return false;
++  const message = typeof error === 'string' ? error : error?.message;
++  if (message === 'EADDRINUSE') return true;
++  if (error?.code === 'EADDRINUSE' && (!message || message === 'address already in use' ||
++      message === 'listen EADDRINUSE: address already in use ' + address + ':48448')) return true;
++  return ['tcp', 'tcp4'].some(network =>
++    message === 'listen ' + network + ' ' + address + ':48448: bind: address already in use');
++}
++
+ function voiceReceiverPrivateIPv4(address) {
+   if (typeof address !== 'string') return false;
+   const parts = address.split('.');
+@@ -28,7 +41,8 @@ globalThis.VoiceReceiverPairingPanel = function VoiceReceiverPairingPanel(panel,
+   const patches = new Map();
+   const interactiveControls = panel.controls().filter(({type}) => ['input', 'button', 'select'].includes(type));
+   let state = null;
+-  let lanStartFailed = false;
++  let lanStartFailure = '';
++  let waitingFeedback = null;
+   let retryLanStartAt = 0;
+   let pairingEpoch;
+   let toast = null;
+@@ -162,9 +176,17 @@ globalThis.VoiceReceiverPairingPanel = function VoiceReceiverPairingPanel(panel,
+         await setWaiting(next);
+         waiting = next;
+       }
+-      if (!stopped && request === intent && requested && !voiceReceiverCredentials(state)) {
+-        await notifyWaiting(available, state?.paused);
+-      }
++      if (!next) waitingFeedback = null;
++      if (stopped || !requested || voiceReceiverCredentials(state)) return;
++      const failure = state && !state.enabled && !state.paused ? lanStartFailure : '';
++      const reason = state?.paused ? 'paused' : failure || 'pending';
++      const explicit = request === intent;
++      // A failed cold bind can notify once. Polls may only revise an existing toast.
++      if (!explicit && (reason === waitingFeedback || (!waitingFeedback && !failure))) return;
++      const updateOnly = !explicit && !!waitingFeedback;
++      waitingFeedback = reason;
++      if (failure || updateOnly) await notifyWaiting(available, state?.paused, {failure, updateOnly});
++      else await notifyWaiting(available, state?.paused);
+     }).catch(() => {});
+     return feedbackQueue;
+   }
+@@ -237,20 +259,22 @@ globalThis.VoiceReceiverPairingPanel = function VoiceReceiverPairingPanel(panel,
+         toast = null;
+       }
+     }
++    if (!state || state.enabled || state.paused) lanStartFailure = '';
+     await present(reveal);
+     if (request !== undefined) await syncWaiting(request);
+     if (windows || !state || stopped || state.enabled || state.paused || Date.now() < retryLanStartAt) return;
++    const previousFailure = lanStartFailure;
++    lanStartFailure = '';
+     const fixedInterface = (await api.interfaces()).find(({name}) => name === VOICE_RECEIVER_LAN_INTERFACE);
+-    if (stopped || !fixedInterface) return;
++    if (stopped || !fixedInterface) return syncWaiting();
+     binding = true;
+     try {
+       acceptStatus(await api.enable(fixedInterface.address));
+-      lanStartFailed = false;
+-    } catch (_) {
+-      if (!lanStartFailed) console.log('VOICE_PAIRING_LAN_START_FAILED');
+-      lanStartFailed = true;
++    } catch (error) {
++      if (!previousFailure) console.log('VOICE_PAIRING_LAN_START_FAILED');
++      lanStartFailure = voiceReceiverPortInUse(error, fixedInterface.address) ? 'port' : 'start';
+       retryLanStartAt = Date.now() + 5000;
+-      return;
++      return syncWaiting();
+     } finally {
+       binding = false;
+     }

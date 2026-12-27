@@ -58,6 +58,13 @@ type App struct {
 }
 
 func main() {
+	if handled, err := audio.ListInputsIfRequested(os.Args[1:], os.Stdout); handled {
+		if err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+
 	// 检查是否以快捷键模式运行
 	if len(os.Args) > 1 && os.Args[1] == "--hotkey" {
 		runHotkeyMode()
@@ -202,7 +209,7 @@ func (a *App) setupCallbacks() {
 		if err := a.startRecording(); err != nil {
 			if a.recognizesOnRelease() {
 				log.Printf("无法开始录音: %v", err)
-				a.window.FinishRemoteRecognition("", "无法开始录音。请检查麦克风输入和权限后重试。")
+				a.window.FinishRemoteRecognition("", audio.StartErrorMessage(err))
 				return
 			}
 			a.window.ShowError("错误", err.Error())
@@ -251,6 +258,7 @@ func (a *App) startRecording() error {
 		a.cfg.AudioSampleRate,
 		a.cfg.AudioChannels,
 		a.cfg.AudioBufferSize,
+		a.cfg.AudioInputDevice,
 	)
 	if err != nil {
 		a.mu.Lock()

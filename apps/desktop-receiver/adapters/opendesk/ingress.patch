@@ -1,0 +1,139 @@
+--- a/draft_delivery.go
++++ b/draft_delivery.go
+@@ -125,7 +125,9 @@
+ 			return nil, err
+ 		}
++		h.feedback.Invalidate()
+ 		d.binding, d.revision = binding, 0
+ 		return nil, nil
+ 	case "unbind":
++		h.feedback.Invalidate()
+ 		d.binding = ""
+ 		if d.job != nil && !d.job.claimed {
+@@ -223,5 +225,5 @@
+ }
+ 
+-func draftReply(receipt draftReceipt) (int, []byte) {
++func (h *PairingHost) draftReply(receipt draftReceipt) (int, []byte) {
+ 	// The payload itself never enters the database or the receipt.
+ 	encoded, err := json.Marshal(receipt)
+@@ -236,5 +238,9 @@
+ 		delete(fields, field)
+ 	}
+-	return pairReply(200, fields)
++	status, reply := pairReply(200, fields)
++	if status == 200 && receipt.State == "APPLIED" && receipt.ApplyStatus == "PROVED" {
++		h.feedback.Sent(receipt.ReceiptID)
++	}
++	return status, reply
+ }
+ 
+@@ -243,5 +249,5 @@
+ 		receipt := job.receipt
+ 		receipt.State, receipt.ApplyStatus, receipt.Reason, receipt.Revision = "APPLYING", "IN_PROGRESS", "", 1
+-		return draftReply(receipt)
++		return h.draftReply(receipt)
+ 	}
+ 	receipt, err := h.draftReceipt(ctx, peer.Epoch, id)
+@@ -252,5 +258,5 @@
+ 		return pairError(503, "NOT_READY")
+ 	}
+-	return draftReply(receipt)
++	return h.draftReply(receipt)
+ }
+ 
+@@ -279,5 +285,5 @@
+ 	select {
+ 	case <-job.done:
+-		return draftReply(job.result)
++		return h.draftReply(job.result)
+ 	case <-timer.C:
+ 	case <-ctx.Done():
+@@ -309,5 +315,5 @@
+ 			return job, 0, nil
+ 		}
+-		status, body := draftReply(prior)
++		status, body := h.draftReply(prior)
+ 		return nil, status, body
+ 	}
+@@ -352,4 +358,5 @@
+ 	input.Payload = payload
+ 	job := &draftJob{request: input, receipt: receipt, listener: h.listener, done: make(chan struct{}), expires: time.Now().Add(5 * time.Second)}
++	h.feedback.Invalidate()
+ 	d.job = job
+ 	return job, 0, nil
+@@ -368,9 +375,16 @@
+ 		return false
+ 	}
+-	_, err = d.db.Exec("UPDATE draft_receipts SET receipt = ? WHERE epoch = ? AND id = ?", string(raw), final.Epoch, final.ID)
++	updated, err := d.db.Exec("UPDATE draft_receipts SET receipt = ? WHERE epoch = ? AND id = ?", string(raw), final.Epoch, final.ID)
+ 	if err != nil {
+ 		return false
+ 	}
++	if count, err := updated.RowsAffected(); err != nil || count != 1 {
++		return false
++	}
+ 	job.result = final
++	if state == "APPLIED" && apply == "PROVED" && anchor != nil && anchor.Hash == hashToken(job.request.Payload) &&
++		anchor.End-anchor.Start == len(job.request.Payload) && h.canWriteDraft(job) {
++		h.feedback.Proved(final.ReceiptID)
++	}
+ 	return true
+ }
+--- a/ingress.go
++++ b/ingress.go
+@@ -67,4 +67,6 @@
+ 	case "POST /v1/voice-input/segments":
+ 		return Route{Name: "segments.create", Scope: "receive"}, true
++	case "POST /v1/voice-input/feedback":
++		return Route{Name: "feedback", Scope: "receive"}, true
+ 	}
+ 	parts := strings.Split(path, "/")
+--- a/pairing.go
++++ b/pairing.go
+@@ -21,4 +21,5 @@
+ 
+ 	"github.com/mendsec/cpace"
++	"opendesk/internal/voiceinputingress/feedback"
+ 	"opendesk/internal/voiceinputingress/pairingcode"
+ 	"opendesk/pkg/securestore"
+@@ -78,4 +79,6 @@
+ // authorized phone's requests.
+ type PairingHost struct {
++	feedback    feedback.Gate
++	play        feedback.Player
+ 	mu          sync.Mutex
+ 	ctx         context.Context
+@@ -103,5 +106,5 @@
+ 		name = "OpenDesk"
+ 	}
+-	return &PairingHost{ctx: ctx, store: store, name: name, lastContact: make(map[string]time.Time)}
++	return &PairingHost{ctx: ctx, store: store, name: name, lastContact: make(map[string]time.Time), play: feedback.SystemPlayer}
+ }
+ 
+@@ -268,4 +271,5 @@
+ // and can still apply to a fresh listener if it rebinds before expiry.
+ func (h *PairingHost) disconnect() {
++	h.feedback.Invalidate()
+ 	h.clearAutoRequest()
+ 	h.endCode("CANCELLED")
+@@ -330,4 +334,5 @@
+ 		}
+ 	case "pause":
++		h.feedback.Invalidate()
+ 		h.clearAutoRequest()
+ 		h.paused = true
+@@ -465,4 +470,5 @@
+ 		return err
+ 	}
++	h.feedback.Invalidate()
+ 	h.state = state
+ 	return nil
+@@ -527,4 +533,7 @@
+ 
+ func (h *PairingHost) Authenticated(ctx context.Context, route Route, peer Peer, body []byte) (int, []byte) {
++	if route.Name == "feedback" {
++		return h.receiverFeedback(ctx, peer, body)
++	}
+ 	if route.Name == "segments.create" {
+ 		return h.acceptDraft(ctx, peer, body)

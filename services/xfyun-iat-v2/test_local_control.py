@@ -37,7 +37,7 @@ class Files(unittest.TestCase):
             for path in (server.launcher, self.state):
                 self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
             self.assertEqual(json.loads(self.state.read_text()), DEFAULT)
-            self.assertIn("<title>打开话就绪设置</title>", server.launcher.read_text())
+            self.assertIn("<title>打开语链设置</title>", server.launcher.read_text())
             with self.assertRaises(BlockingIOError), control.serve(self.state, 0):
                 self.fail("second writer accepted")
         self.assertFalse(server.launcher.exists())
@@ -131,7 +131,7 @@ class Http(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertEqual(headers["Cache-Control"], "no-store")
         self.assertIn("frame-ancestors 'none'", headers["Content-Security-Policy"])
-        for text in ("<title>话就绪 · 识别设置</title>", "讯飞听写 V2.0", "本机离线", "同一局域网", "手机授权", "下一段录音"):
+        for text in ("<title>语链 · 识别设置</title>", "讯飞听写 V2.0", "本机离线", "同一局域网", "手机授权", "下一段录音"):
             self.assertIn(text, page)
         return {"csrf": hidden(page, "csrf"), "version": hidden(page, "version"), "recommended": "offline"}
 

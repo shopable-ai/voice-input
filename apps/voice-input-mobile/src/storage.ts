@@ -1,3 +1,4 @@
+import {readProfiles, type ReceiverProfiles} from './receiverProfiles';
 import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
 import {asrRecipient, asrRoute, validXfyunRevision} from './asrRoute';
 import type {XfyunBridge} from './xfyunSocket';
@@ -10,7 +11,7 @@ import {matchesRefinementSelection,readAutomaticRefinementGrant,type AutomaticRe
 import {SegmentRefinementStore,capturePlan,NATIVE_REFINEMENT_GATE,type SegmentContext,type SegmentSnapshot,type Choice} from './refinement/segmentStore';
 type CustomAsr = {endpoint:string; lang:'zh'|'en'};
 export type XfyunDirectSettings={revision:string|null;authorized:boolean};
-export type Settings={xfyunDirect?:XfyunDirectSettings;panelSelection?:{key:string;pending:boolean};offlineMandarin?:boolean;legacyUsbGrant?:true;customAsr?:CustomAsr;endpoint:string;lang:'zh'|'en';uiLocale:LocalePreference;authorized:boolean;haptic:boolean;voiceSound:boolean;guide:boolean;farDouble:boolean;split:number;localRefinement:boolean;devicesExpanded:boolean;receiverAutoSendEpoch:string|null;localInputPairingEpoch:string|null;localInputUnpaired:boolean};
+export type Settings={receiverProfiles?:ReceiverProfiles;pointingEnabled?:string;xfyunDirect?:XfyunDirectSettings;panelSelection?:{key:string;pending:boolean};offlineMandarin?:boolean;legacyUsbGrant?:true;customAsr?:CustomAsr;endpoint:string;lang:'zh'|'en';uiLocale:LocalePreference;authorized:boolean;haptic:boolean;voiceSound:boolean;guide:boolean;farDouble:boolean;split:number;localRefinement:boolean;devicesExpanded:boolean;receiverAutoSendEpoch:string|null;localInputPairingEpoch:string|null;localInputUnpaired:boolean};
 export const DEFAULT_SETTINGS:Settings={endpoint:'',lang:'zh',uiLocale:'system',authorized:false,haptic:true,voiceSound:true,guide:true,farDouble:false,split:0.40,localRefinement:false,devicesExpanded:false,receiverAutoSendEpoch:null,localInputPairingEpoch:null,localInputUnpaired:false};
 type Bind=string|number|null|Uint8Array;
 export type PendingFinal={operation_id:string;text:string;format_intent:FinalCandidate['formatIntent'];final_revision:number;refinement:SegmentSnapshot|null};
@@ -176,7 +177,9 @@ export class Store {
   const panel=v.panelSelection;
   const panelSelection=panel&&typeof panel.key==='string'&&/^[a-f0-9]{64}$/.test(panel.key)&&typeof panel.pending==='boolean'
    ?{key:panel.key,pending:panel.pending}:undefined;
-  return {...(xfyunDirect?{xfyunDirect}:{}),...(panelSelection?{panelSelection}:{}),...(customAsr?{customAsr}:{}),...(legacyUsbGrant?{legacyUsbGrant:true as const}:{}),...(typeof v.offlineMandarin==='boolean'?{offlineMandarin:v.offlineMandarin}:{}),endpoint,lang:v.lang==='en'?'en':'zh',uiLocale:normalizePreference(v.uiLocale),authorized,haptic:v.haptic!==false,voiceSound:v.voiceSound!==false,guide:v.guide!==false,farDouble:v.farDouble===true,localRefinement:v.localRefinement===true,split:typeof v.split==='number'&&Number.isFinite(v.split)?Math.max(.25,Math.min(.60,v.split)):.40,devicesExpanded:v.devicesExpanded===true,receiverAutoSendEpoch:typeof v.receiverAutoSendEpoch==='string'?v.receiverAutoSendEpoch:null,localInputPairingEpoch:typeof v.localInputPairingEpoch==='string'?v.localInputPairingEpoch:null,localInputUnpaired:v.localInputUnpaired===true};
+  return {...(v.receiverProfiles ? {receiverProfiles:readProfiles(v.receiverProfiles)} : {}),
+   ...(typeof v.pointingEnabled==='string' && v.pointingEnabled ? {pointingEnabled:v.pointingEnabled} : {}),
+   ...(xfyunDirect?{xfyunDirect}:{}),...(panelSelection?{panelSelection}:{}),...(customAsr?{customAsr}:{}),...(legacyUsbGrant?{legacyUsbGrant:true as const}:{}),...(typeof v.offlineMandarin==='boolean'?{offlineMandarin:v.offlineMandarin}:{}),endpoint,lang:v.lang==='en'?'en':'zh',uiLocale:normalizePreference(v.uiLocale),authorized,haptic:v.haptic!==false,voiceSound:v.voiceSound!==false,guide:v.guide!==false,farDouble:v.farDouble===true,localRefinement:v.localRefinement===true,split:typeof v.split==='number'&&Number.isFinite(v.split)?Math.max(.25,Math.min(.60,v.split)):.40,devicesExpanded:v.devicesExpanded===true,receiverAutoSendEpoch:typeof v.receiverAutoSendEpoch==='string'?v.receiverAutoSendEpoch:null,localInputPairingEpoch:typeof v.localInputPairingEpoch==='string'?v.localInputPairingEpoch:null,localInputUnpaired:v.localInputUnpaired===true};
  }
  saveSettings(v:Settings){
   const {legacyUsbGrant,...value}=v;

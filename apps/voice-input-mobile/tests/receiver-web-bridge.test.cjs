@@ -174,7 +174,7 @@ test('web automatic pairing finishes immediately with the request ID and delays 
 async function autoPairingReceiver(t, dir) {
   const deviceId = randomUUID(), requestId = randomUUID(), epoch = randomUUID();
   const scopes = ['receive', 'query', 'cancel', 'self_revoke'];
-  let open = true, action = 'allow', started, proof, committed = false, starts = 0, healthChecks = 0;
+  let open = true, action = 'allow', started, proof, committed = false, starts = 0, finishes = 0, healthChecks = 0;
   const fixture = await alternateTLS(t, dir, null, async (req, res) => {
     const send = (status, body) => {
       res.writeHead(status, { 'Content-Type': 'application/json' });
@@ -186,11 +186,14 @@ async function autoPairingReceiver(t, dir) {
     }
     if (req.url === '/v1/health') {
       healthChecks++;
+      if (typeof action === 'function') await action();
+      if (action === 'lost-and-offline') return send(503, {});
       const token = req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];
       if (!committed || !token) return send(401, {});
       assert.equal(createHash('sha256').update(token, 'utf8').digest('hex'), started.tokenDigest);
+      if (action === 'revoked') return send(403, {});
       return send(200, { version: 1, deviceId, senderId: started.senderId, pairingEpoch: epoch,
-        receiveReady: true, applyReady: false });
+        receiveReady: true, applyReady: false, ...(typeof action === 'object' ? action : {}) });
     }
     assert.equal(req.headers.authorization, undefined);
     let json = '';
@@ -201,7 +204,7 @@ async function autoPairingReceiver(t, dir) {
       if (!open) return send(410, {});
       assert.deepEqual(Object.keys(body).sort(), ['name', 'nonce', 'senderId', 'targetDeviceId', 'tokenDigest', 'version']);
       assert.equal(body.version, 1);
-      assert.equal(body.name, 'Huajiuxu Web');
+      assert.equal(body.name, 'Yulian Web');
       assert.equal(body.targetDeviceId, deviceId);
       assert.match(body.senderId, /^[a-f0-9-]{36}$/);
       assert.match(body.tokenDigest, /^[a-f0-9]{64}$/);
@@ -213,10 +216,11 @@ async function autoPairingReceiver(t, dir) {
       return send(200, { version: 1, requestId: action === 'bad-request-id' ? 'invalid' : requestId });
     }
     assert.equal(req.url, '/v1/pairing/auto/finish');
+    finishes++;
     assert.deepEqual(body, { version: 1, requestId, proof: proof.toString('base64url') });
     if (typeof action === 'number') return send(action, {});
     if (action === 'pending') return send(202, { state: 'PENDING' });
-    if (action === 'lost') {
+    if (action === 'lost' || action === 'lost-and-offline') {
       committed = true;
       req.socket.destroy();
       return;
@@ -225,7 +229,7 @@ async function autoPairingReceiver(t, dir) {
     return send(200, { version: 1, state: 'ACTIVE', senderId: started.senderId,
       targetDeviceId: deviceId, pairingEpoch: epoch, scopes: committed ? scopes : ['receive'] });
   });
-  return { ...fixture, deviceId, requestId, epoch, starts: () => starts, healthChecks: () => healthChecks,
+  return { ...fixture, deviceId, requestId, epoch, starts: () => starts, finishes: () => finishes, healthChecks: () => healthChecks,
     setOpen: value => { open = value; }, setAction: value => { action = value; } };
 }
 
@@ -235,7 +239,7 @@ test('automatic pairing uses pinned TLS, keeps credentials out of the browser an
   const first = await autoPairingReceiver(t, dir);
   const second = await autoPairingReceiver(t, dir);
   const call = await bridgeServer(t, [first.endpoint, second.endpoint]);
-  const preview = await call('inspect', { address: first.endpoint });
+  const preview = await call('inspect', { address: first.endpoint, deviceId: first.deviceId });
   const opts = { cookie: preview.headers['set-cookie'][0].split(';')[0] };
   const start = fixture => ({ address: fixture.endpoint, pin: preview.body.pin, deviceId: fixture.deviceId });
   assert.equal(preview.body.autoPairingOpen, true);
@@ -282,13 +286,109 @@ test('automatic pairing uses pinned TLS, keeps credentials out of the browser an
   }
   assert.equal(second.healthChecks(), 0);
   assert.equal((await call('auto-start', secondStart, opts)).status, 200);
-  second.setAction('lost');
+  const previousFinishes = second.finishes(), starts = second.starts();
+  second.setAction('lost-and-offline');
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const pending = await call('auto-finish', { requestId: second.requestId }, opts);
+    assert.deepEqual(pending.body, { state: 'PENDING' });
+    assert.equal((await call('binding', {}, opts)).body.pairingEpoch, first.epoch);
+  }
+  second.setAction('allow');
   const recovered = (await call('auto-finish', { requestId: second.requestId }, opts)).body.binding;
   assert.equal(recovered?.state, 'ACTIVE');
   assert.equal(recovered.pairingEpoch, second.epoch);
   assert.equal(recovered.online, true);
-  assert.equal(second.healthChecks(), 1);
+  assert.equal(second.healthChecks(), 3);
+  assert.equal(second.starts(), starts);
+  assert.equal(second.finishes(), previousFinishes + 1);
   assert.deepEqual((await call('binding', {}, opts)).body, recovered);
+});
+
+test('PC05/09 reuses an automatic pairing with the switch closed and never silently repairs denied credentials', async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'voice-auto-relocate-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const receiver = await autoPairingReceiver(t, dir);
+  const original = await relay(t, receiver.endpoint);
+  const call = await bridgeServer(t, [original.address, receiver.endpoint]);
+  const deviceId = receiver.deviceId;
+  const preview = await call('inspect', { address: original.address, deviceId });
+  const session = { cookie: preview.headers['set-cookie'][0].split(';')[0] };
+  const pin = preview.body.pin;
+  const { requestId } = (await call('auto-start', { address: original.address, deviceId, pin }, session)).body;
+  const { binding } = (await call('auto-finish', { requestId }, session)).body;
+  assert.equal(binding.online, true);
+  original.pointAt('127.0.0.1:0');
+  receiver.setOpen(false);
+  const address = receiver.endpoint;
+  const tap = () => call('inspect', { address, deviceId }, session);
+  const refresh = () => call('binding', { addresses: [original.address, address, address] }, session);
+  for (const field of ['senderId', 'deviceId', 'pairingEpoch']) {
+    receiver.setAction({ [field]: randomUUID() });
+    const failed = (await refresh()).body;
+    assert.equal(failed.online, false);
+    assert.equal(failed.address, original.address);
+    assert.equal(failed.pairingEpoch, binding.pairingEpoch);
+    assert.deepEqual((await tap()).body, { error: 'identity-mismatch' });
+    assert.equal((await call('binding', {}, session)).body.address, original.address);
+  }
+  receiver.setAction('allow');
+  const moved = { ...binding, address };
+  assert.deepEqual((await tap()).body.binding, moved);
+  assert.deepEqual((await call('binding', {}, session)).body, moved);
+  const start = () => call('auto-start', { address, deviceId, pin }, session);
+  assert.deepEqual((await start()).body, { binding: moved });
+  receiver.setOpen(true);
+  receiver.setAction('revoked');
+  const denied = (await tap()).body;
+  assert.equal(denied.autoPairingOpen, false);
+  assert.equal(denied.binding, undefined);
+  assert.equal((await start()).status, 403);
+  receiver.setAction('allow');
+  original.pointAt(receiver.endpoint);
+  assert.equal((await refresh()).body.reason, 'authorization-revoked');
+  assert.equal((await call('binding', {}, session)).body.reason, 'authorization-revoked');
+  assert.equal(receiver.starts(), 1);
+  assert.equal(receiver.finishes(), 1);
+});
+
+test('PC05 ignores late health from an old address and PC07 rejects a replacement at that address', async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'voice-web-late-health-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const receiver = await autoPairingReceiver(t, dir);
+  const other = await autoPairingReceiver(t, dir);
+  const original = await relay(t, receiver.endpoint);
+  const call = await bridgeServer(t, [original.address, receiver.endpoint]);
+  const address = original.address, deviceId = receiver.deviceId;
+  const preview = await call('inspect', { address, deviceId });
+  const session = { cookie: preview.headers['set-cookie'][0].split(';')[0] };
+  const started = await call('auto-start', { address, deviceId, pin: preview.body.pin }, session);
+  const { binding } = (await call('auto-finish', started.body, session)).body;
+  assert.equal(binding.online, true);
+
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  receiver.setAction(() => {
+    receiver.setAction('allow');
+    entered.resolve();
+    return release.promise;
+  });
+  const oldRead = call('binding', {}, session);
+  assert.equal(await Promise.race([entered.promise.then(() => true), oldRead.then(() => false)]), true);
+  const moved = { ...binding, address: receiver.endpoint };
+  try {
+    original.pointAt(other.endpoint);
+    const changed = { address, deviceId: other.deviceId };
+    assert.deepEqual((await call('inspect', changed, session)).body, { error: 'identity-mismatch' });
+    const checked = await call('inspect', { address }, session);
+    assert.equal(checked.body.binding, undefined);
+    const start = await call('auto-start', { ...changed, pin: checked.body.pin }, session);
+    assert.deepEqual(start.body, { error: 'identity-mismatch' });
+    assert.equal(other.starts(), 0);
+    assert.deepEqual((await call('binding', { addresses: [receiver.endpoint] }, session)).body, moved);
+  } finally {
+    release.resolve();
+  }
+  assert.deepEqual((await oldRead).body, moved);
+  assert.deepEqual((await call('binding', {}, session)).body, moved);
 });
 
 async function alternateTLS(t, dir, deviceInfo, handle) {
@@ -392,6 +492,10 @@ test('binding passes focused-input blockers even without a target', () => {
     assert.equal(status.reason, reason);
     assert.equal(status.target, null);
   }
+  const unsafe = view({capabilities: {directFocusedInput:true, focusedInputCaptureV1:true}, applyBlockReason:'unsafe-focused-target'});
+  assert.equal(unsafe.reason, 'unsafe-focused-target');
+  assert.equal(unsafe.target, null);
+  assert.equal(unsafe.applyReady, false);
   const target = { id: randomUUID(), kind: 'macos_ax', label: 'Browser · Draft', issue: 'unavailable' };
   const blocked = view({ target, applyBlockReason: 'unavailable' });
   assert.equal(blocked.reason, 'unavailable');
@@ -473,7 +577,7 @@ test('CPace, pin, session recovery, delivery states and same-ID deduplication th
   assert.equal(paired.status, 200, JSON.stringify(paired.body));
   const { senderId, targetDeviceId, pairingEpoch, pin } = paired.body;
   assert.equal(targetDeviceId, inspection.body.deviceId);
-  assert.equal((await receiver.admin('/state')).peers.find(peer => peer.senderId === senderId).name, 'Huajiuxu Web');
+  assert.equal((await receiver.admin('/state')).peers.find(peer => peer.senderId === senderId).name, 'Yulian Web');
   assert.equal(paired.body.state, 'ACTIVE');
   assert.equal(paired.body.online, true);
   assert.equal(paired.body.reason, 'receiver-paused');
@@ -597,6 +701,53 @@ test('CPace, pin, session recovery, delivery states and same-ID deduplication th
   assert.equal(finalDoc.text, payload);
 });
 
+test('PC05/07 recovers past a reassigned old endpoint and writes once on the original authenticated lane',
+  { timeout: 90000 }, async t => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'voice-web-reassigned-'));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const receiver = await realReceiver(t, dir);
+    const original = await relay(t, receiver.endpoint);
+    const other = await alternateTLS(t, dir);
+    const call = await bridgeServer(t, [original.address, other.endpoint, receiver.endpoint]);
+    const preview = await call('inspect', { address: original.address });
+    const session = { cookie: preview.headers['set-cookie'][0].split(';')[0] };
+    await receiver.admin('/pairing-code', {});
+    const paired = (await call('pair', { address: original.address, pin: preview.body.pin,
+      code: (await receiver.admin('/state')).pairingCode }, session)).body;
+    assert.equal(paired.online, true);
+    const { senderId, targetDeviceId, pairingEpoch, pin } = paired;
+    await receiver.admin('/resume', {});
+    const before = await receiver.admin('/state');
+    await receiver.admin('/bind', { epoch: pairingEpoch, revision: before.document.revision });
+    original.pointAt(other.endpoint);
+    assert.equal((await call('binding', {}, session)).body.reason, 'identity-mismatch');
+    const refresh = () => call('binding', { addresses: [original.address, other.endpoint, receiver.endpoint] }, session);
+    const moved = (await refresh()).body;
+    assert.equal(moved.address, receiver.endpoint);
+    assert.equal(moved.applyReady, true);
+    assert.equal(moved.pairingEpoch, pairingEpoch);
+    assert.equal(other.calls(), 0);
+    original.pointAt(receiver.endpoint);
+    assert.deepEqual((await refresh()).body, moved);
+    assert.deepEqual((await call('binding', {}, session)).body, moved);
+    const after = await receiver.admin('/state');
+    assert.equal(after.peers.length, 1);
+    assert.deepEqual(after.document, before.document);
+    original.pointAt(other.endpoint);
+    const payload = 'PC05 第一笔', deliveryId = randomUUID();
+    const lane = { senderId, targetDeviceId, pairingEpoch };
+    const body = { ...lane, version: 1, deliveryId, segmentId: deliveryId, sequence: 1, kind: 'segment', formatVersion: 1,
+      payload, payloadHash: createHash('sha256').update(payload).digest('hex') };
+    const sent = (await call('exchange', { ...lane, expectedPin: pin, attemptId: randomUUID(), method: 'POST', route: segments, body }, session)).body;
+    assert.equal(sent.receipt.deliveryId, deliveryId);
+    assert.equal(sent.receipt.state, 'APPLIED');
+    assert.equal(sent.receipt.applyStatus, 'PROVED');
+    const readback = (await receiver.admin('/state')).document;
+    assert.equal(readback.revision, before.document.revision + 1);
+    assert.equal(readback.text, payload);
+    assert.equal(other.calls(), 0);
+  });
+
 test('manual inspection and explicit rediscovery reuse the authenticated receiver and its original epoch',
   { timeout: 90000 }, async t => {
     const dir = await mkdtemp(path.join(tmpdir(), 'receiver-web-relocation-'));
@@ -606,7 +757,7 @@ test('manual inspection and explicit rediscovery reuse the authenticated receive
     const moved = await relay(t, receiver.endpoint);
     const unapproved = await relay(t, receiver.endpoint);
     const deviceId = (await receiver.admin('/state')).deviceId;
-    const alternate = await alternateTLS(t, dir, { version: 1, deviceId, name: 'Bridge fixture · 测试电脑', pairingOpen: true });
+    const alternate = await alternateTLS(t, dir, { version: 1, deviceId, name: 'Bridge fixture · 测试电脑', pairingOpen: true, autoPairingOpen: true });
     const call = await bridgeServer(t, [original.address, moved.address, alternate.endpoint]);
     const openCode = async () => {
       await receiver.admin('/pairing-code', {});
@@ -636,12 +787,24 @@ test('manual inspection and explicit rediscovery reuse the authenticated receive
     moved.onNextConnection(() => movedConnections++);
     assert.deepEqual((await call('binding', { addresses: [moved.address] }, session)).body, paired.body);
     assert.equal(movedConnections, 0);
+    const stale = await call('inspect', { address: moved.address, deviceId: randomUUID() }, session);
+    assert.equal(stale.status, 403);
+    assert.equal(stale.body.error, 'identity-mismatch');
+    assert.equal(movedConnections, 1);
+    assert.deepEqual((await call('binding', {}, session)).body, paired.body);
+    const changedKey = await call('inspect', { address: alternate.endpoint, deviceId }, session);
+    assert.equal(changedKey.status, 403);
+    assert.equal(changedKey.body.error, 'identity-mismatch');
+    assert.deepEqual((await call('binding', {}, session)).body, paired.body);
     const other = await call('inspect', { address: alternate.endpoint }, session);
     assert.equal(other.status, 200);
     assert.equal(other.body.deviceId, targetDeviceId);
     assert.notEqual(other.body.pin, pin);
     assert.equal(Object.hasOwn(other.body, 'binding'), false);
-    assert.equal(alternate.calls(), 1);
+    const refused = await call('auto-start', { address: alternate.endpoint, pin: other.body.pin, deviceId }, session);
+    assert.equal(refused.status, 403);
+    assert.equal(refused.body.error, 'identity-mismatch');
+    assert.equal(alternate.calls(), 2);
 
     const manual = await call('inspect', { address: moved.address }, session);
     assert.deepEqual(manual.body.binding, { ...paired.body, address: moved.address });
@@ -659,7 +822,7 @@ test('manual inspection and explicit rediscovery reuse the authenticated receive
     const noMatch = await call('binding', { addresses: [moved.address, unapproved.address, alternate.endpoint] }, session);
     assert.deepEqual(noMatch.body, offline);
     assert.equal(unapprovedConnections, 0);
-    assert.equal(alternate.calls(), 1);
+    assert.equal(alternate.calls(), 2);
 
     const relocated = await call('binding', { addresses: [alternate.endpoint, original.address, original.address] }, session);
     assert.equal(relocated.status, 200);

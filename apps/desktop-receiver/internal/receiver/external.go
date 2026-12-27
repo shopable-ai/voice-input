@@ -103,7 +103,10 @@ func (s *Server) externalLocal(w http.ResponseWriter, r *http.Request) {
             return
         }
         s.paused = *a.Paused
-        if s.paused { s.external = nil }
+        if s.paused {
+            s.feedback.Invalidate()
+            s.external = nil
+        }
         send(w,200,map[string]bool{"paused":s.paused})
     case "/external/bind":
         var a struct {
@@ -277,7 +280,7 @@ func (s *Server) externalLocal(w http.ResponseWriter, r *http.Request) {
             RangeHash string `json:"rangeHash"`
         }
         keys := []string{"session","attemptId","deliveryId","epoch","state","hash","length","revision"}
-        if s.openDeskAX { keys = append(keys, "rangeHash") }
+        if s.openDesk { keys = append(keys, "rangeHash") }
         if !read(w,r,&a,keys...) { return }
         key := a.Epoch+"/"+a.ID
         e,ok := s.st.Entries[key]
@@ -298,6 +301,10 @@ func (s *Server) externalLocal(w http.ResponseWriter, r *http.Request) {
             }
         } else if i.Session != a.Session {
             fail(w,409,"ANCHOR_CONFLICT"); return
+        }
+        if s.isOpenDeskPanel() && a.RangeHash != "" && (a.State != "APPLIED" || a.RangeHash != e.Delivery.Hash) {
+            fail(w, http.StatusConflict, "ANCHOR_CONFLICT")
+            return
         }
         if s.openDeskAX && e.Delivery.InvocationID != "" {
             if a.State == "APPLIED" && (a.RangeHash != e.Delivery.Hash || (i.Result == "" && a.Hash != i.ExpectedAfterHash)) {
@@ -380,6 +387,12 @@ func (s *Server) externalLocal(w http.ResponseWriter, r *http.Request) {
             op.Receipt=e.Receipt; n.Ops[opKey]=op
         }
         if !s.commit(n) { fail(w,503,"NOT_READY"); return }
+        // Older panel adapters only return the full-document digest. Without
+        // a range readback it proves the payload only for an empty document.
+        verifiedRange := a.RangeHash == e.Delivery.Hash || (i.BeforeLength == 0 && a.Hash == e.Delivery.Hash)
+        if isOpenDesk && verifiedRange && !s.paused && !recovering && e.Ordinal == n.Ordinal && e.Receipt.State == "APPLIED" && e.Receipt.Apply == "PROVED" {
+            s.feedback.Proved(e.Receipt.ReceiptID)
+        }
         if s.openDeskAX {
             delete(s.openDeskAttempts, a.Attempt)
         }

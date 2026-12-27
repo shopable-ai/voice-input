@@ -1,7 +1,7 @@
 {
   "ios": {
-    "CFBundleDisplayName": "Huajiuxu",
-    "NSMicrophoneUsageDescription": "Huajiuxu は、音声入力を開始したときだけマイクを使用します。",
-    "NSLocalNetworkUsageDescription": "Huajiuxu は、許可した音声認識サービスやコンピューターに接続するためにローカルネットワークを使用します。"
+    "CFBundleDisplayName": "Yulian",
+    "NSMicrophoneUsageDescription": "Yulian は、音声入力を開始したときだけマイクを使用します。",
+    "NSLocalNetworkUsageDescription": "Yulian は、許可した音声認識サービスやコンピューターに接続するためにローカルネットワークを使用します。"
   }
 }

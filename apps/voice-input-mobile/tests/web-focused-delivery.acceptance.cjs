@@ -1805,6 +1805,30 @@ test('a later pairing consumes the old unpaired local choice before that pairing
     ? route.fulfill({json:receiver.binding}) : route.fulfill({body:'null', contentType:'application/json'})));
 });
 
+test('unsafe focused health blocks before capture without recording or redirecting a segment', async t => {
+  await withApp(t, async ({context, page, receiver, timeline, errors}) => {
+    const batch = await batchAsr(context, timeline, errors);
+    await configureAsr(page, batchUrl);
+    const baseline = {...receiver.target};
+    const held = await touchHold(context, page);
+    try {
+      await status(page, '电脑接收器当前无法安全直写。可选择「本地文稿」录音，再手动粘贴到电脑。');
+    } finally {
+      await held.end();
+    }
+    await delay(450);
+    assert.equal(receiver.captureCount, 0);
+    assert.equal((await audit(page)).microphones, 0);
+    assert.deepEqual(batch.uploads, []);
+    assert.deepEqual(receiver.posts, []);
+    assert.deepEqual(receiver.target, baseline);
+    assert.equal(receiver.control.text, controlText);
+    await recordEvidence('web-unsafe-health', page, receiver, timeline);
+  }, (_context, _page, receiver) => {
+    Object.assign(receiver.binding, {applyReady:false, reason:'unsafe-focused-target'});
+  });
+});
+
 test('focus rejection and late proof never acquire the mic; the next valid hold delivers once', async t => {
   await withApp(t, async ({context, page, receiver, timeline, errors}) => {
     const batch = await batchAsr(context, timeline, errors);

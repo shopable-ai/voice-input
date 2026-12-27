@@ -123,8 +123,8 @@ def verify(args):
     require(launchers == [LAUNCHER], f'Unexpected launchable activities: {launchers}')
     require(not re.search(r'^application-debuggable\b', badging, re.M), 'Debuggable APK')
     labels = dict(re.findall(r"^application-label(-zh-CN)?:'([^']+)'", badging, re.M))
-    expected_labels = ({'': '语后本机', '-zh-CN': '语后本机'} if args.iat_qa_dir else
-                       {'': 'Huajiuxu', '-zh-CN': '话就绪'})
+    expected_labels = ({'': 'Yulian (Test)', '-zh-CN': '语链内测'} if args.iat_qa_dir else
+                       {'': 'Yulian', '-zh-CN': '语链'})
     require(labels == expected_labels, f'Unexpected launcher labels: {labels}')
 
     signers = []

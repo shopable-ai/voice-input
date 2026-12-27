@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -292,6 +293,49 @@ func testProductionReceiver(t *testing.T, openDesk bool) {
 	input.OperationID = receiver.UUID()
 	if invoke("revoke", nil)["remoteRevoked"] != true || invoke("health", nil)["error"] != "authorization-revoked" {
 		t.Fatal("revocation did not block the authenticated binding")
+	}
+}
+
+func TestFixedTargetBindingProofReachesNativeHealthJSON(t *testing.T) {
+	device, sender, epoch, target := receiver.UUID(), receiver.UUID(), receiver.UUID(), receiver.UUID()
+	var targetBinding atomic.Value
+	targetBinding.Store(json.RawMessage("null"))
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/health" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"version": 1, "deviceId": device, "senderId": sender, "pairingEpoch": epoch,
+			"receiveReady": true, "applyReady": true,
+			"target":          map[string]string{"id": target, "kind": "macos_ax", "label": "Editor"},
+			"targetBindingId": targetBinding.Load(),
+		})
+	}))
+	defer server.Close()
+	input := bridgeRequest{Address: server.URL, Binding: binding{Pending: pairingcode.Pending{
+		Sender: sender, Target: device, Token: receiver.Secret(32), Pin: pairingcode.SPKI(server.Certificate()),
+	}, Epoch: epoch}}
+	data, err := json.Marshal(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ payload, want string }{
+		{strconv.Quote(target), target}, {`"invalid"`, ""}, {`{}`, ""}, {`null`, ""},
+	} {
+		targetBinding.Store(json.RawMessage(tc.payload))
+		result := run(context.Background(), "health", data, nil)
+		body, err := json.Marshal(result["health"])
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got struct {
+			ApplyReady      bool   `json:"applyReady"`
+			TargetBindingID string `json:"targetBindingId"`
+		}
+		if err := json.Unmarshal(body, &got); err != nil || !got.ApplyReady || got.TargetBindingID != tc.want {
+			t.Fatalf("target binding payload %s: got %s, error %v", tc.payload, body, err)
+		}
 	}
 }
 

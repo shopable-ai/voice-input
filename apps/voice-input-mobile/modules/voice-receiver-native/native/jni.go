@@ -63,8 +63,9 @@ func ReceiverRun(rawKey, rawOp *C.char, ptr unsafe.Pointer, size C.int, callback
 		parent := value.(operation).ctx
 		if parent.Err() == nil {
 			op := C.GoString(rawOp)
+			pairing := op == "pair" || op == "pair-discovered"
 			timeout := 6 * time.Second
-			if op == "pair" {
+			if pairing {
 				timeout = 15 * time.Second
 			}
 			ctx, cancel := context.WithTimeout(parent, timeout)
@@ -85,7 +86,8 @@ func ReceiverRun(rawKey, rawOp *C.char, ptr unsafe.Pointer, size C.int, callback
 				defer clear(data)
 				return C.saveReceiverPending(callback, unsafe.Pointer(unsafe.SliceData(data)), C.int(len(data))) == 1
 			})
-			if parent.Err() != nil && op != "pair" {
+			// Preserve a pairing result even if cancellation raced with finish.
+			if parent.Err() != nil && !pairing {
 				response = failure("cancelled")
 			}
 		}

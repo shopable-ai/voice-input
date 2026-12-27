@@ -23,8 +23,11 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/shopable-ai/voice-input/apps/desktop-receiver/internal/feedback"
 	"github.com/shopable-ai/voice-input/apps/desktop-receiver/internal/pairingcode"
 )
+
+const DefaultReceiverName = "Yulian Receiver"
 
 const maxBody = 256 << 10
 const maxOpenDeskAuthorizeAppendBody = 1 << 20
@@ -221,6 +224,8 @@ type peerRate struct {
 	count int
 }
 type Server struct {
+	feedback            feedback.Gate
+	playFeedback        feedback.Player
 	desktop             nativeDesktop
 	native              *nativeBinding
 	nativeTimer         *time.Timer
@@ -622,6 +627,9 @@ func (s *Server) LAN() http.Handler {
 		}
 		if r.Method == "POST" {
 			limit := int64(maxBody)
+			if r.URL.Path == feedback.Path {
+				limit = 1024
+			}
 			if r.URL.Path == "/save" && r.TLS == nil {
 				limit = 24 << 20
 			}
@@ -631,6 +639,10 @@ func (s *Server) LAN() http.Handler {
 				return
 			}
 			r.Body = io.NopCloser(bytes.NewReader(b))
+			if r.URL.Path == feedback.Path {
+				s.handleFeedback(w, r, b)
+				return
+			}
 		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -710,12 +722,13 @@ func (s *Server) LAN() http.Handler {
 				} else if s.externalActive(p.Epoch) {
 					health["target"] = map[string]string{"kind": "vscode", "label": "Visual Studio Code", "id": s.external.Document}
 				} else if s.bound == p.Epoch {
-					health["target"] = map[string]string{"kind": "controlled-editor", "label": "Huajiuxu Receiver", "id": s.st.Doc.ID}
+					health["target"] = map[string]string{"kind": "controlled-editor", "label": DefaultReceiverName, "id": s.st.Doc.ID}
 				}
 				send(w, 200, health)
 			}
 		case s.focusedInput && r.Method == "POST" && path == focusedCapturePath:
 			if p, ok := s.peer(w, r, false); ok {
+				s.feedback.Invalidate()
 				s.captureCurrentFocus(w, r, p.Epoch)
 			}
 		case r.Method == "POST" && path == segmentPath:
@@ -866,6 +879,7 @@ func (s *Server) revoke(epoch string) bool {
 }
 
 func (s *Server) clearPeerTarget(epoch string) {
+	s.feedback.Invalidate()
 	s.clearFocusedCapture(epoch)
 	s.clearFocusedUndo(epoch)
 	if b := s.focusedBuffer; b != nil && b.epoch == epoch {
@@ -1032,6 +1046,7 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request, p Peer) {
 		}
 	}
 	n.Entries[k] = entry
+	s.feedback.Invalidate()
 	if !s.commit(n) {
 		fail(w, 503, "NOT_READY")
 		return
@@ -1074,6 +1089,10 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request, p Peer) {
 		}
 	}
 	send(w, 202, s.st.Entries[k].clientReceipt())
+	if rc.State == "APPLIED" && rc.Apply == "PROVED" {
+		s.feedback.Proved(rc.ReceiptID)
+		s.feedback.Sent(rc.ReceiptID)
+	}
 }
 func (s *Server) undo(w http.ResponseWriter, r *http.Request, p Peer, id string) {
 	var u Undo
@@ -1110,6 +1129,7 @@ func (s *Server) undo(w http.ResponseWriter, r *http.Request, p Peer, id string)
 		return
 	}
 	rc := x.Receipt
+	s.feedback.Invalidate()
 	if s.focusedInput && x.Delivery.InvocationID != "" && x.ExternalSession == "" && x.OpenDeskDocument == "" {
 		s.undoFocused(w, key, opKey, x, u)
 		return
@@ -1383,6 +1403,7 @@ func (s *Server) Local() http.Handler {
 				}
 				s.paused = paused
 				if paused {
+					s.feedback.Invalidate()
 					s.bound = ""
 					s.external = nil
 					s.clearNative()

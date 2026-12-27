@@ -1,0 +1,11 @@
+=== RUN   TestOnlineStreamFinalFollowsPCM
+--- PASS: TestOnlineStreamFinalFollowsPCM (0.00s)
+=== RUN   TestOnlineStreamIsolatesHoldsAndRecoversAfterDisconnect
+--- PASS: TestOnlineStreamIsolatesHoldsAndRecoversAfterDisconnect (0.00s)
+=== RUN   TestWaitOnlineFinalWhileModelIsStillDecoding
+--- PASS: TestWaitOnlineFinalWhileModelIsStillDecoding (0.43s)
+=== RUN   TestPracticeStream154
+    stream154_test.go:52: loopback bytes=4928000 frames=2567 tail=1280 elapsed=2m34.001s
+--- PASS: TestPracticeStream154 (154.01s)
+PASS
+ok  	funasr-demo/service	155.571s

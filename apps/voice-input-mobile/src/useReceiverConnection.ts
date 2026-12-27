@@ -4,7 +4,7 @@ import {AppState, Platform} from 'react-native';
 import {hash} from './core';
 import type {Settings} from './storage';
 import type {AuthorizedReceiverTarget, NativeComputerSettings, ReceiverPairingForm} from './ComputerSettings';
-import {candidateAddress, discoverReceivers, isReceiverAddress, normalizeReceiverAddressInput, receiverAddressForForm, receiverAddressForNative, type ReceiverCandidate, type ReceiverSearchState} from './receiverDiscovery';
+import {candidateAddress, discoverReceivers, isReceiverAddress, normalizeReceiverAddressInput, receiverAddressForForm, receiverAddressForNative, receiverAddresses, receiverEndpoints, type ReceiverCandidate, type ReceiverSearchState} from './receiverDiscovery';
 import type {ReceiverLane, ReceiverTarget, ReceiverTransport, Exchange} from './receiverDelivery';
 import {directCaptureStatus, OPEN_FOCUSED_INPUT_INSTRUCTION, RECEIVER_ACCESSIBILITY_PERMISSION, RECEIVER_IDENTITY_REQUIRED, RECEIVER_OFFLINE} from './receiverDeliveryActions';
 import {exchangeWebOnce, pairDiscoveredReceiver, ReceiverWebError, receiverWebRequest} from './receiverWeb';
@@ -13,7 +13,7 @@ type ReceiverCapabilities = {
   panelDraftV1?: boolean; openDeskInvocation?: boolean; directFocusedInput?: boolean; focusedInputCaptureV1?: boolean;
   focusedInputNewlineV1?: boolean; focusedInputUndoV1?: boolean;
 };
-type NativeBinding = Omit<ReceiverLane, 'pairingEpoch'> & {
+export type NativeBinding = Omit<ReceiverLane, 'pairingEpoch'> & {
   state: 'ACTIVE' | 'PENDING'; pairingEpoch: string | null;
   address: string; deviceName: string | null; online: boolean; reason: string | null;
   receiveReady: boolean; applyReady: boolean;
@@ -35,9 +35,16 @@ type Health = {
 };
 type NativeBridge = {
   discover(): Promise<ReceiverCandidate[]>;
+  listBindings?(): Promise<NativeBinding[]>;
+  selectBinding?(id:string, epoch:string): Promise<NativeBinding>;
+  checkBinding?(id:string, epoch:string|null): Promise<NativeBinding>;
+  revokeBinding?(id:string, epoch:string): Promise<{remoteRevoked:boolean}>;
+  sampleDirection?(): Promise<import('./pointing').Direction>;
   getStoredPairingEpoch?(): Promise<string | null>;
   getBinding(): Promise<NativeBinding | null>;
+  reuseKnownBinding?(address: string, deviceId: string, epoch: string): Promise<NativeBinding>;
   reuseBinding(address: string): Promise<NativeBinding | null>;
+  pairDiscovered?(address: string, deviceId: string): Promise<NativeBinding | null>;
   pair(address: string, code: string): Promise<NativeBinding>;
   cancelPairing(): boolean;
   revoke(): Promise<{localRevoked: boolean; remoteRevoked: boolean}>;
@@ -50,8 +57,8 @@ const web = Platform.OS === 'web';
 type WebIdentity = NonNullable<ReceiverPairingForm['identity']>;
 type WebInspection = {address: string; pin: string; deviceId: string; deviceName: string | null; autoPairingOpen?: boolean; binding?: NativeBinding};
 
-async function inspectWebReceiver(address: string, signal?: AbortSignal) {
-  const receiver = await receiverWebRequest<WebInspection>('inspect', {address}, signal);
+async function inspectWebReceiver(address: string, signal?: AbortSignal, deviceId?: string) {
+  const receiver = await receiverWebRequest<WebInspection>('inspect', deviceId ? {address, deviceId} : {address}, signal);
   if (typeof receiver?.address !== 'string' || !isReceiverAddress(receiver.address) ||
       typeof receiver.pin !== 'string' || !/^[a-f0-9]{64}$/.test(receiver.pin)) throw Error('invalid-inspection');
   return receiver;
@@ -102,7 +109,7 @@ function automaticPairingProblem(reason: string | undefined): string {
       return '自动配对已关闭或过期。请输入电脑上「连接手机」显示的六位码。';
     case 'auto-pairing-busy':
     case 'receiver-busy':
-      return '电脑正在处理另一项配对。请稍后重试，或输入当前六位码。';
+      return '电脑正在处理另一项配对。请稍后重新查找并选择电脑。';
     case 'auto-pairing-rate-limited':
       return '配对尝试过多。请稍等片刻，再查找并选择电脑。';
     case 'offline':
@@ -111,7 +118,7 @@ function automaticPairingProblem(reason: string | undefined): string {
     case 'bridge-unavailable':
     case 'receiver-web-unavailable':
       return '网页配对服务暂不可用。请刷新网页后重试。';
-    default: return '自动配对结果未确认。请重新查找电脑，或核对地址后输入当前六位码。';
+    default: return '自动配对结果未确认。请先检查电脑连接状态。';
   }
 }
 
@@ -121,7 +128,7 @@ export function receiverBindingProblem(binding: NativeBinding): string | undefin
   if (!binding.online) return RECEIVER_OFFLINE;
   if (binding.capabilities?.panelDraftV1 && !binding.capabilities.directFocusedInput) {
     if (binding.reason === 'receiver-paused') return '手机接收已暂停。请在电脑的 OpenDesk 中恢复手机接收。';
-    if (binding.reason === 'panel-draft-unbound') return '面板文稿未绑定。请在电脑上选择「文稿与缓存 → 测试与缓存 → 恢复面板文稿接收」，然后重试。';
+    if (binding.reason === 'panel-draft-unbound') return '面板文稿未绑定。结果待查时先点「查询原投递」，不要重发。请在电脑「连接手机」窗口点「恢复接收」，旧版可在托盘菜单选「恢复面板接收」。回手机点「刷新状态」。若目标已变，请重新选择去向。';
     if (!binding.receiveReady || !binding.applyReady || !binding.target) return 'OpenDesk 暂时无法接收。请检查小应用的接收状态。';
   }
   if (binding.reason === 'receiver-paused' && !binding.capabilities?.directFocusedInput) return '电脑已暂停接收。';
@@ -161,11 +168,16 @@ function pairingFailed(binding: NativeBinding, reused: boolean) {
     (reused && !!receiverBindingProblem(binding));
 }
 
-type Connection = ReturnType<typeof useReceiverConnection>;
+type Connection = {binding:ReceiverLane|null; health: Health|null; multi?: boolean; pairedFromDiscovery?: boolean};
+export async function sampleDirection() {
+  if (!native?.sampleDirection) throw Error('方向传感器不可用，请手选电脑。');
+  try { return await native.sampleDirection(); }
+  catch (error) { throw Error((error as Error)?.message || '方向不稳定，请对准后重试。'); }
+}
 type InputChoice = Pick<Settings, 'receiverAutoSendEpoch' | 'localInputPairingEpoch' | 'localInputUnpaired' | 'panelSelection'>;
 
 // Bind an explicit choice to the authenticated lane and panel, never to a display name or network address.
-function authenticatedPanelKey({binding, health}: Connection) {
+export function authenticatedPanelKey({binding, health}: Connection) {
   const target = health?.target;
   if (!binding || health?.status !== 'online' || !health.panelDraftV1 || health.directFocusedInput ||
       target?.kind !== 'opendesk-panel' || !panelUUID.test(target.id) || target.bindingId !== target.id) return;
@@ -194,12 +206,19 @@ export function inputTargetChoice(receiver: Connection, settings: InputChoice, c
   };
 }
 
-export function isLocalInputSelected(receiver: Connection, settings: InputChoice & Pick<Settings,'xfyunDirect'>) {
+// The first saved computer becomes the default device. An explicit local
+// destination must survive that transition, even for a direct-input receiver.
+function carryLocalChoice(receiver: Connection, settings: InputChoice) {
+  return (receiver.multi || receiver.pairedFromDiscovery) && settings.localInputUnpaired &&
+    !settings.localInputPairingEpoch && !settings.receiverAutoSendEpoch && !settings.panelSelection?.pending;
+}
+
+export function isLocalInputSelected(receiver: ReturnType<typeof useReceiverConnection>, settings: InputChoice & Pick<Settings,'xfyunDirect'>) {
   // A failed read or an unfinished pairing cannot confirm a previous local choice.
   if (settings.xfyunDirect && (receiver.settings?.bindingReadFailed || receiver.target?.status === 'pending' || receiver.working)) return false;
   const epoch = receiver.binding?.pairingEpoch;
   if (epoch) {
-    if (settings.localInputPairingEpoch === epoch) return true;
+    if (settings.localInputPairingEpoch === epoch || carryLocalChoice(receiver, settings)) return true;
     if (receiver.health?.status === 'offline') return false;
     const panel = receiver.health?.panelDraftV1 && !receiver.health.directFocusedInput;
     const key = panel ? authenticatedPanelKey(receiver) : undefined;
@@ -220,6 +239,7 @@ export function isLocalInputSelected(receiver: Connection, settings: InputChoice
 export function reconcilePanelChoice(receiver: Connection, settings: InputChoice): Partial<InputChoice> | undefined {
   const epoch = receiver.binding?.pairingEpoch;
   const health = receiver.health;
+  if (epoch && carryLocalChoice(receiver, settings)) return inputTargetChoice(receiver, settings, false);
   if (!epoch || !health || health.status === 'offline') return;
   const saved = settings.panelSelection;
   const panel = health.panelDraftV1 && !health.directFocusedInput;
@@ -239,12 +259,52 @@ export function reconcilePanelChoice(receiver: Connection, settings: InputChoice
   if (key && !saved) return {panelSelection: {key, pending: false}};
 }
 
+function sameRegistration(a: NativeBinding, b: NativeBinding | ReceiverLane) {
+  return a.targetDeviceId === b.targetDeviceId && a.senderId === b.senderId && a.pin === b.pin && a.pairingEpoch === b.pairingEpoch;
+}
+
+export function connectionFor(registration: NativeBinding | null, targetLoading = false) {
+  let target: AuthorizedReceiverTarget | null = null;
+  let health: Health | null = null;
+  const binding: ReceiverLane | null = registration?.state === 'ACTIVE' && registration.pairingEpoch ?
+    {senderId: registration.senderId, targetDeviceId: registration.targetDeviceId, pin: registration.pin,
+      pairingEpoch: registration.pairingEpoch} : null;
+  if (registration) {
+    const status = requiresPairing(registration.reason) ? 'reauthorize' : registration.online ? 'online' : 'offline';
+    const openDeskInvocation = registration.capabilities?.openDeskInvocation === true;
+    const directFocusedInput = registration.capabilities?.directFocusedInput === true;
+    health = {status, problem: receiverBindingProblem(registration), receiveReady: registration.receiveReady, applyReady: registration.applyReady,
+      target: registration.target ?? undefined, panelDraftV1: registration.capabilities?.panelDraftV1 === true,
+      openDeskInvocation, directFocusedInput,
+      focusedInputCaptureV1: registration.capabilities?.focusedInputCaptureV1 === true,
+      focusedInputNewlineV1: registration.capabilities?.focusedInputNewlineV1 === true,
+      focusedInputUndoV1: registration.capabilities?.focusedInputUndoV1 === true};
+    const targetStatus = registration.state === 'PENDING' ? 'pending' : targetLoading ? 'checking'
+      : status === 'online' && health.problem ? 'blocked' : status;
+    target = {deviceId: registration.targetDeviceId, name: registration.deviceName || registration.address, epoch: registration.pairingEpoch ?? '',
+      address: registration.address, status: targetStatus,
+      panelDraft: health.panelDraftV1 && !directFocusedInput};
+    target.destination = health.target;
+    if (!targetLoading) target.reason = health.problem;
+  }
+
+  return {binding, health, target};
+}
+
 export function useReceiverConnection(visible: boolean, onConnectionFailure: (onHint: (message: string) => void) => void) {
+  const [bindings, setBindings] = useState<NativeBinding[]>([]);
+  // Frozen voice segments and settings callbacks can outlive the render that
+  // created them. Check their lane against the latest vault snapshot.
+  const inventory = useRef<NativeBinding[]>([]);
+  const latestChecks = useRef(new Map<string, {lane: ReceiverLane; generation: number; done: Promise<void>}>());
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
   const [registration, setRegistration] = useState<NativeBinding | null>(null);
+  const discoveredBinding = useRef<NativeBinding | null>(null);
   const [discovery, setDiscovery] = useState<ReceiverSearchState>({status: 'idle'});
   const [pairing, setPairing] = useState<ReceiverPairingForm | null>(null);
   const [bindingLoading, setBindingLoading] = useState(Boolean(native || web));
-  const [storedPairingEpoch, setStoredPairingEpoch] = useState<string | null>();
+  const [initialEpoch, setInitialEpoch] = useState<string | null>();
   const [targetLoading, setTargetLoading] = useState(Boolean(native));
   const [bindingReadFailed, setBindingReadFailed] = useState(false);
   const [revoking, setRevoking] = useState(false);
@@ -256,10 +316,34 @@ export function useReceiverConnection(visible: boolean, onConnectionFailure: (on
   const mutation = useRef(false);
   const update = useRef(0);
   const refreshing = useRef<Promise<NativeBinding | null | undefined> | null>(null);
-  const knownInputMode = useRef<{epoch: string; capabilities: ReceiverCapabilities} | null>(null);
+  const knownInputMode = useRef<{binding: NativeBinding; capabilities: ReceiverCapabilities} | null>(null);
+  const editing = useRef<AuthorizedReceiverTarget | undefined>(undefined);
   const pairAction = useRef(0);
-  const webPair = useRef<AbortController | null>(null);
+  const pairAbort = useRef<AbortController | null>(null);
   const discoveryRequest = useRef<AbortController | null>(null);
+
+  function publishBindings(rows: NativeBinding[]) {
+    inventory.current = rows;
+    setBindings(rows);
+  }
+
+  function activeLane(lane: ReceiverLane) {
+    return !!lane.pairingEpoch && inventory.current.some(row => row.state === 'ACTIVE' && sameRegistration(row, lane));
+  }
+
+  function updateBinding(row: NativeBinding) {
+    publishBindings(inventory.current.map(item => sameRegistration(item, row) ? row : item));
+  }
+
+  function withKnownMode(row: NativeBinding) {
+    if (row.online || row.state !== 'ACTIVE') return row;
+    // Offline checks can omit capabilities. Keep only this exact pairing's
+    // input mode, never its previous target or permission to write.
+    const previous = inventory.current.find(item => sameRegistration(item, row))?.capabilities;
+    const known = knownInputMode.current;
+    const capabilities = previous ?? (known && sameRegistration(row, known.binding) ? known.capabilities : undefined);
+    return capabilities ? {...row, capabilities, target: null, applyReady: false} : row;
+  }
 
   const cancelSelectionCheck = useCallback(() => {
     feedbackGeneration.current++;
@@ -282,6 +366,68 @@ export function useReceiverConnection(visible: boolean, onConnectionFailure: (on
     return {current, reportFailure};
   }
 
+  // Authentication for an immutable lane must never change the manual selection.
+  async function authenticate(lane: ReceiverLane) {
+    if (!native?.checkBinding || !activeLane(lane)) return;
+    const id = lane.targetDeviceId;
+    let finish!: () => void;
+    const done = new Promise<void>(resolve => { finish = resolve; });
+    const request = {lane, generation: update.current, done};
+    latestChecks.current.set(id, request);
+    try {
+      const result = normalizeBinding(await native.checkBinding(id, lane.pairingEpoch));
+      if (latestChecks.current.get(id) !== request) return;
+      if (!result || result.state !== 'ACTIVE' || !sameRegistration(result, lane) || !activeLane(lane)) return;
+      if (result.reason === 'authorization-revoked') {
+        publishBindings(inventory.current.filter(item => !sameRegistration(item, result)));
+        setRegistration(item => item && sameRegistration(item, result) ? null : item);
+        return;
+      }
+      const row = withKnownMode(result);
+      if (request.generation === update.current && !mutation.current) {
+        updateBinding(row);
+        setRegistration(item => item && sameRegistration(item, row) ? row : item);
+      }
+      return row;
+    } finally {
+      if (latestChecks.current.get(id) === request) latestChecks.current.delete(id);
+      finish();
+    }
+  }
+
+  async function selectComputer(lane: ReceiverLane) {
+    if (!native?.selectBinding || mutation.current || !activeLane(lane)) return;
+    const action = beginAction();
+    mutation.current = true;
+    update.current++;
+    setTargetLoading(true);
+    setActionError(undefined);
+    try {
+      await refreshing.current;
+      if (!activeLane(lane)) throw Error('binding-unavailable');
+      const result = normalizeBinding(await native.selectBinding(lane.targetDeviceId, lane.pairingEpoch));
+      if (!result || !sameRegistration(result, lane) || result.state !== 'ACTIVE' || !activeLane(lane)) throw Error('identity-mismatch');
+      const row = withKnownMode(result);
+      if (row.reason === 'authorization-revoked') {
+        publishBindings(inventory.current.filter(item => !sameRegistration(item, row)));
+        setRegistration(null);
+        throw Error('authorization-revoked');
+      }
+      updateBinding(row);
+      setRegistration(row);
+      setBindingReadFailed(false);
+      if (receiverBindingProblem(row)) action.reportFailure();
+      return connectionFor(row);
+    } catch {
+      setActionError(RECEIVER_IDENTITY_REQUIRED);
+      action.reportFailure();
+    } finally {
+      mutation.current = false;
+      setTargetLoading(false);
+      setBindingLoading(false);
+    }
+  }
+
   const refresh = useCallback(async (fresh = false, addresses: string[] = []) => {
     if ((!native && !web) || mutation.current) return;
     if (refreshing.current) {
@@ -297,7 +443,7 @@ export function useReceiverConnection(visible: boolean, onConnectionFailure: (on
         if (id === 1 && native?.getStoredPairingEpoch) {
           try {
             const epoch = await native.getStoredPairingEpoch();
-            if (id === update.current) setStoredPairingEpoch(epoch);
+            if (id === update.current) setInitialEpoch(epoch);
           } catch { /* Fall back to the full check. */ }
         }
         let current = normalizeBinding(native ? await native.getBinding() : await receiverWebRequest<NativeBinding | null>(
@@ -307,10 +453,34 @@ export function useReceiverConnection(visible: boolean, onConnectionFailure: (on
           if (native) setBindingReadFailed(false);
           if (!current || current.online) {
             knownInputMode.current = (current?.capabilities?.panelDraftV1 || current?.capabilities?.openDeskInvocation || current?.capabilities?.directFocusedInput) && current.pairingEpoch
-              ? {epoch: current.pairingEpoch, capabilities: current.capabilities} : null;
+              ? {binding: current, capabilities: current.capabilities} : null;
           }
-          if (current && !current.online && knownInputMode.current && current.pairingEpoch === knownInputMode.current.epoch) {
-            current = {...current, capabilities: knownInputMode.current.capabilities, target: null, applyReady: false};
+          if (current) current = withKnownMode(current);
+          if (native?.listBindings) {
+            let rows = (await native.listBindings()).map(row => normalizeBinding(row)!);
+            if (id !== update.current) return;
+            // Resolve uncertain finishes using pinned health. A recovered epoch
+            // can replace an old one but cannot inherit the manual selection.
+            const pending = rows.filter(row => row.state === 'PENDING');
+            if (pending.length && native.checkBinding && (visibleRef.current || fresh)) {
+              await Promise.allSettled(pending.map(row => native.checkBinding!(row.targetDeviceId, null)));
+              if (id !== update.current) return;
+              rows = (await native.listBindings()).map(row => normalizeBinding(row)!);
+              if (id !== update.current) return;
+            }
+            if (current && !rows.some(row => sameRegistration(row, current!))) current = null;
+            // listBindings is local-only. Keep the verified health of the
+            // selected computer in its own row when the user switches away.
+            publishBindings(rows.map(row => current && sameRegistration(row, current) ? current : withKnownMode(row)));
+            // Only connection management actively probes the other computers.
+            if (visibleRef.current) for (const row of rows) {
+              if (row.pairingEpoch && row.state === 'ACTIVE' && (!current || !sameRegistration(row, current))) {
+                // A second native probe would cancel an in-flight voice check.
+                const running = latestChecks.current.get(row.targetDeviceId);
+                if (running && sameRegistration(row, running.lane)) running.generation = id;
+                else void authenticate({...row, pairingEpoch:row.pairingEpoch}).catch(() => {});
+              }
+            }
           }
           setRegistration(current);
           return current;
@@ -340,14 +510,23 @@ export function useReceiverConnection(visible: boolean, onConnectionFailure: (on
     if (checkPending.current || mutation.current || (!web && !native)) return false;
     const action = beginAction();
     checkPending.current = true;
-    const current = await refresh(true);
+    let current = await refresh(true);
+    // Web has no OS discovery cache. Re-selecting a disconnected computer
+    // may need fresh Bonjour hints even if the user never opened Find.
+    if (web && onSelection && action.current() && registration && current?.state === 'ACTIVE' &&
+        sameRegistration(current, registration) && !current.online && current.reason !== 'authorization-revoked') {
+      try {
+        const {endpoints} = receiverEndpoints(await discoverReceivers(AbortSignal.timeout(15_000)));
+        const addresses = receiverAddresses(endpoints, current.targetDeviceId);
+        if (action.current() && addresses.length) current = await refresh(true, addresses);
+      } catch { /* Keep the authenticated check's error if discovery is unavailable. */ }
+    }
     if (!action.current()) return false;
     checkPending.current = false;
     if (mutation.current || current?.reason === 'cancelled') return false;
     // A working bridge may legitimately have no paired device. A previously
     // selected computer disappearing or changing identity is a failed check.
-    const changed = registration && (registration.targetDeviceId !== current?.targetDeviceId ||
-      (registration.pairingEpoch && registration.pairingEpoch !== current?.pairingEpoch));
+    const changed = registration && (!current || !sameRegistration(registration, current));
     const problem = current === undefined ? '无法刷新连接状态。请重试。'
       : changed ? RECEIVER_IDENTITY_REQUIRED : current ? receiverBindingProblem(current) : undefined;
     if (problem) action.reportFailure();
@@ -375,19 +554,20 @@ export function useReceiverConnection(visible: boolean, onConnectionFailure: (on
   useEffect(() => {
     if (visible) return;
     if (native?.cancelPairing()) pairAction.current++;
-    webPair.current?.abort();
+    pairAbort.current?.abort();
     cancelDiscovery();
     setPairing(null);
   }, [visible]);
 
-  function startPairing(source?: ReceiverCandidate | 'edit' | 'discovery') {
+  function startPairing(source?: ReceiverCandidate | 'edit' | 'discovery', edit?: AuthorizedReceiverTarget) {
     if (mutation.current) return;
     setActionError(undefined);
+    editing.current = source === 'edit' ? edit : undefined;
     const candidate = typeof source === 'object' ? source : undefined;
     const discovered = candidate && {name: candidate.name, address: candidateAddress(candidate)};
-    const form: ReceiverPairingForm = {address: discovered?.address ?? (source === 'edit' ? registration?.address ?? '' : ''),
+    const form: ReceiverPairingForm = {address: discovered?.address ?? (source === 'edit' ? edit?.address ?? registration?.address ?? '' : ''),
       discovered, fromDiscovery: !!discovered || source === 'discovery', code: '', status: 'editing'};
-    if (web && candidate?.deviceId) void pairDiscovered(candidate, form);
+    if ((web || native?.pairDiscovered) && candidate?.deviceId) void pairDiscovered(candidate, form);
     else {
       cancelSelectionCheck();
       setPairing(form);
@@ -399,43 +579,61 @@ export function useReceiverConnection(visible: boolean, onConnectionFailure: (on
     const {reportFailure} = beginAction();
     const id = ++pairAction.current;
     const abort = new AbortController();
-    webPair.current = abort;
+    pairAbort.current = abort;
     mutation.current = true;
     const checking = {...form, status: 'pairing' as const, automatic: true};
-    const current = () => id === pairAction.current && !abort.signal.aborted;
+    const current = () => id === pairAction.current && !abort.signal.aborted && visibleRef.current;
     let manual = form;
+    let result: NativeBinding | null = null;
+    let reused = false;
     setPairing(checking);
     try {
       await refreshing.current;
       if (!current()) return;
-      const receiver = await inspectWebReceiver(form.address, abort.signal);
-      if (!current()) return;
-      if (receiver.deviceId !== candidate.deviceId) throw new ReceiverWebError('identity-mismatch');
-      manual = {...form, address: receiver.address,
-        identity: {fingerprint: receiver.pin, name: receiver.deviceName || receiver.address}};
-      const result = receiver.binding ?? (receiver.autoPairingOpen === true
-        ? await pairDiscoveredReceiver<NativeBinding>(receiver, abort.signal) : null);
+      if (native?.pairDiscovered) {
+        // The native bridge owns the TLS connection, proof and encrypted pending record.
+        result = await native.pairDiscovered(receiverAddressForNative(form.address), candidate.deviceId);
+        reused = !!result?.pairingEpoch && result.pairingEpoch === registration?.pairingEpoch;
+      } else {
+        const receiver = await inspectWebReceiver(form.address, abort.signal, candidate.deviceId);
+        if (!current()) return;
+        if (receiver.deviceId !== candidate.deviceId || receiver.address !== form.address) throw new ReceiverWebError('identity-mismatch');
+        manual = {...form, address: receiver.address,
+          identity: {fingerprint: receiver.pin, name: receiver.deviceName || receiver.address}};
+        reused = !!receiver.binding;
+        result = receiver.binding ?? (receiver.autoPairingOpen === true
+          ? await pairDiscoveredReceiver<NativeBinding>(receiver, abort.signal) : null);
+      }
       if (!current()) return;
       if (result) {
+        if (result.targetDeviceId !== candidate.deviceId) throw new ReceiverWebError('identity-mismatch');
         const binding = normalizeBinding(result);
-        knownInputMode.current = (binding?.capabilities?.panelDraftV1 || binding?.capabilities?.openDeskInvocation || binding?.capabilities?.directFocusedInput) && binding.pairingEpoch
-          ? {epoch: binding.pairingEpoch, capabilities: binding.capabilities} : null;
-        setRegistration(binding);
+        if (!native?.listBindings) {
+          discoveredBinding.current = binding;
+          knownInputMode.current = (binding?.capabilities?.panelDraftV1 || binding?.capabilities?.openDeskInvocation || binding?.capabilities?.directFocusedInput) && binding.pairingEpoch
+            ? {binding, capabilities: binding.capabilities} : null;
+          setRegistration(binding);
+        }
         setPairing(null);
-        if (binding && pairingFailed(binding, !!receiver.binding)) reportFailure();
+        if (binding && pairingFailed(binding, reused)) reportFailure();
       } else {
         setPairing(manual);
       }
     } catch (error) {
       if (!current()) return;
       const reason = errorCode(error);
-      const identityRejected = ['identity-mismatch', 'tls-certificate-invalid', 'auto-pairing-rejected'].includes(reason ?? '');
-      setPairing({...manual, identity: identityRejected ? undefined : manual.identity,
+      // Only a closed window is an invitation to type a code. Keep the
+      // keyboard closed for refusals, throttling and uncertain outcomes.
+      const closed = reason === 'auto-pairing-closed';
+      setPairing({...manual, identity: closed ? manual.identity : undefined, automatic: !closed,
         status: 'error', error: automaticPairingProblem(reason)});
       reportFailure();
     } finally {
-      webPair.current = null;
+      pairAbort.current = null;
       mutation.current = false;
+      // Cancellation can race a vault commit. Re-read the inventory without
+      // applying the late response to the form or selecting its computer.
+      if (native?.listBindings && (result || abort.signal.aborted)) void refresh();
     }
   }
 
@@ -445,17 +643,32 @@ export function useReceiverConnection(visible: boolean, onConnectionFailure: (on
     const id = ++pairAction.current;
     const abort = web ? new AbortController() : null;
     const origin = {discovered: pairing?.discovered, fromDiscovery: pairing?.fromDiscovery};
-    if (abort) webPair.current = abort;
+    if (abort) pairAbort.current = abort;
     mutation.current = true;
     setPairing({address, ...origin, code:'', status:'pairing'});
     try {
       await refreshing.current;
       if (id !== pairAction.current || abort?.signal.aborted) return;
-      const candidate = native ? null : await inspectWebReceiver(address, abort?.signal);
-      const existing = normalizeBinding(native ? await native.reuseBinding(receiverAddressForNative(address)) : candidate?.binding ?? null);
+      const edit = editing.current;
+      const candidate = native ? null : await inspectWebReceiver(address, abort?.signal, edit?.epoch ? edit.deviceId : undefined);
+      let existing = normalizeBinding(candidate?.binding ?? null);
+      if (web && edit?.epoch) {
+        // A known row only moves after the bridge proves this exact registration.
+        // A preview of a different machine belongs in Add manually, never Edit.
+        if (!registration || registration.targetDeviceId !== edit.deviceId || registration.pairingEpoch !== edit.epoch ||
+            !existing?.online || existing.state !== 'ACTIVE' || !sameRegistration(existing, registration)) {
+          throw Error('identity-mismatch');
+        }
+      } else if (native && edit?.epoch) {
+        // An edit must never move another saved computer or become a first pairing.
+        const row = inventory.current.find(item => item.targetDeviceId === edit.deviceId && item.pairingEpoch === edit.epoch);
+        if (!row || !native.reuseKnownBinding) throw Error('binding-unavailable');
+        existing = normalizeBinding(await native.reuseKnownBinding(receiverAddressForNative(address), edit.deviceId, edit.epoch));
+        if (!existing?.online || !sameRegistration(existing, row)) throw Error('identity-mismatch');
+      } else if (native) existing = normalizeBinding(await native.reuseBinding(receiverAddressForNative(address)));
       if (id !== pairAction.current || abort?.signal.aborted) return;
       if (existing) {
-        setRegistration(existing);
+        if (!native?.listBindings) setRegistration(existing);
         setPairing(null);
         if (pairingFailed(existing, true)) reportFailure();
       } else if (candidate) {
@@ -470,13 +683,14 @@ export function useReceiverConnection(visible: boolean, onConnectionFailure: (on
         reportFailure();
       }
     } finally {
-      if (abort) webPair.current = null;
+      if (abort) pairAbort.current = null;
       mutation.current = false;
+      if (native?.listBindings && id === pairAction.current) void refresh();
     }
   }
 
   async function pair({address, code}: {address: string; code: string}) {
-    if ((!native && !web) || mutation.current) return;
+    if ((!native && !web) || mutation.current || editing.current?.epoch) return;
     const origin = {discovered: pairing?.discovered, fromDiscovery: pairing?.fromDiscovery};
     if (!isReceiverAddress(address)) {
       setPairing({address, ...origin, code, status: 'error', error: '请输入有效的主机名或 IP 地址及端口。IPv6 地址需放在方括号内。'});
@@ -494,7 +708,7 @@ export function useReceiverConnection(visible: boolean, onConnectionFailure: (on
     setTargetLoading(false);
     setPairing({address, ...origin, code: '', status: 'pairing', identity, addressChecked});
     const abort = web ? new AbortController() : null;
-    if (abort) webPair.current = abort;
+    if (abort) pairAbort.current = abort;
     try {
       await refreshing.current;
       if (id !== pairAction.current || abort?.signal.aborted) return;
@@ -512,7 +726,7 @@ export function useReceiverConnection(visible: boolean, onConnectionFailure: (on
       if (native) result = await native.pair(receiverAddressForNative(address), code);
       else if (!result && identity) {
         // The bridge can save the new binding after the browser disconnects.
-        webPair.current = null;
+        pairAbort.current = null;
         setPairing(form => form && {...form, committing: true});
         result = await receiverWebRequest<NativeBinding>('pair', {address: pairAddress, code, pin: identity.fingerprint});
       }
@@ -520,8 +734,8 @@ export function useReceiverConnection(visible: boolean, onConnectionFailure: (on
       const current = normalizeBinding(result);
       if (id !== pairAction.current || abort?.signal.aborted) return;
       knownInputMode.current = (current?.capabilities?.panelDraftV1 || current?.capabilities?.openDeskInvocation || current?.capabilities?.directFocusedInput) && current.pairingEpoch
-        ? {epoch: current.pairingEpoch, capabilities: current.capabilities} : null;
-      setRegistration(current);
+        ? {binding: current, capabilities: current.capabilities} : null;
+      if (!native?.listBindings) setRegistration(current);
       setPairing(null);
       // Android's pair() may internally reuse the active binding.
       const sameBinding = !!registration?.pairingEpoch && registration.pairingEpoch === current?.pairingEpoch &&
@@ -539,7 +753,7 @@ export function useReceiverConnection(visible: boolean, onConnectionFailure: (on
         reportFailure();
       }
     } finally {
-      if (abort) webPair.current = null;
+      if (abort) pairAbort.current = null;
       mutation.current = false;
       if (id === pairAction.current && !abort?.signal.aborted) void refresh();
     }
@@ -548,8 +762,12 @@ export function useReceiverConnection(visible: boolean, onConnectionFailure: (on
   function cancelPairing() {
     if (mutation.current && pairing?.status === 'pairing') {
       if (web) {
-        if (!webPair.current) return false;
-        webPair.current.abort();
+        if (!pairAbort.current) return false;
+        pairAbort.current.abort();
+      } else if (pairAbort.current) {
+        // A selected candidate can still be waiting for the previous refresh.
+        pairAbort.current.abort();
+        native?.cancelPairing();
       } else if (!native?.cancelPairing()) return false;
       pairAction.current++;
     }
@@ -558,8 +776,9 @@ export function useReceiverConnection(visible: boolean, onConnectionFailure: (on
     return true;
   }
 
-  async function revoke(deviceId: string) {
-    if ((!native && !web) || mutation.current || deviceId !== registration?.targetDeviceId) return;
+  async function revoke(deviceId: string, epoch?: string) {
+    const specific = native?.revokeBinding && epoch !== undefined;
+    if ((!native && !web) || mutation.current || (!specific && deviceId !== registration?.targetDeviceId)) return;
     cancelSelectionCheck();
     mutation.current = true;
     update.current++;
@@ -567,8 +786,9 @@ export function useReceiverConnection(visible: boolean, onConnectionFailure: (on
     setActionError(undefined);
     try {
       await refreshing.current;
-      const result = native ? await native.revoke() : await receiverWebRequest<{remoteRevoked:boolean}>('revoke', {});
-      setRegistration(null);
+      const result = specific ? await native!.revokeBinding!(deviceId,epoch!) : native ? await native.revoke() : await receiverWebRequest<{remoteRevoked:boolean}>('revoke', {});
+      if (specific) publishBindings(inventory.current.filter(row => row.targetDeviceId !== deviceId || (row.pairingEpoch ?? '') !== epoch));
+      if (!specific || (registration?.targetDeviceId === deviceId && (registration.pairingEpoch ?? '') === epoch)) setRegistration(null);
       if (!result.remoteRevoked) setActionError('本机的配对已撤销，请到原电脑撤销接收授权。');
     } catch { setActionError('撤销失败，请检查原电脑的连接后重试。'); }
     finally {
@@ -578,29 +798,11 @@ export function useReceiverConnection(visible: boolean, onConnectionFailure: (on
     }
   }
 
-  let target: AuthorizedReceiverTarget | null = null;
-  let health: Health | null = null;
-  const binding: ReceiverLane | null = registration?.state === 'ACTIVE' && registration.pairingEpoch ?
-    {senderId: registration.senderId, targetDeviceId: registration.targetDeviceId, pin: registration.pin,
-      pairingEpoch: registration.pairingEpoch} : null;
-  if (registration) {
-    const status = requiresPairing(registration.reason) ? 'reauthorize' : registration.online ? 'online' : 'offline';
-    const openDeskInvocation = registration.capabilities?.openDeskInvocation === true;
-    const directFocusedInput = registration.capabilities?.directFocusedInput === true;
-    health = {status, problem: receiverBindingProblem(registration), receiveReady: registration.receiveReady, applyReady: registration.applyReady,
-      target: registration.target ?? undefined, panelDraftV1: registration.capabilities?.panelDraftV1 === true,
-      openDeskInvocation, directFocusedInput,
-      focusedInputCaptureV1: registration.capabilities?.focusedInputCaptureV1 === true,
-      focusedInputNewlineV1: registration.capabilities?.focusedInputNewlineV1 === true,
-      focusedInputUndoV1: registration.capabilities?.focusedInputUndoV1 === true};
-    const targetStatus = registration.state === 'PENDING' ? 'pending' : targetLoading ? 'checking'
-      : status === 'online' && health.problem ? 'blocked' : status;
-    target = {deviceId: registration.targetDeviceId, name: registration.deviceName || registration.address,
-      address: registration.address, status: targetStatus,
-      panelDraft: health.panelDraftV1 && !directFocusedInput};
-    target.destination = health.target;
-    if (!targetLoading) target.reason = health.problem;
-  }
+  const {binding, health, target} = connectionFor(registration, targetLoading);
+  const storedPairingEpoch = native?.listBindings && !bindingLoading
+    ? binding?.pairingEpoch ?? (bindings.some(row => row.state === 'PENDING') ? '' : null) : initialEpoch;
+  const records = bindings.map(row => registration && sameRegistration(row, registration) ? registration : row);
+  const computers = records.map(row => connectionFor(row, targetLoading));
 
   function cancelDiscovery() {
     if (discoveryRequest.current || discovery.status !== 'idle') cancelSelectionCheck();
@@ -623,14 +825,38 @@ export function useReceiverConnection(visible: boolean, onConnectionFailure: (on
       request.abort();
     }, 15_000) : undefined;
     try {
-      const candidates = native ? await native.discover() : await discoverReceivers(request.signal);
+      const raw = native ? await native.discover() : await discoverReceivers(request.signal);
       if (request.signal.aborted) return;
-      setDiscovery(candidates.length ? {status: 'found', candidates} : {status: 'empty'});
-      if (registration) {
-        const addresses = candidates.filter(candidate => candidate.deviceId === registration.targetDeviceId)
-          .map(candidateAddress).slice(0, 4);
-        void refresh(true, addresses);
+      const {endpoints, identityConflict} = receiverEndpoints(raw);
+      // Android's discover() seeds the NSD cache. Its native health probe
+      // authenticates all candidate addresses and commits only the original
+      // lane. listBindings() alone would replace this proof with unchecked rows.
+      await refreshing.current;
+      if (request.signal.aborted) return;
+      const saved = native?.listBindings ? inventory.current : registration ? [registration] : [];
+      const active = saved.filter(row => row.state === 'ACTIVE' && row.pairingEpoch);
+      const advertised = new Set(endpoints.map(candidate => candidate.deviceId).filter(Boolean));
+      let refreshed = 0;
+      if (native?.checkBinding && native.listBindings) {
+        await Promise.all(active.map(async row => {
+          // A probe started before discovery may still be using stale cache.
+          // Let it finish so a management action cannot cancel a voice check.
+          await latestChecks.current.get(row.targetDeviceId)?.done;
+          if (request.signal.aborted || mutation.current) return;
+          const checked = await authenticate({...row, pairingEpoch:row.pairingEpoch!}).catch(() => undefined);
+          if (checked?.online && advertised.has(row.targetDeviceId)) refreshed++;
+        }));
+      } else if (registration) {
+        const addresses = registration.state === 'ACTIVE' ? receiverAddresses(endpoints, registration.targetDeviceId) : [];
+        const checked = await refresh(true, addresses);
+        if (addresses.length && checked?.online && sameRegistration(checked, registration)) refreshed++;
       }
+      if (request.signal.aborted) return;
+      // Never promote a failed probe to a new pairing in this same scan.
+      const candidates = endpoints.filter(candidate => !saved.some(row => candidate.deviceId
+        ? candidate.deviceId === row.targetDeviceId : candidateAddress(candidate).toLowerCase() === row.address.toLowerCase()));
+      setDiscovery(candidates.length || identityConflict || refreshed
+        ? {status: 'found', candidates, identityConflict, ...(refreshed ? {refreshed} : {})} : {status: 'empty'});
     } catch {
       if (!request.signal.aborted) {
         setDiscovery({status: 'error'});
@@ -643,9 +869,10 @@ export function useReceiverConnection(visible: boolean, onConnectionFailure: (on
   }
 
   const settings: NativeComputerSettings | undefined = native || webAvailable ? {
-    target, targetLoading, bindingReadFailed, pairing, revoking, actionError: actionError ?? feedbackHint,
+    target, targets: native?.listBindings ? computers.flatMap(c => c.target ? [c.target] : []) : undefined,
+    targetLoading, bindingReadFailed, pairing, revoking, actionError: actionError ?? feedbackHint,
     onStartPairing: startPairing,
-    onInspectIdentity: web || (registration?.state === 'ACTIVE' && target?.status !== 'reauthorize') ? inspectIdentity : undefined,
+    onInspectIdentity: web || native?.reuseKnownBinding || (registration?.state === 'ACTIVE' && target?.status !== 'reauthorize') ? inspectIdentity : undefined,
     onAddressChange: value => setPairing(current => current && {...current, address: normalizeReceiverAddressInput(value),
       identity: undefined, addressChecked: false, status: 'editing', error: undefined}),
     onCodeChange: code => setPairing(current => current && {...current, code: code.replace(/[^0-9]/g, ''), status: 'editing'}),
@@ -654,6 +881,7 @@ export function useReceiverConnection(visible: boolean, onConnectionFailure: (on
     onRevoke: revoke,
     onRefreshTarget: refreshByUser,
   } : undefined;
-  return {settings, binding, bindingLoading, storedPairingEpoch, health, target, refresh, refreshByUser, checkSelection, cancelSelectionCheck,
+  const pairedFromDiscovery = !!(binding && discoveredBinding.current && sameRegistration(discoveredBinding.current, binding));
+  return {computers, multi: !!native?.listBindings, pairedFromDiscovery, authenticate, selectComputer, settings, binding, bindingLoading, storedPairingEpoch, health, target, refresh, refreshByUser, checkSelection, cancelSelectionCheck,
     feedbackHint, discovery, discover, cancelDiscovery, checking: targetLoading, working: !!revoking || mutation.current};
 }

@@ -78,8 +78,8 @@ def check(browser, engine, width, height, motion, port, shots):
         assert link.bounding_box()['height'] >= 44
         press('#practice a')
         page.wait_for_url(sample + '?scene=family')
-        expect(page).to_have_title('给图书馆的建议 · 规划示例 · 话就绪')
-        expect(at('header strong')).to_have_text('话就绪')
+        expect(page).to_have_title('给图书馆的建议 · 规划示例 · 语链')
+        expect(at('header strong')).to_have_text('语链')
         expect(at('.caption')).to_have_text('规划示例 · 尚未上线')
         expect(at('.caption')).to_be_in_viewport(ratio=1)
         expect(at('.title')).to_contain_text('不录音、不提交')

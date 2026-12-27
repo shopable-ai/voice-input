@@ -14,7 +14,7 @@ import { nativeTextModel } from './refinement/nativeTextModel';
 import { NATIVE_REFINEMENT_GATE } from './refinement/segmentStore';
 import type { Settings, Store } from './storage';
 import { feedbackAudioHint, readFeedbackAudioBlock, type PracticeAudioBlock } from './voiceFeedback';
-import { isBrowser } from './voiceRuntime';
+import { isBrowser, lastMicrophoneInput } from './voiceRuntime';
 
 export const STREAM_LANGUAGE = '当前流式服务使用中文识别，请在设置中选择中文';
 export type MicrophoneRequest = 'idle' | 'requesting' | 'denied' | 'failed' | 'no-device';
@@ -198,6 +198,7 @@ export function VoiceSettings({ section, locale, settings, offlineStatus, store,
   const language = languageTags[locale];
   const requesting = microphoneRequest === 'requesting';
   const microphoneReady = permission && !permissionFailed && !permissionDenied && !noDevice && !requesting;
+  const input = isBrowser && microphoneReady ? lastMicrophoneInput() : null;
   const streamNeedsChinese = !offlineStatus && route?.kind === 'stream' && settings.lang !== 'zh';
   const formatError = editing && !removingAddress ? addressFormatError(addressValue) : undefined;
   const draftRoute = editing ? (formatError ? null : speechRoute(addressValue)) : route;
@@ -748,6 +749,10 @@ export function VoiceSettings({ section, locale, settings, offlineStatus, store,
         {action(microphoneReady ? '检查麦克风' : permissionDenied || permissionFailed || noDevice ? '重试' : '授权',
           requestMicrophone, requesting, !microphoneReady)}
       </View>
+      {input && <View testID="microphone-input" accessibilityLiveRegion="polite">
+        <Text style={styles.address}>{t('上次输入设备')} · {input.name || t('浏览器未提供名称')}</Text>
+        <Text style={styles.detail}>{t(input.echo ? '回声消除已开启' : '未确认回声消除')} · {t('若录到电脑声音，请在浏览器中选择实体麦克风并戴上耳机。')}</Text>
+      </View>}
       {permissionDenied && <>
         <Text accessibilityRole="alert" accessibilityLanguage={language} style={styles.error}>{t(isBrowser
           ? '在浏览器的网站权限中允许麦克风，再点「重试」。' : '在系统的应用权限中允许麦克风，再点「重试」。')}</Text>

@@ -1,0 +1,1376 @@
+diff --git a/apps/voice-input-receiver/PAIRING-UI-ACCEPTANCE.zh-CN.md b/apps/voice-input-receiver/PAIRING-UI-ACCEPTANCE.zh-CN.md
+index 6a89816..d5b041b 100644
+--- a/apps/voice-input-receiver/PAIRING-UI-ACCEPTANCE.zh-CN.md
++++ b/apps/voice-input-receiver/PAIRING-UI-ACCEPTANCE.zh-CN.md
+@@ -19,11 +19,11 @@
+ | 受信启动 | 冷启动自动读取本地信任，在 Mac96 的固定接口 `en0` 上建立监听。有效六位码、完整带端口的 HTTPS 地址和窗口内容就绪后，才显示「连接手机」。 | 旧实例接管、崩溃、就绪后始终无窗，或不可用阶段出现空窗、占位及断开画面均判失败。记录入口、App ID、进程、实际加载路径、源码哈希、签名与监听。 |
+ | 配对信任连续性 | 迁移可读旧材料时原客户端凭原公钥钉扎及授权连接；显式拒绝时新身份无旧授权且旧条目原样保留。新配对后重启，原设备用同一身份和授权访问。 | 迁移丢失身份、隔离继承旧授权、修改旧钥匙串或从旧快照复活授权均判失败。对比公钥公开指纹、公开设备 ID、授权状态、存储初始化模式与客户端重连结果。 |
+ | 首屏就绪 | 400 × 420 和 360 × 420 的首个可见画面直接展示完整六位只读码（保留前导零）、默认关闭的「自动配对扫描」、完整 HTTPS 地址与「复制」。复制所得与 UI 和当次监听地址一致。 | 缺失、闪出占位、裁切、重叠、滚动或异常换行均判失败。记录从无窗到可见的 WindowServer 样本、最早可取得的脱敏画面及控件读回，注明真实会话或夹具。 |
+-| 延迟就绪及不可用时打开 | `en0` 不可用或会话初始化期间，配对窗保持隐藏。首次显式从菜单、重复启动或文稿页打开时，短时提示说明当前暂未就绪，菜单提供「取消等待连接手机」。重复启动由原实例处理。 | 轮询期间反复弹提示、启用 `en1`、显示配对窗，或第二个接收器持续运行均判失败。用 CG 与 AX 读回窗口状态，并记录提示、菜单与 PID。 |
+-| 掉线、重绑与恢复意图 | 已显示时失去会话撤窗并清除旧码和地址。原地址恢复或 `en0` 换址后自动建立新会话。原待打开意图仍有效时自动显示当前数据。点窗口关闭、取消等待或转到「文稿与缓存」会结束打开意图。之后可再从菜单或第二次启动打开。 | 旧端点或旧码仍可用、自动改用其他接口、关闭或取消后抢开配对窗、就绪后仍显示旧数据均判失败。分别用同地址和换址恢复时的监听或夹具状态、CG/AX 和截图取证。 |
++| 延迟就绪及不可用时打开 | `en0` 不可用或会话初始化期间，配对窗保持隐藏。首次显式从菜单、重复启动或兼容旧动作打开时，短时提示说明当前暂未就绪，菜单提供「取消等待连接手机」。重复启动由原实例处理。 | 轮询期间反复弹提示、启用 `en1`、显示配对窗，或第二个接收器持续运行均判失败。用 CG 与 AX 读回窗口状态，并记录提示、菜单与 PID。 |
++| 掉线、重绑与恢复意图 | 已显示时失去会话撤窗并清除旧码和地址。原地址恢复或 `en0` 换址后自动建立新会话。原待打开意图仍有效时自动显示当前数据。点窗口关闭或取消等待会结束打开意图。之后可再从菜单或第二次启动打开。 | 旧端点或旧码仍可用、自动改用其他接口、关闭或取消后抢开配对窗、就绪后仍显示旧数据均判失败。分别用同地址和换址恢复时的监听或夹具状态、CG/AX 和截图取证。 |
+ | 底部留白 | 400 × 420 和 360 × 420 的配对区内容同序，均以 388 点内容区为准。默认与扫描开启两种状态下，复制按钮距内容区底边为 86 点，地址行下边距为 79 点。复制反馈和短时配对成功提示位于地址下方。 | 使用 AX 控件边界与同尺寸 2× 无阴影截图按原口径测量。裁切、溢出、异常换行或需要滚动均判失败。 |
+ 
+-冷启动默认保留打开意图以延续在线即开窗的入口。显式打开的反馈放在原生短时提示中，等待可从原菜单取消。「文稿与缓存」有独立标题，连接手机不可用时仍可使用。窗口关闭和取消等待只改变窗口打开意图，接收器继续检查固定接口。
++冷启动默认保留打开意图以延续在线即开窗的入口。显式打开的反馈放在原生短时提示中，等待可从原菜单取消。冷启动、托盘、重复启动和旧动作 voice-workflow.open 均只进入「连接手机」。不提供测试页、查看文稿或返回按钮。窗口关闭和取消等待只改变窗口打开意图，接收器继续检查固定接口。
+ 
+ 对同一候选分别记录代码修改、实际加载、视觉与功能。日志、截图及 AX 读回遮盖有效码和授权材料，仅记录位数、前导零及换码判断。实体掉线、免输码配对与真手机竖屏沿用延期范围，受控夹具与历史手机配对证据分别标注。
+ 
+@@ -46,7 +46,7 @@
+ 1. 网页点「查找电脑」。结果显示电脑名、地址与端口，按接收器 ID 去重，同名时对照 Mac 面板的地址区分。Bonjour 公告和未授权的发现响应只提供名称、端点、公开接收器身份、协议兼容信息及可公开的配对窗口状态。六位码只显示在 Mac 面板。扫描可以刷新状态，既不预留名额，也不建立授权。无结果时提示确认同一 Wi-Fi、重新查找或手动填写 Mac 面板的 HTTPS 地址。
+ 2. 网页点一台电脑的「选择」。网页核对选中的接收器身份和连接，再读取当前自动配对状态。Mac96 默认关闭「自动配对扫描」。Mac 用户主动开启后看到约 02:00 的倒计时。在有效窗口内，点选后直接配对，网页先显示处理中，成功后保存一次授权。这个路径在 Mac 上开启一次、网页上点击查找及选择各一次。无需输入码，也无需桌面二次确认。
+ 3. 自动配对关闭、提前关闭或到期时，保留所选电脑并提示在 Mac 面板查看六位码。手动提交有效六位码即持久授权。遇到身份不一致，停止当前配对并提示重新查找、对照地址。遇到不可达、已有请求、限流或服务未就绪，说明发生了什么并给出下一步。错误码提示查看 Mac 上的当前码。两种方式成功后 Mac 显示「设备名 已连接」并换码。已配对、在线、可用分别以持久授权、通过身份校验的实时健康响应和目标就绪状态为准。
+-4. OpenDesk 接收器启动后默认持续接收。关闭「连接手机」窗口后监听仍在。配对成功后，在 Voice Input 的设备栏选中 Mac，刷新后仍保留选择。正常录音结束后自动发往「文稿与缓存 → 测试与缓存 → 面板文稿」，主界面显示识别文字、目的地和投递结果。验收需要在 Mac 上独立读回同一段正文。网页和手机的已配置电脑行用图标标记可用状态，异常时显示简短状态与恢复指引。Mac 暂停或面板文稿未绑定时保留配对。恢复后用原绑定再发一段并读回。
++4. OpenDesk 接收器启动后默认持续接收。关闭「连接手机」窗口后监听仍在。配对成功后，在 Voice Input 的设备栏选中 Mac，刷新后仍保留选择。正常录音结束后只向起录时选中的面板文稿追加本段一次，主界面显示识别文字、目的地和投递结果。验收需要在 Mac 上独立读回同一段正文。网页和手机的已配置电脑行用图标标记可用状态，异常时显示简短状态与恢复指引。Mac 暂停或面板文稿未绑定时保留配对。恢复后用同一配对刷新。面板身份变化需重选，随后主动录新段并读回。
+ 
+ | 候选 | 操作步数和授权边界 |
+ | --- | --- |
+@@ -80,11 +80,11 @@ mac24dev 当前网页通过同源本机桥接服务发现和连接接收器。
+ | 窗口和刷新 | 倒计时进行中关窗，从菜单栏唤回同一进程，读回同一配对码与按原截止时间推进的剩余秒数。到期后唤回开关为关闭。 |
+ | 免输码配对目标 | 开启扫描后，在网页点选电脑并读回授权。无需六位码或再次确认。关闭扫描或到期后，未完成的自动申请失效，手动路径仍可使用。 |
+ | 在途请求与重复点选 | 人为在正常点选的两步握手之间保留可控等待，分别在关闭扫描和自然到期后恢复，确认两端无新授权并出现六位码入口。连续点选后以接收器授权计数或唯一授权世代验证只新增一条。 |
+-| 状态、失败和恢复 | 已配对时断开接收器应显示离线。受控解除面板文稿绑定时，仍为已配对、在线，给出文稿绑定路径。通过同一授权发送恢复样本。禁止用旧版接收器启动提示泛指未就绪。 |
++| 状态、失败和恢复 | 已配对时断开接收器应显示离线。受控解除面板文稿绑定时，仍为已配对、在线，有待查则先查原 ID。菜单「恢复面板接收」在失败时可用，恢复成功即隐藏。刷新并核对目标后通过同一授权发送新样本。禁止用旧版接收器启动提示泛指未就绪。 |
+ | 网页与实体手机收件 | 用 EGO 的正式网页分别验证自动绑定和手动绑定。关闭 Mac「连接手机」，确认原 Runtime 继续监听。每次从正常录音 UI 使用真实麦克风和已授权的识别服务录一条非敏感合成语句。识别后原文先存本地，再自动投递到起录时选定的 Mac 面板文稿。网页显示识别文字、目标和已写入状态，Mac 面板独立逐字读回，并将正文与该授权世代下的唯一 APPLIED / PROVED 回执关联。网页实测通过后，再在当前实体手机候选独立核对同一流程及实际装机包。 |
+ | 跨实体电脑收件 | 网页发送端和正式接收端运行在不同实体电脑。记录两台机器、网页候选与物理麦克风、接收器实际启动路径、配对身份及授权世代。开始录音前关闭接收窗，保留同一 Runtime 的监听证据。分别从原生面板、只读 SQLite 核对网页终稿、单个末尾 LF 和唯一 APPLIED / PROVED。 |
+ 
+-刷新网页后核对持久配对、实时在线和目标可用。录音结束到投递之间若连接或目标不可用，核对本地原文留存与恢复提示。恢复时按原授权和面板文稿目标核对待发段或查询原回执，验证 Mac 的「文稿与缓存 → 测试与缓存 → 面板文稿」仅新增一次正文。手工输入的文字、注入的识别结果和 API 直发只用于辅助检查。现场证据与隔离故障注入分别记录，并保留正常、失败、恢复和窄屏的脱敏截图。
++刷新网页后核对持久配对、实时在线和目标可用。录音结束到投递之间若连接或目标不可用，核对本地原文留存与恢复提示。恢复时按原授权和面板文稿目标核对待发段或查询原回执，用「复制已收文字」独立比对面板全文和 UTF-8 范围。核对隐藏期间不抢焦点、只写一次，独立对照字段和外部正文零变化。手工输入的文字、注入的识别结果和 API 直发只用于辅助检查。现场证据与隔离故障注入分别记录，并保留正常、失败、恢复和窄屏的脱敏截图。
+ 
+ ## 独立评审计分
+ 
+diff --git a/apps/voice-input-receiver/README.md b/apps/voice-input-receiver/README.md
+index 3443b32..117e938 100644
+--- a/apps/voice-input-receiver/README.md
++++ b/apps/voice-input-receiver/README.md
+@@ -1,18 +1,15 @@
+ # Voice Input Receiver
+ 
+-语音接收器 0.14.0 支持 Windows 11 和 macOS。已配对手机可以把中文、英文、Emoji、换行与 Markdown 原文发到面板文稿。Windows 手机接收需要配套的 OpenDesk 2.24.0 或更新版本。macOS 保持 OpenDesk 2.15.0 兼容下限，同机客户端还可以向已绑定的 TextEdit 纯文本文稿写入，需要 macOS 辅助功能权限。
++语音接收器 0.14.3 的手机面板模式只有一个「连接手机」窗口。配对、关窗、后台收件、从托盘重开都使用同一实例。文字写入接收器的面板文稿，其他应用的光标和选区不变。独立的直写 helper 有自己的能力检查，详见下方说明。
+ 
+ ### Windows 11 连接手机
+ 
+-1. 打开整合版「语音接收器」。首次进入文稿面板，默认绑定面板文稿，手机监听保持关闭。点击「连接手机」，选择和手机共用的可信 Wi-Fi 或以太网私有 IPv4 地址，再点「开启接收」。重复地址不会列出。网络断开或地址失效时请刷新、重新选网并开启。
+-2. 在手机 Voice Input 的「电脑连接」中手动添加面板显示的完整 HTTPS 地址，核对电脑后输入六位配对码。Windows 当前不广播 Bonjour。手机和电脑间需能通过所选私有地址访问 TCP `48448`。请勿在公共网络开启接收，也不要把配对码分享给其他人。
+-3. 「自动配对扫描」默认关闭。仅在可信网络、准备好配对时打开，两分钟后自动结束。回到文稿、关闭配对窗口或暂停接收也会停止扫描。配对完成后会显示手机名称并更新配对码。
+-4. 点「查看文稿」核对手机发来的文字。收到成功回执表示已核对全文。若提示结果待核对，请先核对文稿，勿重发，确认后再点「恢复面板文稿接收」。单次投递上限 64 KiB，面板文稿上限 128 KiB，按 UTF-8 字节计算。退出前请复制保存需要的文字。
+-5. 关闭窗口会隐藏面板，已开启的手机接收继续运行。托盘菜单可重新打开「连接手机」或「文稿与缓存」。在手机页面可以暂停、恢复或关闭监听，选择已配对的手机后点「撤销所选授权」可使该授权失效。退出应用会停止监听，重开后需再次选择网络并开启接收。
++1. 使用配套的 OpenDesk 2.24.0 或更新版本。打开「连接手机」后默认不监听。选择与手机共用的可信 Wi-Fi 或以太网私有 IPv4 地址，点「开启接收」。断网或地址失效时刷新并重新选网。
++2. 在手机「电脑连接」手动添加完整 HTTPS 地址，核对电脑后输入六位码。Windows 当前不广播 Bonjour。需能通过所选私有地址访问 TCP 48448。请勿在公共网络开启接收或分享配对码。
++3. 「自动配对扫描」默认关闭。只在可信网络、准备好配对时打开。两分钟到期，关窗或暂停时停止扫描。成功后显示手机名称并换码。
++4. 关闭窗口后仍能收件。托盘可重新打开「连接手机」，可在窗口内暂停、恢复、关闭监听或撤销所选设备授权。退出应用会停止监听，重开后需再次选网并开启接收。
+ 
+-Windows 手机配对身份和授权保存在当前 Windows 用户的 DPAPI 安全存储中。同一用户的多个便携副本共用该身份，同时只能有一个副本管理手机接收。旧版 Runtime 或无法取得独占访问权时，面板仍可运行本机自测。请先退出另一接收器，再用配套版本重新打开。文稿正文仅保留在窗口中，回执数据库保存投递标识、序号、摘要和写入状态等元数据。
+-
+-「本机测试连接」的配置、暂停、撤销和缓存独立于手机授权。本机自测只能验证面板写入。Windows 手机投递目标仅限面板文稿，不会写入前台应用。
++同一 Windows 用户的多个便携副本共用 DPAPI 保护的身份，同一时间只能有一个副本管理手机接收。无法加载服务时先检查其他运行实例及宿主版本。授权、回执和面板文稿的生命周期不同，退出前请自行保存需要的文字。
+ 
+ ### macOS 启动
+ 
+@@ -26,7 +23,7 @@ Windows 手机配对身份和授权保存在当前 Windows 用户的 DPAPI 安
+ 
+ 1. 让发送设备与 Mac 接入同一可信局域网。从 Mac 菜单栏打开「连接手机」。在 Voice Input 的「电脑连接」选择「查找电脑」，核对电脑名和 Mac 面板上的 HTTPS 地址，再选择该电脑。找不到时可手动填写同一地址。
+ 2. Mac 上的「自动配对扫描」默认关闭。打开后有两分钟倒计时。倒计时内，在 Voice Input 网页选择该 Mac 即可完成配对。使用手动配对时，在 Voice Input 输入 Mac 面板上的六位码。配对成功后，Mac 显示「设备名 已连接」并更新配对码。
+-3. 接收器运行时，关闭「连接手机」仍可收件。已配对设备的文字默认进入「文稿与缓存 → 测试与缓存 → 面板文稿」。如果发送端显示在线但暂无法使用，按提示在 Mac 上恢复接收或重新绑定面板文稿。原授权可继续使用。
++3. 接收器运行时，关闭「连接手机」仍可收件。在手机选中这台电脑的面板文稿后，松手或点「停止」即可自动追加本段。打开配对窗不会更换接收目标。
+ 
+ 配对会话就绪后才会显示窗口。等待期间可从菜单栏取消。已打开时失去网络会自动撤窗，恢复后按先前的打开意图决定是否重新显示。恢复到原截止时间前，扫描倒计时从剩余时间继续。
+ 
+@@ -34,28 +31,23 @@ Windows 手机配对身份和授权保存在当前 Windows 用户的 DPAPI 安
+ 
+ 新配对无需配置 macOS 钥匙串。升级时，如果系统允许读取旧配对身份和授权，接收器会保留已有手机的信任。如果系统拒绝读取旧项，接收器会保留旧项并用独立身份启动。曾配对的手机需要用当前窗口的六位码重新配对，原有信任不会自动转移。
+ 
+-### macOS 文稿与缓存
+-
+-1. 从菜单栏打开「文稿与缓存」，展开「测试与缓存」。等待面板显示「本机已连接 · 接收中」。点「复制本机配置」，把配置交给同机可信客户端。配置含当次监听器的临时凭据。
+-2. 点「绑定面板文稿」使用窗口内的只读文稿，或在 TextEdit 打开纯文本文稿后展开「绑定接收文稿」，点「选择 TextEdit 文稿」。按文稿名与窗口编号选中目标，再点「确认绑定」。如果列表找不到目标，点「识别前台文稿」，在五秒内切到 TextEdit，再回面板确认。从客户端发送时，TextEdit 目标须在前台并保持单个插入光标。更换目标窗口或编辑原稿后，请按面板提示重新绑定。未绑定或目标暂不可写时，可在面板处理已接受的语音缓存。
+-3. 点「运行自测」插入一段合成文本。TextEdit 自测会留出五秒切回已绑定文稿，面板报告回读结果。
+-4. 关闭面板只会将其隐藏，菜单栏可重新打开面板。「暂停接收」保留连接和凭据，「恢复接收」继续使用同一配置。撤销连接会关闭监听并清空缓存，旧配置立即失效。点「开启本机连接」后复制新配置。暂停、撤销或重连期间，已写入面板文稿的文字仍保留。面板和菜单栏的退出操作都会关闭监听。
++### 后台收件与恢复
+ 
+-面板显示接收结果（已写入、已缓存或写入结果未知）。无可用编辑焦点、受保护字段、权限不可用、选区非空、检测到输入法组合或提交前焦点变化时，原生预检会拒绝写入。对这些明确未提交的投递，可以从面板手动复制或清空语音缓存。缓存仅在内存中保留，退出后清除。缓存中的正文始终由用户手动处理。
++- 绑定随启动完成。单笔上限 64 KiB，面板容量 128 KiB，按 UTF-8 计算。取得写前许可并读回相符的全文后才确认写入。面板有正文时才显示菜单「复制已收文字」。正文在运行期间保留，退出前请另存需要的内容。
++- 面板未绑定或写入结果不确定时显示「恢复面板接收」。若有待查，先在手机点「查询原投递」，结合已收文字核对，勿重复发送。恢复后在手机刷新状态。若面板身份变化，重新选择下一段去向。恢复本身不会重投旧笔或清空正文。
++- 本机回环的语音缓存与手机面板分开。只有缓存有内容时，面板版的菜单才提供复制和清空。复制保留缓存。缓存只保留到当前运行结束。接收器保留授权访问接口，普通窗口不再显示本机测试、文稿绑定或测试配置。
+ 
+ 经授权的 macOS 提示词快捷栏可通过提示词下方的麦克风按钮复制当前连接的缓存。复制后保留缓存，正文由接收器写入本机剪贴板。详见 [R2 读取授权](CROSS-APP-VOICE-BUFFER-R2.zh-CN.md)和 [0.4.1 验收记录](LOCAL-CODEX-CROSS-APP-R2.md)。
+ 
+-本机测试连接只监听 IPv4 loopback。本机测试配置只交给 Mac 上的可信发送器。局域网浏览器手测网页是独立工具。健康检查的 `receiveReady` 表示连接已启用且未暂停，`applyReady` 还要求已绑定目标。发送器在创建投递时从健康响应取得并冻结 `bindingId`，换绑后旧绑定的投递只缓存。缺少绑定的旧版发送器仍可收件和查询回执，正文进入缓存。针对每条投递，接收器检查真实焦点、选区和权限。
+-
+-APPLIED 表示通过全文读回，RECEIVED 表示只缓存，UNKNOWN 表示可能已经写入。结果未知时先到目标应用核对正文，勿重发该条。同一包按原投递 ID 查回执，换绑后仍返回旧回执。撤销使旧配置及其会话回执失效。重连后可用新配置查询 `GET /v1/voice-input/unconfirmed/{deliveryId}`，只返回协议版本、投递 ID 和 UNKNOWN 状态。接收器会拦截这些 ID 的重投，退出时清除记录。
++回环接口仅监听 IPv4 loopback。发送器按当次健康响应固定 bindingId。只缓存的 RECEIVED 和结果待查的 UNKNOWN 都不能作为实写证明。用原投递 ID 查询原回执，不向新目标重发。
+ 
+-### macOS 手机直写模式（0.11.2 helper）
++### macOS 直写 helper 的能力检查
+ 
+ 将使用 macOS CGO 构建的 Go 接收器放入小应用的暂存目录。Apple Silicon 使用 `assets/desktop-receiver-darwin-arm64`，Intel 使用 `assets/desktop-receiver-darwin-amd64`。构建源码位于 voice-input 的 `apps/desktop-receiver/cmd/desktop-receiver`。保留 App ID `com.opendesk.voice-input-receiver`，将 Manifest、入口和其他资源放在 ZIP 根目录或同一个第一级目录中。
+ 
+-打开接收器面板。等面板完成启动检查后，点「打开管理页」以显示六位配对码或管理原有配对。如果缺少辅助功能权限，在管理页点「打开辅助功能设置」，授权后回到面板点「重新检查」。接收暂停时也可在管理页恢复。配对后，在 Mac 的可编辑文本框里放置光标或选中文字，再从手机起录。松手或点「停止」后，有效终稿自动写入起录时的文本框。关闭小应用窗口会隐藏窗口并继续接收。退出小应用或启动它的 OpenDesk 主程序会停止接收。
++在接收器点「打开管理页」可管理原配对。支持输入安全检查的 helper 可用 -management-status -report-input-safety 区分管理可用和无法安全直写。遇到 unsafe_focused_target 时，新录音直写、独立换行和撤销均受阻，原回执仍可查。通用 macOS AX 无法在编辑器执行写入时原子复核起录时的字段、正文和选区。授予辅助功能权限不能解除这种限制。旧 helper 只报告管理状态时，须单独核对实际输入能力。只有明确提示权限不足时才检查辅助功能授权。
+ 
+-小应用在私有局域网地址上启动 Go 接收器的默认模式，沿用 0.9.8 的状态目录和可执行文件路径。0.11.2 需要配套 helper，面板使用 `-management-status -state-dir` 检查运行中的管理服务，通过后才可通过 `-open-management -state-dir` 打开本机管理页。
++关闭小应用窗口继续运行，退出小应用或宿主会停止接收。使用 Go 接收器的默认模式及原状态目录。兼容旧版管理探测，检查通过后可从面板打开本机管理页。
+ 
+ 接收器在原状态目录记住分配的局域网端口。首次升级到此版时，如手机仍使用旧地址，可在管理页核对并更新地址一次，继续使用既有配对和公钥信任。以后 Mac 的局域网 IP 不变时，重启后地址保持相同。若面板提示端口冲突，释放该端口后点「重试启动」。
+ 
+diff --git a/apps/voice-input-receiver/focused-input.html b/apps/voice-input-receiver/focused-input.html
+index 3a1853b..552e550 100644
+--- a/apps/voice-input-receiver/focused-input.html
++++ b/apps/voice-input-receiver/focused-input.html
+@@ -1,7 +1,7 @@
+ <main lang="zh-CN">
+   <header>
+     <p class="title" role="heading" aria-level="1">语音输入接收器</p>
+-    <p class="lead">在管理页显示六位配对码。配对后，把光标放进 Mac 的可编辑文本框。在手机松手或点「停止」后，终稿自动写入。</p>
++    <p class="lead">在管理页显示六位配对码。接收器支持安全直写时，松手或点「停止」后，终稿自动写入起录时的原光标或选区。</p>
+   </header>
+   <section class="card" aria-label="接收器管理">
+     <p id="focused-status" class="notice" role="status">正在准备接收服务。</p>
+diff --git a/apps/voice-input-receiver/focused-input.js b/apps/voice-input-receiver/focused-input.js
+index 14f7700..2539bba 100644
+--- a/apps/voice-input-receiver/focused-input.js
++++ b/apps/voice-input-receiver/focused-input.js
+@@ -2,6 +2,7 @@
+ 
+ const focusedManagementMessages = {
+   ready: '接收服务已就绪。打开管理页可配对手机或管理已有配对。',
++  unsafe_focused_target: '当前接收器无法安全直写。仍可管理配对，原投递可在手机上查询。',
+   accessibility_required: '接收服务已启动，需要辅助功能权限才能直写。请在管理页点「打开辅助功能设置」，授权后重新检查。',
+   paused: '接收已暂停。可在管理页恢复接收，然后重新检查。',
+ };
+@@ -94,9 +95,16 @@ async function VoiceReceiverFocusedInput({app, caps, binary, processId}) {
+     attempt.checking = true;
+     let result = '';
+     try {
+-      const {stdout} = await command(helper, ['-management-status', '-state-dir', directory],
+-        {timeout: 4000, signal: current.signal, emitOutput: false, maxOutputBytes: 4096});
+-      result = stdout.trim();
++      const args = ['-management-status', '-state-dir', directory];
++      const options = {timeout: 4000, signal: current.signal, emitOutput: false, maxOutputBytes: 4096};
++      try {
++        const reply = await command(helper, [...args, '-report-input-safety'], options);
++        result = reply.stdout.trim();
++      } catch (error) {
++        // Older helpers understand only the management probe. Never infer write access from it.
++        if (!active(current, attempt) || !String(error?.stderr).includes('flag provided but not defined: -report-input-safety')) throw error;
++        result = (await command(helper, args, options)).stdout.trim();
++      }
+     } catch (_) {}
+     attempt.checking = false;
+     if (!active(current, attempt)) return;
+@@ -243,7 +251,7 @@ async function VoiceReceiverFocusedInput({app, caps, binary, processId}) {
+   panel.control('focused-quit').on('click', quit);
+   app.onAction(async ({id}) => {
+     if (id === 'app.quit-requested') await quit();
+-    if (id === 'opendesk.open' && !quitting) {
++    if (['opendesk.open', 'voice-pairing.open', 'voice-workflow.open'].includes(id) && !quitting) {
+       await panel.show();
+       if (!launch?.attempt?.timer) await recheck();
+     }
+diff --git a/apps/voice-input-receiver/main.js b/apps/voice-input-receiver/main.js
+index af1e1b8..ce2b628 100644
+--- a/apps/voice-input-receiver/main.js
++++ b/apps/voice-input-receiver/main.js
+@@ -14,7 +14,6 @@ if (!windows && (focusedPackage || (focusedPlatform.os === 'darwin' && !System.g
+     (0, eval)(File.read(File.join(Execution.scriptDir, name)) + '\n//# sourceURL=' + name);
+   }
+   await app.updateMenuItem('voice-pairing.open.menu', {visible: false});
+-  await app.updateMenuItem('voice-workflow.open.menu', {visible: false});
+   const binary = focusedPlatform.os === 'darwin' && File.exists(focusedBinary) ? focusedBinary : '';
+   await VoiceReceiverFocusedInput({app, caps, binary, processId: focusedPlatform.processId});
+   return;
+@@ -26,24 +25,16 @@ app.onAction(event => {
+   if (dispatchAction) return dispatchAction(event);
+   startupActions.push(event);
+ }, {guardQuit: true});
+-for (const name of ['core.js', 'voice-buffer.js', 'service.js', 'external-target.js', 'controlled-draft.js', 'buffer-automation.js', 'pairing-panel.js']) {
++for (const name of ['core.js', 'voice-buffer.js', 'service.js', 'controlled-draft.js', 'buffer-automation.js', 'pairing-panel.js']) {
+   (0, eval)(File.read(File.join(Execution.scriptDir, name)) + '\n//# sourceURL=' + name);
+ }
+ const buffer = VoiceReceiverBuffer();
+ const receiver = VoiceReceiverService(VoiceReceiverCore, () => crypto.randomUUID(), buffer, writeToTarget);
+ let hook = null;
+ let quitting = false;
+-let connectionFailed = false;
+-let deliveryStatus = '';
+-let phoneDeliveryStatus = '';
+-let target = null;
++let bound = false;
+ let writing = false;
+-let selfTesting = false;
+-let choosing = false;
+-let findingTarget = false;
+-let choices = [];
+-let targetIssue = '';
+-let testStatus = '';
++let changingTarget = false;
+ 
+ // The prompt shortcuts app reads buffer metadata and requests copies through
+ // the receiver's existing App Automation authorization.
+@@ -58,25 +49,18 @@ try {
+   }
+ } catch (_) { console.log('VOICE_BUFFER_AUTOMATION_UNAVAILABLE'); }
+ 
+-const localOnly = windows && (typeof app.voiceInputPanelDraft?.control !== 'function' ||
+-  ['status', 'interfaces', 'enable', 'disable', 'setPaused', 'setAutoPairing', 'clearAutoPairing', 'revoke']
+-    .some(name => typeof app.voiceInputPairing?.[name] !== 'function'));
+-const phoneUnavailable = '当前 Windows 版未能加载手机接收服务。请关闭其他接收器并使用配套的整合版重试。本机文稿仍可用。';
++const requiredPairing = ['status', 'interfaces', 'enable', 'setAutoPairing'];
++if (windows) requiredPairing.push('disable', 'setPaused', 'clearAutoPairing', 'revoke');
++const localOnly = typeof app.voiceInputPanelDraft?.control !== 'function' ||
++  requiredPairing.some(name => typeof app.voiceInputPairing?.[name] !== 'function');
+ const minWindowSize = {width: 360, height: 420};
+ const position = {mode: 'anchor', size: {width: 400, height: 420}, horizontal: 'center', vertical: 'center', display: 'primary'};
+ const pairingWindow = await ui.createWindow({id: caps.mainWindowId, title: '连接手机',
+   position: windows ? {...position, size: {width: 456, height: 612}} : position,
+   content: {file: 'panel.html', cssFile: 'panel.css'}});
+-const panel = await ui.createWindow({id: 'voice-input-receiver-workflow', title: windows ? '语音接收器' : '文稿与缓存',
+-  position: windows ? {...position, size: {width: 484, height: 700}} : position,
+-  content: {file: 'workflow.html', cssFile: 'panel.css'}});
+ let waitingToast = null;
+-let viewRequest = 0;
+ const pairingPanel = VoiceReceiverPairingPanel(pairingWindow, localOnly ? null : app.voiceInputPairing, address => clipboard.copy(address), {
+   windows: windows && !localOnly,
+-  async afterShow() {
+-    if ((await panel.getState()).visible) await panel.hide();
+-  },
+   async setWaiting(visible) {
+     await app.updateMenuItem('voice-pairing.cancel.menu', {visible});
+     if (!visible && waitingToast) {
+@@ -95,77 +79,92 @@ const pairingPanel = VoiceReceiverPairingPanel(pairingWindow, localOnly ? null :
+     waitingToast = await ui.toast(options);
+   },
+ });
+-const draft = VoiceReceiverControlledDraft(panel.control('draft'), value => VoiceReceiverCore.utf8(value).length);
+-const external = VoiceReceiverExternalTarget();
+-const sample = '# 输入自测 Voice input 🧪\n- 中文和 English\n> **Markdown 原文** ✅\n';
++// The read-only host control lives as long as the main window, including while hidden.
++const draftControl = pairingWindow.control('draft');
++const draft = VoiceReceiverControlledDraft(draftControl, value => VoiceReceiverCore.utf8(value).length);
++const lanDraft = localOnly ? null : app.voiceInputPanelDraft;
+ 
+-for (const win of [pairingWindow, panel]) {
+-  let resizeTimer;
+-  let correctingSize = false;
+-  win.on('resize', () => {
+-    if (quitting || correctingSize) return;
+-    clearTimeout(resizeTimer);
+-    // AppKit can still be applying the user's drag when the resize event arrives.
+-    resizeTimer = setTimeout(async () => {
+-      if (quitting) return;
+-      correctingSize = true;
+-      try {
+-        const {visible, bounds: {width, height}} = await win.getState();
+-        if (quitting || !visible) return;
+-        if (width < minWindowSize.width || height < minWindowSize.height) {
+-          await win.setSize(Math.max(width, minWindowSize.width), Math.max(height, minWindowSize.height));
+-        }
+-        if (!quitting && win === pairingWindow) await pairingPanel.syncAccessibility();
+-      } catch (_) {
+-        if (!quitting) console.log('VOICE_RECEIVER_RESIZE_FAILED');
+-      } finally {
+-        correctingSize = false;
++let resizeTimer;
++let correctingSize = false;
++pairingWindow.on('resize', () => {
++  if (quitting || correctingSize) return;
++  clearTimeout(resizeTimer);
++  // AppKit can still be applying the user's drag when the resize event arrives.
++  resizeTimer = setTimeout(async () => {
++    if (quitting) return;
++    correctingSize = true;
++    try {
++      const {visible, bounds: {width, height}} = await pairingWindow.getState();
++      if (quitting || !visible) return;
++      if (width < minWindowSize.width || height < minWindowSize.height) {
++        await pairingWindow.setSize(Math.max(width, minWindowSize.width), Math.max(height, minWindowSize.height));
+       }
+-    }, 200);
+-  });
++      if (!quitting) await pairingPanel.syncAccessibility();
++    } catch (_) {
++      if (!quitting) console.log('VOICE_RECEIVER_RESIZE_FAILED');
++    } finally {
++      correctingSize = false;
++    }
++  }, 200);
++});
++
++async function setMenu(id, visible) {
++  try {
++    await app.updateMenuItem(id + '.menu', {visible});
++  } catch (_) {
++    console.log('VOICE_RECEIVER_MENU_UPDATE_FAILED', id);
++  }
+ }
+ 
+-function resultMessage(outcome) {
+-  if (outcome?.actionState === 'acknowledged') return '自测成功 · 已读回确认。';
+-  if (outcome?.actionState !== 'not_started') return '自测结果待核对 · 请检查原文稿后再操作。';
+-  switch (outcome.code) {
+-    case 'PERMISSION_DENIED': return '自测失败 · 请在「系统设置 → 隐私与安全性 → 辅助功能」授权 OpenDesk。';
+-    case 'STALE_TARGET': return '自测失败 · 文稿已改变或关闭，请重新选择并确认绑定。';
+-    case 'TARGET_NOT_FOUND': return '自测失败 · 请让已绑定的 TextEdit 文稿取得焦点，再重试。';
+-    case 'ELEMENT_DISABLED':
+-    case 'STATE_UNKNOWN':
+-    case 'ACTION_NOT_SUPPORTED': return '自测失败 · 请在目标文稿中放置单个光标并结束输入法组合，再重试。';
+-    case 'DRAFT_FULL': return '自测失败 · 面板文稿已满，请复制并保留已有文字。';
+-    case 'CAPABILITY_DISABLED':
+-    case 'NOT_SUPPORTED': return '自测失败 · 当前系统或 OpenDesk 版本暂不支持该目标。';
+-    default: return '自测未写入 · 请检查目标状态后重试。';
++async function notify(message) {
++  if (!quitting) await ui.toast({message, timeoutMs: 5000}).catch(() => {});
++}
++
++async function bindDraft() {
++  if (quitting || bound || writing || changingTarget || !lanDraft) return;
++  changingTarget = true;
++  try {
++    const {value} = await draftControl.getState();
++    if (typeof value !== 'string') throw Error('VOICE_RECEIVER_DRAFT_UNAVAILABLE');
++    if (value) await setMenu('voice-draft.copy', true);
++    await lanDraft.control('bind', '');
++    bound = true;
++    receiver.setBound(true);
++  } catch (_) {
++    console.log('VOICE_RECEIVER_DRAFT_BIND_FAILED');
++  } finally {
++    await setMenu('voice-draft.resume', !bound);
++    changingTarget = false;
+   }
++  return bound;
+ }
+ 
++async function suspendDraft(message) {
++  bound = false;
++  receiver.setBound(false);
++  await lanDraft.control('unbind', '').catch(() => {});
++  await setMenu('voice-draft.resume', true);
++  await notify(message);
++}
++
++const uncertain = '请先核对已收文字和原投递，勿重发。确认后可从菜单恢复面板接收。';
+ async function writeToTarget(text, signal) {
+-  const destination = target;
+-  if (!destination || targetIssue) return {actionState: 'not_started', code: 'TARGET_NOT_FOUND'};
++  if (!bound || quitting) return {actionState: 'not_started', code: 'TARGET_NOT_FOUND'};
+   if (writing || changingTarget) return {actionState: 'not_started', code: 'WRITE_IN_PROGRESS'};
+   writing = true;
+   try {
+-    const result = await destination.insert(text, signal);
+-    if (destination !== target) return result;
+-    if (result?.actionState === 'unknown') targetIssue = '请先在原文稿核对内容，再解除并重新绑定。';
+-    else if (destination !== draftTarget && ['STALE_TARGET', 'PERMISSION_DENIED'].includes(result?.code)) {
+-      targetIssue = resultMessage(result).replace('自测失败 · ', '');
+-    }
+-    if (targetIssue) receiver.setBound(false);
++    const result = await draft.insert(text, signal);
++    if (result.actionState !== 'not_started') await setMenu('voice-draft.copy', true);
++    if (result.actionState === 'unknown') await suspendDraft(uncertain);
+     return result;
+   } finally {
+     writing = false;
+   }
+ }
+ 
+-const draftTarget = {label: '面板文稿', insert: draft.insert};
+-const lanDraft = localOnly ? null : app.voiceInputPanelDraft;
+-let changingTarget = false;
++// Never rebind on show/reconnect. The host assigns a new target ID on every bind.
+ const draftTimer = lanDraft && setInterval(async () => {
+-  if (quitting || writing || changingTarget || target !== draftTarget || targetIssue) return;
++  if (quitting || writing || changingTarget || !bound) return;
+   writing = true;
+   let job;
+   let sentCompletion = false;
+@@ -181,333 +180,105 @@ const draftTimer = lanDraft && setInterval(async () => {
+     const completion = {id: job.id, state, start: result.start ?? 0};
+     sentCompletion = true;
+     const {saved} = await lanDraft.control('complete', JSON.stringify(completion));
+-    if (saved !== true || state === 'UNKNOWN') {
+-      targetIssue = '请先核对面板文稿的内容，再重新绑定。';
+-      receiver.setBound(false);
+-      await lanDraft.control('unbind', '');
+-    }
+-    deliveryStatus = saved !== true || state === 'UNKNOWN' ? '最近一条投递结果待核对。' :
+-      state === 'APPLIED' ? '最近一条手机投递已写入。' : '最近一条手机投递未写入。';
+-    if (windows && result.code === 'DRAFT_FULL' && saved === true) {
+-      deliveryStatus = '面板文稿已满，最近一条手机投递未写入。请先复制并保存文稿。';
++    if (saved !== true || state === 'UNKNOWN') await suspendDraft(uncertain);
++    else if (result.code === 'DRAFT_FULL') {
++      await notify('面板已满，本次未写入。请从菜单复制已收文字，保存后再重启接收器。');
+     }
+   } catch (_) {
+     if (job && !sentCompletion) {
+       await lanDraft.control('complete', JSON.stringify({id: job.id, state: 'UNKNOWN', start: 0})).catch(() => {});
+     }
+-    if (job) {
+-      targetIssue = '请先核对面板文稿的内容，再重新绑定。';
+-      receiver.setBound(false);
+-      await lanDraft.control('unbind', '').catch(() => {});
+-      deliveryStatus = '最近一条投递结果待核对。';
+-    }
++    if (job) await suspendDraft(uncertain);
+   } finally {
++    if (job && !quitting) {
++      const current = await draftControl.getState().catch(() => null);
++      await setMenu('voice-draft.copy', !!current?.value || !bound);
++    }
+     writing = false;
+-    if (windows && job) phoneDeliveryStatus = targetIssue ? '手机投递结果待核对。请核对正文，勿重发，再恢复面板文稿接收。' : deliveryStatus;
+-    if (job) render().catch(() => {});
+   }
+ }, 250);
+-const workflowInteractiveControls = panel.controls().filter(({type}) => ['input', 'textarea', 'select', 'button'].includes(type));
+-function syncWorkflowAccessibility() {
+-  return Promise.all(workflowInteractiveControls.map(({id}) => panel.control(id).getState()));
+-}
+ 
+-async function selectTarget(destination) {
+-  if (writing || changingTarget) return '有一条写入正在处理，请稍后重试。';
+-  changingTarget = true;
+-  try {
+-    if (lanDraft) {
+-      if (destination === draftTarget && typeof (await panel.control('draft').getState()).value !== 'string') {
+-        throw Error('VOICE_RECEIVER_DRAFT_UNAVAILABLE');
+-      }
+-      await lanDraft.control(destination === draftTarget ? 'bind' : 'unbind', '');
+-    }
+-  } finally {
+-    changingTarget = false;
+-  }
+-  const previous = target;
+-  target = destination;
+-  receiver.setBound(!!destination);
+-  if (previous && previous !== target && previous.release) previous.release().catch(() => {});
+-  targetIssue = '';
+-  choosing = false;
+-  choices = [];
+-  testStatus = '';
+-  phoneDeliveryStatus = '';
+-  return destination ? '已绑定。可运行自测或发送新内容。' : '已解除绑定。';
+-}
+-
+-function draftFeedback() {
+-  if (!windows) return testStatus || '已配对手机发来的文字显示在面板文稿中。关闭窗口后仍可接收。';
+-  if (phoneDeliveryStatus || testStatus) return [phoneDeliveryStatus, testStatus].filter(Boolean).join(' ');
+-  if (targetIssue || !target) return targetIssue || '请恢复面板文稿接收。';
+-  if (localOnly) return '运行自测会在文稿末尾添加示例文字并核对内容。';
+-  return '点击「连接手机」，选择可信网络并开启接收。手机文稿会显示在下方。';
+-}
+-
+-async function render() {
+-  if (quitting) return;
+-  const s = receiver.state();
+-  const status = s.enabled ? (s.paused ? '本机已连接 · 已暂停' : '本机已连接 · 接收中') :
+-    (connectionFailed ? '本机连接启动失败' : '本机连接已关闭');
+-  await Promise.all([
+-    panel.control('status').update({text: status}),
+-    panel.control('config').update({disabled: !s.enabled}),
+-    panel.control('pause').update({text: (s.paused ? '恢复' : '暂停') + (windows ? '本机接收' : '接收'), disabled: !s.enabled}),
+-    panel.control('revoke').update({disabled: !s.enabled}),
+-    panel.control('enable').update({visible: !s.enabled}),
+-    panel.control('buffer').update({text: '复制语音缓存 (' + s.buffer.count + ')', disabled: !s.buffer.count}),
+-    panel.control('clear').update({disabled: !s.buffer.count}),
+-    panel.control('target-status').update({text: targetIssue ? '需要重新绑定' : target ? '已绑定' : '未绑定'}),
+-    panel.control('target-detail').update({text: target ? [target.label, targetIssue].filter(Boolean).join('。') :
+-      windows ? '请点击「恢复面板文稿接收」。' : '可恢复面板文稿接收，或为本机测试选择一份 TextEdit 纯文本文稿。'}),
+-    panel.control('find-external').update({disabled: writing || findingTarget}),
+-    panel.control('capture-external').update({disabled: writing || findingTarget}),
+-    panel.control('external-window').update({disabled: !choosing || writing,
+-      ...(!choosing && !findingTarget ? {value: ''} : {})}),
+-    panel.control('bind-external').update({disabled: !choosing || writing}),
+-    panel.control('unbind').update({visible: !!target, disabled: writing}),
+-    panel.control('bind-draft').update({visible: target !== draftTarget || !!targetIssue, disabled: writing}),
+-    panel.control('run-test').update({disabled: !target || writing || selfTesting || !!targetIssue}),
+-    panel.control('test-status').update({text: draftFeedback()}),
+-    panel.control('delivery-status').update({text: deliveryStatus || (s.latestUnconfirmed ? '' : '尚未收到投递。')}),
+-    panel.control('unconfirmed').update({text: s.latestUnconfirmed ?
+-      '写入结果未知，请核对正文，勿重发。最近一条投递 ID ' + s.latestUnconfirmed : ''}),
+-  ]);
++async function updateBufferMenu() {
++  const visible = buffer.count() > 0;
++  await Promise.all(['voice-buffer.copy', 'voice-buffer.clear'].map(id => setMenu(id, visible)));
+ }
+ 
+ function openConnection() {
+-  if (hook) return '';
+   try {
+-    const listener = Webhook.listen('voice-input-receiver', async request => {
++    hook = Webhook.listen('voice-input-receiver', async request => {
+       const result = await receiver.route(request);
+-      if (hook === listener) {
+-        if (result.status === 202 && result.body.state === 'RECEIVED') {
+-          const reason = result.body.cacheReason;
+-          deliveryStatus = reason === 'TARGET_BINDING_CHANGED' || reason === 'BINDING_REQUIRED'
+-            ? '最近一条已缓存，未写入。请让发送端核对当前接收目标。'
+-            : '最近一条已缓存，未写入。请检查目标焦点、选区或权限。';
+-        } else if (result.status === 202 && result.body.state === 'APPLIED') {
+-          deliveryStatus = '最近一条已写入。';
+-        } else if (result.status === 503 && result.body.state === 'UNKNOWN') {
+-          deliveryStatus = '';
+-        } else if (result.body.error && result.body.error.code === 'BUFFER_FULL') {
+-          deliveryStatus = '缓存已满，最近一条未写入或保存。';
+-        } else {
+-          return result;
+-        }
+-        render().catch(() => {});
+-      } else if (result.body.state === 'UNKNOWN') render().catch(() => {});
++      if (result.body.state === 'RECEIVED') await updateBufferMenu();
+       return result;
+     }, {maxRequestBytes: 262144, maxResponseBytes: 4096, maxQueuedRequests: 32, maxQueuedBytes: 2097152, handlerTimeoutMs: 10000});
+-    hook = listener;
+     receiver.enable();
+-    connectionFailed = false;
+-    return '';
+   } catch (_) {
+-    revoke();
+-    connectionFailed = true;
+-    return '无法开启本机连接。可在面板中重试。';
++    console.log('VOICE_RECEIVER_LOOPBACK_UNAVAILABLE');
+   }
+ }
+ 
+-function revoke() {
+-  receiver.revoke();
+-  deliveryStatus = '';
+-  const listener = hook;
+-  hook = null;
+-  if (listener) listener.close();
+-}
+-
+ async function quit() {
+   if (quitting) return;
+   quitting = true;
+   pairingPanel.stop();
++  clearTimeout(resizeTimer);
+   if (draftTimer) clearInterval(draftTimer);
+   try {
+-    revoke();
++    receiver.revoke();
++    hook?.close();
+   } finally {
+     await app.quit();
+   }
+ }
+ 
+-function click(id, action) {
+-  panel.control(id).on('click', async () => {
+-    if (quitting) return;
+-    try {
+-      const notice = await action();
+-      if (!quitting) await panel.control('notice').update({text: notice || ''});
+-      await render();
+-    } catch (_) {
+-      if (!quitting) await panel.control('notice').update({text: '本地操作失败。'});
+-    }
+-  });
+-}
+-
+-function clearBuffer() {
+-  return buffer.clear() ? '已清空缓存。' : '缓存为空。';
+-}
+-
+-for (const id of ['target', 'tools']) {
+-  const toggle = panel.control(id + '-toggle');
+-  const body = panel.control(id + '-body');
+-  toggle.on('click', async () => {
+-    if (quitting) return;
+-    const visible = !(await toggle.getState()).active;
+-    await Promise.all([toggle.update({active: visible}), body.update({visible})]);
+-    await syncWorkflowAccessibility();
+-  });
+-}
+-
+-function openPairing(observedAtMs) {
+-  if (quitting) return;
+-  if (localOnly) return openWorkflow(observedAtMs, phoneUnavailable);
+-  const opened = pairingPanel.requestOpen(observedAtMs);
+-  if (opened) viewRequest++;
+-  return opened;
+-}
+-
+-async function openWorkflow(observedAtMs, notice) {
+-  if (quitting) return;
+-  const cancelled = pairingPanel.cancelOpen(observedAtMs);
+-  if (!cancelled) return;
+-  const request = ++viewRequest;
+-  await cancelled;
+-  if (notice) await panel.control('notice').update({text: notice});
+-  await render();
+-  await syncWorkflowAccessibility();
+-  if (!quitting && request === viewRequest) await panel.show();
+-}
+-
+-panel.control('back-to-pairing').on('click', event => {
+-  const observedAtMs = Date.parse(event?.timestamp);
+-  if (windows || Number.isFinite(observedAtMs)) return openPairing(observedAtMs);
+-});
+-
+-click('bind-draft', () => selectTarget(draftTarget));
+-click('unbind', () => selectTarget(null));
+-async function chooseTextEdit(capture) {
+-  if (writing || findingTarget) return '尚有操作正在处理，请稍后重试。';
+-  findingTarget = true;
+-  choosing = false;
+-  choices = [];
++async function copyDraft() {
+   try {
+-    if (capture) {
+-      await panel.control('notice').update({text: '请在 5 秒内切到目标 TextEdit 文稿。随后回到面板确认。'});
+-      await render();
+-      await new Promise(resolve => setTimeout(resolve, 5000));
+-      if (quitting) return '';
+-    }
+-    const found = await (capture ? external.captureForeground() : external.list());
+-    if (!found.length) return capture ? '没有捕获到前台 TextEdit 文稿。请打开文稿并重试。' :
+-      '没有可选的 TextEdit 文稿。打开文稿后可用「识别前台文稿」。';
+-    const select = panel.control('external-window');
+-    await select.update({options: [{value: '', label: '选择文稿'},
+-      ...found.map(({id, label}) => ({value: id, label}))]});
+-    await select.update({value: capture ? found[0].id : ''});
+-    choices = found;
+-    choosing = true;
+-    return capture ? '已找到一个文稿。请核对名称和编号，再确认绑定。' :
+-      '请选择确切文稿，把光标放在输入位置后再确认。';
+-  } catch (error) {
+-    return resultMessage({actionState: 'not_started', code: error?.code}).replace('自测失败 · ', '');
+-  } finally {
+-    findingTarget = false;
++    const {value} = await draftControl.getState();
++    if (typeof value !== 'string') throw Error('DRAFT_UNAVAILABLE');
++    if (!value) return notify('尚无已收文字。');
++    await clipboard.copy(value);
++    await notify('已复制已收文字。');
++  } catch (_) {
++    await notify('无法复制已收文字，请稍后重试。');
+   }
+ }
+ 
+-click('find-external', () => chooseTextEdit(false));
+-click('capture-external', () => chooseTextEdit(true));
+-click('bind-external', async () => {
+-  if (writing) return '有一条写入正在处理，请稍后重试。';
+-  const {value} = await panel.control('external-window').getState();
+-  const choice = choices.find(item => item.id === value);
+-  if (!choice || !choosing) return '请先选择 TextEdit 文稿。';
+-  try {
+-    const destination = await external.bind(choice.id);
+-    const choiceIsCurrent = !quitting && choosing && choices.includes(choice);
+-    if (!choiceIsCurrent || writing) {
+-      await destination.release();
+-      return choiceIsCurrent ? '有一条写入正在处理，请稍后重试。' : '目标列表已刷新，请重新选择。';
+-    }
+-    return selectTarget(destination);
+-  } catch (error) {
+-    return resultMessage({actionState: 'not_started', code: error?.code}).replace('自测失败 · ', '');
+-  }
+-});
+-click('run-test', async () => {
+-  if (!target || targetIssue || writing || changingTarget || selfTesting) return '请在目标可用时运行自测。';
+-  const destination = target;
+-  selfTesting = true;
+-  try {
+-    if (destination !== draftTarget) {
+-      testStatus = '请在 5 秒内切回已绑定的 TextEdit 文稿，并放置单个光标。';
+-      await render();
+-      await new Promise(resolve => setTimeout(resolve, 5000));
+-    }
+-    if (quitting || destination !== target) return '目标已改变，请重新发起自测。';
+-    testStatus = '正在验证写入…';
+-    render().catch(() => {});
+-    testStatus = resultMessage(await writeToTarget(sample));
+-  } catch (_) {
+-    testStatus = '自测结果待核对 · 请检查原文稿后再操作。';
+-  } finally {
+-    selfTesting = false;
++async function openPairing(observedAtMs) {
++  if (localOnly) {
++    await pairingWindow.control('pair-notice').update({text: '未能加载手机接收服务。请检查是否已有接收器在运行，并使用配套的 OpenDesk 版本。'});
++    return pairingWindow.show();
+   }
+-  return '';
+-});
++  return pairingPanel.requestOpen(observedAtMs);
++}
+ 
+-click('enable', openConnection);
+-click('config', () => {
+-  if (!hook) return '请先开启本机连接。';
+-  clipboard.copy(JSON.stringify({transport: 'loopback-webhook', url: hook.url, headers: hook.requestHeaders(), ...receiver.configuration()}));
+-  return '已复制临时连接配置。';
+-});
+-click('pause', () => receiver.togglePause());
+-click('buffer', () => buffer.copy(value => clipboard.copy(value)) ? '已复制缓存。' : '缓存为空。');
+-click('clear', clearBuffer);
+-click('revoke', () => {
+-  revoke();
+-  return windows ? '已撤销本机测试连接并清空缓存。手机授权不受影响。' : '已撤销连接并清空缓存。旧配置已失效。';
+-});
+-click('quit', quit);
+ dispatchAction = async event => {
++  if (quitting) return;
+   if (event.id === 'app.quit-requested') await quit();
+-  else if (event.id === 'voice-buffer.clear' && !quitting) {
+-    const notice = clearBuffer();
+-    await panel.control('notice').update({text: notice});
+-    await render();
+-  } else if (event.id === 'opendesk.open' && windows) await openWorkflow(event.observedAtMs);
+-  else if (event.id === 'opendesk.open' || event.id === 'voice-pairing.open') await openPairing(event.observedAtMs);
+-  else if (event.id === 'voice-pairing.cancel' || event.id === 'voice-pairing.window-hidden') await pairingPanel.cancelOpen(event.observedAtMs);
+-  else if (event.id === 'voice-workflow.open') await openWorkflow(event.observedAtMs);
++  else if (event.id === 'voice-buffer.copy') {
++    try {
++      await notify(buffer.copy(text => clipboard.copy(text)) ? '已复制语音缓存。' : '暂无语音缓存。');
++    } catch (_) {
++      await notify('无法复制，语音缓存已保留。');
++    }
++  } else if (event.id === 'voice-buffer.clear') {
++    buffer.clear();
++    await updateBufferMenu();
++  } else if (event.id === 'voice-draft.copy') await copyDraft();
++  else if (event.id === 'voice-draft.resume') {
++    const restored = await bindDraft();
++    if (restored === true) await notify('面板接收已恢复。请在手机上刷新并核对下一段去向。');
++    if (restored === false) await notify('暂时无法恢复面板接收，请稍后重试。');
++  } else if (['opendesk.open', 'voice-pairing.open', 'voice-workflow.open'].includes(event.id)) {
++    await openPairing(event.observedAtMs);
++  } else if (!localOnly && ['voice-pairing.cancel', 'voice-pairing.window-hidden'].includes(event.id)) {
++    await pairingPanel.cancelOpen(event.observedAtMs);
++  }
+ };
+ 
+-if (windows) {
+-  await Promise.all(['find-external', 'capture-external', 'external-candidate'].map(id =>
+-    panel.control(id).update({visible: false})));
+-  await panel.control('tools-toggle').update({active: true});
+-  await panel.control('tools-body').update({visible: true});
+-  if (localOnly) {
+-    await panel.control('back-to-pairing').update({text: '手机连接说明'});
+-    await app.updateMenuItem('voice-pairing.open.menu', {label: '手机连接说明'});
+-  } else {
+-    await panel.control('back-to-pairing').update({text: '连接手机'});
+-    pairingWindow.control('phone-workflow').on('click', event => openWorkflow(Date.parse(event?.timestamp)));
+-  }
+-}
+-if (lanDraft || windows) {
+-  try {
+-    await selectTarget(draftTarget);
+-  } catch (_) {
+-    targetIssue = '面板文稿暂不可用，请在「测试与缓存」中恢复接收。';
+-    console.log('VOICE_RECEIVER_DRAFT_BIND_FAILED');
+-  }
+-}
+-const startupNotice = openConnection();
+-if (startupNotice || localOnly) await panel.control('notice').update({text: startupNotice || phoneUnavailable});
+-await render();
+-if (windows && !startupActions.length) await openWorkflow();
++if (await bindDraft() === false) await notify('面板接收暂不可用，可从接收器菜单选择「恢复面板接收」。');
++openConnection();
+ const queued = startupActions.splice(0).map(dispatchAction);
+-await Promise.all([pairingPanel.refresh(), ...queued]);
++if (localOnly) {
++  if (!queued.length) await openPairing();
++  await Promise.all(queued);
++} else await Promise.all([pairingPanel.refresh(), ...queued]);
+ console.log('VOICE_RECEIVER_DIRECT_APP_LOADED');
+diff --git a/apps/voice-input-receiver/opendesk.app.json b/apps/voice-input-receiver/opendesk.app.json
+index c8e3411..4f6500a 100644
+--- a/apps/voice-input-receiver/opendesk.app.json
++++ b/apps/voice-input-receiver/opendesk.app.json
+@@ -1 +1 @@
+-{"schemaVersion":1,"id":"com.opendesk.voice-input-receiver","name":"Voice Input Receiver","version":"0.14.0","runtime":{"minVersion":"2.15.0"},"entry":"main.js","singleInstance":true,"window":{"mainId":"voice-input-receiver-main","closeBehavior":"hide"},"tray":{"enabled":true,"icons":{"windows":"assets/tray.ico","macos":"assets/tray-template.png"},"tooltip":"Voice Input Receiver","primaryAction":"opendesk.open","menuMode":"merge","menu":[{"id":"voice-pairing.open.menu","label":"连接手机","action":"voice-pairing.open"},{"id":"voice-pairing.cancel.menu","label":"取消等待连接手机","action":"voice-pairing.cancel","visible":false},{"id":"voice-workflow.open.menu","label":"文稿与缓存","action":"voice-workflow.open"},{"id":"voice-buffer.clear.menu","label":"清空语音缓存","action":"voice-buffer.clear"}]}}
++{"schemaVersion":1,"id":"com.opendesk.voice-input-receiver","name":"Voice Input Receiver","version":"0.14.3","runtime":{"minVersion":"2.15.0"},"entry":"main.js","singleInstance":true,"window":{"mainId":"voice-input-receiver-main","closeBehavior":"hide"},"tray":{"enabled":true,"icons":{"windows":"assets/tray.ico","macos":"assets/tray-template.png"},"tooltip":"Voice Input Receiver","primaryAction":"opendesk.open","menuMode":"merge","menu":[{"id":"voice-pairing.open.menu","label":"连接手机","action":"voice-pairing.open"},{"id":"voice-pairing.cancel.menu","label":"取消等待连接手机","action":"voice-pairing.cancel","visible":false},{"id":"voice-draft.copy.menu","label":"复制已收文字","action":"voice-draft.copy","visible":false},{"id":"voice-draft.resume.menu","label":"恢复面板接收","action":"voice-draft.resume","visible":false},{"id":"voice-buffer.copy.menu","label":"复制语音缓存","action":"voice-buffer.copy","visible":false},{"id":"voice-buffer.clear.menu","label":"清空语音缓存","action":"voice-buffer.clear","visible":false}]}}
+diff --git a/apps/voice-input-receiver/pairing-panel.js b/apps/voice-input-receiver/pairing-panel.js
+index 882f5bd..0db982b 100644
+--- a/apps/voice-input-receiver/pairing-panel.js
++++ b/apps/voice-input-receiver/pairing-panel.js
+@@ -22,7 +22,7 @@ function voiceReceiverCredentials(state) {
+ }
+ 
+ globalThis.VoiceReceiverPairingPanel = function VoiceReceiverPairingPanel(panel, api, copyText, {
+-  afterShow, setWaiting, notifyWaiting, windows = false,
++  setWaiting, notifyWaiting, windows = false,
+ }) {
+   const available = typeof api?.status === 'function' && typeof api.setAutoPairing === 'function';
+   const patches = new Map();
+@@ -39,7 +39,7 @@ globalThis.VoiceReceiverPairingPanel = function VoiceReceiverPairingPanel(panel,
+   let acting = false;
+   let binding = false;
+   let stopped = false;
+-  let requested = !windows;
++  let requested = true;
+   let networks = null;
+   let listedDevices = '';
+   let visible = false;
+@@ -201,7 +201,6 @@ globalThis.VoiceReceiverPairingPanel = function VoiceReceiverPairingPanel(panel,
+     if (!stopped && requested && currentIntent === intent) {
+       await panel.show();
+       visible = true;
+-      if (!stopped && requested && currentIntent === intent) await afterShow();
+     }
+     await syncWaiting();
+   }
+diff --git a/apps/voice-input-receiver/panel.css b/apps/voice-input-receiver/panel.css
+index 1eb52c2..5daac05 100644
+--- a/apps/voice-input-receiver/panel.css
++++ b/apps/voice-input-receiver/panel.css
+@@ -9,12 +9,10 @@ body { margin: 0; overflow-anchor: none; }
+ * { box-sizing: border-box; }
+ p { margin: 0; overflow-wrap: anywhere; }
+ .card { background: white; border: 1px solid #d4deeb; border-radius: 12px; padding: 12px 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+-.section-head, .actions, .candidate { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
++.section-head, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+ .section-head { justify-content: space-between; }
+ .section-title { font-size: 15px; font-weight: 700; }
+-.status { padding: 2px 8px; border-radius: 5px; background: #ebf2fb; color: #284769; overflow-wrap: anywhere; max-width: 100%; }
+-.description, .notice, .draft-label { color: #475871; }
+-.draft-label, .candidate label { font-weight: 600; font-size: 13px; }
++.description, .notice { color: #475871; }
+ button, select, textarea { font: inherit; color: inherit; border: 1px solid #9daec3; background: white; border-radius: 7px; }
+ button { min-height: 32px; padding: 4px 10px; font-weight: 600; }
+ button:not(:disabled):hover { background: #edf3fa; }
+@@ -23,21 +21,8 @@ button.primary:not(:disabled):hover { background: #183d6d; }
+ button:disabled, select:disabled { color: #535f70; background: #f1f4f8; border-color: #cad3df; }
+ button:focus, select:focus, textarea:focus { outline: 2px solid #075ab2; outline-offset: 2px; }
+ select { min-height: 32px; flex: 1; min-width: 0; max-width: 100%; }
+-textarea { display: block; width: 100%; box-sizing: border-box; resize: vertical; min-height: 62px; padding: 6px 9px; background: #f8fafd; }
+ textarea::placeholder { color: #536781; opacity: 1; }
+-footer { display: grid; gap: 6px; }
+-.quit { margin-left: auto; }
+-.disclosure-toggle { cursor: pointer; border: 0; background: transparent; min-height: 38px; }
+-.disclosure { border-top: 1px solid #cbd8e8; min-width: 0; }
+-.disclosure > .disclosure-toggle { padding: 8px; width: 100%; text-align: left; font-weight: 650; }
+-.disclosure-toggle::before { content: "▸"; margin-inline-end: .45em; }
+-.disclosure-toggle[aria-pressed="true"]::before { content: "▾"; }
+-.tools-disclosure { margin-top: 5px; }
+-.tools-disclosure > .disclosure-toggle { padding-inline: 8px; color: #475871; font-size: 13px; }
+ .disclosure-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0 4px 12px; }
+-.workflow { max-width: 520px; margin: auto; padding: 16px; }
+-.workflow > header { margin-bottom: 8px; }
+-.workflow > .notice { margin-bottom: 8px; }
+ .pairing {
+   display: flex;
+   flex-direction: column;
+diff --git a/apps/voice-input-receiver/panel.html b/apps/voice-input-receiver/panel.html
+index ea8b67d..ddcaf3b 100644
+--- a/apps/voice-input-receiver/panel.html
++++ b/apps/voice-input-receiver/panel.html
+@@ -3,7 +3,6 @@
+     <section class="disclosure-body" id="phone-settings" aria-label="手机接收设置" hidden>
+       <div class="section-head">
+         <p class="section-title" role="heading" aria-level="1">手机接收</p>
+-        <button id="phone-workflow" type="button">查看文稿</button>
+       </div>
+       <p class="description" role="status" id="phone-status"></p>
+       <div class="actions" id="phone-offline" hidden>
+@@ -44,4 +43,5 @@
+       <span class="toast-text"><span id="pair-toast-message" class="toast-device"></span> <span class="toast-result">已连接</span></span>
+     </div>
+   </section>
++  <textarea id="draft" hidden readonly tabindex="-1" aria-label="面板文稿" spellcheck="false"></textarea>
+ </main>
+diff --git a/apps/voice-input-receiver/service.js b/apps/voice-input-receiver/service.js
+index 22db218..7bb1788 100644
+--- a/apps/voice-input-receiver/service.js
++++ b/apps/voice-input-receiver/service.js
+@@ -65,7 +65,7 @@ function createService(core, randomUUID, buffer, insertBoundText) {
+       if (query.method === 'GET' && query.path === '/v1/health') {
+         return response(200, {version: 1, ...session, deviceId: session.targetDeviceId,
+           receiveReady: !paused, applyReady: state().applyReady, bindingId,
+-          capabilities: ['bound-textedit', 'controlled-draft', 'targetBindingV1']});
++          capabilities: ['controlled-draft', 'targetBindingV1']});
+       }
+       if (query.method === 'GET' && query.path.startsWith(segments + '/')) {
+         const previous = results.get(query.path.slice(segments.length + 1));
+diff --git a/apps/voice-input-receiver/workflow.html b/apps/voice-input-receiver/workflow.html
+deleted file mode 100644
+index f547b88..0000000
+--- a/apps/voice-input-receiver/workflow.html
++++ /dev/null
+@@ -1,66 +0,0 @@
+-<main lang="zh-CN" class="receiver">
+-  <section class="workflow" id="workflow-view" aria-label="文稿与缓存">
+-    <header class="section-head">
+-      <p class="section-title" role="heading" aria-level="1">文稿与缓存</p>
+-      <button tabindex="0" id="back-to-pairing" type="button">返回连接手机</button>
+-    </header>
+-    <p class="notice" id="notice" role="status"></p>
+-    <section class="disclosure">
+-      <button tabindex="0" class="disclosure-toggle" id="target-toggle" type="button" aria-controls="target-body">绑定接收文稿</button>
+-      <div class="disclosure-body" id="target-body" hidden>
+-        <div class="section-head">
+-          <p class="section-title" role="heading" aria-level="2">接收目标</p>
+-          <span class="status" id="target-status" role="status">未绑定</span>
+-        </div>
+-        <p class="description" id="target-detail">手机文字默认写入面板文稿。可为本机测试选择一份 TextEdit 纯文本文稿。</p>
+-        <div class="actions">
+-          <button tabindex="0" class="primary" id="find-external" type="button">选择 TextEdit 文稿</button>
+-          <button tabindex="0" id="capture-external" type="button">识别前台文稿</button>
+-          <button tabindex="0" id="unbind" type="button" hidden>解除绑定</button>
+-        </div>
+-        <div class="candidate" id="external-candidate">
+-          <label for="external-window">TextEdit 文稿</label>
+-          <select id="external-window" aria-label="TextEdit 文稿" disabled><option value="">选择文稿</option></select>
+-          <button tabindex="0" class="primary" id="bind-external" type="button" disabled>确认绑定</button>
+-        </div>
+-        <p class="notice" id="delivery-status" role="status">尚未收到投递。</p>
+-        <p class="notice" id="unconfirmed" role="status"></p>
+-      </div>
+-    </section>
+-    <section class="tools-disclosure">
+-      <button tabindex="0" class="disclosure-toggle" id="tools-toggle" type="button" aria-controls="tools-body">测试与缓存</button>
+-      <div class="disclosure-body" id="tools-body" hidden>
+-        <section class="card">
+-          <div class="section-head">
+-            <p class="section-title" role="heading" aria-level="2">输入自测</p>
+-            <button tabindex="0" id="bind-draft" type="button">恢复面板文稿接收</button>
+-            <button tabindex="0" id="run-test" type="button" disabled>运行自测</button>
+-          </div>
+-          <p class="description" id="test-status" role="status">已配对手机发来的文字显示在面板文稿中。关闭窗口后仍可接收。</p>
+-          <label class="draft-label" for="draft">面板文稿</label>
+-          <textarea id="draft" aria-label="面板文稿" rows="3" readonly spellcheck="false" placeholder="已写入面板的文字在这里显示"></textarea>
+-        </section>
+-        <section class="card">
+-          <div class="section-head">
+-            <p class="section-title" role="heading" aria-level="2">本机测试连接</p>
+-            <span class="status" id="status" role="status">正在启用本机连接</span>
+-          </div>
+-          <p class="description">本机配置用于可信测试发送器。</p>
+-          <div class="actions">
+-            <button tabindex="0" id="config" type="button" disabled>复制本机配置</button>
+-            <button tabindex="0" id="pause" type="button" disabled>暂停接收</button>
+-            <button tabindex="0" id="revoke" type="button" disabled>撤销本机连接</button>
+-            <button tabindex="0" class="primary" id="enable" type="button" hidden>开启本机连接</button>
+-          </div>
+-        </section>
+-        <footer>
+-          <div class="actions">
+-            <button tabindex="0" id="buffer" type="button" disabled>复制语音缓存 (0)</button>
+-            <button tabindex="0" id="clear" type="button" disabled>清空缓存</button>
+-            <button tabindex="0" class="quit" id="quit" type="button">退出</button>
+-          </div>
+-        </footer>
+-      </div>
+-    </section>
+-  </section>
+-</main>
+diff --git a/tests/voice-input-receiver/README.md b/tests/voice-input-receiver/README.md
+index beae814..3d7f21f 100644
+--- a/tests/voice-input-receiver/README.md
++++ b/tests/voice-input-receiver/README.md
+@@ -2,13 +2,13 @@
+ 
+ 所有命令从 OpenDesk 仓库根运行。手机配对界面改版按 [配对码直显目标与关键 UI 验收](../../apps/voice-input-receiver/PAIRING-UI-ACCEPTANCE.zh-CN.md) 执行。下文是本机接收与投递测试入口。
+ 
+-接收器 0.8.0 的「测试与缓存」提供「复制本机配置」、本机暂停、撤销与面板自测。「绑定接收文稿」提供 TextEdit 选择和确认。
++历史版本 0.8.0 的「测试与缓存」提供「复制本机配置」、本机暂停、撤销与面板自测。「绑定接收文稿」提供 TextEdit 选择和确认。
+ 
+-## Windows 11 手机接收与离线验证（接收器 0.14.0）
++## Windows 11 手机接收与离线验证（接收器 0.14.3）
+ 
+ 统一 Runtime 使用 OpenDesk 2.24.0。保留包 ID `com.opendesk.voice-input-receiver`、主窗口 ID、单实例与托盘配置。用 Windows 标准 CGO 构建流程编译 `./cmd/opendesk`，并将完整应用目录与配套 UI Host 一同打包。无需 Go overlay、测试标签或独立接收器进程。集成时同时更新 Runtime 和小应用，仅替换脚本无法启用原生接口。
+ 
+-Windows 下首次打开文稿窗口，不自动开启局域网监听。配对地址需手动添加，操作见[接收器使用说明](../../apps/voice-input-receiver/README.md)。Windows 安全存储与独占锁按当前系统用户隔离，复制便携目录或切换 App Mode 数据目录不会产生独立的手机身份。请勿把本机安全存储、回执数据库或锁文件打入发布包。
++Windows 下首次打开「连接手机」，不自动开启局域网监听。配对地址需手动添加，操作见[接收器使用说明](../../apps/voice-input-receiver/README.md)。Windows 安全存储与独占锁按当前系统用户隔离，复制便携目录或切换 App Mode 数据目录不会产生独立的手机身份。请勿把本机安全存储、回执数据库或锁文件打入发布包。
+ 
+ 依赖已在本地缓存时，可从仓库根目录离线执行以下命令。仅测试工具使用 `voice_fixture` 标签。
+ 
+@@ -38,12 +38,14 @@ go run ./scripts/tools/app-mode-payload -target windows -source "$PWD/apps/voice
+ 
+ | 验证范围 | 可确认的结果 |
+ | --- | --- |
+-| Windows 面板合成夹具 | 加载真实入口和模板，模拟控件、私网列表及 App Shell。覆盖选网、掉线、手动启停、扫描、撤销、隐藏再打开、结果未知、满容量与本机自测分离。 |
++| Windows 面板合成夹具 | 加载真实入口和模板，模拟控件、私网列表及 App Shell。覆盖选网、掉线、手动启停、扫描、撤销、隐藏再打开、结果未知、满容量、菜单恢复与后台收件。 |
+ | 回环协议夹具 | 仅连接 `127.0.0.1` 随机端口。合成手机使用 TLS 1.3、六位码 CPace 和现有授权。验证重建接收器后身份及授权保留，未授权、错误授权期、错误绑定、暂停、正文摘要不符、旧序号和撤销后请求均被拒绝。 |
+ | 文稿投递 | 真实 Go 处理器和应用入口通过管道串联。写前复核许可，模拟只读控件写后比对全文，核对 UTF-8 区间、APPLIED / PROVED、原回执查询、重复投递只写一次及重建后的撤销状态。 |
+ | 尚需现场验证 | Windows 网卡绑定、系统防火墙、DPAPI、跨进程独占与磁盘回执、真实 WebView2 控件、手机手动连接和实际投递。夹具使用内存安全存储替身与内存 SQLite，不能证明这些系统行为。 |
+ 
+-## 浏览器手测（Mac 接收，同机或局域网发送）
++## 旧版浏览器手测（Mac 接收，同机或局域网发送）
++
++以下记录仅适用保留本机测试页的旧版。0.14.3 的手机面板模式不再提供本机配置和 TextEdit 绑定。按上方手机验收入口执行，关窗后也应正常收件。
+ 
+ 1. 启动接收器。若权限检查显示缺少辅助功能权限，先在「系统设置 → 隐私与安全性 → 辅助功能」授权同一 OpenDesk 入口。
+ 
+diff --git a/tests/voice-input-receiver/controlled-draft.test.js b/tests/voice-input-receiver/controlled-draft.test.js
+index 9c4a251..f1e050a 100644
+--- a/tests/voice-input-receiver/controlled-draft.test.js
++++ b/tests/voice-input-receiver/controlled-draft.test.js
+@@ -19,7 +19,7 @@ function draftFixture(initial) {
+   return {control, read, writes: () => writes};
+ }
+ 
+-test('visible draft preserves the original through no binding, replay and reconnect', async () => {
++test('controlled draft preserves the original through no binding, replay and reconnect', async () => {
+   const original = '原稿 · Original\n\n';
+   const fixture = draftFixture(original);
+   let destination;
+@@ -72,47 +72,93 @@ test('draft aborts before the setter and requires its own readback after submiss
+   assert.equal(fixture.read(), 'original');
+ });
+ 
+-test('Windows starts in the local draft and keeps it on menu, pairing and second launch', async () => {
+-  const fs = require('node:fs');
+-  const path = require('node:path');
+-  const dir = path.join(__dirname, '../../apps/voice-input-receiver');
+-  const controls = new Map();
+-  const shown = [];
+-  let dispatch;
+-  const app = {
+-    getCapabilities: () => ({available: true, packageId: 'com.opendesk.voice-input-receiver', mainWindowId: 'main'}),
+-    onAction(handler) { dispatch = handler; },
+-    async updateMenuItem() {},
+-  };
+-  const ui = {async createWindow(spec) {
+-    const html = fs.readFileSync(path.join(dir, spec.content.file), 'utf8');
+-    const local = new Map();
+-    for (const [, id] of html.matchAll(/\bid="([\w-]+)"/g)) {
+-      const state = {id, value: ''};
+-      local.set(id, {state, async getState() {return state;}, on(event, fn) {this[event] = fn;},
+-        async update(patch) {Object.assign(state, patch);}});
+-      if (spec.content.file === 'workflow.html') controls.set(id, local.get(id));
++const {runtime, root} = require('./tools/phone-fixture/runtime');
++const manifest = require('../../apps/voice-input-receiver/opendesk.app.json');
++const appDir = require('node:path').join(root, 'apps/voice-input-receiver');
++
++test('only Connect Phone is visible at startup, including stale open actions and second launch', async () => {
++  const html = require('node:fs').readFileSync(appDir + '/panel.html', 'utf8');
++  assert.doesNotMatch(html, /文稿与缓存|返回连接手机|查看文稿|测试与缓存|运行自测/);
++  assert.match(html, /<textarea id="draft" hidden readonly tabindex="-1"/);
++  assert.deepEqual(manifest.tray.menu.filter(item => item.visible !== false).map(item => item.action), ['voice-pairing.open']);
++  assert.ok(!manifest.tray.menu.some(item => item.action === 'voice-workflow.open'));
++  for (const os of ['darwin', 'windows']) {
++    let online = true, binds = 0, job;
++    const pairing = {async status() {
++      return {networkReady: online, enabled: true, paused: false, codeState: 'OPEN', code: '001234', address: '192.168.1.8:48448'};
++    }, async clearAutoPairing() { return this.status(); }};
++    const completions = [];
++    const f = await runtime({os, pairing, draft: {async control(op, arg) {
++      if (op === 'bind') binds++;
++      if (op === 'take') {const next = job; job = null; return next;}
++      if (op === 'allowed') return {allowed: true};
++      if (op === 'complete') {completions.push(JSON.parse(arg)); return {saved: true};}
++    }}});
++    assert.deepEqual(f.windows.map(w => w.content.file), ['panel.html']);
++    assert.deepEqual(f.shown, ['连接手机']);
++    assert.equal(f.state('pair-code').text, '001234');
++    await f.dispatch({id: 'voice-pairing.window-hidden', observedAtMs: 20});
++    await f.dispatch({id: 'voice-workflow.open', observedAtMs: 19});
++    job = {id: 'job1', text: '手机 🧪\n'};
++    await f.poll();
++    await f.poll();
++    assert.deepEqual(f.writes, ['原文\n手机 🧪\n']);
++    assert.deepEqual(completions, [{id:'job1', state:'APPLIED', start:7}]);
++    assert.deepEqual(f.copied, []);
++    if (os === 'darwin') {
++      online = false; await f.tick();
++      online = true; await f.tick();
+     }
+-    return {on() {}, controls: () => [], control: id => local.get(id), async show() {shown.push(spec.title);}, async hide() {}};
+-  }};
+-  const context = {automation: {app}, Execution: {scriptDir: dir}, File: {join: path.join, exists: () => false,
+-    read: file => fs.readFileSync(file, 'utf8')}, System: {getPlatformInfo: () => ({os: 'windows', arch: 'amd64'})},
+-    crypto: {randomUUID}, ui, Webhook: {listen: () => ({close() {}})}};
+-  const source = fs.readFileSync(path.join(dir, 'main.js'), 'utf8');
+-  await require('node:vm').runInNewContext('(async () => {' + source + '\n})()', context);
+-  const state = id => controls.get(id).state;
+-  assert.equal(shown.length, 1);
+-  assert.equal(state('tools-body').visible, true);
+-  assert.equal(state('find-external').visible, false);
+-  assert.equal(state('run-test').disabled, false);
+-  await controls.get('run-test').click();
+-  assert.match(state('test-status').text, /已读回确认/);
+-  const original = state('draft').value;
+-  assert.match(original, /中文和 English/);
+-  await dispatch({id: 'voice-pairing.open'});
+-  assert.match(state('notice').text, /Windows.*手机/);
+-  await dispatch({id: 'opendesk.open', source: 'second-instance'});
+-  assert.equal(shown.length, 3);
+-  assert.equal(state('draft').value, original);
+-  assert.equal(new Set(shown).size, 1);
++    assert.deepEqual(f.shown, ['连接手机']);
++    for (const id of ['voice-workflow.open', 'opendesk.open', 'voice-pairing.open']) await f.dispatch({id, observedAtMs: 21});
++    assert.deepEqual(f.shown, Array(4).fill('连接手机'));
++    await f.dispatch({id: 'voice-draft.resume'});
++    await f.dispatch({id: 'voice-draft.copy'});
++    assert.deepEqual(f.copied, f.writes);
++    assert.equal(binds, 1);
++    assert.deepEqual(f.writes, ['原文\n手机 🧪\n']);
++    await f.dispatch({id: 'app.quit-requested'});
++  }
++});
++
++test('a failed initial bind can be restored explicitly without reopening, losing the draft or replaying', async () => {
++  let attempts = 0, takes = 0;
++  const f = await runtime({draft: {async control(action) {
++    if (action === 'bind' && ++attempts < 3) throw Error('temporarily unavailable');
++    if (action === 'take') takes++;
++  }}});
++  await f.poll();
++  assert.equal(takes, 0);
++  assert.equal(f.menus.get('voice-draft.resume.menu').visible, true);
++  await f.dispatch({id:'voice-draft.resume'});
++  assert.match(f.notices.at(-1), /暂时无法恢复/);
++  await Promise.all([f.dispatch({id:'voice-draft.resume'}), f.dispatch({id:'voice-draft.resume'})]);
++  await f.poll();
++  assert.equal(takes, 1);
++  assert.equal(attempts, 3);
++  assert.equal(f.menus.get('voice-draft.resume.menu').visible, false);
++  assert.equal(f.state('draft').value, '原文\n');
++  assert.equal(f.writes.length, 0);
++  assert.deepEqual(f.shown, ['连接手机']);
++});
++
++test('a cached loopback delivery is recoverable on demand and never copied or applied automatically', async () => {
++  const f = await runtime({draft: {async control() {}}});
++  const payload = '隔离缓存 🟢';
++  const body = {version:1, formatVersion:1, ...f.peer, deliveryId:randomUUID(), segmentId:randomUUID(),
++    kind:'segment', sequence:1, payload, payloadHash:core.sha256(payload)};
++  const post = () => f.webhook({body:{method:'POST', path:'/v1/voice-input/segments',
++    senderId:f.peer.senderId, pairingEpoch:f.peer.pairingEpoch, body}});
++  assert.equal((await post()).body.state, 'RECEIVED');
++  assert.equal(f.menus.get('voice-buffer.copy.menu').visible, true);
++  assert.deepEqual(f.copied, []);
++  await f.dispatch({id:'voice-buffer.copy'});
++  await f.dispatch({id:'voice-buffer.copy'});
++  assert.deepEqual(f.copied, [payload, payload]);
++  await f.dispatch({id:'voice-buffer.clear'});
++  assert.equal((await post()).body.state, 'RECEIVED');
++  assert.equal(f.menus.get('voice-buffer.copy.menu').visible, false);
++  assert.equal(f.menus.get('voice-buffer.clear.menu').visible, false);
++  assert.deepEqual(f.writes, []);
++  assert.equal(f.state('draft').value, '原文\n');
+ });
+diff --git a/tests/voice-input-receiver/focused-input.test.js b/tests/voice-input-receiver/focused-input.test.js
+index a72af00..9a9c451 100644
+--- a/tests/voice-input-receiver/focused-input.test.js
++++ b/tests/voice-input-receiver/focused-input.test.js
+@@ -137,7 +137,12 @@ function runtime({binary = true, packaged = fs.existsSync(path.join(root, 'asset
+           });
+         }
+         if (file === helper && args[0] === '-management-status') {
+-          assert.deepEqual(Array.from(args), ['-management-status', '-state-dir', stateDir]);
++          if (management === 'old-helper') {
++            if (args.includes('-report-input-safety')) throw Object.assign(Error('EXIT_NONZERO'), {stderr: 'flag provided but not defined: -report-input-safety'});
++            assert.deepEqual(Array.from(args), ['-management-status', '-state-dir', stateDir]);
++            return {stdout: 'ready'};
++          }
++          assert.deepEqual(Array.from(args), ['-management-status', '-state-dir', stateDir, '-report-input-safety']);
+           if (typeof management === 'function') return management();
+           if (management === null) throw Object.assign(Error('EXIT_NONZERO'), {stdout: 'ready\n'});
+           return {stdout: management + '\n'};
+@@ -263,6 +268,14 @@ test('a different discoverable receiver allows this app to offer manual pairing'
+   assert.equal(launches[1].options.signal.aborted, true);
+ });
+ 
++test('older helpers keep their original management probe and do not restart', async () => {
++  const r = runtime({management:'old-helper'});
++  await r.run();
++  assert.equal(r.controls.get('focused-manage').disabled, false);
++  assert.equal(r.launches().length, 1);
++  await r.click('quit');
++});
++
+ test('accessibility and paused states keep management available and refresh without relaunch', async () => {
+   const r = runtime({management: 'accessibility_required'});
+   await r.run();
+@@ -270,6 +283,11 @@ test('accessibility and paused states keep management available and refresh with
+   assert.equal(r.controls.get('focused-manage').disabled, false);
+   await r.click('manage');
+   assert.match(r.controls.get('focused-status').text, /需要辅助功能权限/);
++  r.setManagement('unsafe_focused_target');
++  await r.hostAction('voice-workflow.open');
++  assert.match(r.controls.get('focused-status').text, /无法安全直写.*管理配对/);
++  assert.equal(r.controls.get('focused-manage').disabled, false);
++  assert.equal(r.controls.get('focused-retry').visible, true);
+   r.setManagement('paused');
+   await r.click('retry');
+   assert.match(r.controls.get('focused-status').text, /接收已暂停.*在管理页恢复/);
+diff --git a/tests/voice-input-receiver/service.test.js b/tests/voice-input-receiver/service.test.js
+index ef8bfbe..0521a74 100644
+--- a/tests/voice-input-receiver/service.test.js
++++ b/tests/voice-input-receiver/service.test.js
+@@ -72,7 +72,7 @@ test('readiness starts enabled and each fresh delivery uses the current focus ex
+   assert.equal(ready.deviceId, peer.targetDeviceId);
+   assert.equal(ready.receiveReady, true);
+   assert.equal(ready.applyReady, true);
+-  assert.deepEqual(ready.capabilities, ['bound-textedit', 'controlled-draft', 'targetBindingV1']);
++  assert.deepEqual(ready.capabilities, ['controlled-draft', 'targetBindingV1']);
+   const first = delivery(1, '# 标题\nHello 🕊\n');
+   const initial = await send('POST', segments, first);
+   assert.equal(initial.status, 202);
+diff --git a/tests/voice-input-receiver/tools/phone-fixture/runtime.js b/tests/voice-input-receiver/tools/phone-fixture/runtime.js
+index 9d186d8..830fc51 100644
+--- a/tests/voice-input-receiver/tools/phone-fixture/runtime.js
++++ b/tests/voice-input-receiver/tools/phone-fixture/runtime.js
+@@ -7,20 +7,23 @@ const vm = require('node:vm');
+ const root = path.resolve(__dirname, '../../../..');
+ const dir = path.join(root, 'apps/voice-input-receiver');
+ 
+-async function runtime({pairing = {}, draft, onWrite, initial = '原文\n'} = {}) {
+-  let dispatch, poll, tick;
++async function runtime({os = 'windows', pairing = {}, draft, onWrite, initial = '原文\n'} = {}) {
++  let dispatch, poll, tick, webhook;
++  const ids = [];
++  const menus = new Map(), notices = [], windows = [];
+   const shown = [], controls = new Map(), copied = [], writes = [];
+   const app = {
+     getCapabilities: () => ({available: true, packageId: 'com.opendesk.voice-input-receiver', mainWindowId: 'main'}),
+     onAction(handler) { dispatch = handler; },
+-    async updateMenuItem() {},
++    async updateMenuItem(id, patch) { menus.set(id, patch); },
+     voiceInputPairing: {status: async () => ({enabled: false, networkReady: false, devices: []}),
+       interfaces: async () => [], setAutoPairing: async () => app.voiceInputPairing.status(),
+       async setPaused() {}, async enable() {}, async disable() {}, async revoke() {}, async clearAutoPairing() {}, ...pairing},
+     voiceInputPanelDraft: draft,
+     async quit() {},
+   };
+-  const ui = {async createWindow(spec) {
++  const ui = {async toast({message}) { notices.push(message); return {async close() {}}; }, async createWindow(spec) {
++    windows.push(spec);
+     let visible = false;
+     const html = fs.readFileSync(path.join(dir, spec.content.file), 'utf8');
+     const local = new Map();
+@@ -40,13 +43,16 @@ async function runtime({pairing = {}, draft, onWrite, initial = '原文\n'} = {}
+     return {on() {}, controls: () => [], control: id => local.get(id), async show() {visible = true; shown.push(spec.title);},
+       async hide() {visible = false;}, async getState() {return {visible};}};
+   }};
+-  const context = {automation: {app}, Execution: {scriptDir: dir}, File: {join: path.join, exists: () => false,
+-    read: file => fs.readFileSync(file, 'utf8')}, System: {getPlatformInfo: () => ({os: 'windows', arch: 'amd64'})},
++  const context = {AbortController, automation: {app}, Execution: {scriptDir: dir}, File: {join: path.join, exists: () => false,
++    read: file => fs.readFileSync(file, 'utf8')}, System: {getEnv: () => null, getPlatformInfo: () => ({os, arch: 'amd64'})},
+     setInterval(fn) {poll = fn; return fn;}, clearInterval() {poll = undefined;},
+     setTimeout(fn) {tick = fn; return fn;}, clearTimeout() {tick = undefined;}, clipboard: {copy: text => copied.push(text)},
+-    crypto: {randomUUID}, ui, Webhook: {listen: () => ({close() {}})}};
++    crypto: {randomUUID() {const id = randomUUID(); ids.push(id); return id;}}, ui,
++    Webhook: {listen(name, handler) {webhook = handler; return {close() {}};}}};
+   await vm.runInNewContext('(async () => {' + fs.readFileSync(path.join(dir, 'main.js'), 'utf8') + '\n})()', context);
+-  return {dispatch, shown, copied, writes, poll: () => poll(), tick: () => tick(), control: id => controls.get(id),
++  // The loopback service allocates its three peer IDs when the listener starts.
++  const [senderId, targetDeviceId, pairingEpoch] = ids.slice(-3);
++  return {webhook, peer: {senderId, targetDeviceId, pairingEpoch}, dispatch, menus, notices, windows, shown, copied, writes, poll: () => poll(), tick: () => tick(), control: id => controls.get(id),
+     state: id => controls.get(id).state, click: id => controls.get(id).click()};
+ }
+ module.exports = {runtime, root};
+diff --git a/tests/voice-input-receiver/tools/phone-fixture/verify.js b/tests/voice-input-receiver/tools/phone-fixture/verify.js
+index a198321..f11e4ee 100644
+--- a/tests/voice-input-receiver/tools/phone-fixture/verify.js
++++ b/tests/voice-input-receiver/tools/phone-fixture/verify.js
+@@ -35,7 +35,8 @@ async function verify() {
+     const expected = '原文\n# 合成文稿 🧪\nEnglish 与中文\n';
+     assert.deepEqual(app.writes, [expected]);
+     assert.equal(app.state('draft').value, expected);
+-    assert.match(app.state('delivery-status').text, /手机投递已写入/);
++    await app.dispatch({id: 'voice-draft.copy'});
++    assert.deepEqual(app.copied, [expected]);
+     console.log('PASS  Synthetic TLS 1.3 + CPace → authorization → bound panel → exact readback → receipt → replay → revoke');
+   } finally {
+     child.stdin.end();
+diff --git a/tests/voice-input-receiver/windows-phone.test.js b/tests/voice-input-receiver/windows-phone.test.js
+index d5e12c8..9e202db 100644
+--- a/tests/voice-input-receiver/windows-phone.test.js
++++ b/tests/voice-input-receiver/windows-phone.test.js
+@@ -45,7 +45,6 @@ async function fixture({onWrite, initial, allowed = true, saved = true} = {}) {
+     async update(patch) {state = {...state, ...patch}; await app.tick();},
+     async receive() {job = {id: 'synthetic-job', text: '合成文稿 🧪\n'}; await app.poll();},
+     async start() {
+-      await app.click('back-to-pairing');
+       app.state('phone-network').value = wifi.address;
+       await app.click('phone-start');
+     }};
+@@ -53,10 +52,10 @@ async function fixture({onWrite, initial, allowed = true, saved = true} = {}) {
+ 
+ test('Windows never binds on launch or open and filters duplicate, public, unassigned and stale choices', async () => {
+   const f = await fixture();
+-  assert.deepEqual(f.shown, ['语音接收器']);
+-  assert.equal(f.state('back-to-pairing').text, '连接手机');
++  assert.deepEqual(f.shown, ['连接手机']);
+   f.interfaces([wifi, ethernet, {...wifi, name: 'VPN'}, ...['0.0.0.0', '127.0.0.1', '203.0.113.7', '172.32.0.1',
+     '169.254.1.1', '10.0.0.999', '10.0.00.1', '10.0.0.1:80', '::1'].map(address => ({name: 'excluded', address}))]);
++  await f.click('phone-refresh');
+   await f.dispatch({id: 'voice-pairing.open'});
+   assert.equal(f.shown.at(-1), '连接手机');
+   assert.deepEqual(Array.from(f.state('phone-network').options, x => x.value), ['', ethernet.address]);
+@@ -74,7 +73,7 @@ test('Windows never binds on launch or open and filters duplicate, public, unass
+   assert.ok(!f.calls.some(([op]) => op === 'enable'));
+ });
+ 
+-test('Windows presents the approved endpoint and new authorization, switches to the draft and revokes the selected epoch', async () => {
++test('Windows presents the approved endpoint and new authorization, receives while hidden and revokes the selected epoch', async () => {
+   const f = await fixture();
+   await f.start();
+   assert.equal(f.state('pair-code').text, '012345');
+@@ -88,15 +87,15 @@ test('Windows presents the approved endpoint and new authorization, switches to
+   assert.equal(f.state('pair-toast-message').text, device.name);
+   assert.equal(f.state('pair-code').text, '013456');
+   assert.equal(f.state('phone-devices').visible, true);
+-  await f.click('phone-workflow');
+-  assert.equal(f.shown.at(-1), '语音接收器');
++  await f.dispatch({id: 'voice-pairing.window-hidden'});
++  assert.deepEqual(f.shown, ['连接手机']);
+   assert.deepEqual(f.calls.at(-1), ['auto', false]);
+   assert.equal(f.state('pair-code').text, '');
+   await f.receive();
+   assert.deepEqual(f.writes, ['原文\n合成文稿 🧪\n']);
+-  assert.match(f.state('test-status').text, /手机投递已写入/);
++  assert.equal(f.menus.get('voice-draft.copy.menu').visible, true);
+   assert.deepEqual(JSON.parse(f.calls.at(-1)[1]), {id: 'synthetic-job', state: 'APPLIED', start: 7});
+-  await f.click('back-to-pairing');
++  await f.dispatch({id: 'voice-pairing.open'});
+   await f.click('phone-pause');
+   assert.equal(f.state('pair-address').text, '');
+   assert.equal(f.state('phone-pause').text, '恢复手机接收');
+@@ -135,7 +134,7 @@ test('Windows clears stale credentials on loss, does not auto-bind and exposes a
+ test('Windows rejects an incomplete bridge and refuses writes without an explicit last-moment grant', async () => {
+   const partial = await runtime({pairing: {enable: undefined}, draft: {control() {assert.fail('partial bridge');}}});
+   await partial.dispatch({id: 'voice-pairing.open'});
+-  assert.match(partial.state('notice').text, /未能加载手机接收服务/);
++  assert.match(partial.state('pair-notice').text, /未能加载手机接收服务/);
+   for (const allowed of [false, undefined, 1, 'true']) {
+     const f = await fixture({allowed: allowed ?? null});
+     await f.receive();
+@@ -150,17 +149,17 @@ test('Windows does not replay or acknowledge an uncertain readback or an unsaved
+     await f.receive();
+     assert.equal(f.calls.at(-1)[0], 'unbind');
+     assert.equal(JSON.parse(f.calls.at(-2)[1]).state, options.onWrite ? 'UNKNOWN' : 'APPLIED');
+-    assert.match(f.state('delivery-status').text, /待核对/);
+-    assert.match(f.state('test-status').text, /核对正文，勿重发/);
++    assert.match(f.notices.at(-1), /核对已收文字.*勿重发/);
+     await f.receive();
+     assert.equal(f.writes.length, 1);
+-    assert.equal(f.state('bind-draft').visible, true);
+-    await f.click('bind-draft');
+-    assert.doesNotMatch(f.state('test-status').text, /勿重发/);
++    assert.equal(f.menus.get('voice-draft.resume.menu').visible, true);
++    await f.dispatch({id: 'voice-draft.resume'});
++    assert.equal(f.menus.get('voice-draft.resume.menu').visible, false);
++    assert.equal(f.writes.length, 1);
+   }
+ });
+ 
+-test('Windows retains the draft and explicit phone outcome after user hide, local self-test and second launch', async () => {
++test('Windows retains the draft after user hide and second launch', async () => {
+   const f = await fixture();
+   await f.start();
+   await f.control('pair-auto-switch').change({checked: true});
+@@ -169,8 +168,8 @@ test('Windows retains the draft and explicit phone outcome after user hide, loca
+   assert.equal(f.state('pair-code').text, '');
+   await f.receive();
+   await f.dispatch({id: 'opendesk.open', source: 'second-instance'});
+-  await f.click('run-test');
+-  assert.match(f.state('test-status').text, /手机投递已写入.*自测成功/);
++  assert.deepEqual(f.shown, ['连接手机', '连接手机']);
++  assert.equal(f.calls.filter(([op]) => op === 'bind').length, 1);
+   assert.ok(f.state('draft').value.startsWith('原文\n合成文稿 🧪\n'));
+   assert.equal(f.calls.filter(([op]) => op === 'enable').length, 1);
+ });
+@@ -180,5 +179,5 @@ test('Windows reports a full panel without truncation, write or successful ackno
+   await f.receive();
+   assert.equal(f.writes.length, 0);
+   assert.equal(JSON.parse(f.calls.at(-1)[1]).state, 'NOT_APPLIED');
+-  assert.match(f.state('test-status').text, /已满.*未写入/);
++  assert.match(f.notices.at(-1), /已满.*未写入/);
+ });

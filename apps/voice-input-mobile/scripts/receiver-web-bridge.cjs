@@ -131,7 +131,7 @@ function parseAddress(value) {
   if (parsed[1] && (isIP(host) !== 6 || !/^[a-f0-9:.]+(?:%[a-z0-9_.-]{1,32})?$/i.test(host))) {
     throw new BridgeError(400, 'invalid-address');
   }
-  return { host, port, address: (parsed[1] ? '[' + host + ']' : host) + ':' + port };
+  return { host, port, address: (parsed[1] ? '[' + host.replace('%', '%25') + ']' : host) + ':' + port };
 }
 
 async function resolveEndpoint({ host, port, address }, fixtures, timeout) {
@@ -212,7 +212,7 @@ function bindingView(binding, reply) {
 }
 
 function bridgeStatus(code) {
-  if (['identity-mismatch', 'tls-certificate-invalid', 'invalid-code', 'incorrect-code'].includes(code)) return 403;
+  if (['identity-mismatch', 'tls-certificate-invalid', 'authorization-revoked', 'invalid-code', 'incorrect-code'].includes(code)) return 403;
   if (code === 'code-locked') return 429;
   if (code === 'code-unavailable') return 410;
   if (code === 'timeout') return 504;
@@ -226,6 +226,12 @@ function autoPairingError({ status, error }) {
   if (status === 409) return new BridgeError(409, 'auto-pairing-busy');
   if (status === 429) return new BridgeError(429, 'auto-pairing-rate-limited');
   return new BridgeError(502, 'invalid-response');
+}
+
+function conflictsWithBinding(binding, deviceId, pin, endpoint) {
+  if (!binding) return false;
+  return binding.targetDeviceId === deviceId ? binding.pin !== pin
+    : binding.pin === pin || binding.endpoint === endpoint;
 }
 
 function createReceiverWebBridge({ fixtureEndpoint, requestOrigin = localOrigin } = {}) {
@@ -281,9 +287,30 @@ function createReceiverWebBridge({ fixtureEndpoint, requestOrigin = localOrigin 
       token: binding.token, epoch: includeEpoch ? binding.pairingEpoch : undefined, method, route, body }, undefined, timeout);
   }
 
+  function revokedView(binding) {
+    // A pinned receiver refused the saved bearer. Another announcement must
+    // not revive this generation, even if an old instance still accepts it.
+    binding.revoked = true;
+    return bindingView(binding, { error: 'authorization-revoked' });
+  }
+
   async function bindingStatus(binding, timeout) {
+    if (binding.revoked) return revokedView(binding);
     const reply = await upstream(binding, 'GET', '/v1/health', undefined, { includeEpoch: false, timeout });
+    if (binding.revoked || (binding.pairingEpoch && [401, 403].includes(reply.status))) return revokedView(binding);
     return bindingView(binding, reply);
+  }
+
+  async function readBinding(session) {
+    // An unlocked health read can finish after a rescan, edit or revoke. Read
+    // the replacement once instead of returning the old endpoint to the page.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const binding = session?.binding;
+      if (!binding) return null;
+      const view = await bindingStatus(binding);
+      if (session.binding === binding) return view;
+    }
+    throw new BridgeError(409, 'receiver-busy');
   }
 
   async function reuseInspectedBinding(session, inspected) {
@@ -291,6 +318,7 @@ function createReceiverWebBridge({ fixtureEndpoint, requestOrigin = localOrigin 
     if (!binding?.pairingEpoch || binding.pin !== inspected.pin || binding.targetDeviceId !== inspected.deviceId) return;
     const candidate = { ...binding, address: inspected.address, endpoint: inspected.endpoint, deviceName: inspected.deviceName };
     const view = await bindingStatus(candidate);
+    if (binding.revoked || candidate.revoked) return revokedView(binding);
     if (view.online) session.binding = candidate;
     return view;
   }
@@ -302,8 +330,11 @@ function createReceiverWebBridge({ fixtureEndpoint, requestOrigin = localOrigin 
     }
     const binding = session?.binding;
     if (!binding) return null;
-    const status = await bindingStatus(binding);
-    if (!binding.pairingEpoch || !['offline', 'timeout'].includes(status.reason)) return status;
+    // DHCP can give the old address to a different TLS identity. Probe other
+    // endpoints with the original pin and bearer even when that address answers.
+    const hasAlternatives = input.addresses.some(value => value !== binding.address);
+    const status = await bindingStatus(binding, hasAlternatives ? DISCOVERY_PROBE_TIMEOUT : undefined);
+    if (!binding.pairingEpoch || status.online || binding.revoked) return status;
 
     const deadline = performance.now() + DISCOVERY_TIMEOUT;
     const resolved = await Promise.all([...new Set(input.addresses)].map(async value => {
@@ -330,6 +361,7 @@ function createReceiverWebBridge({ fixtureEndpoint, requestOrigin = localOrigin 
       if (remaining <= 0) break;
       const batch = queue.slice(offset, offset + DISCOVERY_PARALLEL_PROBES);
       const views = await Promise.all(batch.map(candidate => bindingStatus(candidate, Math.min(remaining, DISCOVERY_PROBE_TIMEOUT))));
+      if (binding.revoked || batch.some(candidate => candidate.revoked)) return revokedView(binding);
       const match = views.findIndex(view => view.online);
       if (match !== -1) {
         session.binding = batch[match];
@@ -340,7 +372,8 @@ function createReceiverWebBridge({ fixtureEndpoint, requestOrigin = localOrigin 
   }
 
   async function inspect(input, origin, cookieName, session) {
-    if (!hasKeys(input, ['address'])) throw new BridgeError(400, 'invalid-request');
+    const discovered = hasKeys(input, ['address', 'deviceId']) && matches(UUID, input.deviceId);
+    if (!discovered && !hasKeys(input, ['address'])) throw new BridgeError(400, 'invalid-request');
     const address = parseAddress(input.address);
     const endpoints = await resolveEndpoint(address, fixtures);
     let reply, endpoint;
@@ -349,6 +382,11 @@ function createReceiverWebBridge({ fixtureEndpoint, requestOrigin = localOrigin 
       if (!reply.error || !['offline', 'timeout'].includes(reply.error)) break;
     }
     if (reply.error) throw new BridgeError(bridgeStatus(reply.error), reply.error);
+    // Validate the tapped identity before a health check can relocate a saved binding.
+    if (discovered && (reply.info.DeviceID !== input.deviceId ||
+        conflictsWithBinding(session?.binding, input.deviceId, reply.pin, endpoint))) {
+      throw new BridgeError(403, 'identity-mismatch');
+    }
     let cookie;
     if (!session) {
       const sessionId = randomBytes(32).toString('base64url');
@@ -360,8 +398,14 @@ function createReceiverWebBridge({ fixtureEndpoint, requestOrigin = localOrigin 
     }
     const preview = { address: address.address, pin: reply.pin, deviceId: reply.info.DeviceID,
       deviceName: safeLabel(reply.info.Name), pairingOpen: reply.info.PairingOpen, autoPairingOpen: reply.info.AutoPairingOpen === true };
-    session.inspection = { ...preview, endpoint, expires: Date.now() + INSPECTION_TTL };
-    const binding = await reuseInspectedBinding(session, session.inspection);
+    const inspected = { ...preview, endpoint, expires: Date.now() + INSPECTION_TTL };
+    const binding = await reuseInspectedBinding(session, inspected);
+    if (binding && !binding.online) {
+      if (binding.reason !== 'authorization-revoked') throw new BridgeError(bridgeStatus(binding.reason), binding.reason);
+      // Keep explicit code pairing available without offering an automatic grant.
+      preview.autoPairingOpen = false;
+    }
+    session.inspection = inspected;
     return { value: binding?.online ? { ...preview, binding } : preview, headers: cookie };
   }
 
@@ -373,13 +417,15 @@ function createReceiverWebBridge({ fixtureEndpoint, requestOrigin = localOrigin 
     if (!inspected || inspected.expires <= Date.now() || inspected.address !== input.address || inspected.pin !== input.pin) {
       throw new BridgeError(409, 'inspection-required');
     }
-    if (inspected.deviceId !== input.deviceId) throw new BridgeError(403, 'identity-mismatch');
-    if (!inspected.autoPairingOpen) throw new BridgeError(410, 'auto-pairing-closed');
+    if (inspected.deviceId !== input.deviceId ||
+        conflictsWithBinding(session.binding, input.deviceId, inspected.pin, inspected.endpoint)) {
+      throw new BridgeError(403, 'identity-mismatch');
+    }
     const reusable = await reuseInspectedBinding(session, inspected);
     if (reusable?.online) return { binding: reusable };
-    if (reusable && reusable.reason !== 'authorization-revoked') {
-      throw new BridgeError(bridgeStatus(reusable.reason), reusable.reason);
-    }
+    if (reusable) throw new BridgeError(bridgeStatus(reusable.reason), reusable.reason);
+    if (session.binding?.targetDeviceId === input.deviceId) throw new BridgeError(409, 'activation-unconfirmed');
+    if (!inspected.autoPairingOpen) throw new BridgeError(410, 'auto-pairing-closed');
     const { address, endpoint, pin, deviceId, deviceName } = inspected;
     const previous = session.autoPairing;
     if (previous?.expires > Date.now()) {
@@ -412,7 +458,10 @@ function createReceiverWebBridge({ fixtureEndpoint, requestOrigin = localOrigin 
       session.autoPairing = undefined;
       throw new BridgeError(410, 'auto-pairing-closed');
     }
-    if (!candidate.pairingEpoch && !attempt.receiverClosed) {
+    // Consume the proof before sending. A repeated call from the browser can
+    // only check this attempt's staged credential, even after a lost reply.
+    if (proof) {
+      attempt.proof = undefined;
       const reply = await transport({ operation: 'exchange', endpoint: candidate.endpoint, pin: candidate.pin,
         method: 'POST', route: '/v1/pairing/auto/finish', body: { version: 1, requestId, proof } });
       if (reply.status === 200 && !reply.error) {
@@ -425,13 +474,7 @@ function createReceiverWebBridge({ fixtureEndpoint, requestOrigin = localOrigin 
           throw new BridgeError(502, 'invalid-response');
         }
         candidate.pairingEpoch = credentials.pairingEpoch;
-      } else if (['offline', 'timeout', 'bridge-unavailable'].includes(reply.error)) {
-        // Finish may have committed before its response was lost. Keep the same
-        // staged bearer and recover only via authenticated health on the pin.
-        attempt.finishUncertain = true;
-      } else if (attempt.finishUncertain && [404, 410].includes(reply.status)) {
-        attempt.receiverClosed = true;
-      } else {
+      } else if (!['offline', 'timeout', 'bridge-unavailable'].includes(reply.error)) {
         session.autoPairing = undefined;
         throw autoPairingError(reply);
       }
@@ -441,10 +484,6 @@ function createReceiverWebBridge({ fixtureEndpoint, requestOrigin = localOrigin 
       if (['identity-mismatch', 'tls-certificate-invalid', 'authorization-revoked'].includes(view.reason)) {
         session.autoPairing = undefined;
         throw new BridgeError(bridgeStatus(view.reason), view.reason);
-      }
-      if (attempt.receiverClosed && view.reason === 'activation-unconfirmed') {
-        session.autoPairing = undefined;
-        throw new BridgeError(410, 'auto-pairing-closed');
       }
       return { state: 'PENDING' };
     }
@@ -495,7 +534,7 @@ function createReceiverWebBridge({ fixtureEndpoint, requestOrigin = localOrigin 
       matches(UUID, body.deliveryId) && matches(UUID, body.operationId) && route === SEGMENTS + '/' + body.deliveryId + '/undo' &&
       body.pairingEpoch === pairingEpoch && body.targetDeviceId === targetDeviceId;
     const capture = hasKeys(input, [...keys, 'body']) && method === 'POST' && route === FOCUSED_INPUT_INVOCATIONS && hasKeys(body, []);
-    if (!binding?.pairingEpoch || !matches(UUID, attemptId) || (!query && !submit && !capture && !undo && !queryUndo) || senderId !== binding.senderId ||
+    if (!binding?.pairingEpoch || binding.revoked || !matches(UUID, attemptId) || (!query && !submit && !capture && !undo && !queryUndo) || senderId !== binding.senderId ||
       pairingEpoch !== binding.pairingEpoch || targetDeviceId !== binding.targetDeviceId || expectedPin !== binding.pin) {
       throw new BridgeError(409, 'request-mismatch');
     }
@@ -536,7 +575,7 @@ function createReceiverWebBridge({ fixtureEndpoint, requestOrigin = localOrigin 
         const cookieIds = cookie?.split(/;\s*/).filter(value => value.startsWith(cookieName + '=')) ?? [];
         const session = cookieIds.length === 1 ? sessions.get(cookieIds[0].slice(cookieName.length + 1)) : undefined;
         if (session && session.origin !== origin) throw new BridgeError(403, 'origin-rejected');
-        // Active health is read-only. It must not race an exchange for the session lock.
+        // Ordinary health checks must not block an exchange on the session lock.
         const readOnlyBinding = operation === 'binding' && hasKeys(input, []);
         const activeHealth = readOnlyBinding && session?.binding?.pairingEpoch && (!session.busy || ['exchange', 'auto-start', 'auto-finish'].includes(session.busy));
         if (session?.busy && !activeHealth) throw new BridgeError(409, 'receiver-busy');
@@ -552,7 +591,7 @@ function createReceiverWebBridge({ fixtureEndpoint, requestOrigin = localOrigin 
         if (operation === 'auto-finish') value = await autoFinish(input, session);
         if (operation === 'exchange') value = await exchange(input, binding);
         if (operation === 'binding') {
-          value = readOnlyBinding ? (binding && await bindingStatus(binding)) ?? null : await rediscover(input, session);
+          value = readOnlyBinding ? await readBinding(session) : await rediscover(input, session);
         }
         if (operation === 'revoke') {
           if (!hasKeys(input, [])) throw new BridgeError(400, 'invalid-request');

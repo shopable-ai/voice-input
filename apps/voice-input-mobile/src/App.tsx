@@ -12,17 +12,20 @@ import {prepareOffline} from './offlineMandarin';
 import {useWebPointer} from './webPointer';
 import {FAR_FORMATS as FAR,ringTier,useGestureRings} from './gestureRings';
 import {createGestureBoundaryFeedback} from './gestureBoundaryFeedback';
-import {feedbackAudioHint,useVoiceFeedback,type PracticeAudioBlock} from './voiceFeedback';
+import {readFeedbackAudioBlock,feedbackAudioHint,useVoiceFeedback,type PracticeAudioBlock} from './voiceFeedback';
 import {feedbackEvent} from './feedbackEvents';
 import {DeviceRail,DraftToolbar,DraftToolbarMenu} from './DraftToolbar';
-import {InputDestination} from './InputDestination';
 import {TranscriptText} from './TranscriptText';
 import {ComputerSettings,ReceiverDiscoveryResults} from './ComputerSettings';
 import type {ReceiverCandidate} from './receiverDiscovery';
 import {ReceiverDeliveryPanel} from './ReceiverDeliveryPanel';
 import {awaitsReceiverReceipt,captureFocusedTarget,isAppliedReceipt,isObsoletePendingPanelSegment,matchesReceiverLane,sameReceiverLane,type Delivery,type DeliveryAction,type ReceiverLane,type ReceiverPreview,type ReceiverTarget} from './receiverDelivery';
 import {PANEL_WRITTEN,canRecoverDeliveryText,directCaptureStatus,directReceiverSendBlock,focusedNewlineStatus,focusedUndoStatus,receiverActionNeedsTarget,receiverDeliveryActions,receiverDeliveryStatus,receiverSendBlock} from './receiverDeliveryActions';
-import {inputTargetChoice,isLocalInputSelected,reconcilePanelChoice,receiverBindingProblem,receiverTransport,useReceiverConnection} from './useReceiverConnection';
+import {ComputerChoices} from './ComputerChoices';
+import {PointingSetup} from './PointingSetup';
+import {profileKey,pointingSet,pointedDevice,type PointingDevice,type ReceiverProfile} from './receiverProfiles';
+import {requestComputerCue} from './receiverCues';
+import {authenticatedPanelKey,connectionFor,sampleDirection,inputTargetChoice,isLocalInputSelected,reconcilePanelChoice,receiverBindingProblem,receiverTransport,useReceiverConnection} from './useReceiverConnection';
 import {AppOverlay,OverlayPanel} from './AppOverlays';
 import {PendingRecordings} from './PendingRecordings';
 import type {RecoveryRecording} from './androidRecoveryTypes';
@@ -50,7 +53,7 @@ const SERVICE_FAILURES=['流式识别连接已中断，请重说','识别超时�
 type Pointer={x:number;y:number;downFar:number;identifier?:number;format:Format;unavailable:string;failureReported:boolean;dragged:boolean;boundary:ReturnType<typeof createGestureBoundaryFeedback>};
 const TAP_SLOP=12;
 type FocusedShortcut='newline'|'undo';
-type FocusedSwipe={x:number;y:number;lane:ReceiverLane;reauthorize:boolean;identifier?:number;tapUntil:number};
+type FocusedSwipe={x:number;y:number;lane:ReceiverLane|null;reauthorize:boolean;identifier?:number;tapUntil:number};
 const FOCUSED_SWIPE_DISTANCE=60;
 function focusedSwipeAction(x:number,y:number):FocusedShortcut|null{
  if(Math.abs(y)<FOCUSED_SWIPE_DISTANCE||Math.abs(x)>Math.abs(y)*.65)return null;
@@ -233,11 +236,27 @@ function Main(){
  const receiverVisible=sheet==='devices'||(sheet==='settings'&&settingsSection==='devices');
  const receiverDiscoveryOpen=receiverVisible&&showReceiverDiscovery;
  const deliveryVisible=sheet==='delivery';
- const receiver=useReceiverConnection(receiverVisible||deliveryVisible,emitReceiverFailure);
+ const manual=useReceiverConnection(receiverVisible||deliveryVisible,emitReceiverFailure);
+ const devices:PointingDevice[]=manual.multi?manual.computers.flatMap(({binding,target})=>{
+  if(!binding||!target)return [];
+  const key=profileKey(binding);
+  return [{key,lane:binding,address:target.address,name:target.name,...settings.receiverProfiles?.[key]}];
+ }):[];
+ const auto=!!settings.pointingEnabled&&!isControlledVoice();
+ const liveDevices=useRef(devices);
+ liveDevices.current=devices;
+ const [pointed,setPointed]=useState<ReturnType<typeof connectionFor>>();
+ // A successful voice lock remains explicit for non-voice actions. They never sample sensors.
+ const locked=auto&&pointed?.binding&&devices.some(d=>sameReceiverLane(d.lane,pointed.binding))?pointed:undefined;
+ const receiver=auto?{...manual,binding:locked?.binding??null,target:locked?.target??null,health:locked?.health??null,
+  refresh:async(_fresh?:boolean)=>locked?.binding?manual.authenticate(locked.binding):undefined}:manual;
+ const cueRequest=useRef<AbortController|null>(null);
+ const currentDeliveryId=useRef<string|undefined>(undefined);
+ const announced=useRef(new Set<string>());
  const receiverEpoch=receiver.binding?.pairingEpoch;
  const panelDraftMode=receiver.health?.panelDraftV1===true&&!receiver.health.directFocusedInput;
- const localSelected=isLocalInputSelected(receiver,settings);
- const receiverSelected=!localSelected&&!!receiverEpoch;
+ const localSelected=!auto&&isLocalInputSelected(receiver,settings);
+ const receiverSelected=auto||(!localSelected&&!!receiverEpoch);
  const liveReceiver=useRef(receiver);
  liveReceiver.current=receiver;
  const [receiverCaptureFailure,setReceiverCaptureFailure]=useState<string>();
@@ -246,7 +265,7 @@ function Main(){
  const [deliveryBusy,setDeliveryBusy]=useState(false),[deliveryError,setDeliveryError]=useState<string>();
  const [focusedFeedback,setFocusedFeedback]=useState<string>();
  const [draftDeliveryFeedback,setDraftDeliveryFeedback]=useState<string>();
- const [deliveryAudioBlock,setDeliveryAudioBlock]=useState<PracticeAudioBlock>();
+ const [deliveryAudioBlock,setDeliveryAudioBlock]=useState<PracticeAudioBlock|'computer'>();
  const deliveryAudioRevision=useRef(0);
  const [shortcutFeedback,setShortcutFeedback]=useState<string>();
  const [confirmingReceiverRevoke,setConfirmingReceiverRevoke]=useState(false);
@@ -296,7 +315,7 @@ function Main(){
  useEffect(()=>{
   if(isBrowser){
    document.documentElement.lang=language;
-   document.title=translate(locale,'话就绪');
+   document.title=translate(locale,'语链');
   }
  },[language,locale]);
  const focusSheetEntry=React.useCallback(()=>{
@@ -344,8 +363,19 @@ function Main(){
   catch{setDeliveryError('无法读取本机的投递记录。')}
  }
  function currentReceiverDelivery(saved:ReturnType<Store['receiver']>,preview:ReceiverPreview|null){
-  const lane=receiver.binding;
-  if(receiver.health?.directFocusedInput)return saved.current(null,lane,true);
+  const live=liveReceiver.current;
+  const lane=live.binding;
+  if(live.multi){
+   // Pending proof remains on the original pairing even with local input selected.
+   // Prefer actionable lookups to detached entries and unsent previews.
+   const pending=live.computers.flatMap(({binding})=>binding?[saved.current(null,binding).entry]:[])
+    .find(entry=>entry&&entry.status!=='PENDING'&&(!entry.receipt||['RECEIVED','APPLYING','UNKNOWN'].includes(entry.receipt.state)));
+   if(pending)return {entry:pending,segment:null};
+   const previous=saved.current(null);
+   if(previous.entry&&(previous.entry.status!=='ACKED'||previous.entry.receipt?.state==='RECEIVED')&&
+      (!lane||!matchesReceiverLane(previous.entry,lane))&&previous.entry.status!=='PENDING')return previous;
+  }
+  if(live.health?.directFocusedInput)return saved.current(null,lane,true);
   const previewForLane=preview&&sameReceiverLane(preview.lane,lane)?preview:null;
   const current=saved.current(previewForLane,lane??undefined,false,true);
   const unresolved=(entry:Delivery|null)=>entry&&(entry.status!=='ACKED'||awaitsReceiverReceipt(entry));
@@ -365,6 +395,26 @@ function Main(){
    if(latest!==undefined&&latest===deliveryAudioRevision.current&&show())setDeliveryAudioBlock(block);
   });
  }
+ async function computerCue(device:PointingDevice, result?:Delivery, signal?:AbortSignal){
+  const cue=device.cue??'phone';
+  if(!receiverTransport||!settingsRef.current.voiceSound||cue==='phone'||cue==='silent'||AppState.currentState!=='active')return '';
+  if(signal?.aborted||pendingVoiceStart.current||controller.current?.busy)return '';
+  const block=readFeedbackAudioBlock();
+  if(block)return feedbackAudioHint[block];
+  cueRequest.current?.abort();
+  const abort=new AbortController();cueRequest.current=abort;
+  const cancel=()=>abort.abort();
+  signal?.addEventListener('abort',cancel,{once:true});
+  const timeout=setTimeout(cancel,4500);
+  try{
+   const played=await requestComputerCue(receiverTransport,device.lane,cue,abort.signal,result);
+   return played?'':'未确认电脑提示音，请检查接收器和音量。';
+  }finally{
+   clearTimeout(timeout);
+   signal?.removeEventListener('abort',cancel);
+   if(cueRequest.current===abort)cueRequest.current=null;
+  }
+ }
  function reportDelivery(result:Delivery,inVoicePane=true,lookup=false,show=()=>true){
   if(result.purpose==='newline'){
    if(show()){
@@ -382,10 +432,22 @@ function Main(){
     setDraftDeliveryFeedback(message||'电脑结果待查，已保留原投递。');
    }
   }
-  // The current interaction owns the caption. A settled older delivery still owns its cue.
+  // On multi-computer senders a late result belongs only in the original ledger.
   const id=result.wire.deliveryId;
+  if(manual.multi&&!show())return;
   if(result.status==='ACKED'&&isAppliedReceipt(result.receipt)){
-   if(!result.directFocusedInput||result.newlyProved)reportDeliveryCue('computer',id,'receiverApplied',show,revision);
+   if((result.directFocusedInput&&!result.newlyProved)||announced.current.has(id))return;
+   announced.current.add(id);
+   if(announced.current.size>1024)announced.current.delete(announced.current.values().next().value!);
+   const device=devices.find(item=>matchesReceiverLane(result,item.lane));
+   const cue=device&&settingsRef.current.receiverProfiles?.[device.key]?.cue;
+   if(device&&cue&&cue!=='phone'){
+    // Mark the terminal receipt even when muted, superseding any queued pending tone.
+    emitDeliveryFeedback(feedbackEvent('computer',id,'receiverApplied'),()=>{},false);
+    if(show()&&result.newlyProved&&(!lookup||id===currentDeliveryId.current))void computerCue({...device,cue},result).then(hint=>{
+     if(hint&&show()&&deliveryAudioRevision.current===revision)setDeliveryAudioBlock('computer');
+    });
+   }else reportDeliveryCue('computer',id,'receiverApplied',show,revision);
   }else if(canRecoverDeliveryText(result)){
    reportDeliveryCue('failed',id,'receiverRejected',show,revision);
   }else if(!lookup&&result.receipt?.copyOnly!==true){
@@ -474,7 +536,7 @@ function Main(){
    }
    const draft:ReceiverPreview={id:uuid(),payload:snapshot.body,lane,target,purpose:'draft',directFocusedInput:direct};
    const entry=saved.enqueue(draft);
-   dispatchedId=entry.wire.deliveryId;
+   currentDeliveryId.current=dispatchedId=entry.wire.deliveryId;
    const result=await saved.dispatch(entry,direct?'send-direct':'send',transport);
    if(stillActive())reportDelivery(result,false,false,stillActive);
   }
@@ -489,8 +551,9 @@ function Main(){
   setDeliveryError(undefined);setReceiverPreview(preview);
  }
  async function deliver(action:DeliveryAction){
-  const local=store.current, lane=receiver.binding;
-  if(!local||!lane||!receiverTransport||sendingReceiver.current||queuedFinals.current||receiver.working||receiverControlsLocked||controller.current?.busy||receiver.health?.status==='reauthorize')return;
+  const local=store.current, lane=action==='query'?lookupLane:receiver.binding;
+  if(!local||!lane||!receiverTransport||sendingReceiver.current||queuedFinals.current||receiver.working||receiverControlsLocked||controller.current?.busy||
+    (action==='query'?lookupRevoked:receiver.health?.status==='reauthorize'))return;
   sendingReceiver.current=true;setDeliveryBusy(true);setDeliveryError(undefined);
   const foreground=foregroundGeneration.current;
   const stillActive=()=>store.current===local&&foregroundGeneration.current===foreground&&AppState.currentState==='active';
@@ -535,9 +598,14 @@ function Main(){
     setDraftDeliveryFeedback('正在向电脑发送…');
    }
    dispatchedId=entry.wire.deliveryId;
+   if(action!=='query')currentDeliveryId.current=dispatchedId;
    const result=await saved.dispatch(entry,action,receiverTransport);
    if(!stillActive())return;
-   reportDelivery(result,false,action==='query',stillActive);
+   // A deliberate lookup may finish an older computer's delivery. Close its
+   // menu on proof without replacing a newer segment's caption or cue.
+   const currentResult=()=>stillActive()&&(action!=='query'||!manual.multi||
+    currentDeliveryId.current===dispatchedId||(!currentDeliveryId.current&&!voiceInteraction.current));
+   reportDelivery(result,false,action==='query',currentResult);
    // F5.5: a proved send or original-ID lookup ends in the existing home status.
    // A late reply must never dismiss a different sheet the user has opened.
    if(result.status==='ACKED'&&isAppliedReceipt(result.receipt)){
@@ -558,7 +626,8 @@ function Main(){
   }
   finally{
    sendingReceiver.current=false;setDeliveryBusy(false);
-   syncReceiverDelivery(remainingPreview);void receiver.refresh();
+   syncReceiverDelivery(remainingPreview);
+   if(action!=='query'||!manual.multi)void receiver.refresh();
   }
  }
  useEffect(()=>{
@@ -638,7 +707,7 @@ function Main(){
    const detail=cause instanceof Error?cause.message:String(cause);
    if(__DEV__)console.warn('[voice-storage]',detail);
    setError(isBrowser&&/createSyncAccessHandle.*another open Access Handle/i.test(detail)
-    ?'暂时打不开本地文稿。如果还开着其他「话就绪」页面，请关闭那一页，再点「重试」。':'暂时打不开本地文稿。');
+    ?'暂时打不开本地文稿。如果还开着其他「语链」页面，请关闭那一页，再点「重试」。':'暂时打不开本地文稿。');
   });
   const sub=AppState.addEventListener('change',state=>{
    if(state==='active'){
@@ -646,6 +715,7 @@ function Main(){
     wakeRecordings();
     return;
    }
+   cueRequest.current?.abort();
    foregroundGeneration.current++;
    automaticRefinement.cancelPending();
    setFocusedFeedback(previous=>previous==='正在修复'?'已保存到本地文稿':previous);
@@ -662,7 +732,7 @@ function Main(){
   const blur=Platform.OS==='android'?AppState.addEventListener('blur',cancelFocusedSwipe):undefined;
   if(isBrowser)window.addEventListener('focus',refreshPermission);
   return()=>{
-   disposed=true;sub.remove();blur?.remove();warming.current?.abort();cancelPendingVoiceCheck();
+   cueRequest.current?.abort();disposed=true;sub.remove();blur?.remove();warming.current?.abort();cancelPendingVoiceCheck();
    pointer.current?.boundary.end();
    clearGesture();
    if(isBrowser)window.removeEventListener('focus',refreshPermission);
@@ -714,7 +784,7 @@ function Main(){
   }
   settingsRef.current=next;setSettings(next);
   if(patch.voiceSound!==undefined)resetDeliveryAudioBlock();
-  if(patch.voiceSound===false)clearSound();if(patch.haptic===false)clearHaptic();
+  if(patch.voiceSound===false){cueRequest.current?.abort();clearSound();}if(patch.haptic===false)clearHaptic();
   if(next.offlineMandarin!==previous.offlineMandarin||next.endpoint!==previous.endpoint||next.authorized!==previous.authorized||next.lang!==previous.lang||next.xfyunDirect!==previous.xfyunDirect){
    // An earlier success must not mask the requirements of the newly selected service.
    setFocusedFeedback(previous=>previous===PANEL_WRITTEN?undefined:previous);
@@ -834,20 +904,77 @@ function Main(){
   if(!persist({devicesExpanded:expanded})){notify('设置保存失败');return;}
   if(!expanded&&isBrowser)focusButton(devicesToggle.current);
  }
+ function saveProfile(key:string,patch:ReceiverProfile,reset=false){
+  const current=settingsRef.current.receiverProfiles;
+  if(!devices.some(d=>d.key===key))return false;
+  const ok=persist({receiverProfiles:{...current,[key]:{...current?.[key],...patch}},...(reset?{pointingEnabled:undefined}:{})});
+  if(ok&&reset)setPointed(undefined);
+  return ok;
+ }
+ function togglePointing(enable:boolean){
+  const key=enable?pointingSet(devices):undefined;
+  if(enable&&!key||!persist({pointingEnabled:key}))return false;
+  setPointed(undefined);setReceiverCaptureFailure(undefined);setFocusedFeedback(undefined);setDraftDeliveryFeedback(undefined);
+  setFull(enable||!isLocalInputSelected(manual,settingsRef.current));
+  return true;
+ }
+ function lanePresent(lane:ReceiverLane){
+  const live=liveReceiver.current;
+  return live.multi?live.computers.some(c=>sameReceiverLane(lane,c.binding)&&c.health?.status!=='reauthorize')
+   :sameReceiverLane(lane,live.binding);
+ }
+ async function checkedComputer(device:PointingDevice){
+  const name=device.alias||device.name;
+  const fresh=await manual.authenticate(device.lane).catch(()=>undefined);
+  if(!fresh||!lanePresent(device.lane))throw Error(name+' 配对不可用，请检查电脑连接。');
+  const chosen=connectionFor(fresh);
+  if(chosen.health?.status==='offline')throw Error(name+' 离线，请检查连接。');
+  if(chosen.health?.problem)throw Error(name+' · '+chosen.health.problem);
+  if(!sameReceiverLane(device.lane,chosen.binding)||!chosen.health?.receiveReady||!chosen.health.applyReady||
+     !(device.mode==='panel'?device.panelKey&&authenticatedPanelKey(chosen)===device.panelKey:
+       device.mode==='focused'&&chosen.health.directFocusedInput&&chosen.health.focusedInputCaptureV1)){
+   throw Error(name+' 的接收目标已变更，请手选确认去向。');
+  }
+  return chosen;
+ }
+ async function chooseComputer(device:PointingDevice){
+  if(!doc||busy||controller.current?.busy||pendingVoiceStart.current||manual.working||editing&&!saveEdit())return;
+  voiceInteraction.current++;
+  currentDeliveryId.current=undefined;
+  const selected=await manual.selectComputer(device.lane);
+  if(!selected?.binding){setReceiverCaptureFailure('选择失败，请检查原电脑配对。');return;}
+  const saved=settingsRef.current.receiverProfiles;
+  const previous=saved?.[device.key];
+  const panelKey=authenticatedPanelKey(selected);
+  const mode=panelKey?'panel':selected.health?.directFocusedInput&&selected.health.focusedInputCaptureV1?'focused':undefined;
+  const changed=previous?.mode!==mode||previous?.panelKey!==panelKey;
+  const profile:ReceiverProfile=mode?{...previous,mode,panelKey,...(changed?{range:undefined}:{})}:previous??{};
+  const choice=inputTargetChoice(selected,{...settingsRef.current,panelSelection:profile.panelKey?{key:profile.panelKey,pending:false}:undefined},true);
+  if(!persist({...choice,pointingEnabled:undefined,receiverProfiles:{...saved,[device.key]:profile}})){
+   notify('设置保存失败');return;
+  }
+  setPointed(undefined);setReceiverCaptureFailure(selected.health?.problem);setFocusedFeedback(undefined);
+  setDraftDeliveryFeedback(undefined);setShortcutFeedback(undefined);resetDeliveryAudioBlock();setFull(true);
+ }
  function selectInputTarget(useReceiver:boolean,fromRail=false){
-  if(!doc||busy||controller.current?.busy||pendingVoiceStart.current||sendingReceiver.current)return;
+  if(!doc||busy||controller.current?.busy||pendingVoiceStart.current||manual.working||(sendingReceiver.current&&!manual.multi))return;
+  if(useReceiver&&manual.multi){
+   const device=devices.find(d=>sameReceiverLane(d.lane,manual.binding));
+   if(device)void chooseComputer(device);
+   return;
+  }
   if(useReceiver&&!receiverEpoch)return;
-  if(!useReceiver)receiver.cancelSelectionCheck();
+  if(!useReceiver){voiceInteraction.current++;currentDeliveryId.current=undefined;receiver.cancelSelectionCheck();}
   if(useReceiver?receiverSelected:localSelected&&!settingsRef.current.panelSelection?.pending){
    if(useReceiver&&fromRail&&!full&&(!editing||saveEdit()))setFull(true);
    if(useReceiver)void receiver.checkSelection(setReceiverCaptureFailure);
    return;
   }
   if(editing&&!saveEdit())return;
-  if(!persist(inputTargetChoice(receiver,settingsRef.current,useReceiver))){
+  if(!persist({...inputTargetChoice(manual,settingsRef.current,useReceiver),pointingEnabled:undefined})){
    notify('设置保存失败');return;
   }
-  cancelFocusedSwipe();
+  setPointed(undefined);cancelFocusedSwipe();
   setReceiverCaptureFailure(undefined);
   setFocusedFeedback(undefined);
   setDraftDeliveryFeedback(undefined);
@@ -934,6 +1061,7 @@ function Main(){
  useEffect(()=>{
   if(!isBrowser)return;
   function cancelPendingStart(){
+   cueRequest.current?.abort();
    foregroundGeneration.current++;
    automaticRefinement.cancelPending();
    setFocusedFeedback(previous=>previous==='正在修复'?'已保存到本地文稿':previous);
@@ -994,7 +1122,7 @@ function Main(){
    return;
   }
   const currentLane=()=>store.current===local&&sameReceiverLane(lane,liveReceiver.current.binding)&&
-   settingsRef.current.localInputPairingEpoch!==lane.pairingEpoch&&liveReceiver.current.health?.status!=='reauthorize';
+   (auto||settingsRef.current.localInputPairingEpoch!==lane.pairingEpoch)&&liveReceiver.current.health?.status!=='reauthorize';
   sendingReceiver.current=true;setDeliveryBusy(true);setDeliveryError(undefined);
   setShortcutFeedback(action==='newline'?'正在请求电脑换行…':'正在撤销上一句…');
   try{
@@ -1039,7 +1167,7 @@ function Main(){
   refining?t('待修复')+' '+refining:'',reviewing?t('待审阅')+' '+reviewing:'',trialPending.length-refining-reviewing?t('待写入')+' '+(trialPending.length-refining-reviewing):'',
  ].filter(Boolean).join(' · '):undefined;
  // Never infer a new destination from an unreachable or unreadable binding.
- const unpaired=!!receiver.settings&&!receiver.bindingLoading&&!receiver.settings.bindingReadFailed&&
+ const unpaired=!auto&&!manual.computers?.length&&!!receiver.settings&&!receiver.bindingLoading&&!receiver.settings.bindingReadFailed&&
   !receiver.binding&&!receiver.target&&!receiver.health&&!receiver.working;
  const offlineMode=doc&&!controlled&&Platform.OS==='android'
   ?offlineChoice(settings,localSelected,unpaired):'hidden';
@@ -1068,7 +1196,7 @@ function Main(){
  const legacyWithoutTarget=!isBrowser&&!voiceReceiverHealth?.openDeskInvocation&&!voiceReceiverHealth?.panelDraftV1;
  const pairingProblem=directIat&&(receiver.settings?.bindingReadFailed?'无法读取手机上的电脑配对。'
   :receiver.target?.status==='pending'?voiceReceiverHealth?.problem||'配对待确认':receiver.working?CHECKING_COMPUTER:undefined);
- const receiverBlock=localSelected||controlled?'':receiver.bindingLoading?CHECKING_COMPUTER
+ const receiverBlock=auto?(manual.bindingLoading||manual.working?CHECKING_COMPUTER:manual.settings?.bindingReadFailed?'无法读取手机上的电脑配对。':''):localSelected||controlled?'':receiver.bindingLoading?CHECKING_COMPUTER
   :pairingProblem?pairingProblem
   :!voiceLane?voiceReceiverHealth?.problem||(receiverTransport?PAIR_COMPUTER:CHECK_COMPUTER)
   :!receiverTransport||!voiceReceiverHealth?CHECK_COMPUTER
@@ -1081,12 +1209,20 @@ function Main(){
    :voiceReceiverHealth.target||legacyWithoutTarget?'':CHECK_COMPUTER;
  const canFixSetup=!!doc&&!controlled&&!receiverBlock&&!pending.length&&!!setupReason;
  useLayoutEffect(()=>{
-  if(!doc||!receiverEpoch)return;
+  if(auto||!doc||!receiverEpoch)return;
   const choice=reconcilePanelChoice(liveReceiver.current,settingsRef.current);
   if((choice||settingsRef.current.localInputUnpaired)&&!persist({...choice,localInputUnpaired:false}))notify('设置保存失败');
- },[doc?.id,receiverEpoch,receiver.binding?.targetDeviceId,receiver.binding?.senderId,receiver.binding?.pin,panelDraftMode,
+ },[auto,doc?.id,receiverEpoch,receiver.binding?.targetDeviceId,receiver.binding?.senderId,receiver.binding?.pin,panelDraftMode,
     receiver.health?.status,receiver.health?.target?.id,receiver.health?.target?.bindingId,receiver.health?.applyReady,
     receiver.health?.receiveReady,receiver.health?.problem]);
+ const laneInventory=devices.map(d=>d.key).sort().join(',');
+ useEffect(()=>{
+  if(!doc||!manual.multi||manual.bindingLoading||manual.settings?.bindingReadFailed||manual.working)return;
+  const current=settingsRef.current.receiverProfiles;
+  if(!current)return;
+  const valid=Object.entries(current).filter(([key])=>devices.some(d=>d.key===key));
+  if(valid.length!==Object.keys(current).length)persist({receiverProfiles:Object.fromEntries(valid)});
+ },[doc?.id,laneInventory,manual.bindingLoading,manual.settings?.bindingReadFailed,manual.working]);
  const offerOffline=offlineMode==='offer'&&!pending.length&&!trialPending.length;
  const needsOfflineSetup=offerOffline||offline&&canFixSetup;
  function setupOffline(){
@@ -1108,13 +1244,13 @@ function Main(){
   previousReceiverBlock.current=receiverBlock;
   if(previous&&previous!==receiverBlock)setReceiverCaptureFailure(message=>message===previous?receiverBlock||undefined:message);
  },[receiverBlock]);
- useEffect(()=>{setReceiverCaptureFailure(undefined);setShortcutFeedback(undefined)},[localSelected,receiverEpoch]);
+ useEffect(()=>{if(!auto)setReceiverCaptureFailure(undefined);setShortcutFeedback(undefined)},[auto,localSelected,receiverEpoch]);
  function canStartVoice(){
-  const canCaptureWhileQueued=receiverSelected&&voiceReceiverHealth?.directFocusedInput===true;
+  const canCaptureWhileQueued=auto||receiverSelected&&voiceReceiverHealth?.directFocusedInput===true;
   // Only automatic focused voice can overlap a fresh capture. Writes stay serialized.
   const sending=sendingReceiver.current;
   if(sending&&(sending===true||!canCaptureWhileQueued||controlled||receiverBlock||unavailable||
-    !sameReceiverLane(sending.focusedVoice,voiceLane)))return false;
+    !auto&&!sameReceiverLane(sending.focusedVoice,voiceLane)))return false;
   return AppState.currentState==='active'&&!editing&&!sheet&&!confirmation&&!drag.current&&!pointer.current&&!blockedVoicePress.current&&!shortcutPointer.current&&!busy&&!controller.current?.busy&&!pendingVoiceStart.current&&(!queuedFinals.current||canCaptureWhileQueued);
  }
  function cueUnavailable(reason:string){
@@ -1143,9 +1279,44 @@ function Main(){
    else cueUnavailable(unavailable);
    return false;
   }
+  cueRequest.current?.abort();
+  currentDeliveryId.current=undefined;
+  const manualPanel=!auto&&!localSelected&&!controlled&&manual.multi&&panelDraftMode&&manual.binding
+   ?devices.find(d=>sameReceiverLane(d.lane,manual.binding)):undefined;
+  if(!auto&&!manualPanel)return startLockedVoice(manual);
+  const enabled=settingsRef.current.pointingEnabled;
+  if(auto&&!enabled)return false;
+  const deadline=performance.now()+RECEIVER_CHECK_LIMIT_MS;
+  const start={abort:new AbortController(),timer:setTimeout(()=>fail('检查电脑超时，请重新对准或手选电脑。'),RECEIVER_CHECK_LIMIT_MS)};
+  function fail(message:string){
+   if(pendingVoiceStart.current!==start)return;
+   resetPointer();rejectReceiverCapture(message);
+  }
+  pendingVoiceStart.current=start;
+  setVoiceHold('checking');setCandidate('plain');setReceiverCaptureFailure(undefined);
+  setPointed(undefined);setFocusedFeedback(undefined);
+  const current=()=>pendingVoiceStart.current===start&&AppState.currentState==='active'&&settingsRef.current.pointingEnabled===enabled;
+  void (async()=>{
+   const device=manualPanel
+    ?{...manualPanel,mode:'panel' as const,panelKey:settingsRef.current.panelSelection?.key??authenticatedPanelKey(manual)}
+    :pointedDevice(await sampleDirection(),liveDevices.current,enabled!);
+   if(!current())return;
+   const chosen=await checkedComputer(device);
+   if(!current())return;
+   if(performance.now()>=deadline){fail('检查电脑超时，请重新对准。');return;}
+   clearTimeout(start.timer);pendingVoiceStart.current=null;
+   if(auto)setPointed(chosen);
+   if(!startLockedVoice(chosen))resetPointer();
+  })().catch(error=>fail(error instanceof Error?error.message:'请对准一台电脑，或手动选择。'));
+  return true;
+ }
+ function startLockedVoice(connection:ReturnType<typeof connectionFor>){
   const capture=controller.current,local=store.current,transport=receiverTransport;
   const config=captureSettings(settingsRef.current,offline);
-  const lane=localSelected||controlled?null:voiceLane;
+  const lane=localSelected||controlled?null:connection.binding;
+  const voiceReceiverHealth=connection.health;
+  const panelDraftMode=voiceReceiverHealth?.panelDraftV1===true&&!voiceReceiverHealth.directFocusedInput;
+  if(auto&&(!lane||!voiceReceiverHealth))return false;
   if(!capture||!local)return false;
   if(lane&&receiverPreview&&!panelDraftMode&&!voiceReceiverHealth?.directFocusedInput){notify('请先发送或丢弃待发文稿。');return false;}
   const interaction=++voiceInteraction.current;
@@ -1155,6 +1326,8 @@ function Main(){
   const canReport=()=>inForeground()&&voiceInteraction.current===interaction;
   function receiverProblem(){
    const live=liveReceiver.current,health=live.health;
+   if(auto)return lane&&lanePresent(lane)&&settingsRef.current.pointingEnabled===settings.pointingEnabled&&
+    pointingSet(liveDevices.current)===settings.pointingEnabled?undefined:CHECK_COMPUTER;
    if(!lane||!sameReceiverLane(lane,live.binding))return CHECK_COMPUTER;
    if(health?.status!=='online'||!health.receiveReady||!health.applyReady||health.directFocusedInput!==voiceReceiverHealth?.directFocusedInput)
     return health?.problem||CHECK_COMPUTER;
@@ -1210,11 +1383,12 @@ function Main(){
    if(panel?.kind!=='opendesk-panel'||panel.bindingId!==panel.id){rejectReceiverCapture(CHECK_COMPUTER);return false;}
    const target={...panel};
    const stillSelected=()=>store.current===local&&inForeground()&&
-    sameReceiverLane(lane,liveReceiver.current.binding)&&settingsRef.current.receiverAutoSendEpoch===lane.pairingEpoch;
+    (manual.multi?lanePresent(lane):sameReceiverLane(lane,liveReceiver.current.binding)&&settingsRef.current.receiverAutoSendEpoch===lane.pairingEpoch);
    let finalQueued=false;
    return begin(undefined,undefined,segment=>{
     if(finalQueued)return;
     finalQueued=true;
+    if(canReport())currentDeliveryId.current=segment.id;
     const payload=segment.payload.endsWith('\n')?segment.payload:segment.payload+'\n';
     const preview={id:segment.id,payload,lane,target};
     let saved:ReturnType<Store['receiver']>;
@@ -1232,7 +1406,7 @@ function Main(){
      let feedback='电脑无法接收。原文已保存在本地文稿，可复制。';
      try{
       if(!stillSelected())return;
-      const fresh=await receiver.refresh(true);
+      const fresh=manual.multi?await manual.authenticate(lane):await receiver.refresh(true);
       if(!stillSelected())return;
       sendingReceiver.current=true;setDeliveryBusy(true);setDeliveryError(undefined);
       const result=await saved.sendPanelSegment(preview,fresh,transport);
@@ -1308,7 +1482,8 @@ function Main(){
    let finalQueued=false;
    function maySendFinal(segmentId:string){
     const live=liveReceiver.current;
-    if(settingsRef.current.localInputPairingEpoch!==frozenLane.pairingEpoch&&sameReceiverLane(frozenLane,live.binding)&&
+    if(manual.multi&&lanePresent(frozenLane))return true;
+    if(!manual.multi&&settingsRef.current.localInputPairingEpoch!==frozenLane.pairingEpoch&&sameReceiverLane(frozenLane,live.binding)&&
       live.health?.status==='online'&&live.health.receiveReady&&live.health.applyReady&&live.health.directFocusedInput)return true;
     const reason=sameReceiverLane(frozenLane,live.binding)&&live.health?.problem||'电脑无法接收。原文已保存在本地文稿，可复制。';
     if(canReport()){
@@ -1321,6 +1496,7 @@ function Main(){
    if(!begin(undefined,undefined,(segment,readyAt=performance.now())=>{
     if(finalQueued||!inForeground())return;
     finalQueued=true;
+    if(canReport())currentDeliveryId.current=segment.id;
     queuedFinals.current++;
     directDeliveryQueue.current=directDeliveryQueue.current.then(async()=>{
      try{
@@ -1438,17 +1614,19 @@ function Main(){
   shortcutPointer.current=null;setShortcutCandidate(null);
  }
  function canTapToRecord(){
-  return !!(receiverSelected&&voiceReceiverHealth?.directFocusedInput&&!unavailable&&!receiverBlock&&
+  if(auto)return !unavailable&&!receiverBlock&&!controlled;
+  return !!(receiverSelected&&(voiceReceiverHealth?.directFocusedInput||panelDraftMode)&&!unavailable&&!receiverBlock&&
    !receiverCaptureFailure&&!controlled&&!waitingForReceipt&&view.phase!=='failed');
  }
  function beginFocusedSwipe(x:number,y:number,identifier?:number){
   const lane=receiver.binding;
-  if(!lane||shortcutPointer.current||!canUseFocusedShortcut()||!(showFocusedUndo||showFocusedNewline||canTapToRecord()))return false;
+  if((!lane&&!auto)||shortcutPointer.current||!canUseFocusedShortcut()||!(showFocusedUndo||showFocusedNewline||canTapToRecord()))return false;
   shortcutPointer.current={x,y,lane,identifier,reauthorize:receiver.health?.status==='reauthorize',
    tapUntil:canTapToRecord()?performance.now()+300:0};return true;
  }
  function focusedSwipeStillValid(origin:FocusedSwipe){
-  return canUseFocusedShortcut()&&(showFocusedUndo||showFocusedNewline||canTapToRecord())&&sameReceiverLane(origin.lane,receiver.binding)&&
+  if(auto)return canUseFocusedShortcut()&&canTapToRecord()&&(origin.lane?sameReceiverLane(origin.lane,receiver.binding):!receiver.binding);
+  return !!origin.lane&&canUseFocusedShortcut()&&(showFocusedUndo||showFocusedNewline||canTapToRecord())&&sameReceiverLane(origin.lane,receiver.binding)&&
    settingsRef.current.localInputPairingEpoch!==origin.lane.pairingEpoch&&
    (origin.reauthorize||receiver.health?.status!=='reauthorize');
  }
@@ -1567,7 +1745,7 @@ function Main(){
  const panelWritten=deliveryFeedback===PANEL_WRITTEN;
  const deliveryCaption=panelWritten?undefined:deliveryFeedback;
  // A restored destination has no failed press to supply a recovery message.
- const restoredBlock=pairingProblem||(receiverSelected&&(voiceReceiverHealth?.status==='offline'||(panelDraftMode&&voiceReceiverHealth?.problem)));
+ const restoredBlock=!auto&&(pairingProblem||(receiverSelected&&(voiceReceiverHealth?.status==='offline'||(panelDraftMode&&voiceReceiverHealth?.problem))));
  const recoveryReason=receiverCaptureFailure||(!deliveryCaption&&restoredBlock&&
   !receiver.bindingLoading&&view.phase==='idle'?receiverBlock:undefined);
  const recoveryAction=!setupVisible&&!busy&&!practice&&recoveryReason?(recoveryReason===PAIR_COMPUTER?'配对电脑':'检查电脑'):undefined;
@@ -1619,10 +1797,10 @@ function Main(){
  const showPanelProof=panelWritten&&!busy&&!practice&&!checkingStart&&!setupVisible&&!recoveryAction&&!asrBlockedCaption&&!showBackgroundRecognition;
  const caption=view.phase==='recording'&&!practice&&!checkingStart?voiceCaption:
   showPanelProof?(unavailable?t(unavailable):view.phase==='committed'&&view.text?view.text:idleVoice):
-  setupVisible?t(setupCaption):draftOpenFailed&&!practice?t('未开始录音'):checkingStart?t(checkingTarget?CHECKING_FOCUSED_TARGET:CHECKING_ASR):recoveryAction&&recoveryReason?t(recoveryReason):focusedCaption||(receiverBlock===CHECKING_COMPUTER?t(CHECKING_COMPUTER):practice?t('手势练习 · 未录音'):
+  setupVisible?t(setupCaption):draftOpenFailed&&!practice?t('未开始录音'):checkingStart?t(checkingTarget?auto&&!locked?'正在判断方向…':CHECKING_FOCUSED_TARGET:CHECKING_ASR):recoveryAction&&recoveryReason?t(recoveryReason):focusedCaption||(receiverBlock===CHECKING_COMPUTER?t(CHECKING_COMPUTER):practice?t('手势练习 · 未录音'):
   asrBlockedCaption||(view.phase==='failed'?t(view.message):!busy&&unavailable&&!receiverBlock&&!controlled&&!discardedPending?t(unavailable):voiceCaption));
  const deliverySoundNote=deliveryAudioBlock&&(showPanelProof||focusedCaption&&caption===focusedCaption)?
-  ' · '+t(deliveryAudioBlock==='unavailable'?'提示音播放失败。可到偏好设置试听。':feedbackAudioHint[deliveryAudioBlock]):'';
+  ' · '+t(deliveryAudioBlock==='computer'?'未确认电脑提示音，请检查接收器和音量。':deliveryAudioBlock==='unavailable'?'提示音播放失败。可到偏好设置试听。':feedbackAudioHint[deliveryAudioBlock]):'';
  const captionLabel=showPanelProof?caption+' · '+t(PANEL_WRITTEN)+deliverySoundNote:practiceReason?caption+' · '+t(practiceReason)
   :view.phase==='recording'&&!batchOnly&&view.text?t('录音中')+' '+view.text:recordings!==null?caption+deliverySoundNote:undefined;
  const showTranscript=!!view.text&&caption===view.text;
@@ -1680,6 +1858,11 @@ function Main(){
  const sheetTitle=t(confirmation?.title??(presentation==='menu'?'更多操作':sheet==='devices'?'电脑连接':sheet==='confirm'?'恢复语音段':sheet==='segments'?'语音段':'设置'));
  const discoveryTitle=t('发现的电脑');
  const receiverReauthorize=receiver.health?.status==='reauthorize';
+ const lookupEntry=delivery.entry;
+ const lookupOriginal=manual.multi&&lookupEntry&&receiverDeliveryActions(delivery).includes('query');
+ const lookupDevice=lookupOriginal?manual.computers.find(c=>matchesReceiverLane(lookupEntry,c.binding)):undefined;
+ const lookupLane=lookupOriginal?lookupDevice?.binding??null:receiver.binding;
+ const lookupRevoked=lookupDevice?lookupDevice.health?.status==='reauthorize':receiverReauthorize;
  const sendBlock=receiverSendBlock(delivery.entry?.target??delivery.segment?.target,receiver.health?.target,
   receiver.health?.status==='online'&&!!receiver.health.receiveReady&&!!receiver.health.applyReady,
   receiver.checking,receiver.target?.reason,!isBrowser&&!receiver.health?.openDeskInvocation);
@@ -1701,6 +1884,15 @@ function Main(){
   syncReceiverDelivery();
  }
  const directMode=receiver.health?.directFocusedInput===true;
+ // An upgraded phone may already have an authenticated destination and no
+ // pointing profile. Display that destination without enrolling it for trials.
+ const choiceDevices=receiverVisible&&!auto&&receiverSelected&&manual.health?.status==='online'
+  ?devices.map(device=>{
+    if(!sameReceiverLane(device.lane,manual.binding))return device;
+    if(authenticatedPanelKey(manual))return {...device,mode:'panel' as const};
+    if(directMode&&manual.health?.focusedInputCaptureV1)return {...device,mode:'focused' as const};
+    return device;
+   }):devices;
  const canSendDraft=!!(receiver.binding&&!receiverReauthorize&&(directMode||receiver.health?.openDeskInvocation||((isBrowser||receiver.health?.panelDraftV1)&&receiver.health?.target))&&!receiverPreview&&(editing?edit:doc?.body)?.trim());
  const hasPendingDelivery=!!(receiverPreview||deliveryError||waitingForReceipt||delivery.entry?.receipt?.state==='NOT_APPLIED');
  const canUseMenuShortcuts=canUseFocusedShortcut(true);
@@ -1721,10 +1913,10 @@ function Main(){
    settingsOpen={sheet==='settings'} settingsButtonRef={settingsButton} onSettings={()=>openSheet('settings','settingsButton')}
    onRevoke={handsFreeActive&&view.phase==='recording'&&!offline&&activeAsrSettings.authorized&&!controlled?revokeDuringCapture:undefined}
    canEdit={!!doc&&pending.length===0&&trialPending.length===0} canCopy={!!doc} onEdit={toggleEdit} onCopy={copyDraft}
-   receiverName={receiverSelected?receiver.target?.name:undefined}
-   receiverMode={!receiverSelected?undefined:receiver.health?.status==='offline'?'offline':panelDraftMode?'panel':'focused'}
+   pointing={auto} receiverName={receiverSelected?devices.find(d=>sameReceiverLane(d.lane,receiver.binding))?.alias||receiver.target?.name:undefined}
+   receiverMode={!receiverSelected||!receiver.binding?undefined:receiver.health?.status==='offline'?'offline':panelDraftMode?'panel':'focused'}
    choosingInput={offerOffline&&!localSelected}
-   inputStatus={!localSelected&&!controlled?(receiver.bindingLoading?CHECKING_COMPUTER:receiverSelected?(receiverBlock?'电脑待检查':undefined):receiver.target||pairingProblem?'电脑待检查':'电脑未配对'):undefined}
+   inputStatus={!auto&&!localSelected&&!controlled?(receiver.bindingLoading?CHECKING_COMPUTER:receiverSelected?(receiverBlock?'电脑待检查':undefined):receiver.target||pairingProblem?'电脑待检查':'电脑未配对'):undefined}
    trialStatus={trialStatus} segmentsButtonRef={segmentsButton} onSegments={openSegments}
    onFull={toggleFull} moreButtonRef={moreButton} onMore={()=>{sheetOrigin.current='more';setSheet('more')}} devicesButtonRef={devicesToggle} onToggleDevices={toggleDevices}/>
   {error?<View style={s.storageAlert}>
@@ -1806,7 +1998,9 @@ function Main(){
     minTop={recoveryRailTop}
     onLayout={e=>setDeviceRailLayout(e.nativeEvent.layout)}
     localSelected={localSelected} onLocal={()=>selectInputTarget(false)}
-    devices={receiver.target?[{id:receiver.target.deviceId,name:receiver.target.name,selected:receiverSelected,disabled:!receiver.binding,onPress:()=>selectInputTarget(true,true)}]:[]}
+    devices={manual.multi?devices.map(device=>({id:device.key,name:(device.alias||device.name)+
+     (devices.filter(d=>(d.alias||d.name)===(device.alias||device.name)).length>1?' · '+device.address:''),
+     selected:receiverSelected&&sameReceiverLane(device.lane,receiver.binding),disabled:manual.working,onPress:()=>void chooseComputer(device)})):receiver.target?[{id:receiver.target.deviceId,name:receiver.target.name,selected:receiverSelected,disabled:!receiver.binding,onPress:()=>selectInputTarget(true,true)}]:[]}
     buttonRef={deviceButton} onDevices={()=>openSheet('devices','deviceRail')}/>
    {showFinalCancel&&<View pointerEvents="box-none" style={s.feedback}>
     {view.text?<Text pointerEvents="none" numberOfLines={1} style={s.result}>{t(view.message)}</Text>:null}
@@ -1819,7 +2013,7 @@ function Main(){
    onShow={onOverlayShow} onDismiss={onOverlayDismiss} onClose={receiverDiscoveryOpen?()=>closeReceiverDiscovery():closeSheet}
    foreground={receiverDiscoveryOpen&&<OverlayPanel presentation="sheet" showHandle title={discoveryTitle} language={language}
     closeLabel={t('关闭发现结果')} closeRef={discoveryClose} contentRef={discoveryContent} onClose={()=>closeReceiverDiscovery()}>
-    <ReceiverDiscoveryResults t={t} discovery={receiver.discovery} target={receiver.target} onRescan={rescanReceivers}
+    <ReceiverDiscoveryResults t={t} discovery={receiver.discovery} target={manual.target} targets={manual.settings?.targets} onRescan={rescanReceivers}
      onManual={receiver.settings?()=>chooseDiscoveredComputer():undefined} onSelect={receiver.settings?chooseDiscoveredComputer:undefined}/>
    </OverlayPanel>}>
    {presentation==='menu'?<DraftToolbarMenu t={t} language={language} toolbarHeight={toolbarHeight} firstItemRef={menuFirstItem}
@@ -1831,9 +2025,10 @@ function Main(){
         <Text style={s.link}>{t('关闭')}</Text>
        </Pressable>
       </View>
-      <ReceiverDeliveryPanel t={t} language={language} {...delivery} receiver={receiver.binding}
+      {lookupDevice?.target&&<Text style={s.deliveryTitle}>{lookupDevice.target.name} · {lookupDevice.target.address}</Text>}
+      <ReceiverDeliveryPanel t={t} language={language} {...delivery} receiver={lookupLane}
         busy={deliveryBusy||receiver.working} controlsLocked={receiverControlsLocked} headingRef={deliveryHeading}
-        reauthorize={receiverReauthorize} sendBlock={sendBlock} error={obsoletePending?undefined:deliveryError}
+        reauthorize={lookupRevoked} sendBlock={sendBlock} error={obsoletePending?undefined:deliveryError}
         onCancelPending={obsoletePending?cancelObsoleteDelivery:undefined} onAction={deliver}
         onDiscard={discardReceiverPreview} onCopy={payload=>void copy(payload)}/>
     </>}
@@ -1894,7 +2089,33 @@ function Main(){
       :receiverVisible?<>
        <ComputerSettings t={t} native={receiver.settings} bridgeLoading={receiver.bindingLoading||receiver.checking}
         findButton={receiverFindButton} onFind={openReceiverDiscovery}
+        destination={!receiverManagementLocked&&!reviewRows?{
+         onSettings:sheet==='settings'?selectSettingsSection:undefined,
+         recognition:offline?'本机普通话':asrSetupReason||speechProtocol(activeRoute),permission,sounds:settings.voiceSound,
+         local:localSelected,pointing:auto,paired:!!manual.binding&&devices.length<2,computer:manual.target?.name,multi:devices.length>=2,
+         problem:receiver.bindingLoading?CHECKING_COMPUTER:pairingProblem||receiver.health?.problem,
+         mode:panelDraftMode?'panel':directMode?'focused':'review',
+         disabled:busy||!doc||receiver.working||receiver.bindingLoading||!!pairingProblem||deliveryBusy,onSelect:selectInputTarget,
+        }:undefined}
+        choices={manual.multi&&!receiverManagementLocked?{devices:choiceDevices,
+         selected:!auto&&receiverSelected&&manual.binding?profileKey(manual.binding):undefined,
+         disabled:busy||!doc||manual.working||manual.checking||deliveryBusy,onSelect:chooseComputer}:undefined}
         onRetryBridge={receiver.refreshByUser} deliveryBusy={deliveryBusy} onConfirmationChange={setConfirmingReceiverRevoke}/>
+       {manual.multi&&!receiverManagementLocked&&<>
+        {devices.length>0&&<ComputerChoices t={t} compact devices={choiceDevices} single={devices.length===1&&!!manual.binding} selected={!auto&&receiverSelected&&manual.binding?profileKey(manual.binding):undefined}
+         sound={settings.voiceSound} disabled={busy||!doc||manual.working||manual.checking||deliveryBusy} onSelect={chooseComputer}
+         onCue={(key,cue)=>{if(!saveProfile(key,{cue}))notify('设置保存失败')}}/>}
+        {(devices.length>=2||auto)&&<PointingSetup t={t} devices={devices} enabled={auto}
+         disabled={busy||!doc||manual.working||manual.checking||deliveryBusy} sample={sampleDirection}
+         onSave={(key,range,alias)=>saveProfile(key,{range,alias},true)} onToggle={togglePointing}
+         onBeforeListen={()=>cueRequest.current?.abort()}
+         onIdentify={async (key,signal)=>{
+          const device=devices.find(d=>d.key===key);
+          if(!device)throw Error('请检查电脑配对。');
+          await checkedComputer(device);
+          return computerCue(device,undefined,signal);
+         }}/>}
+       </>}
        {sheet==='devices'&&!directMode&&!canViewPendingDelivery&&canSendFromMenu&&<Pressable testID="open-receiver-delivery" accessibilityRole="button" accessibilityLanguage={language}
         accessibilityState={{disabled:receiverManagementLocked}} disabled={receiverManagementLocked}
         style={s.voiceAction} onPress={()=>void sendCurrentDraft()}><Text style={s.link}>{t('发送当前文稿')}</Text></Pressable>}
@@ -1930,13 +2151,6 @@ function Main(){
         sheetContent.current?.scrollTo({y:0,animated:false});
        }:undefined}/>}
       </>}
-      {receiverVisible&&!receiverManagementLocked&&!reviewRows&&
-       <InputDestination onSettings={sheet==='settings'?selectSettingsSection:undefined}
-        recognition={offline?'本机普通话':asrSetupReason||speechProtocol(activeRoute)} permission={permission} sounds={settings.voiceSound} t={t} local={localSelected} paired={!!receiver.binding} computer={receiver.target?.name}
-        problem={receiver.bindingLoading?CHECKING_COMPUTER:pairingProblem||receiver.health?.problem}
-        mode={panelDraftMode?'panel':directMode?'focused':'review'}
-        disabled={busy||!doc||receiver.working||receiver.bindingLoading||!!pairingProblem||deliveryBusy}
-        onSelect={selectInputTarget}/>}
    </OverlayPanel>}
   </AppOverlay>
  </SafeAreaView>;

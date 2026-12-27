@@ -1,4 +1,4 @@
-"""Build a standalone, isolated Huajiuxu test lab from an existing HTML candidate.
+"""Build a standalone, isolated Yulian test lab from an existing HTML candidate.
 No product file changes. All simulation controls and animation experiments live outside the phone.
 """
 import argparse, base64, hashlib

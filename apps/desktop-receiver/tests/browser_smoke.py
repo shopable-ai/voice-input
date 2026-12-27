@@ -33,20 +33,23 @@ def pair(pair_sender, endpoint, device, code, sender, name, succeeds=True):
     return json.loads(result.stdout)
 
 
-def verify(binary, pair_sender, browser, width, height):
-    process = subprocess.Popen([binary, "-dev-loopback", "-name", "录入工作站 · Studio Mac"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+def verify(binary, pair_sender, browser, width, height, custom_name=None):
+    args = [binary, "-dev-loopback", "-enable-vscode-candidate"]
+    if custom_name:
+        args.extend(["-name", custom_name])
+    process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     context = browser.new_context(viewport={"width": width, "height": height}, locale="zh-CN")
     page = context.new_page()
     out = os.environ.get("RECEIVER_UI_EVIDENCE")
 
-    def stage(name):
+    def stage(name, view=page):
         # Use only disposable loopback codes, and never record the admin URL.
-        assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
-        assert page.evaluate("window.innerWidth") == width
-        assert page.evaluate("window.innerHeight") == height
+        assert view.evaluate("document.documentElement.scrollWidth === window.innerWidth")
+        assert view.evaluate("window.innerWidth") == width
+        assert view.evaluate("window.innerHeight") == height
         if out:
             Path(out).mkdir(parents=True, exist_ok=True)
-            page.screenshot(path=Path(out) / f"{width}x{height}-{name}.png", animations="disabled")
+            view.screenshot(path=Path(out) / f"{width}x{height}-{name}.png", animations="disabled")
 
     def button(name):
         return page.get_by_role("button", name=name, exact=True)
@@ -78,25 +81,29 @@ def verify(binary, pair_sender, browser, width, height):
             if "ERR_BLOCKED_BY_ADMINISTRATOR" in str(error):
                 raise RuntimeError("browser administrator policy denied the loopback management page") from None
             raise RuntimeError("browser navigation failed; management capability redacted") from None
+        device_label = (custom_name or "Yulian Receiver") + " · " + local_state()["deviceId"][:8]
         management = context.new_page()
         try:
             try:
                 management.goto(admin_url + "/manage#" + admin_token)
             except Exception:
                 raise RuntimeError("management page navigation failed (capability redacted)") from None
-            expect(management).to_have_title("话就绪 · 桌面接收器")
-            expect(management.get_by_role("heading", name="话就绪 桌面接收器", exact=True)).to_be_visible()
-            expect(management.locator("#device")).to_contain_text("录入工作站 · Studio Mac")
-            assert management.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            expect(management).to_have_title("语链 · 桌面接收器")
+            expect(management.get_by_role("heading", name="语链 桌面接收器", exact=True)).to_be_visible()
+            expect(management.locator("#device")).to_have_text(device_label)
+            management.locator("#vscode summary").click()
+            expect(management.locator("#vscode b")).to_have_text("Yulian: Bind Current Editor")
+            stage("00-management", management)
         finally:
             management.close()
-        expect(page).to_have_title("话就绪 · 桌面接收器（旧版开发页）")
-        expect(page.locator(".mark")).to_have_text("话")
+        expect(page).to_have_title("语链 · 桌面接收器（旧版开发页）")
+        expect(page.locator(".mark")).to_have_text("语")
+        expect(page.locator("#device")).to_have_text(device_label)
         expect(page.get_by_role("status").filter(has_text="接收已暂停")).to_be_visible()
         expect(page.get_by_role("textbox", name="接收文稿内容")).to_be_visible()
         assert not page.get_by_label("授权手机").is_visible()
         tree = page.locator("body").aria_snapshot()
-        assert 'heading "话就绪 桌面接收器"' in tree
+        assert 'heading "语链 桌面接收器"' in tree
         assert 'textbox "接收文稿内容"' in tree
         assert min(contrast(id) for id in ['#device', '#pair-help', '#new-code', '#status', '#input-test']) >= 4.5
         stage("01-initial")
@@ -161,6 +168,7 @@ def verify(binary, pair_sender, browser, width, height):
         assert not call(health, token=token, epoch=epoch, ctx=ctx)["applyReady"]
         page.locator("#device-summary").click()
         expect(page.locator("#peer-name")).to_contain_text(PHONE)
+        expect(page.locator("#vscode b")).to_have_text("Yulian: Bind Current Editor")
         expect(page.get_by_role("combobox", name="授权手机")).to_be_hidden()
         stage("05-paired")
         page.locator("#device-summary").click()
@@ -180,7 +188,7 @@ def verify(binary, pair_sender, browser, width, height):
         bound = call(health, token=token, epoch=epoch, ctx=ctx)
         assert bound["applyReady"]
         assert bound["target"]["kind"] == "controlled-editor"
-        assert bound["target"]["label"] == "Huajiuxu Receiver"
+        assert bound["target"]["label"] == "Yulian Receiver"
         expect(button("输入测试")).to_be_focused()
 
         # Drop the first acknowledgement after the real process commits the input test.
@@ -325,8 +333,8 @@ def run(binary, pair_sender):
         browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"), headless=True)
         print(f"Chromium {browser.version}", flush=True)
         try:
-            for width, height in [(1440, 900), (1024, 768)]:
-                verify(binary, pair_sender, browser, width, height)
+            verify(binary, pair_sender, browser, 1440, 900)
+            verify(binary, pair_sender, browser, 1024, 768, "录入工作站 · Studio Mac")
             if os.environ.get("RECEIVER_UI_REAL_EXPIRY") == "1":
                 verify_expiry(binary, pair_sender, browser)
         finally:

@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
   cat >&2 <<'EOF'
-Usage: package-opendesk.sh [--allow-development-signing] <output directory> [--receiver-binary <macOS receiver binary>]
+Usage: package-opendesk.sh [--allow-development-signing] [--app-source <Script App directory>] <output directory> [--receiver-binary <macOS receiver binary>]
        package-opendesk.sh --legacy <legacy OpenDesk receiver source directory> <output directory> [verified macOS receiver binary]
 
 Release packaging requires OPENDESK_RECEIVER_TEAM_ID and either a pre-signed
@@ -29,8 +29,14 @@ if [[ ${1:-} == --legacy ]]; then
   output=$2
   supplied_helper=${3:-}
 else
+  source_dir="$project/../../../clawdesk/apps/voice-input-receiver"
+  if [[ ${1:-} == --app-source ]]; then
+    [[ $# -ge 3 && -n $2 ]] || usage
+    source_dir=$2
+    shift 2
+  fi
   [[ $# == 1 || ( $# == 3 && $2 == --receiver-binary ) ]] || usage
-  source_dir=$(cd -- "$project/../../../clawdesk/apps/voice-input-receiver" && pwd)
+  source_dir=$(cd -- "$source_dir" && pwd)
   output=$1
   supplied_helper=${3:-}
   for resource in focused-input.js focused-input.html catalog-lifetime.js; do

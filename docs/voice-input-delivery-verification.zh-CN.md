@@ -1,4 +1,244 @@
-# 话就绪交付进度与实收证据
+# 语链交付进度与实收证据
+
+本页保留逐批验收结论。部分原图、原声、录屏和设备日志只保存在产生它们的工作区。通过 Git 检出时，这些证据链接可能无法打开。本页所列待验项仍需复测。
+
+## 12 月 27 日 · Pixel 5 实体麦克风到 Mac96 原窗六笔
+
+**P3 首笔与六笔传输通过，P10 两笔识别失败，整体验收未签核。** 设备时间 2026-12-27 UTC+8。01:58:08，Pixel 5 松手后原窗增加一条「今天上午9点，蓝色气球飞过小桥。」手机首页和原窗正文相同，含尾 LF 共 47 字节，电脑记录一份 `segment · APPLIED / PROVED`。 [逐笔原图、录屏与复算](../apps/voice-input-mobile/evidence/pixel5-mac96-2026-12-27/README.md) · [验收条件](voice-input-ui-acceptance.md#mac96-手机配对与收件)
+
+| 范围 | 发送端、目标与实测结论 |
+| --- | --- |
+| P1、P2、P9 | Pixel 5 原图标内测 0.1.20（20）`d6cba13a3a60`，JS `4e6803655287`。用同一已装包的 Android 临时用户 20 隔离单份日用稿。Mac96 仅接收面板，OpenDesk 2.23.0、启动器 0.16.1、小应用 0.16.0。原窗开启 02:00，查找并点选一次，换码一次，仍选本地。手选 Mac 后首页及两个管理入口一致。关开关后刷新和冷启可写，零补发。临时配对与临时用户已清理，用户 0 原稿可见块、设备栏和原选择一致 |
+| P3、P5、P7 · C11.3 | 真机无线局域网直达原生 TCP 48448，无转发。两种停录、两处单击全文、原窗关闭后两种停录共六笔，回执库 12 → 18，同一发送身份、授权世代与面板，六个独立 ID。原窗托盘唤回顺序 6、5、4、3、2，第 5 至 2 笔复制一致。第 6 笔仅核对摘要，未复制。手机成功边框、读屏反馈和无自动浮窗抽检通过。独立对照、原声实听、接收器隔离重启等待验 |
+| P5 · C11.2 | 同一真机拒发 65,538 字节超长稿，重读无损、零新增。丢回执、错面板、拒写、原 ID 查询等独立受控回归 13/13。Mac96 原窗未注入故障，真机待查链仍待验 |
+| P8、P10 | 本机普通话，扬声器合成样音经实体麦克风回采。第 2 笔「码头」识别成「马后」。第 6 笔与样音完全不同，手机与电脑仍一致。已停麦，正文未归档。四份原样音在相同权重的独立解码中均符合预期。下轮先在安静环境选择本地文稿校验收音，确认只有测试短句后再向电脑试录。禁止补发旧稿 |
+
+02:44 归还设备。并行 PC05 于 02:50:42 原位更新为 [同版本另一构建](../apps/voice-input-mobile/evidence/reconnect-2026-12-27/build2/signed.json) `7d2ae0911d83`，JS `276c7e2aca7f`。本节六笔只归属更新前的内测包。新构建逐笔复验另列，避免重复占机。P4 系统光标直写仍受安全能力限制。P6、XF01–XF06、AR01–AR06 及其他未覆盖项沿用原批次。
+
+## 12 月 27 日 · F4.1、F5 云海电脑选择与 V07
+
+[本地交互预览](voice-input-visual-design/preview.html) · [前后原图、逐项结论和评分](voice-input-visual-design/devices/README.md) · [模拟写入全文及回执](voice-input-visual-design/devices/compact/devices.json)。本批按测试机 UTC+8 记录。网页清单 `ec5fbfe19b7b`，浏览器 → 页内独立文稿。顶栏电脑按钮固定 54 × 44，无文字。小窗每台一行，宽 132 或 164 像素。打开列表、编辑其他电脑和配对均保留去向，点设备才切换。
+
+Chromium 148 和 WebKit 26.4 通过 6 组选机专项、26 组综合及 14 组首用检查。48 笔模拟写入均只改变目标文稿。独立 AI 原图复评 98/100，320 三机展开时仍遮住语音球局部外缘。下一步观察真人能否凭图标找到配对和设置，并验证读屏能否区分焦点、勾选与离线。本批无真实发送端或接收目标。P1–P10、XF01–XF06、AR01–AR06 沿用各原批次，已配对、面板实收和系统光标直写均无新增签核。
+
+## 12 月 27 日 · F4.4 听写音量与输入来源
+
+**P7 的数字信号和受控识别对照，实体回采待验。** [92 组对照、开麦时序与原图](voice-input-visual-design/feedback/capture/README.md) · [V10 试听](voice-input-visual-design/PRD.zh-CN.md#手势反馈试听) · [G08 实录](voice-input-ui-acceptance.md#入口与预期通道)。时间按测试机 UTC+8。
+
+| 构建、发送端与目标 | 实测与边界 |
+| --- | --- |
+| 本地预览 → 页内模拟文稿 | Chromium 148、WebKit 26.4 共 24 组通过。相同首拍的钢琴与猫叫，点录峰值均为主动试听的 1/4。无麦克风、识别或真实投递 |
+| 本机 SenseVoice INT8、Silero → 离线实验记录 | 纯音效 22 组中，跳过人声检测强制解码有 12 组产生汉字，均未达到 0.70 人声阈值。弱声压测时，原档 2/11 改词，反馈降约 12 dB 后 0/11 改词。单句数字混音，不能推定实际误写率 |
+| 工作树 Android、Expo Web → 假麦克风和隔离本地稿 | TypeScript、手机项目回归、原生录音模块编译和 JVM 声音策略通过。Web 音频 16 项通过，实体麦克风 1 项跳过。Android 只做 USB 盘点，未安装或使用日常文稿 |
+| 独立 GameJoyPad → 模拟输入设备 | [可选指定录音输入](../apps/desktop/README.md#选择录音输入)，Go 测试通过。未选择用户设备、未开麦，电脑文字接收器不变 |
+
+下一步按 G08 复验实体麦克风、外放、有线和 USB 耳机的音量、弱声误字、拔插、连续开录与电脑播报残音。P1–P10、XF01–XF06、AR01–AR06 保留原有签核。已配对、面板实收和系统光标直写均无新增结论。
+
+## 12 月 27 日 · 标准 APK 与 TextEdit 直写协议核对
+
+**P1 标准 ARM64 候选通过 U07 签名前检查，原位覆盖待签名。P4 TextEdit 受阻。** [当次构建、设备与逐项 UI 状态](../apps/voice-input-mobile/evidence/textedit-delivery-2026-12-27/README.md) · [两段会议记录的复算](voice-input-ui-acceptance.md#实体手机两段会议记录的直写复核)。
+
+| 项目 | 当次结果 |
+| --- | --- |
+| P1 · Pixel 5 USB | 标准实装 0.1.0（1）f28c86ca9909 缺内嵌 JS。新标准候选 3bfb2e047487、JS d44a5147bd5f，未签名。内测实装 0.1.20（20）d6cba13a3a60、JS 4e6803655287，身份独立。实体机有并行验收，未安装、切用户或改资料。 |
+| P2、P3 · Mac96 2.23.0 / 0.16.1 / 0.16.0 | 原入口与 TCP 48448 在运行。以前的真机配对及隔离发送端实收通过离线复算。原授权和既有结果保持。当前轮未新增配对或面板实收。 |
+| P4、P5 · TextEdit 与原笔恢复 | Mac96 原生服务提供面板绑定，缺起录捕获路由。旧实验光标使用收到消息时的焦点。当前 Darwin 正式接收器保持安全拒写。新增两段全文、光标、对照与同笔回执检查器，14 项夹具通过。无新增实写、独立换行或撤销正例。 |
+
+手机类型检查和单测、独立接收器 Go 竞态测试、两机模拟手机离线检查通过。同步历史工具与记录并重新构建模拟手机及启动器。下一步先取得标准原签名并等设备独占，从原图标冷启验本地实麦和同网面板。直写待编辑器侧条件编辑具备后按原门禁复跑。其余 P1–P10、XF01–XF06、AR01–AR06 沿用各轮原结论。
+
+## 12 月 27 日 · Pixel 5 免码配对与 Mac96 原窗收件
+
+**P2 真机免输码和冷启通过。P3 隔离发送端实收三笔。** [逐项原图与复核](../apps/voice-input-mobile/evidence/mac96-scan-delivery-2026-12-27/README.md) · [从免码配对到第一条消息](voice-input-ui-acceptance.md#从免码配对到第一条消息)。同一台 Mac96，OpenDesk 2.23.0，语音接收器修订版 02，启动器 0.16.1、小应用 0.16.0。使用真实 48448 监听和原窗，未使用 SSH 转发。时间按设备本地 UTC+8。
+
+| 构建、发送端与实际目标 | 结果和范围 |
+| --- | --- |
+| P2、P9 · Pixel 5 用户 0 内测 0.1.20（20）d6cba13a3a60，JS 4e6803655287 → Mac96 | 关时点选保留地址并显示空码框。原窗开启显示 02:00，手机查找、点选各一次即配对，电脑换码一次。关闭后冷启仍在线、可写入面板。原 mac4g.local 离线但仍选中，未发送原稿。重查不重复列出 Mac96。实装未变 |
+| P2、P3 · 同 APK 空白 Android 模拟器、开发机 Expo Web → 同一 Mac96 最近消息 | 均由系统发现后点选免码，仍选本地。明确选面板后，Web 发一笔，原生两个全文入口各发一笔。三条正文、旧消息和[逐笔回执](../apps/voice-input-mobile/evidence/mac96-scan-delivery-2026-12-27/ledger.json)相符。临时发送端已清理，Pixel 配对保留。Mac 原窗证据为辅助功能读回，缺桌面原图和独立对照字段 |
+| P3、P5 · 受控 Web → 两份隔离文件 | 新增免码后首笔正常、丢回执及面板不符三项。核对全文、独立对照、原 ID 查证与零自动弹窗。Mac96 专项 21/21、投递回归 15/15，两组有重合 |
+
+下一步在有屏幕录制权限的图形会话补原窗截图和连接提示，用具备独立测试文稿的实体手机做 C11.3 六笔及原字段对照。补查手动配对键盘遮挡和英文提示，实听单验。P4 系统光标直写无新增通过结论。P1–P10、XF01–XF06、AR01–AR06 其余结果沿用原批次。
+
+## 12 月 27 日 · Mac96 手机配对与收件
+
+**电脑端独立测试沿用用户确认的完成结论。手机到电脑的隔离联调通过，原机同网六笔待验。** [关键 UI 条件](voice-input-ui-acceptance.md#mac96-手机配对与收件) · [逐笔结果、原图和离线复算](../apps/voice-input-mobile/evidence/mac96-inbox-2026-12-27/README.md)。以下按设备本地时间记录。
+
+| 构建、发送端与目标 | 结果与下一步 |
+| --- | --- |
+| P2、P3、P5 · Pixel 5 在用 APK 0.1.20（20）d6cba13a3a60、JS 4e6803655287 → 独立 Android 模拟器 → Mac96 回环 TLS 接收器与 0.16.0 小应用模拟控件 | 六位码手填成功，授权 0 → 1，仍选本地。两个全文入口各三笔，[六份回执](../apps/voice-input-mobile/evidence/mac96-inbox-2026-12-27/android/inbox.json)均 APPLIED / PROVED，重开逐条复制 6、5、4、3、2。手机冷启未补发。此批用 SSH 转发，未测实机发现或实麦，未覆盖机主安装 |
+| P2、P3、P5、P7、P9 · 修订后 Expo Web e54c4bb2a5ca → 受控电脑及独立文件面板 | 面板未绑定时先查原笔，提示电脑「连接手机 → 恢复接收」，保留旧版托盘路径。两处刷新均零发送。两种停录和两个全文入口[四笔对账](../apps/voice-input-mobile/evidence/mac96-inbox-2026-12-27/web/settings.json)，查原 ID 一次无重复。Mac96 专项 21/21、投递回归 15/15，集合有重合 |
+
+下一步用同签候选及隔离资料，在真实局域网用手机原入口复验 PC11 和修订提示，再按 C11.3 两笔语音、两笔全文、两笔后台语音跑原窗，补 C11.2 断网查证、对照和 P7 实听。P4 原光标另验，不从最近消息推定成功。P1–P10、XF01–XF06、AR01–AR06 的其他结论保留原批次。
+
+## 12 月 26 日 · P2 / F5.1 自动扫描配对与 TCP 48448
+
+**电脑提示已连接，下一句还留在手机。** 网页测试中，手机点「查找电脑」再选「电脑 A」，省去了六位码。电脑名单预先放好，面板没绑定，未发文字。真机发现和备忘录写入仍待验。[22 秒回放](../apps/voice-input-mobile/evidence/pairing-review-2026-12-26/pairing.mp4) · [两端对照图](../apps/voice-input-mobile/evidence/pairing-review-2026-12-26/overview.png) · [交付示例与可复用提示词](prompts/voice-input-solution.zh-CN.md#一次交付示例)
+
+**两个入口在隔离环境各一次查找、一次点选、一次授权。Mac96 和 Android 原机仍待验。** [双端录像、逐项结果和 60 张原图](../apps/voice-input-mobile/evidence/p2-endpoints-2026-12-26/README.md) · [端口适用范围](voice-input-lan-pairing.zh-CN.md#查找如何取得地址和端口) · [PC11.1–PC11.6](voice-input-ui-acceptance.md#mac96-自动配对扫描)。建议已核对的 OpenDesk 原生 HTTPS 配对服务沿用 TCP 48448。独立接收器、手填与旧端按实际端点处理。发现沿用 Bonjour，端口不能证明设备身份。
+
+| 构建、发送端与目标 | 实测与结论 |
+| --- | --- |
+| Expo Web `a92dd1cd2d53` → OpenDesk 2.17.0 源码的回环 TLS 接收器，0.14.3 面板加增量补丁 `9f3990b64000` | [设置](../apps/voice-input-mobile/evidence/p2-endpoints-2026-12-26/joint/settings/events.json)与[更多操作](../apps/voice-input-mobile/evidence/p2-endpoints-2026-12-26/joint/more/events.json)各用独立临时身份。合成发现后只向选定 48448 检查、申请和完成，各一次。授权各 0 → 1，换码不续期，重载换入口仍为本地。已配对、在线，面板未绑定，开麦和投递为零。控件由浏览器适配 |
+| 同版 Web → 受控候选和响应 | [旧失败](../apps/voice-input-mobile/evidence/receiver-simple-2026-12-26/web-regression.txt) 34/37。旧逻辑对照复现 #31 本地选择和 #32、#34 同 IP 第二行超时，历史失败包指纹缺失。并行修复保留两行和显式本地。本次补充同端点身份冲突、复用前身份和公钥检查、两端口回退。原集合 37/37，[最终 54/54](../apps/voice-input-mobile/evidence/p2-endpoints-2026-12-26/checks/web-builds.json)，79 次载入主包一致 |
+| OpenDesk 0.14.3 隔离面板与本机真实端口占用 | [原版](../apps/voice-input-mobile/evidence/p2-endpoints-2026-12-26/desktop/README.md)提示笼统。[独立增量](../apps/voice-input-mobile/evidence/p2-endpoints-2026-12-26/desktop/fixed/README.md)原位提示 48448 占用和恢复方法，未连接占位进程。释放后距失败 5052 ms 自动恢复原端口，92 项通过。未部署到 Mac96 |
+| Android 内测 0.1.20（20），无实机目标 | [未签名 APK](../apps/voice-input-mobile/evidence/p2-endpoints-2026-12-26/checks/android-unsigned.json) `c53312b3462f`、Hermes `14405d3f494f`。产物、JVM 合成解析和原生 Go race 通过。未安装。另有 1 项旧 OpenDesk 调用适配器测试缺外部文件跳过 |
+
+下一步在稳定监听的正式接收端和同签隔离手机资料复查实际 SRV、系统发现、首次配对、取消与在途失效、换 IP 复网及 A 已选时添加 B。Mac96 最近消息与本次增量分开合入。P3 面板实收和 P4 原光标直写无新增正例。默认 Darwin 缺少原子条件写入能力，P5 继续拒写。P1、P3–P10、XF01–XF06、AR01–AR06 沿用各轮原结论。
+
+## 12 月 26 日 · F5.2 首页同一段录音暂记方向
+
+**P2、P9 本批为设计、源码追踪和隔离回放。** [设计、三机与时序](voice-input-pointing-in-recording.zh-CN.md) · [PC06 两手势](mobile-settings-overlay-acceptance.zh-CN.md#pc06-首页同一段录音验收) · [对照演示及原图](previews/pointing-setup/in-recording-evidence/README.md)。原录音可在讲话时取方向，正常松手或点停止后依据整段终稿只暂记中心。实体身份、范围、试指和启用各自独立。旧专页流程保留在此前批次。
+
+| 发送端、构建与目标 | 实测和界限 |
+| --- | --- |
+| 工作树 Android 源码，未构建，无实际目标 | 旧控制器及 Android 恢复控制器的正文落稿均先于 onFinal。离线字幕滑窗、流式局部和 HTTPS 终稿分别追踪，现有姿态接口未包含与 PCM 的同域时标。实际手势组合待验。 |
+| Node 合成段和本地 Chromium，无手机和接收端 | 53 条设计预期全部匹配，三宽逐条回放，保留纯语音特征全丢仍会走正文的反例，独立标记同段后模拟投递为零。三种路径均不生成真实音频文件、录音、联网识别或投递。22/22 旧方向和口令单测通过，不能代替新路径。 |
+
+三位独立书面最终复评为 [96、98、96](voice-input-pointing-in-recording.zh-CN.md#本轮独立书面复评)。正式候选需在首帧前确认一次性「下一段只设置」。纯语音双用途只接替身，不能进正式配置或真实投递。
+
+下一步先做本机 PCM 和姿态时标的隔离验证，测覆盖边界、正文回归、两手势与独立意图标记，再依 PC06、SE13、SE17、SE18 做双机/三机零写入。任何受保护路由上的误发或错机即停测。Android、接收器与实机都没改或安装。P1–P10、XF01–XF06、AR01–AR06 的现行结论不变，已配对、面板实收、系统光标与实听均无新增签核。
+
+## 12 月 26 日 · F5.2 去掉品牌与语音选机
+
+P2、P9 仅更新[第七版设计](voice-input-product-requirements.md#第七版只说开始设置)、[反例与复评](previews/pointing-setup/README.md)和[双入口条件](mobile-settings-overlay-acceptance.zh-CN.md#第七版听错与跟随亮标)。专页只说「开始设置」，随后停麦，按电脑亮标校准和独立盲试，点一次启用。该版当时替代下方旧提案，现为历史对照。三位 AI 书面复评各 98。已查 Android 原生桥与本地 AAR，38 条模拟输入、六种文字规则，Chromium 1200、375、320 px 通过。漏否定与旁人同文仍可能误开。
+
+没有新构建、真音或真实写入。下一步按 PC06 量手机按钮基线和真人启动句，再接停麦与亮标，过 SE13、SE17、SE18 才准备实发。P1–P10、XF01–XF06、AR01–AR06 沿用原批次，配对、面板实收、原光标和实听均不新增签核。
+
+## 12 月 26 日 · F5.2 独立启动句与多角色复审
+
+[评审与反例](previews/pointing-setup/README.md) · [三机演示](previews/pointing-setup/index.html) · [正式设计与流程图](voice-input-product-requirements.md#固定工位的设置与日常使用) · [PC06、SE13 验收](mobile-settings-overlay-acceptance.zh-CN.md#pc06-与-se13-免点按设置测试表)。下方第一版的三机 4 句保留为历史提案。现提案先单独说「语链，开始设置」，逐台校准和亮标试指后，连读启用句与当次三位数。三机共 5 句、48 次指向握稳，进入后额外点按目标为 0。未找到旧提案的同期评分，三位 AI 评审本次回评平均 82，最终书面复核 99、100、98，平均 99。
+
+**P2、P9 本批只复查现有受控逻辑和设计演示。** 手机目录原口令与方向测试复跑 22/22。Chromium 148 的本地文字模拟与一页打印通过，已查三种宽度原图。没有新手机或电脑构建，未启用真实麦克风、配对、亮标或投递。下一步按 PC06 验首句、错绑冷启阻断、启用与取消，再跑 [SE14–SE19](voice-input-ui-acceptance.md#多台电脑指向选机关键-ui-条件)。实体多机、面板实收、系统原光标和实听结论保持原批次。P1–P10、XF01–XF06、AR01–AR06 不新增签核。
+
+## 12 月 26 日 · F5.2 免点按设置方案与验证边界
+
+**本批为设计评审，手机和电脑没有换构建。** [三机示例与流程图](voice-input-product-requirements.md#固定工位的设置与日常使用) · [PC06、SE13 测试表](mobile-settings-overlay-acceptance.zh-CN.md#pc06-与-se13-免点按设置测试表) · [SE14–SE19 与投递复核](voice-input-ui-acceptance.md#多台电脑指向选机关键-ui-条件)。下一步先量现行按钮路径，再验证前台自动听首句、说完放下不误采、独立回举和主动启用。**拟议流程未实现，用例未执行**。额外点击 0 次与三机 4 句为设计目标，握稳仍为校准 45 次加试指 3 次，现场时长及准确率待测。
+
+| 分项与范围 | 本次核对 | 结论与缺口 |
+| --- | --- | --- |
+| P2、P9 · 当前工作树受控检查 | Node 22.22.3，[方向](../apps/voice-input-mobile/src/pointing.ts)摘要前 12 位 `e68d3244051b`、[口令](../apps/voice-input-mobile/src/pointingCommand.ts) `ff04b46475ba`。在手机目录执行 `node --experimental-strip-types --test tests/pointing-command.test.cjs tests/pointing.test.cjs`，22/22 通过 | 仅现行手动口令、内存音频替身和方向逻辑。无实体收音、自动判停或传感器新结论 |
+| SE17、SE18 · 额外静态复算 | 按[三机示例](voice-input-future-directions.zh-CN.md#三台电脑怎么选)，在[现有角度测试](../apps/voice-input-mobile/tests/pointing.test.cjs)的 0°、359°、−178.25°、707.5° 四组偏移下，各重算 12 个静态判定并增测（+9°，+8°），共 52/52 符合预期。追加点到 A、B、C 的夹角约 29.99°、12.02°、16.96° | B 最近却超过自身半高 7°，C 覆盖也拒选。原 48 项包含在 52 项中。离线样例只核排序仍命中 C，认证阻断和恢复需另测 |
+| PC06、SE13 · 旧证据复核 | [设置夹具两轮 38 图](../apps/voice-input-mobile/evidence/f52-2026-12-26/setup/README.md)模拟口令和方向。A、C 各校准成功，B 有预置范围。三机实际执行组件启用，双机 2/2 只查启用按钮可用 | 本批只核记录和脚本。夹具不能证明独立回举、端到端零写入或真人听辨。实体双机须按口令启用、冷启读回 |
+| P3–P5、P7–P10 · 旧 Web 构建 c3163373fec1 | [15 笔证明](../apps/voice-input-mobile/evidence/f52-2026-12-26/web-final/verification.json)中 12 笔有全文可复算，其中 10 笔兼有对照。E1、E2、E8 两者都缺，E9、E10 另缺对照 | 缺对照合计 5 笔，缺证维持待验。隔离文件面板、实体图形面板及系统原光标分别签核 |
+
+沿用下方 Pixel 5 单配对实装、隔离 TLS 面板与声音回调的分项结论。未操作日用资料、未更新用户服务，未新增实录或实发。另两台授权实体电脑、隔离资料、安全直写目标和真人实听须在真机批次重新核实。默认 [Darwin 直写阻断](../apps/desktop-receiver/internal/receiver/native_input_darwin.go)保留。P1–P10、XF01–XF06、AR01–AR06 各轮原结论不变。
+
+## 12 月 26 日 · F4.4 云海猫叫选音与 V10 复验
+
+**「喵喵叫」选用 05 奶声轻唤，真人听感待验。** [先旧后新](voice-input-visual-design/feedback/cat-voice/soft/before-after.wav) · [10 种试听与评分](voice-input-visual-design/feedback/cat-voice/soft/index.html) · [逐项记录与原图](voice-input-visual-design/feedback/cat-voice/soft/README.md)。原音源本地调音，两轮 AI 试听按柔和度、可爱感与辨识度评分，05 得 88.7 / 100。网页清单 b7b85fbdb68f，工具及整曲 76d411ef6783，选音文件 7819c5b5f945。Chromium 和 WebKit 通过 4 组选音页、20 组预览和 8 组异常恢复。猫声与钢琴共核对 288 拍。6 轮盲听工具自测仅用模拟回答。
+
+真人首听 0 / 3。下一步用[独立听者页](voice-input-visual-design/feedback/listen.html)测低、中、高和最快连拍，每段至少 2 人主动辨认为真猫短叫，另核对三曲。首听结束后再记录新旧版柔和度与可爱感偏好。仅测本地网页和三份模拟稿，无正式发送端、真实目标或新增配对、面板实收、光标直写证据。P1–P10、XF01–XF06、AR01–AR06 沿用各自记录。
+
+## 12 月 26 日 · F5.1 自动配对扫描复验
+
+**P2 隔离联调通过，Mac96 原窗与 Android 真机首配待验。** [双端逐项记录和 22 张原图](../apps/voice-input-mobile/evidence/mac96-auto-pairing-2026-12-26/recheck/README.md) · [PC11.1–PC11.6](voice-input-ui-acceptance.md#mac96-自动配对扫描)。Mac96 小应用 0.16.0 面板脚本与接收器源码在本机隔离运行。Expo Web 选中后关窗打断，授权保持 0。重开后再选中，授权 0 → 1，身份、世代相符，120 秒截止不变。到期后另一发送端先错码再正确配对，授权 1 → 2。面板未绑定，未投递。21:27 SSH 复查 Mac96 的 48448 端口没有监听。
+
+Android 内测 0.1.20（20）本轮未签名候选 APK c8f8da50b606、JS dd45e75bf8e8。未覆盖下方 F5.2 的 Pixel 5 实装。下一步在稳定监听的 Mac96 原入口和同签的隔离手机资料复跑真实系统发现、首配、取消、冷启及 A 选中时添加 B。原机面板实收、原光标直写、P1、P3–P10、XF01–XF06、AR01–AR06 保留原结论。
+
+## 12 月 26 日 · P2–P7 连接窗精简与后台收件
+
+[逐项证据与补丁](../apps/voice-input-mobile/evidence/receiver-simple-2026-12-26/README.md) · Mac24dev 隔离 OpenDesk 2.17.0、面板小应用 0.14.3、Expo Web f819a7b938f7。未安装至 Mac96 或手机。
+
+- **P2 分项通过。** 固定 TCP 48448 手动配对，未绑定时托盘恢复，同一授权刷新零投递。窄窗、关窗、重开都只有连接窗。Web 扩测 34/37，首配保留本地及两入口同址异端口待定位。下一项核对自动扫描的 48448 范围、选中和回退，再按 PC11 双端复验。
+- **P3、P7 分项通过。** 合成音源与受控识别，真实原生面板在隐藏时收到松手、停止和两个主动全文入口共四笔。读回 93 字节，四条 APPLIED / PROVED，原 ID 查询零追加，零自动弹窗。实机实麦、实体断网和双端连续录像仍待验。
+- **P4、P5、P6。** Go helper 管理探测可区分安全阻断。Web 阻断夹具零捕获、零开麦、零投递。当前默认 Darwin 路径缺少条件写入，备忘录与 TextEdit 正文、独立换行及撤销均无本轮实写通过结论。保留其他编号和旧批次证据。
+
+## 12 月 26 日 · F5.2 指向选机与 F5.5 接收端提示
+
+**Android 原位升级、单台设置和隔离投递分项通过，SE13–SE19 的实体工位仍待验。** [设置步骤和逐项结论](../apps/voice-input-mobile/evidence/f52-2026-12-26/README.md) · [关键 UI 条件](voice-input-ui-acceptance.md#多台电脑指向选机关键-ui-条件)。下一步用另两台授权电脑和隔离稿，分别手选、校准和零写入试指。确认去向后再做 A → C → B → A，逐笔对照全文、回执与实际听感，另测手选耗时、漂移和开麦等待。误投立即停发。
+
+| 构建、发送端和目标 | 实测和界限 |
+| --- | --- |
+| P1、P2、P9 · Pixel 5 机主 0 → 原配对面板 | 首候选仅预检。[中间实装](../apps/voice-input-mobile/evidence/f52-2026-12-26/owner/README.md)发现展开声音误示未确认。[最终实装](../apps/voice-input-mobile/evidence/f52-2026-12-26/device/README.md)内测 0.1.20（20），APK d6cba13a3a60、JS 4e6803655287。同签覆盖和原图标冷启保留可见稿、到期记录与已选面板。覆盖前曾显示离线，打开设置后恢复认证。侧栏和底窗均显示面板文稿与手机提示。未实际录音、发稿、改选或改配对 |
+| P2、P3、P5、P7、P9 · 正式组件、首页处理器及测试接收器 | [窄屏设置与口令](../apps/voice-input-mobile/evidence/f52-2026-12-26/setup/README.md)和[原 ID 恢复](../apps/voice-input-mobile/evidence/f52-2026-12-26/checks/targeted.log)通过。A 丢回执后 B 实写，查询只走原 A，保留 B 反馈。三台独立 TLS 测试接收器按 A → C → B → A 各跑三轮，临时文件面板 12 笔全文、对照、原账本一致。[提示清退与隔离读回](../apps/voice-input-mobile/evidence/f52-2026-12-26/go/handoff/README.md)用回调验证，未部署到日常服务 |
+| P3–P5、P7–P10 · Expo Web c3163373fec1 → 隔离文件、受控网页字段 | [15 项和 53 张原图](../apps/voice-input-mobile/evidence/f52-2026-12-26/web-final/README.md)覆盖两种停录、全文、重试和查证，19 个界面观察区间无新增投递窗或遮罩。12 笔可从全文复算的成功范围均匹配，缺全文或独立对照者仍待验。没有新增系统原光标签核 |
+
+工作树后续并行扫描配对修改与新增测试单列[复跑结果](../apps/voice-input-mobile/evidence/f52-2026-12-26/checks/after-parallel.json)，不回填到上述实装。P1–P10、XF01–XF06、AR01–AR06 原记录保留。实体工位、设备真实听辨、原机图形面板实收和系统直写各自取证。
+
+## 12 月 26 日 · F4.4 离线首听与 V10 异常恢复
+
+[当时的听者页](voice-input-visual-design/feedback/cat-voice/v10/previous/listen.html) · [现行主持人核对页](voice-input-visual-design/feedback/cat-voice/verify.html) · [操作、逐项实测与原图](voice-input-visual-design/feedback/cat-voice/v10/README.md)。网页清单 7506d75b1823，验收工具及音频清单 913897ddf6d0。Chromium 与 WebKit 合计通过 20 组预览回归、8 组整曲超时恢复及预排音取消补测。两种音色 288 拍与谱面对应，三首 WAV 与上次逐字节一致。工具另用 6 轮模拟回答核对 84 个音源、记录隔离、逐段判定和整曲复听。
+
+**真人首听 0 / 3，听感待验。** 下一步由 3 人独立回答「听到了什么？」低、中、高和最快连拍各至少 2 人主动辨为真猫短叫，再逐曲检查人声、伴奏和杂音。仅测本地网页和三份模拟文稿。正式发送端、P1–P10、XF01–XF06、AR01–AR06 及真实配对、面板实收、光标直写均沿用原结论。
+
+## 12 月 26 日 · F4.1 预览页操作说明停留一秒
+
+[V01 原图与计时](voice-input-visual-design/first-use/README.md#进入页面一秒后收起操作说明)。网页清单 8d7e90d13f2e 在 Chromium 和 WebKit 通过 26 组交互和 14 组引导检查。打开或刷新后，操作说明停留 1 秒再淡出，短提示完整显示约 3 秒，主动重看仍为 5 秒。下一步观察首次使用者能否按短提示找回手势。仅测离线网页，未涉及正式发送端、配对、面板实收或光标直写。P1–P10、XF01–XF06、AR01–AR06 沿用原结论。
+
+## 12 月 26 日 · F10 动物语言翻译器种子需求
+
+[独立需求与竞品分析](voice-input-animal-translator-prd.zh-CN.md) · [SE20–SE28 全部待验](voice-input-animal-translator-prd.zh-CN.md#验收与停止条件)。本轮仅查公开资料、复算论文基线并设计试验。下一步做 SE20，先问两位成年照护者如何核实同一次叫声，再决定是否试做。未新增构建、发送端、真实目标或动物试验。P1–P10、XF01–XF06、AR01–AR06 及配对、面板实收、光标直写沿用原记录。
+
+## 12 月 26 日 · F4.4 预览猫叫与 V10 复验
+
+[当时的首声](voice-input-visual-design/feedback/cat-voice/v10/previous/one.wav) · [三首试听、生成来源、原图和逐拍记录](voice-input-visual-design/feedback/cat-voice/README.md)。网页清单 dc34d2cfb023 及随后复测的 7506d75b1823 在 Chromium 与 WebKit 各通过 20 组检查。两种音色共核对 288 拍，试听未改三份模拟文稿，九种中断后未补播。下一步由 3 人独立盲听低、中、高音和最快连拍，每段至少 2 人主动辨认为真猫短叫才通过。本轮仅测本地网页，未改正式发送端，未做真实配对、面板实收或光标直写。P1–P10、XF01–XF06、AR01–AR06 沿用原记录。
+
+## 12 月 26 日 · F4.1 语音预览刷新后重现操作提示
+
+[V01 原图与计时](voice-input-visual-design/first-use/README.md#每次打开或刷新都显示提示)。网页清单 3cf19588402d。保留旧版已看记录，在 Chromium 和 WebKit 的两种屏幕尺寸下分别打开并连续刷新 6 次。28 次均在原说明消失后显示一次短提示，完整可读 3001–3083 毫秒。下一步观察首次使用者能否按提示找回手势。仅测离线预览和本页模拟文稿，未涉及正式发送端、配对、面板实收或光标直写。P1–P10、XF01–XF06、AR01–AR06 沿用原结论。
+
+## 12 月 26 日 · F5.1 Mac96 自动配对扫描
+
+**P2 部分通过，Android 实装与 Mac96 原窗待验。** [双端目标和 PC11.1–PC11.6](voice-input-ui-acceptance.md#mac96-自动配对扫描) · [九张原图、构建指纹和逐项记录](../apps/voice-input-mobile/evidence/mac96-auto-pairing-2026-12-26/README.md)。Mac96 OpenDesk 2.23.0 小应用 0.15.0、0.16.0 均由 Expo Web 实际发现，关闭时选中回到原位六位码。20:32 复查该端点已无法连接。未在日用机开启免码，未改现有配对。
+
+同源码隔离接收器与 Web 及 Android Go 客户端分别完成免码配对。重查零申请，Web 点选后只新增一份授权并换码，截止时间不变。面板未绑定时显示已配对、在线及受阻原因。Android ARM64 0.1.0 (1) 未签名候选 APK 摘要 e82705c7d920，内嵌 JS e97ace772204，未安装。下一步在稳定监听的原入口与待交付同签手机包补两分钟开关、两入口、首配、在途失效和原去向的双端证据。P1、P3–P10、XF01–XF06、AR01–AR06 沿用原记录，本轮未验证面板实收或光标直写。
+
+## 12 月 26 日 · F4.1 语音预览提示交替显示
+
+[V01 原图和计时](voice-input-visual-design/first-use/README.md#操作说明和麦克风提示交替显示)。网页清单 b8ff87dd3f6f 在 Chromium 和 WebKit 通过 26 组交互及 14 组首用检查。三主题逐帧检查未见重叠。原操作说明完全消失后，麦克风提示单独显示约 3 秒。仅测离线预览和本页模拟文稿，未涉及正式发送端、配对、面板实收或光标直写。P1–P10、XF01–XF06、AR01–AR06 沿用原结论。下一步观察初次使用者能否在提示消失后自行找回手势。
+
+## 12 月 26 日 · F4.1 预览待机声纹
+
+[声纹动图与复验](voice-input-visual-design/first-use/README.md#待机声纹动画)。网页清单 915812006bfc 在 Chromium 和 WebKit 通过 12 组声纹及 26 组交互检查。待机时八根线依次起伏，模拟听写时节奏加快，结束后恢复，减动时静止。仅核对离线网页和三份模拟文稿，无真实发送端、配对、面板实收或光标直写。P1–P10、XF01–XF06 和 AR01–AR06 沿用原结论。下一步观察首次使用者能否分清待机与录音状态。
+
+## 12 月 26 日 · F4.1 语音预览首用提示
+
+[延长阅读时间与底部声纹复查](voice-input-visual-design/first-use/README.md)。网页清单 5d4732c3b486 的两款浏览器实测文字完整显示约 10 秒，约 1.2 秒淡出。脚本更新期间另有底部空圆点和提示缺失的失败记录。下一步核对最新工作区的初始化、动态 SVG 声纹和首用重看。仅本地模拟，未新增正式端验收。
+
+[交互预览](voice-input-visual-design/preview.html) · [V01 原图和计时](voice-input-visual-design/first-use/README.md)。网页资源清单摘要前 12 位为 669508345caa。首次手势收起时短暂说明按住麦克风可重新显示提示。Chromium 和 WebKit 共 26 组回归、12 组补充检查通过。仅以离线网页模拟听写并核对本页文稿，没有真实发送端、配对、面板实收或光标直写。P1–P10、XF01–XF06、AR01–AR06 沿用原记录。下一步在手机上验证读屏播报，并观察初次使用者能否在提示消失后自行找回手势。
+
+## 12 月 26 日 · F4.1、F4.4 云海交互预览
+
+[预览](voice-input-visual-design/preview.html) · [手势琴音演示](voice-input-visual-design/feedback/gesture.mp4) · [V01–V10 原图、时序与复验](voice-input-visual-design/feedback/README.md) · [加琴音前的无声布局演示](voice-input-visual-design/layouts/preview.mp4)。网页资源清单摘要前 12 位为 2ab1d22eb4ae。Chromium 与 WebKit 共 26 组视觉和 8 组声音回归通过。浏览器增益节点采到 6 个短音。三份文稿和电脑状态均由离线网页模拟，没有真实发送端、麦克风、配对、面板实收或光标直写。正式端受控测试 111 项通过，未改录音策略或操作手机。
+
+下一步在同设备、同语料与同音量下核对录音外放拦截和耳机开关对照，检查回录串音、识别首尾、焦点和结果音。正式端 SF01–SF04、P1–P10、XF01–XF06 与 AR01–AR06 沿用原记录，本批未新增真机签核。
+
+## 12 月 26 日 · 语链显示名称复验
+
+[名称来历与现行规范](product-naming.md) · [APK、原图及逐项结论](../apps/voice-input-mobile/evidence/yulian-2026-12-26/README.md)。Android ARM64 标准包 0.1.0（1）35f852cf 显示「语链」，原测试渠道 0.1.20（20）dedb1948 显示「语链内测」。两份未签名 APK 通过校验。开发版仅核对编译资源，iOS 仅核对三语资源。Web、桌面接收器、官网与练习预览按当前用名复测。「语练」保留给学生练习。
+
+首轮只读盘点为隔离用户 19，未覆盖原安装。**续验在机主授权独占时段完成。Pixel 5 原图标现在完整显示「语链内测」。** 重新盘点为机主 0，原标准和内测各一个包，均未跨用户共用。未切换用户。[更新前](../apps/voice-input-mobile/evidence/yulian-2026-12-26/devices/owner/before-icon.png) · [原位更新后](../apps/voice-input-mobile/evidence/yulian-2026-12-26/devices/owner/updated-icon.png) · [应用列表](../apps/voice-input-mobile/evidence/yulian-2026-12-26/devices/owner/drawer-list.png) · [真机与模拟器逐图对照](../apps/voice-input-mobile/evidence/yulian-2026-12-26/devices/README.md)
+
+| 用例 | 本次实测与证据 | 结论和下一步 |
+| --- | --- | --- |
+| U07 | 原内测 0.1.20（20），APK / JS 从 fd96bcd60017 / ff78a1d6f005 到 ff2af076f5ed / 9ef6303b857e。签名前为 dedb1948，原渠道[同签预检](../apps/voice-input-mobile/evidence/yulian-2026-12-26/devices/owner/preflight.json)返回 verified-only | 内测签后实装通过。标准候选保留未签名结论 |
+| U01 | 原应用在前台。项目 USB 入口返回 [updated](../apps/voice-input-mobile/evidence/yulian-2026-12-26/devices/owner/update.json)，首装时间、组件和包集合未变，签后指纹与实装一致 | 同版本一次通过。连续覆盖和升版本待有下一份同渠道发布候选 |
+| U11 | [再次只读复核](../apps/voice-input-mobile/evidence/yulian-2026-12-26/devices/owner/recheck.json)返回 already-installed，无第二次安装 | 盘点、同包复核及单用户条件通过。未在日用机制造共享、切用户或替换候选等异常 |
+| U10 | 简中桌面同一图标从「语后本机」变为「语链内测」，桌面和列表均能打开原内测版。两个渠道各一个入口，推荐栏单列 | 内测简中通过。原标准包 f28c86ca9909 仍是 Voice Input。标准版须有原渠道同签包和该渠道授权，开发版仍只核编译资源 |
+| P1、U02 | 机主发送端原配对电脑、面板文稿去向。更新、同进程回前台、新进程冷启均[读回](../apps/voice-input-mobile/evidence/yulian-2026-12-26/devices/owner/readback.json)相同首屏文稿段落、目标行、在线可写状态、本机普通话、麦克风授权及 7 项选中态。无需重填、重配或重新授权 | 已见项目通过。真机仅保留局部图，未留私人正文。全文、待处理段、后台限制、隐藏地址、完整授权及新配对默认名待用隔离资料补验 |
+| U08 | [冷启事件](../apps/voice-input-mobile/evidence/yulian-2026-12-26/devices/owner/cold-events.json)确认原组件从桌面进入新进程，稳定后可读，采样未见录音或发送 | 内测在线冷启通过。未改日用机网络和转发，标准包离线、无 8081 转发、自动投递计数和读屏待独立设备复验 |
+| L10N-01 | 独立 Android 16 模拟器中、英、日、法 4 组新库首启、权限窗品牌与英文回退通过。原内测测试副本同版本覆盖后，两行合成稿、本地去向、权限和偏好保留。旧设置缺 uiLocale 在本地 SQLite 4 组重开通过 | 切回法文时列表曾保留中文，再次打开后两渠道已完整回退英文，见[复验原图](../apps/voice-input-mobile/evidence/yulian-2026-12-26/devices/locale-bottom.png)。旧库手机首启、iOS 原生图标和系统权限窗待验。本机没有 iOS 模拟器运行时，已另核四种语言偏好的资源读取 |
+
+本次真机只核到「已配对 · 在线 · 可写入面板」，未录音或投递。模拟器实际目标仅为本地合成稿。Web 新配对、仓内受控文稿、VS Code、真机面板实收和系统原光标直写各自记录。仅补 P1 所列分项，P2–P10、XF01–XF06、AR01–AR06 及练习功能的原结论不变。
+
+## 12 月 26 日 · 云海屏保、语音记忆卡与创作者平台
+
+**第三轮仅完成[借书词卡两人纸面走查](voice-input-word-card-walkthrough.zh-CN.md)和[系统边界核对](voice-input-creator-market.zh-CN.md#渠道会改变哪些设计)。SE01–SE12 全部待验。** 无新增构建、发送端、实际目标、学习成效、付款或在线语音收发。下一步给两位成人不同任务纸，核对甲改晚饭、乙换猫爪后能否各自次日再用，另用纸卡加提醒对照。若值得试做，先做本机自评卡。屏保单列系统触发与功耗试验。听写和师生交付顺序、配对、面板实收、光标直写及 P1–P10、XF01–XF06、AR01–AR06 历史结论不变。
+
+本次文档检查覆盖 Markdown 表格、本地链接和锚点、官方规则链接、SE 编号及 JSON 中的字段差异、到期和升级算例。未执行客户端代码。
+
+第二轮新增 [F8 小应用市场与 F9 语音漂流瓶](voice-input-creator-market.zh-CN.md)。[SE07–SE12](voice-input-creator-market.zh-CN.md#怎样判断值得继续)均待验。下一步拿同一件作品走查作者发布、看视频试用、另一人改一处和原版更新。皮肤兼容、交易与在线语音各自取证。本轮仅补产品与系统设计，无运行端、真实订单或语音收发结果。
+
+[F4.5、F7.10、F8 产品种子](voice-input-future-directions.zh-CN.md) · [SE01–SE06 待验](voice-input-future-directions.zh-CN.md#下一轮怎么判断)。仅记录方向和验证方法，无新增构建、发送端或实际目标。先分开验证充电闲置时能否展示云海、隔天能否独立复述，再看自定义模板能否被他人复用。配对、面板实收、光标直写及 P1–P10、XF01–XF06、AR01–AR06 均沿用原记录。
+
+## 12 月 26 日 F7.7 · 师生手机任务规划
+
+**验收条件已明确，VP29–VP40 仍待验。** [产品目标](voice-input-practice-homework-prd.zh-CN.md#产品目标) · [关键 UI 测试条件](voice-input-practice-homework-prd.zh-CN.md#7-关键-ui-测试条件) · [三端核对表](voice-input-practice-homework-prd.zh-CN.md#同一份作业在三部手机上的变化)。下一轮按同一题的十个时刻逐人对账，另测集中领题、录音中断、回执丢失与次日补讲。首次使用目标与真机收件分别取证。本次没有新增交互预览或设备实测。
+
+[手机口头作业 PRD](voice-input-practice-homework-prd.zh-CN.md) · [分角色任务卡](voice-input-practice-homework-prd.zh-CN.md#5-开始下一版预览前) · [VP29–VP40](voice-input-practice-prd.zh-CN.md#师生手机专项验收)。本次仅更新需求并做纸面走查。新用例全部待验，无新增构建、实际发送端、学生手机或教师收件结果。下条 VP21–VP24 仍只覆盖旧网页同机分项。其余 VP01–VP28、P1–P10、XF01–XF06、AR01–AR06 以及电脑配对、面板实收和光标直写结论不变。
+
+纸面走查补了三处断点。换用家庭手机先核验本人，找回任务。教师核对每份申请的临时标记，批准单次领题只给本题补发。关闭现场入口时，未批准申请失效，已批准者回家仍可领题。下方旧网页结果对应当时的文件指纹，改名后的页面没有沿用该次验收结论。
+
+下一步先让成人各持一张任务卡，从现场领题、家中补领分别走到收到老师反馈。记录错领、求助、放弃和教师处理时间。后续跨机验证用独立身份核对每端所见、唯一交件和未获授权的对照端。
 
 ## 12 月 26 日 F7.7 · 语文口头作业同机预览
 
@@ -12,7 +252,7 @@
 
 无真实发送端。目标为本页的本地、面板与光标三份模拟文稿。没有开麦、配对、实收或原字段直写。P1–P10、XF01–XF06、AR01–AR06 沿用原结论。下一步在真机上检查免按入口辨识、拇指遮挡、减动和功耗，正式投递仍按实际目标读回验收。
 
-## 12 月 26 日 · 话就绪定名与显示核对
+## 12 月 26 日 · 话就绪定名与显示核对（上一轮）
 
 [命名规范](product-naming.md) · [渠道、24 张原图、预期与实测](../apps/voice-input-mobile/evidence/brand-2026-12-26/README.md)。标准 Android 0.1.0（1）未签名 APK 88c3aa75 简中「话就绪」、默认 Huajiuxu，通过 APK 校验。开发版仅核对编译资源。Pixel 5 原有私有 QA「语后本机」保持原安装，本轮未操作手机。iOS 仅核对三语资源。待同渠道真机复核 U10、L10N-01 与系统权限显示。
 
@@ -202,7 +442,7 @@ Pixel 5 原图标「语后本机」当时原位更新至 0.1.19（19）。该批
 
 | 范围 | 可复核的结果 | 仍缺的证据 |
 | --- | --- | --- |
-| P1 手机实装 | [0.1.20 机主恢复](#0120-识别恢复与面板字幕)已完成。此前 Pixel 5 机主 0「语后本机」[0.1.17](#0117-真机投递与成功界面) 后继续[原位更新到 0.1.19](#0119-按住说话时的字幕)。此前 USB 只读复核 0.1.15（15）。实装 APK 的 SHA-256 与[原安装记录](../apps/voice-input-mobile/evidence/lan-readiness-2026-12-25/pixel/apk-verification.json)一致。首次只读首页仅见「面板文稿」「未识别到内容」。升级和冷启保留机主文稿、配对、权限和可见偏好。 | 隐藏地址及完整升级矩阵仍缺证。[原位更新 U01–U10](android-usb-update-acceptance.zh-CN.md) |
+| P1 手机实装 | [语链内测 0.1.20 同签原位更新](../apps/voice-input-mobile/evidence/yulian-2026-12-26/devices/README.md)后，机主原图标冷启、首屏可见文稿和原配对读回通过。此前[0.1.20 机主恢复](#0120-识别恢复与面板字幕)已完成。此前 Pixel 5 机主 0「语后本机」[0.1.17](#0117-真机投递与成功界面) 后继续[原位更新到 0.1.19](#0119-按住说话时的字幕)。此前 USB 只读复核 0.1.15（15）。实装 APK 的 SHA-256 与[原安装记录](../apps/voice-input-mobile/evidence/lan-readiness-2026-12-25/pixel/apk-verification.json)一致。首次只读首页仅见「面板文稿」「未识别到内容」。升级和冷启保留机主文稿、配对、权限和可见偏好。 | 隐藏地址及完整升级矩阵仍缺证。[原位更新 U01–U10](android-usb-update-acceptance.zh-CN.md) |
 | P2、P3、P5 原生配对与面板 | [0.1.20 三笔隔离实收](#0120-识别恢复与面板字幕)按实写和字幕分别核对。[实体 Pixel 和 Mac 同一 Wi-Fi](pixel5-lan-delivery-2026-12-25.zh-CN.md)用独立 Android 用户和文件面板。0.1.11 发现、错码拒绝及前导零六码通过。0.1.14 更多操作单击全文，0.1.15 沿用配对、连接浮层单击全文、实麦回采松手自动单段、取消零追加。复核[五笔原账本](../apps/voice-input-mobile/evidence/lan-readiness-2026-12-25/pixel/panel-ledger.json)，仅末两笔属于 0.1.15。 0.1.17 另有[五笔原生实收](../apps/voice-input-mobile/evidence/panel-reselect-2026-12-25/pixel/ledger.json)、手填、重连、离线重选、取消、原 ID 查询和成功无浮窗。 | 原电脑图形面板、换址去重与完整迟到回执矩阵。 |
 | P2、P3、P5、CS05 正式网页 | 早前用真实 OpenDesk 接收代码和隔离文件面板，四笔全部读回。修复断开后首页误显示「电脑直写」。 | 标题已随 0.1.17 实装。[中文 Web 离线重开](#中文连续发送与声音反馈复测)已修复，真机原因提示待验。 |
 | P4、P5 光标与防误写 | 12 月 4 日两台 Mac 有 TextEdit 正例，5 日再测发现临写前切焦或改文可误写。当前[安全检查](../apps/desktop-receiver/tests/p4-focused-input-review.zh-CN.md)保留阻断。[独立网页两次编辑与切焦拒写](#中文设置回原稿与连续输入)已读回。 | 待正式编辑器在同一次操作核对原字段、全文、UTF-16 选区及捕获连续性。再测两种停录、一个 LF、范围撤销、切焦后切回零误写。 |

@@ -1,4 +1,4 @@
-# 话就绪 · 语练（发音练习）
+# 语链 · 语练（发音练习）
 
 [打开交互页](index.html) · [需求与技术路径](../../voice-input-pronunciation-prd.zh-CN.md) · [网页实测及原图](evidence/README.md) · [竞品研究](../../research/voice-input/iflytek-pronunciation/README.md)
 

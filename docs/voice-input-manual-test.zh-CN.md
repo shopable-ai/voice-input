@@ -1,6 +1,6 @@
 # 用手机试说一句普通话
 
-标准版在简中系统中叫「话就绪」，英文和日文显示 Huajiuxu。已配置的 Pixel 5 继续使用原来的私有 QA 包，点绿色圆形图标 **[语后本机](../apps/voice-input-mobile/evidence/pixel5-retest-2026-12-25/pixel/leave-icon.png)**。先核对首页的文字去向和设置中的识别方式。[交付进度](voice-input-delivery-verification.zh-CN.md)列出实装和候选版本。早期 0.1.9 交付时选中「本机普通话」和「本地文稿」，已保留原稿和配对。
+标准版在简中系统中叫「语链」，英文和日文显示 Yulian。已配置的 Pixel 5 从原测试包图标进入，覆盖更新后显示「语链内测」或 Yulian (Test)。更新前的绿色圆形图标见 **[旧版实装截图](../apps/voice-input-mobile/evidence/pixel5-retest-2026-12-25/pixel/leave-icon.png)**。先核对首页的文字去向和设置中的识别方式。[交付进度](voice-input-delivery-verification.zh-CN.md)列出实装和候选版本。早期 0.1.9 交付时选中「本机普通话」和「本地文稿」，已保留原稿和配对。
 
 ## 从录音到检查保存
 

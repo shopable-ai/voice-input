@@ -158,7 +158,7 @@ const alert = (scope, text) => scope.getByRole('alert').and(scope.getByText(text
 
 async function checkPageLanguage(page, locale) {
   await page.waitForFunction(expected => document.documentElement.lang === expected, languageTag[locale], { timeout: 4000 });
-  assert.equal(await page.title(), locale === 'zh' ? '话就绪' : 'Huajiuxu');
+  assert.equal(await page.title(), locale === 'zh' ? '语链' : 'Yulian');
 }
 
 async function ready(page, locale) {
@@ -581,10 +581,15 @@ test('Settings drawer stays full height with short contents, scrolling and a red
     await button(dialog, t.devices).click();
     await dialog.getByText('尚未配置电脑', { exact: true }).waitFor();
     const unpaired = dialog.getByTestId('input-destination');
-    await checkSettingsDrawerLayout(dialog, unpaired, { state: 'long', position: 'top', bottom: 568 });
+    // The merged, empty computer list now fits at 568px. Keep a separate
+    // shorter viewport to exercise scrolling on this very same page.
+    const fits = await checkSettingsDrawerLayout(dialog, unpaired, { state: 'short', bottom: 568 });
+    await saveSettingsEvidence(page, '320x568-long-to-unpaired', fits);
+    await page.setViewportSize({ width: 320, height: 440 });
+    await checkSettingsDrawerLayout(dialog, unpaired, { state: 'long', position: 'top', bottom: 440 });
     await pane.evaluate(el => { el.scrollTop = el.scrollHeight; });
-    const compactUnpaired = await checkSettingsDrawerLayout(dialog, unpaired, { state: 'long', position: 'end', bottom: 568 });
-    await saveSettingsEvidence(page, '320x568-long-to-unpaired', compactUnpaired);
+    const compactUnpaired = await checkSettingsDrawerLayout(dialog, unpaired, { state: 'long', position: 'end', bottom: 440 });
+    await saveSettingsEvidence(page, '320x440-unpaired-end', compactUnpaired);
     await page.setViewportSize({ width: 390, height: 844 });
     const shortAgain = await checkSettingsDrawerLayout(dialog, unpaired, { state: 'short', bottom: 844 });
     await saveSettingsEvidence(page, '390x844-long-to-unpaired', shortAgain);

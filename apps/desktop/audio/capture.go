@@ -12,6 +12,7 @@ import (
 
 // AudioCapturer 音频采集器
 type AudioCapturer struct {
+	device       *portaudio.DeviceInfo
 	stream       *portaudio.Stream
 	sampleRate   int
 	channels     int
@@ -25,13 +26,19 @@ type AudioCapturer struct {
 }
 
 // NewAudioCapturer 创建音频采集器
-func NewAudioCapturer(sampleRate, channels, framesPerBuffer int) (*AudioCapturer, error) {
+func NewAudioCapturer(sampleRate, channels, framesPerBuffer int, inputDevice string) (*AudioCapturer, error) {
 	// 初始化 PortAudio
 	if err := portaudio.Initialize(); err != nil {
+		return nil, safePortAudioError(err)
+	}
+	device, err := resolveInput(inputDevice, portaudio.DefaultInputDevice, portaudio.Devices)
+	if err != nil {
+		portaudio.Terminate()
 		return nil, err
 	}
 
 	return &AudioCapturer{
+		device:          device,
 		sampleRate:      sampleRate,
 		channels:        channels,
 		framesPerBuffer: framesPerBuffer,
@@ -50,21 +57,12 @@ func (a *AudioCapturer) Start(callback func([]byte) error) error {
 	a.callback = callback
 	a.mu.Unlock()
 
-	// 获取默认输入设备
-	device, err := portaudio.DefaultInputDevice()
-	if err != nil {
-		a.mu.Lock()
-		a.isRecording = false
-		a.mu.Unlock()
-		return err
-	}
-
 	// 配置音频流参数
 	inputParams := portaudio.StreamParameters{
 		Input: portaudio.StreamDeviceParameters{
-			Device:   device,
+			Device:   a.device,
 			Channels: a.channels,
-			Latency:  device.DefaultLowInputLatency,
+			Latency:  a.device.DefaultLowInputLatency,
 		},
 		SampleRate:      float64(a.sampleRate),
 		FramesPerBuffer: a.framesPerBuffer,
@@ -79,18 +77,18 @@ func (a *AudioCapturer) Start(callback func([]byte) error) error {
 		a.mu.Lock()
 		a.isRecording = false
 		a.mu.Unlock()
-		return err
+		return safePortAudioError(err)
 	}
 
 	// 启动音频流
 	if err := stream.Start(); err != nil {
 		if closeErr := stream.Close(); closeErr != nil {
-			log.Printf("关闭音频流时出错: %v", closeErr)
+			log.Printf("关闭音频流时出错: %v", safePortAudioError(closeErr))
 		}
 		a.mu.Lock()
 		a.isRecording = false
 		a.mu.Unlock()
-		return err
+		return safePortAudioError(err)
 	}
 	a.stream = stream
 
@@ -254,7 +252,7 @@ func (a *AudioCapturer) Cleanup() error {
 	if err := a.Stop(); err != nil {
 		return err
 	}
-	return portaudio.Terminate()
+	return safePortAudioError(portaudio.Terminate())
 }
 
 // int16ToBytes 将 int16 数组转换为字节数组

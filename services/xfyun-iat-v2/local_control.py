@@ -100,12 +100,12 @@ class Control(ThreadingHTTPServer):
     def rotate_ticket(self):
         ticket, nonce = token(), token()
         html = f'''{MARKER}
-<html lang="zh-CN"><meta charset="utf-8"><title>打开话就绪设置</title>
+<html lang="zh-CN"><meta charset="utf-8"><title>打开语链设置</title>
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none';
 form-action {self.origin}/login; script-src 'nonce-{nonce}'">
 <form action="{self.origin}/login" method="post" autocomplete="off">
-<input type="hidden" name="ticket" value="{ticket}"><button>打开话就绪设置</button></form>
+<input type="hidden" name="ticket" value="{ticket}"><button>打开语链设置</button></form>
 <script nonce="{nonce}">document.forms[0].submit()</script></html>'''
         replace_private(self.launcher, html)
         self.ticket = ticket
@@ -227,7 +227,7 @@ class Handler(BaseHTTPRequestHandler):
                 server.expires = time.monotonic() + SESSION_SECONDS
                 # Start a new same-origin navigation before using the Strict cookie.
                 return self.reply(200, f'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" '
-                                  f'content="0;url={PANEL}"><a href="{PANEL}">进入话就绪设置</a>',
+                                  f'content="0;url={PANEL}"><a href="{PANEL}">进入语链设置</a>',
                                   nonce=token(), cookie=server.session)
             if not self.authenticated():
                 return self.reply(401, "请重新打开 Mac 上的本地 HTML 文件登录。")
@@ -271,7 +271,7 @@ def page(state, version, csrf, nonce, saved):
 PAGE = Template('''<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>话就绪 · 识别设置</title>
+<title>语链 · 识别设置</title>
 <style nonce="$nonce">
 *{box-sizing:border-box}
 body{margin:0;background:#f4f6f5;color:#152f30;font:16px/1.6 system-ui,"PingFang SC",sans-serif}
@@ -304,7 +304,7 @@ padding:10px 24px;cursor:pointer;border-radius:12px}button:hover{background:#075
 </style></head><body><main>
 <header><svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24">
 <path stroke="white" stroke-width="2.6" stroke-linecap="round" d="M3 10v4 M7.5 6v12 M12 3v18 M16.5 8v8 M21 10v4"/>
-</svg>话就绪<small>仅限此 Mac 管理</small></header>
+</svg>语链<small>仅限此 Mac 管理</small></header>
 <h1>语音识别设置</h1>
 <form method="post" action="$panel" autocomplete="off">
 <input type="hidden" name="csrf" value="$csrf"><input type="hidden" name="version" value="$version">
@@ -331,7 +331,7 @@ sync();
 
 
 def main():
-    parser = argparse.ArgumentParser(description="话就绪 · Mac 本机听写设置")
+    parser = argparse.ArgumentParser(description="语链 · Mac 本机听写设置")
     parser.add_argument("--state", required=True, type=Path, help="私有目录中的 JSON 状态文件")
     parser.add_argument("--port", type=int, default=18770, help="127.0.0.1 监听端口（默认 18770）")
     args = parser.parse_args()
@@ -339,7 +339,7 @@ def main():
         parser.error("端口应在 1 到 65535 之间")
     try:
         with serve(args.state, args.port) as server:
-            print(f"话就绪设置仅监听 {server.host}，在此 Mac 上运行以下命令打开", flush=True)
+            print(f"语链设置仅监听 {server.host}，在此 Mac 上运行以下命令打开", flush=True)
             print(f"open {shlex.quote(str(server.launcher))}", flush=True)
             server.serve_forever()
     except KeyboardInterrupt:
