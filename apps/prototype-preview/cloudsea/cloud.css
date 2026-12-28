@@ -38,6 +38,8 @@
 :is(.cloud,.voice-layout) #voice { pointer-events:none; overflow:clip; inset:0; height:auto }
 .cloud #summary { text-shadow:none; filter:drop-shadow(0 1px 6px #101e45) }
 :is(.cloud,.voice-layout) :is(#hold,#tap) { pointer-events:auto }
+/* The full-screen background accepts holds. Split mode leaves the draft scrollable. */
+#phone.voice-layout[data-layout=full]:not(.dragging) #voice { pointer-events:auto; touch-action:none }
 :is(.cloud,.voice-layout) #stage { position:absolute; top:var(--axis); left:50%; translate:-50% -50%; width:var(--s) }
 .cloud .art { width:136%; transform:translate(-50%,-50%); background:radial-gradient(closest-side,#a3bcff6b 4%,#403f7f40 48%,#152b5425 68%,transparent) }
 :is(.cloud,.voice-layout)[data-layout=split] #home {

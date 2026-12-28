@@ -781,7 +781,24 @@ document.addEventListener('keydown', e => {
   }
 });
 
-// Same eight sectors, radial thresholds and hysteresis as voice-input.html.
+// Keep the eight directions and hysteresis. Freeze the visible tier boundaries
+// before the hold changes the guides. A start near an edge still needs a far tier.
+function tierLimits(e) {
+  const stage = $('stage').getBoundingClientRect();
+  const home = $('home').getBoundingClientRect();
+  const centerX = stage.left + stage.width / 2, centerY = stage.top + stage.height / 2;
+  function distance(key) {
+    const r = document.querySelector('.guide[data-key="' + key + '"]').getBoundingClientRect();
+    return Math.hypot(r.left + r.width / 2 - centerX, r.top + r.height / 2 - centerY);
+  }
+  const boundary = (near, far, room) =>
+    Math.max(56, Math.min((distance(near) + distance(far)) / 2, room - 8));
+  return {
+    0: boundary('h3', 'h4', home.right - e.clientX),
+    2: boundary('nl', 'nn', home.bottom - e.clientY),
+    4: boundary('h2', 'h1', e.clientX - home.left)
+  };
+}
 const sectors = ['h3','bold','nl','quote','h2','list','cancel','todo'];
 const far = {0:'h4',2:'nn',4:'h1'};
 function move(e) {
@@ -792,9 +809,9 @@ function move(e) {
   const a = Math.atan2(dy,dx) / (Math.PI/4);
   let sector = (Math.round(a)+8)%8;
   if (c.sector !== null && Math.abs((a - c.sector + 12)%8 - 4) <= .5 + 4/45) sector = c.sector;
-  const limit = (sector === 2 ? c.down : 75) - (c.sector === sector && c.far ? 8 : 0);
   if (r < (c.sector === null ? 28 : 23)) sector = null;
-  c.far = Boolean(far[sector]) && r >= limit;
+  const retreat = c.sector === sector && c.far ? 8 : 0;
+  c.far = Boolean(far[sector]) && r >= c.limits[sector] - retreat;
   c.sector = sector;
   const format = sector === null ? 'plain' : c.far ? far[sector] : sectors[sector];
   if (c.format !== format) {
@@ -839,11 +856,11 @@ function begin(e, sounded = false) {
   if (e) $('hold').setPointerCapture(e.pointerId);
   // Dismiss the device popover for this and subsequent turns, without changing the receiver.
   setRailExpanded(false);
-  const room = phone.getBoundingClientRect().bottom - (e?.clientY || 0) - 8;
+  const limits = e ? tierLimits(e) : null;
   const receiver = dest === 'local' ? null : computer;
   const count = receiver ? receiver.received.length : localDraft.length - base.length;
   capture = {pointer:e?.pointerId ?? null, x:e?.clientX, y:e?.clientY, start:performance.now(),
-    down:Math.min(100,Math.max(56,Math.floor(room))), format:'plain', sector:null,
+    limits, format:'plain', sector:null,
     receiver, phrase:phrases[count%phrases.length], timer:setInterval(tick,100)};
   if (!sounded) gestureFeedback('start');
   phone.classList.add('live');
@@ -927,7 +944,14 @@ for (const button of [$('hold'), $('tap')]) {
     if (!e.repeat && !tapCue && (!capture || capture.pointer === null)) button.click();
   };
 }
-$('hold').onpointerdown = e => { if (e.isPrimary && e.button === 0 && !capture) begin(e); };
+// Reuse the handle's pointer capture for the background. A control press or
+// an outside press that dismisses a popover must not also start a segment.
+$('voice').onpointerdown = e => {
+  if (!e.isPrimary || e.button !== 0 || capture) return;
+  const button = e.target.closest('button');
+  if (button === $('hold')) begin(e);
+  else if (!button && phone.dataset.layout === 'full' && picker.hidden && morePanel.hidden) begin(e);
+};
 $('hold').onpointermove = move;
 $('hold').onpointerup = e => {
   if (capture?.pointer !== e.pointerId) return;
@@ -1069,7 +1093,11 @@ document.addEventListener('keydown', e => {
 }, true);
 window.addEventListener('resize', () => { if (!morePanel.hidden) setMore(false, true); });
 
-const draftValue = () => localDraft.map(item=>item.text).join('\n');
+// The editor and copy action share one value. A gesture's trailing LF already
+// separates the next segment; preserve all deliberate blank lines.
+const draftValue = () => localDraft.map(({text}, index) =>
+  index && !localDraft[index - 1].text.endsWith('\n') ? '\n' + text : text
+).join('');
 $('editItem').onclick = () => {
   setMore(false);
   $('draftSource').value = draftValue();
@@ -1078,7 +1106,8 @@ $('editItem').onclick = () => {
 $('saveEdit').onclick = () => {
   const value = $('draftSource').value;
   if (value !== draftValue()) {
-    localDraft.splice(0,localDraft.length,...(value ? value.split('\n').map(text=>({text})) : []));
+    const lines = value.match(/[^\n]*\n|[^\n]+$/g) || [];
+    localDraft.splice(0, localDraft.length, ...lines.map(text => ({text})));
     showDraft();
   }
   $('draftEdit').close();

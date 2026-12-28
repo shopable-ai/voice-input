@@ -744,6 +744,8 @@ flowchart TD
 
 ### 结构选择与正文操作 · F2.2、F3.2、F3.3
 
+**QA6 离线网页预览。** 全屏语音主画面允许从手柄外的空白处按住起录，保留控件和半屏文稿操作。从手柄中心向提示文字滑动，触及字心和从远档退回近档字心时都应选中对应格式。文稿编辑与复制共用同一个文本值。接续下一段时，换行与双换行分别保留一个和两个 LF，保留用户手工输入的空行。
+
 **格式。** 在中心或回拖归中后松手写普通段。左右近档为 H2／H3，左右远档为 H1／H4，两个上斜向为列表／待办，两个下斜向为引用／加粗，向下近／远在段后留一／两个空行，向上取消。拖动时显示将采取的动作，回拖更新候选，松手帧决定本段结果。连续的同类列表项在预览里形成同一列表。普通口述中的「# TODO」按字面显示，标题由手势格式产生。手工编辑 Markdown 源时，按 Markdown 结构解释用户输入。 [旧版方向表](/Users/a0000/Documents/workspace/voice-input/apps/prototype-preview/archive/gamejoypad-preview/app.js:8) · [v2 历史档位与实测](/Users/a0000/Documents/workspace/voice-input/apps/prototype-preview/archive/gamejoypad-preview/v2/VERIFICATION.md:8) · [Markdown 拼接规则](voice-input-mobile-requirements.md#markdown-与阅读位置)
 
 **手势反馈。** 用户在正式持录时应能当场听辨近档、远档、退档／回中及取消候选。正式 App 和交互原型可从「设置 → 偏好设置 → 反馈试听」选择样本。首页练习明确显示未录音，向上提示无录音可取消。实际录音期间，正式 Android 候选在受支持的有线或 USB 耳机路线请求持录手势音。每条路线按播放端实际可辨、原音无可辨串音和 ASR 结果验收。外放和未知路线当前沿用可用触觉，实录声音仍待验。 [入口语义与路线策略](voice-input-ui-acceptance.md#入口与预期通道)
