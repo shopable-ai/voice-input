@@ -1,6 +1,6 @@
 # 语链 · 定名与商业验证方案
 
-2026 年 12 月 26 日　｜　中文市场　｜　[命名规范](../../product-naming.md) · [官网预览](../../../apps/prototype-preview/website/index.html) · [发音练习预览](../../previews/voice-practice-sounds/index.html)
+2026 年 12 月 26 日　｜　中文市场　｜　[命名规范](../../product-naming.md) · [官网预览](../../../apps/prototype-preview/website/index.html) · [发音练习预览](../../../apps/prototype-preview/voice-practice-sounds/index.html)
 
 **产品和 App 统一叫「语链」。** 桌面图标用这两个字，拉丁字母写作 Yulian。第一次向陌生人介绍时，说「给电脑发文字，对手机说就行」。让用户记一个名字。学生练发音时，在产品里找「语练」。
 

@@ -6,7 +6,7 @@
 
 ## 第七版 · 只说「开始设置」
 
-[打开听错对照](hearing.html) · [三机步骤和状态图](../../voice-input-product-requirements.md#第七版只说开始设置) · [PC06 与 SE13](../../mobile-settings-overlay-acceptance.zh-CN.md#第七版听错与跟随亮标)
+[打开听错对照](../../../apps/prototype-preview/pointing-setup/hearing.html) · [三机步骤和状态图](../../voice-input-product-requirements.md#第七版只说开始设置) · [PC06 与 SE13](../../mobile-settings-overlay-acceptance.zh-CN.md#第七版听错与跟随亮标)
 
 只在主动进入的设置页听这四个字。例 30 展示转错字后重说，例 13 展示 A 转成 B，例 32、33 展示漏否定和旁人同文。全部为构造输入，没有本次用户录音。真正的后续步骤关麦，注入文字用于检查隔离。可直接点手动开始，完全跳过识别。
 
@@ -19,7 +19,7 @@
 
 ### 同一组文字反例
 
-在本目录用能解析 Playwright 的 Node 运行 `node check-hearing.cjs`。[输入与简化规则](hearing.js) · [断言](check-hearing.cjs)。Node 22.22.3，Chromium 1200、375、320 px 各 38 条，核对选项、转写、误开标注、重说、下一条及页面横向溢出。浏览器在 finally 关闭。没有模拟真实传感器、收音、保存或端到端成功率。
+在本目录用能解析 Playwright 的 Node 运行 `node check-hearing.cjs`。[输入与简化规则](../../../apps/prototype-preview/pointing-setup/hearing.js) · [断言](check-hearing.cjs)。Node 22.22.3，Chromium 1200、375、320 px 各 38 条，核对选项、转写、误开标注、重说、下一条及页面横向溢出。浏览器在 finally 关闭。没有模拟真实传感器、收音、保存或端到端成功率。
 
 | 规则 | 首遍命中 | 未推进 | 误开 | 错机 B | 误暂定 A | 错去向 | 误启用 | 补说句数 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

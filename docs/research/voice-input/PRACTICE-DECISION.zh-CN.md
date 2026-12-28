@@ -1,6 +1,6 @@
 # 为了哪一句，值得再听一遍？
 
-2026 年 12 月 26 日 · [应用内练习](../../previews/voice-practice-listen/index.html) · [专项 PRD](../../voice-input-practice-prd.zh-CN.md) · [第一轮问题与材料](PRACTICE-DESIGN.zh-CN.md)
+2026 年 12 月 26 日 · [应用内练习](../../../apps/prototype-preview/voice-practice-listen/index.html) · [专项 PRD](../../voice-input-practice-prd.zh-CN.md) · [第一轮问题与材料](PRACTICE-DESIGN.zh-CN.md)
 
 ## 第三轮 · 从当前稿开讲
 
@@ -17,7 +17,7 @@
 
 ## 第二轮决策记录 · 保留作试验对照
 
-[旧随机听辨页](../../previews/voice-practice-listen/study.html)只用于复查下列试验设计。
+[旧随机听辨页](../../../apps/prototype-preview/voice-practice-listen/study.html)只用于复查下列试验设计。
 
 **先验证一位明天要请主管调人的汇报者，能否在今晚的第二次独立表达里，既让人听懂请求，又不让人误以为加人就能解决权限。** 听者值得再听的理由很具体。能不能放心批人？哪件事仍需他人配合？讲者也有理由只回听十几秒，查清是忘了说、说得太晚，还是听者理解错了。若没有分歧，结束就好。
 

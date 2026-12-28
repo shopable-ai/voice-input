@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; media-src 'self' file:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>语链 · 一场练习</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="fixture.js" defer></script>
+  <script src="practice.js" defer></script>
+</head>
+<body>
+  <header><div class="bar"><strong><svg aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#115544"/><path d="M9 17v6m7-13v20m8-17v14m7-10v6" stroke="#e4f6be" stroke-width="3.4" stroke-linecap="round"/></svg>语链<span>口语练习</span></strong><button data-action="reset">重新开始</button></div></header>
+  <main>
+    <ol id="steps" aria-label="练习进度"></ol>
+    <div id="app"></div>
+    <p id="status" role="status"></p>
+    <footer>本地交互预览 · 自拟材料和机器合成语音。不开麦、不读个人文件、不上传。刷新后清空选择。</footer>
+  </main>
+  <audio id="audio" preload="none" src="sample.flac"></audio>
+</body>
+</html>

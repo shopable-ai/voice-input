@@ -1,6 +1,6 @@
 # 一场练习 · 先听，再说回来
 
-[直接打开](study.html) · [逐项走查与原图](evidence/README.md) · [四份音轨与切点](evidence/AUDIO.md) · [产品取舍](../../research/voice-input/PRACTICE-DECISION.zh-CN.md) · [正式端待验项](../../voice-input-practice-prd.zh-CN.md#产品验收用例)
+[直接打开](../../../apps/prototype-preview/voice-practice-listen/study.html) · [逐项走查与原图](evidence/README.md) · [四份音轨与切点](evidence/AUDIO.md) · [产品取舍](../../research/voice-input/PRACTICE-DECISION.zh-CN.md) · [正式端待验项](../../voice-input-practice-prd.zh-CN.md#产品验收用例)
 
 保留同级 `voice-practice-long` 目录，在支持 FLAC 的浏览器打开本页的 `study.html`，无需服务器。音频为机器合成的虚构案例，语音机械，音量请自行调节。**第一次建议点「随机听一版」**，先别看下方的复盘提示。在短段和整场后各写一句刚才希望自己做的事，拿不准可选「没听出明确请求」。写完才揭晓版本。每次随机只抽一个版本，刷新会清空。选择哪个听众不涉及真实分享。
 

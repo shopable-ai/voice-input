@@ -1,6 +1,6 @@
 # 一张交班单 · 154 秒固定练习
 
-[打开本地预览](index.html) · [查看复测记录和 13 张原图](evidence/README.md) · [回看更早的 126 秒时间轴](../voice-practice/README.md)
+[打开本地预览](../../../apps/prototype-preview/voice-practice-long/index.html) · [查看复测记录和 13 张原图](evidence/README.md) · [回看更早的 126 秒时间轴](../voice-practice/README.md)
 
 这版最值得试的是**听同一句「本周目标是十家门店上线，目前已有八家」，换一个听众，再看这句话够不够用**。主管要决定今天是否调人，投资人要知道下次见面能验证什么。数字相同，下一遍要改的地方可能完全不同。
 

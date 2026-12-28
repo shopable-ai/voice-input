@@ -1,6 +1,6 @@
 # 语练 · 学生发音练习方案
 
-2026 年 12 月 26 日 · F7.6 探索版 · [打开交互预览](previews/voice-practice-sounds/index.html) · [实测与原图](previews/voice-practice-sounds/evidence/README.md) · [命名判断](product-naming.md) · [讯飞产品资料](research/voice-input/iflytek-pronunciation/README.md)
+2026 年 12 月 26 日 · F7.6 探索版 · [打开交互预览](../apps/prototype-preview/voice-practice-sounds/index.html) · [实测与原图](previews/voice-practice-sounds/evidence/README.md) · [命名判断](product-naming.md) · [讯飞产品资料](research/voice-input/iflytek-pronunciation/README.md)
 
 **建议先让一个学生把一句话讲给另一个人听。** 孩子先分清「三」和「山」，再说「山上有三棵树」。家长听完回答几棵、在哪里。换成「山脚下有三只猫」，孩子能否在没有提示的情况下让别人听明白？这比一串没有解释的分数更接近这次要验证的需求。
 

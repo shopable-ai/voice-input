@@ -1,6 +1,6 @@
 # 口语练习交互预览
 
-在浏览器中直接打开 [index.html](index.html)。无需安装依赖、运行服务或授权麦克风。这个独立页面演示固定数据，不播放音频、不联网、不发到电脑。
+在浏览器中直接打开 [index.html](../../../apps/prototype-preview/voice-practice/index.html)。无需安装依赖、运行服务或授权麦克风。这个独立页面演示固定数据，不播放音频、不联网、不发到电脑。
 
 [走查记录与原图](evidence/README.md)
 

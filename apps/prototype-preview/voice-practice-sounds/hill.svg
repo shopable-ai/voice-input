@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 320" fill="none">
+ <defs>
+  <linearGradient id="far" x2="0" y2="1"><stop stop-color="#91c9bb"/><stop offset="1" stop-color="#deead3"/></linearGradient>
+  <linearGradient id="light" x2="0" y2="1"><stop stop-color="#ffb273"/><stop offset="1" stop-color="#ffda86"/></linearGradient>
+  <linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".48" stop-color="white"/></linearGradient>
+  <mask id="mist"><path fill="url(#fade)" d="M0 0h600v320H0z"/></mask>
+  <path id="tree" d="M-1 0v-6l-14 1 9-13h-6l8-12h-5l9-25 9 25H4l8 12H6L15-5 1-6v6Z"/>
+  <path id="bird" d="M-17-6Q-6-6 0 0q6-9 19-10Q6-5 1 5-8-4-17-6"/>
+ </defs>
+ <g mask="url(#mist)">
+  <circle cx="429" cy="102" r="69" fill="url(#light)"/>
+  <g fill="#fffbea"><path d="M300 77c17-1 15-10 38-10 20 1 19 10 36 8 20-3 25 7 43 8l-150 1c7-5 14-6 33-7Z"/><path d="M486 124c21-3 15-16 37-15 14 0 13 10 29 9 23-1 22 9 46 11H456c7-3 14-4 30-5Z"/></g>
+  <path fill="url(#far)" d="M0 266q60-6 119-54l47-20 25 3 68-47q7-6 14 1l33 16 66-55q8-6 13-1l61 47 21-6 54 22 80-46v201H0Z"/>
+  <path fill="#fffae6" d="m338 138 34-28q8-6 13-1l35 27-28-10 3 8-18-10-15 14 2-10Z"/>
+  <path fill="#60ad9c" d="M30 290c65-13 99-53 168-66 46-9 90-55 127-54 47 2 67 54 116 46 57-8 85-24 160-85v190H30Z"/>
+  <path fill="#c4dfca" d="M0 284c96-47 161-64 236-56s117 3 190-18l119 8v102H0Z"/>
+  <path fill="#368c80" d="M0 306C348 283 416 120 514 171q52 28 87-10v160H0Z"/>
+  <path fill="#97c88d" d="M0 320q206-23 281-48C401 232 475 254 601 180v140Z"/>
+  <path fill="#fff3c6" d="M448 240c-57 17 39 19 12 34-17 9-122 12-135 46h-72c50-51 285-38 182-66-6-2-8-8 13-14Z"/>
+  <path fill="#226d60" d="M402 320q45-47 110-58t91-56v120Z"/>
+  <g fill="#226d60"><use href="#tree" transform="translate(293 253) scale(.68)"/><use href="#tree" transform="translate(273 266) scale(.94)"/><use href="#tree" transform="translate(251 269) scale(.56)"/></g>
+  <g fill="#114f4a"><path d="M450 320q33-20 74-33 61-24 79-62v96Z"/><use href="#tree" transform="translate(522 286) scale(1.43)"/><use href="#tree" transform="translate(566 274) scale(2.4)"/><use href="#tree" transform="translate(488 298) scale(.93)"/><use href="#tree" transform="translate(599 268) scale(1.34)"/></g>
+  <g fill="#245b55"><use href="#bird" transform="translate(302 113) scale(.84)"/><use href="#bird" transform="translate(259 104) scale(.57)"/><use href="#bird" transform="translate(276 126) scale(.44)"/></g>
+ </g>
+</svg>

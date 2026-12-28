@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src 'self' file:; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+  <title>语链 · 一场练习</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="../voice-practice-long/fixture.js"></script>
+  <script defer src="practice.js"></script>
+</head>
+<body>
+  <header><div class="shell row">
+    <div class="brand"><svg aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="13" fill="#124d42"/><path d="M9 17v6m7-13v20m8-17v14m7-10v6" stroke="#d9f58f" stroke-width="3.3" stroke-linecap="round"/></svg>语链 <span>一场练习</span></div>
+    <button class="plain" data-act="reset">清空重来</button>
+  </div></header>
+  <main class="shell">
+    <div id="app"></div>
+    <p id="message" role="status"></p>
+    <footer>本地研究预览 · 自拟案例，机器合成语音。不开麦、不取个人文件、不上传。仅用虚构内容试填，刷新即清空。</footer>
+  </main>
+  <audio preload="none" id="audio"></audio>
+</body>
+</html>

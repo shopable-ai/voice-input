@@ -1,6 +1,6 @@
 # 练习产品决策记录 · 讲完一场后，哪条意见值得再练？
 
-2026 年 12 月 26 日 · [专项需求](../../voice-input-practice-prd.zh-CN.md) · [一分钟以上的示例](../../previews/voice-practice-long/index.html) · [已跑检查与边界](../../previews/voice-practice-long/evidence/README.md)
+2026 年 12 月 26 日 · [专项需求](../../voice-input-practice-prd.zh-CN.md) · [一分钟以上的示例](../../../apps/prototype-preview/voice-practice-long/index.html) · [已跑检查与边界](../../previews/voice-practice-long/evidence/README.md)
 
 **历史批次。** 下文保留当时的文件优先与同轨再练方案。后续[决策复核](PRACTICE-DECISION.zh-CN.md)已改为整场任务优先验证前台连续、先[第二轮试听]再定位、一次只改一处。[[第二轮试听][第二轮试听][第二轮试听]](../../previews/voice-practice-listen/study.html) · [原图与复测](../../previews/voice-practice-listen/evidence/README.md) · [原 154 秒预览说明](../../previews/voice-practice-long/README.md)。
 

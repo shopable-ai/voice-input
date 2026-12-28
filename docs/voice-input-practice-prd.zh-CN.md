@@ -12,7 +12,7 @@
 
 **听众是本段话的背景。** 文稿下只有一行可以点开的「听众和目标」，用自己的话写，两个字段都可留空。复盘里改目标，仍听同一句。如果朋友只想去对地方，就听集合约定。如果担心白跑一趟，就听下雨时谁通知、何时通知。对方的身份本身不能决定建议，更不能证明对方已听懂。
 
-[从文稿进入](previews/voice-practice-listen/index.html#home) · [直接练习](previews/voice-practice-listen/index.html) · [原图与验证边界](previews/voice-practice-listen/evidence/app/README.md) · [设计取舍](research/voice-input/PRACTICE-DECISION.zh-CN.md) · [计时](#3-多段练习与计时) · [评价](#4-复盘与评分) · [VP 验收](#产品验收用例)
+[从文稿进入](../apps/prototype-preview/voice-practice-listen/index.html#home) · [直接练习](../apps/prototype-preview/voice-practice-listen/index.html) · [原图与验证边界](previews/voice-practice-listen/evidence/app/README.md) · [设计取舍](research/voice-input/PRACTICE-DECISION.zh-CN.md) · [计时](#3-多段练习与计时) · [评价](#4-复盘与评分) · [VP 验收](#产品验收用例)
 
 **预览如何读。** 默认带一份示例稿，麦克风用合成音演示流程。「用自己的提纲练习」可以空白计时和标记。网页不开麦，不分析本人声音。下文关于真实录音与独立重讲的要求留给正式端验收。
 
@@ -92,7 +92,7 @@
 
 1. **明天例会，今晚已有提纲。** 实验约定开头观察 30 秒、全场约三分钟。自拟《交班试点手记》v1 第 2 章用于复核。观察主管今天要做什么决定，目标时间只作提醒。
 2. **讲完 02:34。** 先隐藏稿件和建议，听开头，用一句话写下希望主管做的事，允许「没听出」。再听全场，另记接下来谁做什么、卡在哪里。没有第二位听者时标「我的复述」。曾看过答案须标记，不能冒充陌生听众。
-3. **找决定与依据之间的距离。** [原第 5 句](previews/voice-practice-long/fixture.js)在 00:48–01:01 说「本周目标是十家门店上线，目前已有八家。还有两家在等接口权限。」第 6 句限定首次使用。手记第 2 段另写复用与付费未测。第 8 句在 01:26–01:41 说多派人仍不能保证上线。01:50–01:54 预留静默。第 10 句在 01:54–02:06 才说「我负责联调，请今天批准一名工程师支援两天，周五复测。」手记第 3 段支持拟申请和分工。批准与否未知。
+3. **找决定与依据之间的距离。** [原第 5 句](../apps/prototype-preview/voice-practice-long/fixture.js)在 00:48–01:01 说「本周目标是十家门店上线，目前已有八家。还有两家在等接口权限。」第 6 句限定首次使用。手记第 2 段另写复用与付费未测。第 8 句在 01:26–01:41 说多派人仍不能保证上线。01:50–01:54 预留静默。第 10 句在 01:54–02:06 才说「我负责联调，请今天批准一名工程师支援两天，周五复测。」手记第 3 段支持拟申请和分工。批准与否未知。
 4. **仅试一个动作。** 若开头没听到请求，把第 10 句提前。若反而误以为派人就能解除权限，再以提前版为基线，只将第 8 句接在请求后。可以退回原版。先试开场，再藏稿独立讲完，检查全文中是否重复请求、丢失依据或让人弄不清在说什么。真实第二轮应有独立音源，本次[仅能试听合成对照](previews/voice-practice-listen/evidence/AUDIO.md)。
 5. **换成投资人，保留同一段原话。** 第 5 句能回答试点规模。01:01–01:14 的「还没有答案」不排除已做过调查，不能离开材料断言「未测」。02:19–02:34 只说观察复用再看是否扩大。若目标是约复谈，尝试在末句提出下周五用二十分钟一起看八家的复用记录。复谈邀请清楚、证据值得再看、愿意答应分别记录。若目标改成申请投资，回查资金、用途、里程碑和验证计划，不再推荐约时间作为充分答案。
 
@@ -273,11 +273,11 @@
 
 ### 当前预览与三批历史对照
 
-**当前** · [应用内交互预览](previews/voice-practice-listen/index.html) · [逐项走查与原图](previews/voice-practice-listen/evidence/app/README.md)。默认 95.8 秒的生活讲述，也可换成 154 秒的试点汇报或自己的提纲。示例播放与本人自主计时分开。只播到半句时仅可回听已有片段，不补全余下内容。正式端还须验证真实采存与独立重讲。
+**当前** · [应用内交互预览](../apps/prototype-preview/voice-practice-listen/index.html) · [逐项走查与原图](previews/voice-practice-listen/evidence/app/README.md)。默认 95.8 秒的生活讲述，也可换成 154 秒的试点汇报或自己的提纲。示例播放与本人自主计时分开。只播到半句时仅可回听已有片段，不补全余下内容。正式端还须验证真实采存与独立重讲。
 
-1. [先听再复述实验](previews/voice-practice-listen/study.html) · [复跑与原图](previews/voice-practice-listen/evidence/README.md)。第二轮先听主管开头或投资人结尾，再听整场。写两次复述才揭示原稿，切换听众、查第 5 句、试听一处变动或写自己的动作。另可随机听一个版本。四份 154 秒合成音轨有真实差异，手动进度是模拟。可拖动和跳听，不能证明已听完。自写目标不会自动合成语音。
-2. [旧 154 秒三种录法](previews/voice-practice-long/index.html) · [原图与反例](previews/voice-practice-long/evidence/README.md)。保留旧文件默认、分窗重试与同轨第二轮。仅文字投资人仍见调人建议的旧问题单列，不能判该项通过。
-3. [首版 126 秒](previews/voice-practice/index.html) · [原始走查](previews/voice-practice/evidence/README.md)。A、B、暂停、C、中断、D 后得 02:06 历时与 01:53 原音。无播放，保留间隙、按段分享和到期撤回模拟。
+1. [先听再复述实验](../apps/prototype-preview/voice-practice-listen/study.html) · [复跑与原图](previews/voice-practice-listen/evidence/README.md)。第二轮先听主管开头或投资人结尾，再听整场。写两次复述才揭示原稿，切换听众、查第 5 句、试听一处变动或写自己的动作。另可随机听一个版本。四份 154 秒合成音轨有真实差异，手动进度是模拟。可拖动和跳听，不能证明已听完。自写目标不会自动合成语音。
+2. [旧 154 秒三种录法](../apps/prototype-preview/voice-practice-long/index.html) · [原图与反例](previews/voice-practice-long/evidence/README.md)。保留旧文件默认、分窗重试与同轨第二轮。仅文字投资人仍见调人建议的旧问题单列，不能判该项通过。
+3. [首版 126 秒](../apps/prototype-preview/voice-practice/index.html) · [原始走查](previews/voice-practice/evidence/README.md)。A、B、暂停、C、中断、D 后得 02:06 历时与 01:53 原音。无播放，保留间隙、按段分享和到期撤回模拟。
 
 上述长段预览均无真实录音、文件选择、识别评分、权限系统或协作。正式端的退出清理、真实第二轮及听众理解分别验收。
 

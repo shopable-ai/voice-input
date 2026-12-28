@@ -1,6 +1,6 @@
 # 口语练习 · 交互预览
 
-[打开练习](index.html) · [从本地文稿进入](index.html#home) · [预期、实测和原图](evidence/app/README.md) · [专项产品需求](../../voice-input-practice-prd.zh-CN.md)
+[打开练习](../../../apps/prototype-preview/voice-practice-listen/index.html) · [从本地文稿进入](../../../apps/prototype-preview/voice-practice-listen/index.html#home) · [预期、实测和原图](evidence/app/README.md) · [专项产品需求](../../voice-input-practice-prd.zh-CN.md)
 
 在仓库内直接打开 HTML，无需启动服务。使用支持本地 FLAC 的浏览器。页面沿用手机端顶部工具栏、白色文稿、可拖动分隔条和麦克风图标，宽屏沿用现有网页端的居中窄版。取用仓库里的 [客户端图标](../../../apps/voice-input-mobile/assets/)、[旧试点示例](../voice-practice-long/fixture.js)和本目录下的音频，单独复制一个 HTML 会缺文件。
 

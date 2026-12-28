@@ -1,6 +1,6 @@
 # F4.5 云海亮屏直达与锁屏速记
 
-2026-12-27 · 技术验证阶段 · [可操作的亮屏示意](voice-input-visual-design/cloudsea/lockscreen.html) · [Android 模拟器原图与日志](../apps/voice-input-mobile/evidence/cloud-lock-2026-12-27/README.md)
+2026-12-27 · 技术验证阶段 · [可操作的亮屏示意](../apps/prototype-preview/cloudsea/lockscreen.html) · [Android 模拟器原图与日志](../apps/voice-input-mobile/evidence/cloud-lock-2026-12-27/README.md)
 
 **手机亮起，第一眼就是云海。** 屏幕上可以有时间，语音球已经能按。想说话就按住，松手后仍锁定。想进手机就从下方空白区上滑，由系统完成解锁，回到本来要用的手机界面。进入云海前应当零点击，也无需预先点通知。机主开启一次后，尽量覆盖日常每次亮屏。只支持熄屏前主动留在云海时，要向用户说清这个条件。
 

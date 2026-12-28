@@ -2,7 +2,7 @@
 
 [打开交互预览目录](../prototype-preview/index.html) · [查看设计原稿和版本说明](../../docs/voice-input-visual-design/2026-12-02/README.md)
 
-这里收录可复用的静态预览图。页面和交互脚本由 [交互预览目录](../prototype-preview/) 管理。历史设计稿保留原位置，便于核对版本和引用。
+这里收录可复用的静态预览图。页面和交互脚本由 [交互预览目录](../prototype-preview/) 管理。[原图目录](index.html)按版本收录设计稿。旧路径保留相对链接，版本说明与验收资料仍在 docs。
 
 | 极光晶耀 | 深海星环 | 六大主题 |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 # 语链文档导航
 
-[打开交互预览](../apps/prototype-preview/index.html) · [浏览预览图](../apps/preview-image/README.md)
+[打开交互预览](../apps/prototype-preview/index.html) · [浏览预览图](../apps/preview-image/index.html)
 
 | 查什么 | 从哪里开始 |
 | --- | --- |
@@ -12,4 +12,6 @@
 
 新增可运行页面放在 `apps/prototype-preview/`，可公开的预览图放在 `apps/preview-image/`。规格和决策保留在 `docs/`。移动旧页面时保留旧入口，并核对相对路径、参数、锚点和交互。依赖共享脚本或本机素材的页面可先从预览目录打开，待依赖一起验证后再迁移。
 
-测试截图和历史原稿跟随对应记录保存。私人参考素材、录音、未获授权的媒体和本机验收记录不随公开预览提交。
+[第二批迁移说明与恢复步骤](preview-migration.zh-CN.md)
+
+测试截图跟随对应记录保存。已整理的历史设计稿在预览图目录，原路径保留兼容链接。私人参考素材、录音、未获授权的媒体和本机验收记录不随公开预览提交。

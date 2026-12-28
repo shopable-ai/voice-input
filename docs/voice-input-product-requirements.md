@@ -212,7 +212,7 @@
 
 学生可以只练一对音。在「更多操作 → 口语练习 → 语练」里选普通话或英语，按需听示范，开口练习无需先答对。母语可以跟读，第二语言也能自由造句。对照听辨只记录所选答案，未评测时不报发音分。学生原音不进入电脑收件或输入草稿。入口用名见[命名记录](product-naming.md)。
 
-[从文稿进入练习](previews/voice-practice-listen/index.html#home)，或[直接试一遍](previews/voice-practice-listen/index.html)。练习只用当前稿的副本。最短路径是开始、停止、点原话回听。若想让初次参加的朋友记住时间地点，可对比集合约定放在开头和放在 75.7 秒的差别。若更关心雨天安排，就改选 81.9 秒那句。用户随时可完成。网页使用合成示例，自选提纲只计时。
+[从文稿进入练习](../apps/prototype-preview/voice-practice-listen/index.html#home)，或[直接试一遍](../apps/prototype-preview/voice-practice-listen/index.html)。练习只用当前稿的副本。最短路径是开始、停止、点原话回听。若想让初次参加的朋友记住时间地点，可对比集合约定放在开头和放在 75.7 秒的差别。若更关心雨天安排，就改选 81.9 秒那句。用户随时可完成。网页使用合成示例，自选提纲只计时。
 
 [历史上的 154 秒听辨实验](previews/voice-practice-listen/study.html)仍用同一句进度分别向主管请人、向投资人约复谈。这些听众只出现在具体试题中。请求与限制能否同时听懂、听懂邀请和愿意再谈是否有别，按[试验设计](research/voice-input/PRACTICE-DECISION.zh-CN.md)另验。
 
@@ -483,7 +483,7 @@ flowchart LR
 
 **方向与纠正。** 沿用下方亮标协议，校准与盲试分用途。按锁定顺序逐台认证显示并持续核实可见，过期或中断冻结计数，撤清后换编号重亮。每次必须在新提示后按单调时间看见放低、回举、稳定的完整序列，清空语音重试期间的全部姿态。跨步、掉帧、重复、扫过、错边均不计。点「重新选电脑」按地址切换待校准项，保留其他暂存。点「撤回上一次采样」退一点，换机或撤回在新样本前可点「恢复上一步」。重校按地址开副本，放弃或 10 秒未开采恢复旧进度，已失效仍阻断。变更范围清全组试指成绩。试指前写入并读回待核验，错绑、并发取消、掉电及未知提交沿用下文持久化保护。撤标未证实且未可靠过期不得换标。接收器无亮标能力时仅走现有手动校准，无法解除已知错绑。
 
-[听错对照](previews/pointing-setup/hearing.html) · [原生证据与评分](previews/pointing-setup/README.md) · [双入口验收](mobile-settings-overlay-acceptance.zh-CN.md#第七版听错与跟随亮标)
+[听错对照](../apps/prototype-preview/pointing-setup/hearing.html) · [原生证据与评分](previews/pointing-setup/README.md) · [双入口验收](mobile-settings-overlay-acceptance.zh-CN.md#第七版听错与跟随亮标)
 
 #### 第五版历史对照
 

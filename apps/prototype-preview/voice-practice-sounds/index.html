@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; img-src 'self' file:; script-src 'self'; media-src 'self' file: blob:; base-uri 'none'; form-action 'none'; connect-src 'none'"
+    />
+    <title>语链 · 语练</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="practice.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="shell bar">
+        <h1>
+          <svg width="42" height="42" viewBox="0 0 44 44" aria-hidden="true">
+            <rect x="1" y="1" width="42" height="42" rx="14" fill="#126658" />
+            <g fill="none" stroke="#efffd7" stroke-width="3.8" stroke-linecap="round">
+              <path d="M11 20v5m7-12v18m7-14v9m7-3v-4" />
+            </g>
+            <circle cx="32" cy="12.5" r="2.7" fill="#ffba5c" /></svg
+          >语练<span>发音练习</span>
+        </h1>
+        <nav id="language" aria-label="目标语言"></nav>
+        <div class="tools">
+          <button id="coach" data-act="coach" class="plain"></button
+          ><button
+            id="clear"
+            data-act="clear"
+            title="清空本页"
+            aria-label="清空本页"
+            class="plain"
+          ></button>
+        </div>
+      </div>
+    </header>
+    <main class="shell">
+      <aside aria-label="选课">
+        <div id="syllabus"></div>
+        <div id="method"></div>
+      </aside>
+      <article>
+        <section id="lesson" aria-label="对照听示范"></section>
+        <section class="desk" aria-label="练习区">
+          <div id="steps"></div>
+          <div id="task"></div>
+          <p id="status" role="status"></p>
+        </section>
+      </article>
+    </main>
+    <footer class="shell">
+      本机预览 · 示范音由机器合成。录音只在本页回听，刷新即清空。无自动评分或上传。
+    </footer>
+    <dialog aria-labelledby="dialogTitle" id="dialog"></dialog>
+    <audio preload="none" id="player"></audio>
+  </body>
+</html>

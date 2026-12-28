@@ -1,6 +1,6 @@
 # 一页试验记录单 · 下一遍有没有少一个误解
 
-[设计、分组与停止条件](PRACTICE-DECISION.zh-CN.md#怎么判断值得继续) · [专项量表](../../voice-input-practice-prd.zh-CN.md#4-复盘与评分) · [合成试听页](../../previews/voice-practice-listen/study.html)
+[设计、分组与停止条件](PRACTICE-DECISION.zh-CN.md#怎么判断值得继续) · [专项量表](../../voice-input-practice-prd.zh-CN.md#4-复盘与评分) · [合成试听页](../../../apps/prototype-preview/voice-practice-listen/study.html)
 
 **这是空表。** 目前只用于检查虚构案例的题目和判读逻辑，尚无真人结果。另获授权后仅用匿名任务序号，不填员工、客户、儿童、真实融资或录音链接。音频另行授权与管理。先锁定问题、版本、允许的同义表达和缺证条件。复核者不要给听者看下面的例子。
 

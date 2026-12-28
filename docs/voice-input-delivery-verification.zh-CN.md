@@ -46,7 +46,7 @@ P1 归还后从原图标冷启，可见稿、语音设置、两台电脑及原�
 
 ## 12 月 27 日 · F4.5 云海亮屏直达探索
 
-[技术方案与 SE01a–SE01e](voice-input-lockscreen-feasibility.zh-CN.md#验收与下一步) · [原图与日志](../apps/voice-input-mobile/evidence/cloud-lock-2026-12-27/README.md) · [手势示意](voice-input-visual-design/cloudsea/lockscreen.html)。Android 16 模拟器 v3 熄屏前云海在前台，再亮屏仍锁定，可直接按球读取模拟样本。桌面回收进程后未直达，v2 点通知可进入，单列备用入口。充电观赏可触发，互动屏保触摸被遮挡保护拒绝。上滑交系统验证仅有网页示意，真实语音与正式构建均待验。优先按原安装真机验证不同前台下的零点击亮屏、上滑取消与成功后的实际去向，重构建或模拟优先用空闲的 Mac4g 或 Mac96。本轮未测配对、面板实收或光标直写。SE01、SE02 及 P1–P10、XF01–XF06、AR01–AR06 既有结论不变。
+[技术方案与 SE01a–SE01e](voice-input-lockscreen-feasibility.zh-CN.md#验收与下一步) · [原图与日志](../apps/voice-input-mobile/evidence/cloud-lock-2026-12-27/README.md) · [手势示意](../apps/prototype-preview/cloudsea/lockscreen.html)。Android 16 模拟器 v3 熄屏前云海在前台，再亮屏仍锁定，可直接按球读取模拟样本。桌面回收进程后未直达，v2 点通知可进入，单列备用入口。充电观赏可触发，互动屏保触摸被遮挡保护拒绝。上滑交系统验证仅有网页示意，真实语音与正式构建均待验。优先按原安装真机验证不同前台下的零点击亮屏、上滑取消与成功后的实际去向，重构建或模拟优先用空闲的 Mac4g 或 Mac96。本轮未测配对、面板实收或光标直写。SE01、SE02 及 P1–P10、XF01–XF06、AR01–AR06 既有结论不变。
 
 ## 12 月 27 日 · F4.1、F5.2 电脑列表合并为一个加号入口
 
@@ -445,21 +445,21 @@ Android 内测 0.1.20（20）本轮未签名候选 APK c8f8da50b606、JS dd45e75
 
 ## 12 月 26 日 F7 · 从文稿练习，停下直接回听
 
-[直接练习](previews/voice-practice-listen/index.html) · [文稿入口](previews/voice-practice-listen/index.html#home) · [18 张原图及逐项结果](previews/voice-practice-listen/evidence/app/README.md) · [产品验收](voice-input-practice-prd.zh-CN.md#产品验收用例)
+[直接练习](../apps/prototype-preview/voice-practice-listen/index.html) · [文稿入口](../apps/prototype-preview/voice-practice-listen/index.html#home) · [18 张原图及逐项结果](previews/voice-practice-listen/evidence/app/README.md) · [产品验收](voice-input-practice-prd.zh-CN.md#产品验收用例)
 
-- 本地离线页面脚本 `9010917b9813`。Chromium 与 WebKit 各通过五种视口。模拟文稿从「更多操作」进入，未选听众也可开始。标记、暂停、继续、片段回听、换目标和只带一处提醒再练均可走通，完成后模拟文稿全文不变。第二轮双角色听辨实验移到 [study.html](previews/voice-practice-listen/study.html)，保留旧图与旧结论。
+- 本地离线页面脚本 `9010917b9813`。Chromium 与 WebKit 各通过五种视口。模拟文稿从「更多操作」进入，未选听众也可开始。标记、暂停、继续、片段回听、换目标和只带一处提醒再练均可走通，完成后模拟文稿全文不变。第二轮双角色听辨实验移到 [study.html](../apps/prototype-preview/voice-practice-listen/study.html)，保留旧图与旧结论。
 - [Chromium 原速播放](previews/voice-practice-listen/evidence/app/continuous.txt)的 95.8 与 154 秒合成音轨各启动一次，59、60、61 秒均处于本场，核对首尾。听鸟示例的约定由 75.7 秒移至开头，[13 段逐段样本不变](previews/voice-practice-listen/evidence/app/audio.txt)。这次没有真实发送端、接收目标、麦克风采集或模型评分。
 - **正式端 VP01–VP16 待验。** 后续按授权分别测试真机连续采存、无引导首次使用、听者理解和独立重讲。P1–P10、XF01–XF06、AR01–AR06 与设备配对、面板实收、光标直写沿用各自证据。本页其余专项和历史批次不变。
 
 ## 12 月 26 日 F7.6 · 语练双语发音短练
 
-[需求与试验](voice-input-pronunciation-prd.zh-CN.md) · [本机预览](previews/voice-practice-sounds/index.html) · [测试与 9 张原图](previews/voice-practice-sounds/evidence/README.md)。Chromium 159，页面脚本 ccbd87f9bd57。三档视口完成六组听辨、跟读与造句切换、模拟麦克风录制及回放、陪练卡隔离和清空。页面没有发送端或真实电脑目标。原产品名称、安装物、配对、面板实收和光标直写均无新增签核，P1–P10、XF01–XF06、AR01–AR06 及 VP01–VP16 沿用原记录。
+[需求与试验](voice-input-pronunciation-prd.zh-CN.md) · [本机预览](../apps/prototype-preview/voice-practice-sounds/index.html) · [测试与 9 张原图](previews/voice-practice-sounds/evidence/README.md)。Chromium 159，页面脚本 ccbd87f9bd57。三档视口完成六组听辨、跟读与造句切换、模拟麦克风录制及回放、陪练卡隔离和清空。页面没有发送端或真实电脑目标。原产品名称、安装物、配对、面板实收和光标直写均无新增签核，P1–P10、XF01–XF06、AR01–AR06 及 VP01–VP16 沿用原记录。
 
 VP17–VP19 仅网页分项通过，正式端 VP17–VP20 待验。下一步请教师校听题音，并用授权样音验证真机录放、原音隔离和新句听辨，再决定是否试用测评引擎。
 
 ## 12 月 26 日 F7 · 一场练习的听辨对照
 
-**仅离线网页与合成音轨检查通过。正式端 VP01–VP16 全部待验。** [专项需求与用例](voice-input-practice-prd.zh-CN.md#产品验收用例) · [取舍与反证](research/voice-input/PRACTICE-DECISION.zh-CN.md) · [打开预览](previews/voice-practice-listen/index.html) · [两批原图、差异和复测](previews/voice-practice-listen/evidence/README.md)。本次无正式构建、实际发送端、电脑目标、录音或投递。P1–P10、XF01–XF06、AR01–AR06 及配对、面板实收和原光标直写结论各自沿用。
+**仅离线网页与合成音轨检查通过。正式端 VP01–VP16 全部待验。** [专项需求与用例](voice-input-practice-prd.zh-CN.md#产品验收用例) · [取舍与反证](research/voice-input/PRACTICE-DECISION.zh-CN.md) · [打开预览](../apps/prototype-preview/voice-practice-listen/index.html) · [两批原图、差异和复测](previews/voice-practice-listen/evidence/README.md)。本次无正式构建、实际发送端、电脑目标、录音或投递。P1–P10、XF01–XF06、AR01–AR06 及配对、面板实收和原光标直写结论各自沿用。
 
 - 本地 Chromium 159.0.8154.113，页面脚本 `831f98f2d181`。r1 的句序重复、请求指向和空栏已修复，随机整场问题改为中性。r2 四视口静音解码并跨过一分钟，复核 21 张原图，角色笔记隔离、撤权显示和松手续录模拟通过。保留[旧 154 秒页面的 13 张原图与反例](previews/voice-practice-long/evidence/README.md)及[首版 126 秒人工分段](previews/voice-practice/evidence/README.md)。
 - [四条合成音轨](previews/voice-practice-listen/evidence/AUDIO.md)每条 2,464,000 样本，只有重排或重写的固定差异。[相同音频、不同现场历时](previews/voice-practice-listen/evidence/limits.txt)说明文件不能证明连续性。[旧 Mac 流式回环](research/voice-input/PRACTICE-DESKTOP.zh-CN.md)只验客户端传输。[手机受控重组](research/voice-input/PRACTICE-MOBILE.zh-CN.md)只验短请求可覆盖长样本，均未证明实录、落盘与整场回听。
