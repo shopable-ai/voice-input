@@ -251,7 +251,7 @@ async function openPointingApp(browser, app, {paired = [], viewport = {width:390
     page.on('pageerror', error => errors.push(error));
     await page.goto(origin, {timeout:30_000});
     await page.getByTestId('app-toolbar').waitFor();
-    await page.locator('[aria-controls="device-rail"]:not([aria-disabled="true"])').waitFor();
+    await page.getByTestId('cloud-local').and(page.locator(':not([aria-disabled="true"])')).waitFor();
     assert.ok(await page.evaluate(() => crossOriginIsolated));
     return {context, page, receivers, catalogue, errors, blocked, timeline, code,
       audit: () => page.evaluate(() => pointingEntry.audit), close: () => context.close()};

@@ -40,12 +40,13 @@ exports.phone = async function phone(app, receiver, socket) {
           begin(config,preview,invocation,onFinal,gate,prepared){
             calls.push({config,preview,invocation,onFinal,gate,prepared});
             return app.controller.begin(config,onFinal,gate,prepared);
-          },finish:format=>app.controller.finish(format),cancel:()=>app.controller.cancel()};
+          },finish:format=>app.controller.finish(format),cancel:()=>app.controller.cancel(),
+          cancelWaiting:()=>app.controller.cancelWaiting()};
       }},
     './voiceFeedback':{useVoiceFeedback:()=>({emit:noop,emitCaptureBlocked:noop,clearGesture:noop})},
     './gestureRings':{useGestureRings:()=>({reset:noop})},'./webPointer':{useWebPointer:noop},
     './gestureBoundaryFeedback':{createGestureBoundaryFeedback:()=>({end:noop})},
-    './DraftToolbar':{DeviceRail:'DeviceRail'},'./refinement/useNativeSegmentReview':{useNativeSegmentReview:noop},
+    './DraftToolbar':{DraftToolbar:'DraftToolbar',DeviceRail:'DeviceRail'},'./refinement/useNativeSegmentReview':{useNativeSegmentReview:noop},
     './refinement/automaticRefinement':{AutomaticRefinement:class{setGrant(){}}},
     './receiverDelivery':require('../../src/receiverDelivery.ts'),
     './i18n':require('../../src/i18n'),'./storage':require('../../src/storage.ts'),

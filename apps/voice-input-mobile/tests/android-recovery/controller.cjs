@@ -1314,7 +1314,7 @@ test('direct iFLYTEK rechecks the local destination after the socket opens',asyn
   const socket={...directSocket(randomUUID(),directRevision),deferred:true};
   const receiver={bindingLoading:true,storedPairingEpoch:null};
   const ui=await require('./phone.cjs').phone(app,receiver,socket);
-  ui.get('voice-transcript').onPress();
+  ui.get('voice-tap').onPress();
   assert.equal(ui.opens.length,1);
   Object.assign(receiver,{bindingLoading:false,binding:{pairingEpoch:'new'},health:{status:'offline'}});
   ui.render();
@@ -1350,8 +1350,9 @@ for(const mode of ['unpaired','offline panel','checking panel'])test('direct iFL
   assert.equal(ui.get('DeviceRail').localSelected,true);
   if(paired)assert.equal(app.settings.localInputPairingEpoch,binding.pairingEpoch);
   else assert.equal(app.settings.localInputUnpaired,true);
-  assert.match(ui.get('voice-transcript-caption').children,/轻点这里录音/);
-  ui.get('voice-transcript').onPress();
+  assert.equal(ui.get('voice-tap-label').children,'轻点录音');
+  assert.match(ui.get('voice-tap').accessibilityHint,/按住麦克风说话/);
+  ui.get('voice-tap').onPress();
   await settle();ui.render();
   assert.equal(ui.calls.length,1);
   const call=ui.calls[0];
@@ -1364,7 +1365,7 @@ for(const mode of ['unpaired','offline panel','checking panel'])test('direct iFL
   assert.equal(ui.get('voice-transcript-caption').text,'开头临时尾词');
   assert.equal(ui.get('voice-transcript-caption').accessibilityLabel,'录音中 开头临时尾词');
   assert.equal(app.store.document().body,'');
-  const stop=ui.get('hands-free');assert.equal(stop.children.props.children,'停止');
+  const stop=ui.get('hands-free');assert.equal(stop.accessibilityLabel,'停止');
   stop.onPress();await settle();t.mock.timers.tick(40);
   assert.deepEqual(socket.sent.map(frame=>frame.header.status),[0,1,2]);
   socket.onmessage(packet(2,'开头',{sn:0}));await settle();
@@ -1377,7 +1378,9 @@ for(const mode of ['unpaired','offline panel','checking panel'])test('direct iFL
   ui.render();
   assert.equal(ui.get('DeviceRail').localSelected,true);
   assert.equal(app.store.document().body,'开头尾词');
-  assert.equal(ui.get('voice-transcript-caption').accessibilityLabel,'开头尾词');
+  assert.equal(ui.get('voice-transcript-caption'),undefined);
+  assert.equal(ui.get('cloud-outcome').children,'已保存到本地文稿');
+  assert.equal(ui.get('voice-tap').accessibilityLabel,'轻点录音');
   assert.equal(app.sockets.length,0);assert.equal(app.directSockets.length,0);
   assert.equal(app.settings.endpoint,endpoint);
 });
@@ -1437,7 +1440,7 @@ test('direct iFLYTEK denial between handshake and capture retains the service ch
   app.settings.localInputUnpaired=true;
   const socket={...directSocket(randomUUID(),directRevision),deferred:true};
   const ui=await require('./phone.cjs').phone(app,{bindingLoading:false},socket);
-  ui.get('voice-transcript').onPress();
+  ui.get('voice-tap').onPress();
   socket.onopen();socket.failure='xfyun-quota';socket.close();
   await settle();ui.render();
   assert.match(ui.get('voice-transcript-caption').children,/未开始录音.*剩余额度/);
@@ -1453,10 +1456,33 @@ test('direct iFLYTEK denied handshake reports checks without recording or attrib
   const socket=directSocket(randomUUID(),directRevision);
   socket.refusal='xfyun-access';
   const ui=await require('./phone.cjs').phone(app,{bindingLoading:false},socket);
-  ui.get('voice-transcript').onPress();await settle();ui.render();
+  ui.get('voice-tap').onPress();await settle();ui.render();
   assert.match(ui.get('voice-transcript-caption').children,/未开始录音.*检查手机时间和 IP 白名单/);
-  assert.ok(ui.get('voice-settings'));
+  assert.equal(ui.get('voice-settings'),undefined);
+  assert.equal(ui.get('DraftToolbar').settingsHint,'打开语音设置');
+  assert.equal(typeof ui.get('DraftToolbar').onSettings,'function');
   assert.equal(ui.calls.length,0);assert.equal(app.audio.size,0);
   assert.equal(socket.readyState,3);assert.equal(app.store.document().body,'');
   assert.equal(app.sockets.length,0);
+});
+
+test('Cloud bottom cancels only the Android waiting segment, keeps the draft and restores the same entry',async t=>{
+  const app=await harness(t);
+  app.settings.localInputUnpaired=true;
+  app.settings.xfyunDirect={revision:directRevision,authorized:true};
+  const socket=directSocket(randomUUID(),directRevision);
+  const ui=await require('./phone.cjs').phone(app,{bindingLoading:false},socket);
+  ui.get('voice-tap').onPress();await settle();ui.render();
+  socket.onmessage(packet(0,'云海测试'));ui.render();
+  ui.get('hands-free').onPress();await settle();t.mock.timers.tick(40);await settle();ui.render();
+  assert.equal(ui.get('voice-tap'),undefined);
+  assert.equal(ui.get('cancel-final'),undefined);
+  assert.equal(ui.get('cancel-waiting-final')?.accessibilityLabel,'取消本段');
+  assert.equal(ui.get('voice-tap-label').children,'取消本段');
+  ui.get('cancel-waiting-final').onPress();await settle();ui.render();
+  assert.equal(ui.get('cancel-waiting-final'),undefined);
+  assert.equal(ui.get('voice-tap').accessibilityLabel,'轻点录音');
+  assert.equal(ui.calls.length,1);
+  assert.equal(app.store.document().body,'');
+  assert.equal(ui.get('cloud-outcome').children,'已取消本段');
 });

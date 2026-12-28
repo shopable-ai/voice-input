@@ -1,5 +1,5 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
-import {AccessibilityInfo,Animated,AppState,Image,Linking,Platform,Pressable,ScrollView,StyleSheet,Text,TextInput,useWindowDimensions,View,type GestureResponderEvent,type LayoutRectangle,type ViewStyle} from 'react-native';
+import {AccessibilityInfo,AppState,Linking,Platform,Pressable,ScrollView,StyleSheet,Text,TextInput,useWindowDimensions,View,type GestureResponderEvent,type ViewStyle} from 'react-native';
 import {SafeAreaProvider,SafeAreaView,useSafeAreaInsets} from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import {useLocales} from 'expo-localization';
@@ -15,7 +15,8 @@ import {createGestureBoundaryFeedback} from './gestureBoundaryFeedback';
 import {readFeedbackAudioBlock,feedbackAudioHint,useVoiceFeedback,type PracticeAudioBlock} from './voiceFeedback';
 import {feedbackEvent} from './feedbackEvents';
 import {DeviceRail,DraftToolbar,DraftToolbarMenu} from './DraftToolbar';
-import {TranscriptText} from './TranscriptText';
+import {CloudSky,CloudBoard,RecordingClock,VoiceMark} from './CloudHome';
+import {CaptionWindow,TranscriptText} from './TranscriptText';
 import {ComputerSettings,ReceiverDiscoveryResults} from './ComputerSettings';
 import type {ReceiverCandidate} from './receiverDiscovery';
 import {ReceiverDeliveryPanel} from './ReceiverDeliveryPanel';
@@ -29,7 +30,7 @@ import {authenticatedPanelKey,connectionFor,sampleDirection,inputTargetChoice,is
 import {AppOverlay,OverlayPanel} from './AppOverlays';
 import {PendingRecordings} from './PendingRecordings';
 import type {RecoveryRecording} from './androidRecoveryTypes';
-import {resolveLocale,translate,formatLabel,languageTags,type Locale} from './i18n';
+import {resolveLocale,translate,formatLabel,languageTags} from './i18n';
 import {VoiceSettings,speechProtocol,speechRoute,STREAM_LANGUAGE,type MicrophoneRequest,type VoiceSettingsSection} from './VoiceSettings';
 import {ASR_CHECK_LIMIT_MS,prepareVoiceAsr} from './asrReadiness';
 import {BATCH_ASR_UNSUPPORTED,LIVE_ASR_REQUIRED,lanIat,XFYUN_DIRECT_LABEL,XFYUN_DIRECT_SETUP,XFYUN_DIRECT_UNREACHABLE} from './asrRoute';
@@ -66,12 +67,10 @@ const CHECKING_ASR='正在连接语音服务…';
 const ASR_UNREACHABLE='语音服务无法连接，请检查设置';
 const PAIR_COMPUTER='请先配对电脑，或选择本地文稿。';
 const CHECK_COMPUTER='请检查电脑连接，或选择本地文稿。';
-const VOICE_ICON_SIZE=44;
 const VOICE_ACTION_MIN_WIDTH=56;
 const RECEIVER_CHECK_LIMIT_MS=6000;
 const SPLIT_HEIGHT=12;
 const SPLIT_HIT_HEIGHT=44;
-const HANDLE_IMAGES={normal:require('../assets/gesture-handle.png'),cancel:require('../assets/gesture-handle-cancel.png')};
 type ButtonNode=React.ComponentRef<typeof View>;
 function focusButton(node:ButtonNode|null){
  if(!node)return;
@@ -82,92 +81,17 @@ function displayLiteral(text:string){return text.replace(/\\([\\*_\[\]#><\x60!|~
 function Inline({value}:{value:string}){
  return <>{value.split(/(\*\*[^*]+\*\*)/g).map((t,i)=>t.startsWith('**')&&t.endsWith('**')?<Text key={i} style={{fontWeight:'700'}}>{displayLiteral(t.slice(2,-2))}</Text>:<Text key={i}>{displayLiteral(t)}</Text>)}</>;
 }
-function DraftPreview({value,locale}:{value:string;locale:Locale}){
- if(!value)return <Text style={s.placeholder}>{translate(locale,'文稿为空')}</Text>;
+function DraftPreview({value}:{value:string}){
+ if(!value)return null;
  return <>{value.split('\n').map((line,i)=><DraftLine key={i} line={line}/>)}</>;
 }
 function DraftLine({line}:{line:string}){
  const h=/^(#{1,4}) (.*)$/.exec(line);
- if(h){const fontSize=22-h[1].length*2;return <Text style={[s.paragraph,{fontSize,lineHeight:Math.round(fontSize*1.25),fontWeight:'700',marginTop:4,marginBottom:6}]}><Inline value={h[2]}/></Text>}
+ if(h){const fontSize=22-h[1].length*2;return <Text style={[s.cloudLine,{fontSize,lineHeight:Math.round(fontSize*1.25),fontWeight:'700',marginTop:4,marginBottom:6}]}><Inline value={h[2]}/></Text>}
  const item=/^- (\[ \] )?(.*)$/.exec(line);
- if(item)return <Text style={[s.paragraph,{paddingLeft:12}]}>{item[1]?'☐ ':'• '}<Inline value={item[2]}/></Text>;
- if(line.startsWith('> '))return <Text style={[s.paragraph,{borderLeftWidth:3,borderLeftColor:'#b1d4cc',paddingLeft:9,color:'#53666b'}]}><Inline value={line.slice(2)}/></Text>;
- return line?<Text style={s.paragraph}><Inline value={line}/></Text>:<View style={s.blankLine}/>;
-}
-const CANCEL_OFFSET=0.43;
-const ANCHORS:ReadonlyArray<[Format,number,number,string?]>=[
- ['cancel',0,-CANCEL_OFFSET,'↑'],['list',-.325,-.317,'↖'],['todo',.325,-.317,'↗'],
- ['h1',-.42,0],['h2',-.24,0],['h3',.24,0],['h4',.42,0],
- ['quote',-.325,.317,'↙'],['bold',.325,.317,'↘'],['nl',0,.23],['nn',0,.43],
-];
-const boardReducedMotionRule = `@media (prefers-reduced-motion: reduce) {
- #voice-inner-ring, #voice-outer-ring, #voice-resting-handle { transform: none !important; }
-}`;
-function handlePosition(dx:number,dy:number,format:Format,rim:number,downFar:number){
- const distance=Math.hypot(dx,dy);
- if(!distance)return {x:0,y:0};
- // Match the preview's visual travel. The classifier still receives raw pointer offsets.
- const far=format==='nl'||format==='nn'?downFar:75;
- const travel=rim*(distance<28?.24*distance/28:.24+.76*Math.min(1,(distance-28)/(far-28)));
- return {x:dx*travel/distance,y:dy*travel/distance};
-}
-function Board({size,downFar,width,maxWidth,dx,dy,candidate,guide,active,practice,canUndo,locale,rings}:{size:number;downFar:number;width:number;maxWidth:number;dx:number;dy:number;candidate:Format;guide:boolean;active:boolean;practice:boolean;canUndo:boolean;locale:Locale;rings:ReturnType<typeof useGestureRings>}){
- const tier=ringTier(active?candidate:'plain',!practice);
- const scale=size/360,outer=122*scale,inner=62*scale;
- const scaledKnob=Math.round(86*scale);
- const knob=Math.min(Math.max(46,scaledKnob),Math.max(25,Math.floor(size*.44)));
- const compactKnob=knob>scaledKnob;
- const pillHeight=Math.max(17,Math.round(34*scale));
- const fontSize=Math.max(11,Math.min(17,Math.round(15*scale)));
- const headingLineHeight=Math.ceil(fontSize*1.2);
- const [headingHeight,setHeadingHeight]=useState(0);
- // Keep the gesture targets fixed. Give the visual labels more horizontal space when the rendered text grows.
- const largeLabels=headingHeight>headingLineHeight*1.5+4;
- const layoutWidth=largeLabels?maxWidth:width;
- // Keep the handle below the cancel hint. Hit testing still uses raw motion.
- const topTravel=guide?Math.max(0,size*CANCEL_OFFSET-(knob+pillHeight)/2-4):outer;
- const position=useRef(new Animated.ValueXY()).current;
- useEffect(()=>{
-  if(active||rings.reducedMotion){
-   position.stopAnimation();
-   const offset=handlePosition(dx,dy,candidate,outer,downFar);
-   position.setValue({x:offset.x,y:Math.max(-topTravel,offset.y)});
-   return;
-  }
-  const spring=Animated.spring(position,{toValue:{x:0,y:0},speed:26,bounciness:0,useNativeDriver:!isBrowser});
-  spring.start();return()=>spring.stop();
- },[active,dx,dy,candidate,outer,downFar,topTravel,position,rings.reducedMotion]);
- const dot={left:(layoutWidth-knob)/2,top:(size-knob)/2,width:knob,height:knob,borderRadius:knob/2};
- const center=(radius:number)=>({left:layoutWidth/2-radius,top:size/2-radius,width:radius*2,height:radius*2,borderRadius:radius});
- return <View testID="gesture-board" collapsable={false} pointerEvents="none" accessible={false} aria-hidden importantForAccessibility="no-hide-descendants" style={{width:layoutWidth,height:size,zIndex:0}}>
-  {/* The browser applies the preference before the asynchronous accessibility event resets the animation. */}
-  {isBrowser&&<style href="voice-gesture-reduced-motion" precedence="default">{boardReducedMotionRule}</style>}
-  {[0,45,90,135].map(angle=><View key={angle} style={[s.axis,{width:outer*2,left:layoutWidth/2-outer,top:size/2,transform:[{rotate:angle+'deg'}]}]}/>)}
-  <Animated.View testID="gesture-outer-ring" nativeID={isBrowser?'voice-outer-ring':undefined} style={[s.ring,center(outer),active&&s.outerTracking,tier==='far'&&s.outerFar,tier==='cancel'&&s.outerCancel,{transform:[{scale:rings.outer}]}]}/>
-  <Animated.View testID="gesture-inner-ring" nativeID={isBrowser?'voice-inner-ring':undefined} style={[s.ring,s.inner,center(inner),tier==='near'&&s.innerNear,tier==='far'&&s.innerFar,tier==='cancel'&&s.innerCancel,{transform:[{scale:rings.inner}]}]}/>
-  {active&&(dx!==0||dy!==0)&&<View style={[s.origin,dot]}/>}
-  {guide&&ANCHORS.map(([format,x,y,arrow])=>{
-   const label=format==='cancel'?translate(locale,practice?'归中':active?'取消本段':canUndo?'取消 / 撤销':'取消'):formatLabel(locale,format);
-   const heading=format.startsWith('h'),far=FAR.has(format),selected=active&&candidate===format;
-   const labelWidth=heading?Math.min(68,layoutWidth*.16):x===0?layoutWidth*.66:layoutWidth*.36;
-   let labelY=y;
-   if(largeLabels&&x!==0&&y<0)labelY=-.20;
-   if(compactKnob&&x===0&&y>0)labelY=format==='nl'?.31:.48;
-   return <View key={format} testID={'anchor-'+format} style={[s.anchor,{left:layoutWidth*(.5+x)-labelWidth/2,width:labelWidth,top:size*(.5+labelY)-pillHeight/2,height:pillHeight},selected&&s.activeDirection]}>
-    <Text {...(Platform.OS==='android'?{
-     // Keep these decorative hints within the fixed gesture diagram. The
-     // accessible action names and the separate status text still scale fully.
-     numberOfLines:1,adjustsFontSizeToFit:!heading,allowFontScaling:!heading,
-     maxFontSizeMultiplier:Math.max(1,pillHeight/(fontSize*1.4)),
-    }:{})} onLayout={format==='h1'?e=>setHeadingHeight(e.nativeEvent.layout.height):undefined} style={[s.anchorText,{fontSize},far&&s.farAnchor,
-     heading&&[s.pill,{minWidth:Math.max(20,(far?42:46)*scale),lineHeight:headingLineHeight},far&&s.farPill,selected&&s.selectedPill],
-     format==='cancel'&&!practice&&s.cancelText,selected&&s.activeAnchor,selected&&tier==='cancel'&&s.cancelAnchor]}>{arrow?(x>0?label+' '+arrow:arrow+' '+label):label}</Text>
-   </View>;
-  })}
-  <Animated.View testID="gesture-handle" nativeID={isBrowser&&!active?'voice-resting-handle':undefined} style={[s.knob,dot,{transform:position.getTranslateTransform()}]}>
-   <Image accessible={false} source={tier==='cancel'?HANDLE_IMAGES.cancel:HANDLE_IMAGES.normal} style={s.knobImage}/>
-  </Animated.View>
- </View>;
+ if(item)return <Text style={[s.cloudLine,{paddingLeft:12}]}>{item[1]?'☐ ':'• '}<Inline value={item[2]}/></Text>;
+ if(line.startsWith('> '))return <Text style={[s.cloudLine,{borderLeftWidth:3,borderLeftColor:'#b1d4cc',paddingLeft:9,color:'#ffeac1'}]}><Inline value={line.slice(2)}/></Text>;
+ return line?<Text style={s.cloudLine}><Inline value={line}/></Text>:<View style={s.blankLine}/>;
 }
 export default function App(){return <SafeAreaProvider style={isBrowser&&s.webBackdrop}><Main/></SafeAreaProvider>}
 function Main(){
@@ -190,15 +114,15 @@ function Main(){
  const draftScroll=useRef<React.ComponentRef<typeof ScrollView>>(null);
  const [toolbarHeight,setToolbarHeight]=useState(0);
  const followDraftEnd=useRef(true),lastDraftAppend=useRef<string|undefined>(undefined);
- const drag=useRef<{y:number;ratio:number}|null>(null);
+ const drag=useRef<{x:number;y:number;ratio:number;travel:number;height:number}|null>(null);
+ const [resizing,setResizing]=useState(false);
  const lastConfirmed=useRef<string|null>(null);
- const sheetClose=useRef<ButtonNode>(null),settingsButton=useRef<ButtonNode>(null),voiceSettingsButton=useRef<ButtonNode>(null);
- const editButton=useRef<ButtonNode>(null),clearButton=useRef<ButtonNode>(null);
+ const sheetClose=useRef<ButtonNode>(null),settingsButton=useRef<ButtonNode>(null);
+ const clearButton=useRef<ButtonNode>(null);
  const voicePane=useRef<ButtonNode>(null);
  const moreButton=useRef<ButtonNode>(null),menuFirstItem=useRef<ButtonNode>(null),deviceButton=useRef<ButtonNode>(null);
- const devicesToggle=useRef<ButtonNode>(null);
- const sheetOrigin=useRef<'more'|'settingsButton'|'voiceSettings'|'voiceComputerButton'|'voicePane'|'deviceRail'|'clearDraft'|'segments'|'recovery'|null>(null);
- const voiceComputerButton=useRef<ButtonNode>(null);
+ const devicesToggle=useRef<ButtonNode>(null),railToggle=useRef<ButtonNode>(null);
+ const sheetOrigin=useRef<'more'|'settingsButton'|'voicePane'|'headerComputer'|'deviceRail'|'clearDraft'|'segments'|'recovery'|null>(null);
  const segmentsButton=useRef<ButtonNode>(null),recoveryButton=useRef<ButtonNode>(null);
  const pendingDiscardButton=useRef<ButtonNode>(null);
  const restorePendingFocus=useRef(false);
@@ -243,6 +167,29 @@ function Main(){
   return [{key,lane:binding,address:target.address,name:target.name,...settings.receiverProfiles?.[key]}];
  }):[];
  const auto=!!settings.pointingEnabled&&!isControlledVoice();
+ const headerProbe=useRef(false);
+ const [headerChecking,setHeaderChecking]=useState(false);
+ const [headerProblem,setHeaderProblem]=useState('');
+ // Ignore the legacy devicesExpanded preference. Only an explicit action opens the popover.
+ // Dismissal skips the exit animation even if a very short capture has ended.
+ const [railState,setRailState]=useState<'closed'|'open'|'dismissed'>('closed');
+ const devicesExpanded=railState==='open';
+ function dismissRail(){
+  cancelRailCheck();
+  setRailState('dismissed');
+ }
+ const returnRailFocus=useRef(false);
+ function closeSelectedRail(){
+  if(!devicesExpanded)return;
+  returnRailFocus.current=true;
+  setRailState('closed');
+ }
+ const [railNotice,setRailNotice]=useState('');
+ const railRequest=useRef(0);
+ function cancelRailCheck(){
+  railRequest.current++;
+  setRailNotice('');
+ }
  const liveDevices=useRef(devices);
  liveDevices.current=devices;
  const [pointed,setPointed]=useState<ReturnType<typeof connectionFor>>();
@@ -280,6 +227,7 @@ function Main(){
  const [confirmation,setConfirmation]=useState<{title:string;detail:string;label:string;segment?:number;apply:()=>void}|null>(null);
  const receiverManagementLocked=!!(confirmation||confirmingReceiverRevoke||receiver.settings?.pairing);
  const receiverControlsLocked=receiverManagementLocked||receiver.checking;
+ const [reading,setReading]=useState(false);
  const [editing,setEditing]=useState(false),[edit,setEdit]=useState(''),[full,setFull]=useState(false);
  useLayoutEffect(()=>{
   const previous=lastDraftAppend.current;
@@ -297,14 +245,20 @@ function Main(){
  const [shortcutCandidate,setShortcutCandidate]=useState<FocusedShortcut|null>(null);
 
  const [workHeight,setWorkHeight]=useState(0),[pendingHeight,setPendingHeight]=useState(0),[voiceSize,setVoiceSize]=useState({width:0,height:0});
- const [transcriptHeight,setTranscriptHeight]=useState(42);
+ const captionHeight=2*Math.ceil(20*windowFontScale);
  const [settingsNavigationWidth,setSettingsNavigationWidth]=useState(0);
- const [deviceRailLayout,setDeviceRailLayout]=useState<LayoutRectangle>();
  const [voiceActionSize,setVoiceActionSize]=useState({width:0,height:0});
  const [ratio,setRatio]=useState(.4);
  const trialStatusSeen=useRef(new Map<string,string>());
  const checkingStart=voiceHold==='checking'||voiceHold==='checking-asr';
  const busy=checkingStart||voiceHold==='record'||(recordings!==null?!!controller.current?.busy:['starting','recording','finalizing'].includes(view.phase));
+ useLayoutEffect(()=>{
+  if(!returnRailFocus.current)return;
+  returnRailFocus.current=false;
+  if(railState==='closed'&&!busy&&!sheet&&AppState.currentState==='active'){
+   focusButton(railToggle.current??moreButton.current);
+  }
+ },[railState,busy,sheet]);
  const controlled=isControlledVoice();
  const locale=resolveLocale(settings.uiLocale,systemLocales[0]?.languageTag);
  // Four Chinese labels of four glyphs, two 2px insets per tab and three gaps.
@@ -344,18 +298,18 @@ function Main(){
   if(!origin)return;
   sheetOrigin.current=null;
   if(origin==='deviceRail'){
-   focusButton((settingsRef.current.devicesExpanded&&deviceButton.current)||devicesToggle.current);
+   focusButton((devicesExpanded&&deviceButton.current)||devicesToggle.current);
    return;
   }
-  if(origin==='clearDraft'){focusButton(clearButton.current??editButton.current);return;}
-  const triggers={more:moreButton,settingsButton,voiceSettings:voiceSettingsButton,voiceComputerButton,voicePane,segments:segmentsButton,recovery:recoveryButton};
-  const fallback=origin==='voiceSettings'?settingsButton.current:origin==='voiceComputerButton'?voicePane.current:moreButton.current;
-  focusButton(triggers[origin].current??fallback);
- },[]);
+  if(origin==='clearDraft'){focusButton(clearButton.current??moreButton.current);return;}
+  const triggers={headerComputer:devicesToggle,more:moreButton,settingsButton,voicePane,segments:segmentsButton,recovery:recoveryButton};
+  focusButton(triggers[origin].current??moreButton.current);
+ },[devicesExpanded]);
  const onOverlayDismiss=React.useCallback(()=>{
   requestAnimationFrame(restoreSheetFocus);
  },[restoreSheetFocus]);
  const focusSheet=sheet!==null||confirmation!==null;
+ const skyMotion=!focusSheet&&!rings.reducedMotion&&!resizing&&!reading;
  function syncReceiverDelivery(preview=receiverPreview){
   const local=store.current;
   if(!receiverTransport||!local)return;
@@ -715,6 +669,7 @@ function Main(){
     wakeRecordings();
     return;
    }
+   dismissRail();
    cueRequest.current?.abort();
    foregroundGeneration.current++;
    automaticRefinement.cancelPending();
@@ -813,9 +768,10 @@ function Main(){
    emitVoiceFeedback(feedbackEvent('failed',null,'capturePermissionFailed'));
   }
  }
- function openSheet(kind:'settings'|'devices',origin?:'settingsButton'|'voiceSettings'|'voiceComputerButton'|'voicePane'|'deviceRail'){
+ function openSheet(kind:'settings'|'devices',origin?:'settingsButton'|'voicePane'|'headerComputer'|'deviceRail'){
   if(controller.current?.busy||pendingVoiceStart.current)return;
   if(editing&&!saveEdit())return;
+  cancelRailCheck();
   if(origin)sheetOrigin.current=origin;
   if(kind==='settings'){
    setSettingsSection('voice');
@@ -889,7 +845,7 @@ function Main(){
   restorePendingFocus.current=false;
   restoreRecoveryActions.current=false;
   closeDraftReview();
-  setSheet(null);
+  setHeaderProblem('');setSheet(null);
  }
  function saveEdit(){
   if(!doc||!store.current||controller.current?.busy)return false;
@@ -897,12 +853,77 @@ function Main(){
   catch{notify('文稿版本已变化，未覆盖；请先复制编辑内容');return false}
  }
  function toggleEdit(){if(editing){saveEdit();return}setEdit(doc?.body??'');setEditing(true)}
- function toggleFull(){if(editing&&!saveEdit())return;setFull(v=>!v)}
+ function toggleReading(){
+  if(!doc||busy||controller.current?.busy||pointer.current||drag.current||pendingVoiceStart.current)return;
+  if(editing&&!saveEdit())return;
+  setReading(v=>!v);
+ }
+ function readyForHeader(connection:ReturnType<typeof connectionFor>){
+  const {binding,health}=connection;
+  return !!binding&&health?.status==='online'&&!health.problem&&!!health.receiveReady&&!!health.applyReady&&
+   (health.directFocusedInput?!!health.focusedInputCaptureV1:!!authenticatedPanelKey(connection)||!!health.target&&!health.panelDraftV1&&!manual.multi);
+ }
+ function headerTargetLocked(){
+  return busy||!!controller.current?.busy||!!pendingVoiceStart.current||!!pointer.current||!!drag.current||
+   !!shortcutPointer.current||!!sendingReceiver.current||!!queuedFinals.current||deliveryBusy||manual.working||receiverManagementLocked;
+ }
+ async function chooseHeaderComputer(){
+  if(!doc||headerProbe.current||headerTargetLocked())return;
+  dismissRail();setHeaderProblem('');
+  const showConnections=(problem='')=>{setHeaderProblem(problem);openSheet('devices','headerComputer')};
+  // An active route or pointing mode opens management. Refresh alone never switches targets.
+  if(recoveryAction||auto||manual.bindingLoading||manual.checking||manual.settings?.bindingReadFailed||
+     receiverSelected&&readyForHeader(manual)||!(manual.multi?devices.length:manual.binding))return showConnections();
+  const generation=foregroundGeneration.current;
+  const current=()=>generation===foregroundGeneration.current&&AppState.currentState==='active'&&!headerTargetLocked();
+  headerProbe.current=true;setHeaderChecking(true);
+  try{
+   if(!manual.multi){
+    const fresh=await manual.refresh(true);
+    if(!current())return;
+    const verified=connectionFor(fresh??null);
+    if(!manual.binding||!sameReceiverLane(manual.binding,verified.binding)||!readyForHeader(verified)||
+       authenticatedPanelKey(verified)!==authenticatedPanelKey(manual))return showConnections('电脑待检查');
+    if(editing&&!saveEdit())return;
+    if(persist({...inputTargetChoice(verified,settingsRef.current,true),pointingEnabled:undefined})){
+     setReading(false);setFull(true);setReceiverCaptureFailure(undefined);setFocusedFeedback(undefined);
+     setDraftDeliveryFeedback(undefined);resetDeliveryAudioBlock();setShortcutFeedback(undefined);
+    }else showConnections('设置保存失败');
+    return;
+   }
+   // Native selection survives a return to the phone. Keep registration order for other lanes.
+   const previous=devices.find(d=>sameReceiverLane(d.lane,manual.binding));
+   const ordered=previous?[previous,...devices.filter(d=>d!==previous)]:devices;
+   let allOffline=true;
+   for(const device of ordered){
+    const fresh=await manual.authenticate(device.lane).catch(()=>undefined);
+    if(!current())return;
+    const verified=connectionFor(fresh??null);
+    if(verified.health?.status!=='offline')allOffline=false;
+    if(!sameReceiverLane(device.lane,verified.binding)||!lanePresent(device.lane)||!readyForHeader(verified))continue;
+    if(device.mode==='panel'&&device.panelKey!==authenticatedPanelKey(verified)||
+       device.mode==='focused'&&!verified.health?.directFocusedInput)continue;
+    const ok=await chooseComputer(device,verified);
+    if(!current())return;
+    if(!ok)return showConnections('电脑待检查');
+    setReading(false);
+    if(devices.length>1)showConnections();
+    return;
+   }
+   showConnections(allOffline?'电脑离线':'电脑待检查');
+  }catch{if(current())showConnections('电脑待检查')}
+  finally{headerProbe.current=false;setHeaderChecking(false)}
+ }
+ function toggleFull(readInstead=false){
+  if(controller.current?.busy||drag.current||pointer.current||pendingVoiceStart.current||headerProbe.current||editing&&!saveEdit())return;
+  cancelRailCheck();
+  if(readInstead&&full&&!showPending&&!error){setReading(true);return}
+  setFull(v=>!v);
+ }
  function toggleDevices(){
-  if(busy||controller.current?.busy||pendingVoiceStart.current)return;
-  const expanded=!settingsRef.current.devicesExpanded;
-  if(!persist({devicesExpanded:expanded})){notify('设置保存失败');return;}
-  if(!expanded&&isBrowser)focusButton(devicesToggle.current);
+  if(busy||controller.current?.busy||pendingVoiceStart.current||pointer.current||AppState.currentState!=='active')return;
+  cancelRailCheck();
+  setRailState(previous=>previous==='open'?'closed':'open');
  }
  function saveProfile(key:string,patch:ReceiverProfile,reset=false){
   const current=settingsRef.current.receiverProfiles;
@@ -937,11 +958,62 @@ function Main(){
   }
   return chosen;
  }
- async function chooseComputer(device:PointingDevice){
-  if(!doc||busy||controller.current?.busy||pendingVoiceStart.current||manual.working||editing&&!saveEdit())return;
-  voiceInteraction.current++;
+ // A rail tap names one lane. Never fall back to another computer or change
+ // the registered selection until this lane proves it can receive. Checking
+ // does not lock the current recording surface. A new action wins the race.
+ async function chooseRailComputer(device:PointingDevice){
+  if(!doc||headerProbe.current||headerTargetLocked()||manual.bindingLoading)return;
+  const request=++railRequest.current;
+  const generation=foregroundGeneration.current;
+  const current=()=>request===railRequest.current&&generation===foregroundGeneration.current&&
+   AppState.currentState==='active'&&!headerProbe.current&&!headerTargetLocked()&&lanePresent(device.lane);
+  setRailNotice(CHECKING_COMPUTER);
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  try{
+   const fresh=await Promise.race([manual.authenticate(device.lane).catch(()=>undefined),
+    new Promise<undefined>(resolve=>{timer=setTimeout(()=>resolve(undefined),RECEIVER_CHECK_LIMIT_MS)})]);
+   if(!current())return;
+   const verified=connectionFor(fresh??null);
+   if(!sameReceiverLane(device.lane,verified.binding)||!readyForHeader(verified)){
+    setRailNotice(verified.health?.status==='offline'?'电脑离线':'电脑待检查');
+    return;
+   }
+   // Only the native commit of the selected lane is exclusive.
+   headerProbe.current=true;setHeaderChecking(true);
+   try{
+    const ok=await chooseComputer(device,verified);
+    setRailNotice(ok?'':'电脑待检查');
+    if(ok){closeSelectedRail();setReading(false)}
+   }finally{headerProbe.current=false;setHeaderChecking(false)}
+  }finally{
+   clearTimeout(timer);
+   if(request===railRequest.current&&!current())setRailNotice('');
+  }
+ }
+ function choosePanelDevice(device:PointingDevice){
+  if(sheetOrigin.current!=='headerComputer')return void chooseComputer(device);
+  // The open panel has already refreshed the registered lanes. Do not switch
+  // the native selection to a disabled, expired or unreachable entry.
+  const current=manual.computers.find(row=>sameReceiverLane(device.lane,row.binding));
+  if(!current||!readyForHeader(current)||headerTargetLocked()){
+   setHeaderProblem(current?.health?.status==='offline'?'电脑离线':'电脑待检查');return;
+  }
+  void chooseComputer(device,current).then(ok=>{if(!ok)setHeaderProblem('电脑待检查')});
+ }
+ async function chooseComputer(device:PointingDevice,verified?:ReturnType<typeof connectionFor>){
+  if(!doc||busy||controller.current?.busy||pendingVoiceStart.current||manual.working||
+     !verified&&headerProbe.current||editing&&!saveEdit())return;
+  setHeaderProblem('');voiceInteraction.current++;
   currentDeliveryId.current=undefined;
   const selected=await manual.selectComputer(device.lane);
+  // The native selection performs a second check. A disconnect or changed panel
+  // between checks must never arm automatic delivery or displace explicit local intent.
+  if(verified&&(!selected||!readyForHeader(selected)||!sameReceiverLane(device.lane,selected.binding)||
+      authenticatedPanelKey(verified)!==authenticatedPanelKey(selected)||
+      verified.health?.directFocusedInput!==selected.health?.directFocusedInput)){
+   if(localSelected&&selected?.binding)persist(inputTargetChoice(selected,settingsRef.current,false));
+   setReceiverCaptureFailure(localSelected?undefined:'电脑待检查');return false;
+  }
   if(!selected?.binding){setReceiverCaptureFailure('选择失败，请检查原电脑配对。');return;}
   const saved=settingsRef.current.receiverProfiles;
   const previous=saved?.[device.key];
@@ -954,17 +1026,19 @@ function Main(){
    notify('设置保存失败');return;
   }
   setPointed(undefined);setReceiverCaptureFailure(selected.health?.problem);setFocusedFeedback(undefined);
-  setDraftDeliveryFeedback(undefined);setShortcutFeedback(undefined);resetDeliveryAudioBlock();setFull(true);
+  setDraftDeliveryFeedback(undefined);setShortcutFeedback(undefined);resetDeliveryAudioBlock();setFull(true);return true;
  }
  function selectInputTarget(useReceiver:boolean,fromRail=false){
-  if(!doc||busy||controller.current?.busy||pendingVoiceStart.current||manual.working||(sendingReceiver.current&&!manual.multi))return;
+  if(!doc||headerProbe.current||busy||controller.current?.busy||pendingVoiceStart.current||manual.working||(sendingReceiver.current&&!manual.multi))return;
+  cancelRailCheck();
+  if(fromRail)closeSelectedRail();else setRailState('closed');
   if(useReceiver&&manual.multi){
    const device=devices.find(d=>sameReceiverLane(d.lane,manual.binding));
    if(device)void chooseComputer(device);
    return;
   }
   if(useReceiver&&!receiverEpoch)return;
-  if(!useReceiver){voiceInteraction.current++;currentDeliveryId.current=undefined;receiver.cancelSelectionCheck();}
+  if(!useReceiver){setHeaderProblem('');setReceiverCaptureFailure(undefined);voiceInteraction.current++;currentDeliveryId.current=undefined;receiver.cancelSelectionCheck();}
   if(useReceiver?receiverSelected:localSelected&&!settingsRef.current.panelSelection?.pending){
    if(useReceiver&&fromRail&&!full&&(!editing||saveEdit()))setFull(true);
    if(useReceiver)void receiver.checkSelection(setReceiverCaptureFailure);
@@ -1061,6 +1135,7 @@ function Main(){
  useEffect(()=>{
   if(!isBrowser)return;
   function cancelPendingStart(){
+   dismissRail();
    cueRequest.current?.abort();
    foregroundGeneration.current++;
    automaticRefinement.cancelPending();
@@ -1102,6 +1177,7 @@ function Main(){
  const showFocusedNewline=!!(doc&&receiverSelected&&receiver.health?.directFocusedInput&&receiver.health.focusedInputNewlineV1);
  const showFocusedUndo=!!(doc&&receiverSelected&&receiver.health?.directFocusedInput&&receiver.health.focusedInputUndoV1);
  function canUseFocusedShortcut(fromMenu=false){
+  if(headerProbe.current)return false;
   return !!doc&&!!store.current&&AppState.currentState==='active'&&!busy&&!editing&&!confirmation&&!drag.current&&!pointer.current&&!blockedVoicePress.current&&
    !controller.current?.busy&&recognizingCount===0&&!pendingVoiceStart.current&&!queuedFinals.current&&
    !sendingReceiver.current&&!receiver.working&&sheet===(fromMenu?'more':null);
@@ -1247,6 +1323,7 @@ function Main(){
  },[receiverBlock]);
  useEffect(()=>{if(!auto)setReceiverCaptureFailure(undefined);setShortcutFeedback(undefined)},[auto,localSelected,receiverEpoch]);
  function canStartVoice(){
+  if(headerProbe.current)return false;
   const canCaptureWhileQueued=auto||receiverSelected&&voiceReceiverHealth?.directFocusedInput===true;
   // Only automatic focused voice can overlap a fresh capture. Writes stay serialized.
   const sending=sendingReceiver.current;
@@ -1273,6 +1350,7 @@ function Main(){
  }
  function startVoice(){
   if(!canStartVoice()||!doc)return false;
+  dismissRail();
   setDraftDeliveryFeedback(undefined);
   if(receiverBlock){rejectReceiverCapture(receiverBlock);return false;}
   if(unavailable&&!controlled){
@@ -1556,6 +1634,7 @@ function Main(){
  }
  function beginPointer(x:number,y:number,identifier?:number){
   if(!canStartVoice())return false;
+  if(needsOfflineSetup||receiverBlock||unavailable)dismissRail();
   clearGesture();
   if(needsOfflineSetup){
    setupOffline();
@@ -1626,6 +1705,7 @@ function Main(){
  function beginFocusedSwipe(x:number,y:number,identifier?:number){
   const lane=receiver.binding;
   if((!lane&&!auto)||shortcutPointer.current||!canUseFocusedShortcut()||!(showFocusedUndo||showFocusedNewline||canTapToRecord()))return false;
+  cancelRailCheck();
   shortcutPointer.current={x,y,lane,identifier,reauthorize:receiver.health?.status==='reauthorize',
    tapUntil:canTapToRecord()?performance.now()+300:0};return true;
  }
@@ -1666,19 +1746,37 @@ function Main(){
  const clampRatio=(n:number)=>Math.min(maxRatio,Math.max(minRatio,n));
  const draftRatio=clampRatio(ratio);
  const draftHeight=available?Math.round(available*draftRatio):0;
- const splitLocked=busy||editing;
- function startSplit(_x:number,y:number){
+ const textOnly=reading&&!busy&&!showPending&&!error;
+ useEffect(()=>{if(busy||showPending||error)setReading(false)},[busy,showPending,error]);
+ useEffect(()=>{setReading(false)},[receiverSelected,receiverEpoch]);
+ const splitLocked=busy||editing||textOnly||showPending||!!error||headerChecking;
+ function startSplit(x:number,y:number){
   if(splitLocked||controller.current?.busy||drag.current||pointer.current||sheet||confirmation)return false;
-  drag.current={y,ratio:draftRatio};return true;
+  cancelRailCheck();
+  drag.current={x,y,ratio:draftRatio,travel:0,height:Math.max(1,available)};setResizing(true);return true;
  }
- function moveSplit(_x:number,y:number){
-  if(drag.current)setRatio(clampRatio(drag.current.ratio+(y-drag.current.y)/Math.max(1,available)));
- }
- function releaseSplit(_x:number,y:number){
+ function moveSplit(x:number,y:number){
   const d=drag.current;if(!d)return;
-  drag.current=null;applySplit(d.ratio+(y-d.y)/Math.max(1,available));
+  d.travel=Math.max(d.travel,Math.hypot(x-d.x,y-d.y));
+  if(d.travel>=6)setRatio(clampRatio(d.ratio+(y-d.y)/d.height));
  }
- function cancelSplit(){if(drag.current)setRatio(drag.current.ratio);drag.current=null;}
+ function releaseSplit(x:number,y:number){
+  const d=drag.current;if(!d)return;
+  drag.current=null;setResizing(false);setRatio(d.ratio);
+  if(splitLocked||controller.current?.busy||sheet||confirmation||pointer.current)return;
+  const dy=y-d.y;
+  if(Math.max(d.travel,Math.hypot(x-d.x,dy))<6){setFull(true);return}
+  if(Math.abs(dy)<=Math.abs(x-d.x))return;
+  // Small drags resize the saved split. Crossing into another layout never
+  // overwrites that ratio, even if the moving separator reached its clamp.
+  if(Math.abs(dy)>=windowHeight*.08){
+   if(dy<0)setFull(true);else setReading(true);
+  }else applySplit(d.ratio+dy/d.height);
+ }
+ function cancelSplit(){
+  if(drag.current)setRatio(drag.current.ratio);
+  drag.current=null;setResizing(false);
+ }
  function applySplit(value:number){
   const next=clampRatio(value);
   if(!store.current||persist({split:next})){setRatio(next);return}
@@ -1690,7 +1788,7 @@ function Main(){
   if(key==='ArrowDown'||key==='ArrowUp'){applySplit(draftRatio+(key==='ArrowDown'?.05:-.05));return true}
   return false;
  }
- const splitActions={start:startSplit,move:moveSplit,release:releaseSplit,cancel:cancelSplit,key:stepSplit};
+ const splitActions={start:startSplit,move:moveSplit,release:releaseSplit,cancel:cancelSplit,key:stepSplit,activate:()=>{if(!splitLocked&&!drag.current&&!sheet&&!confirmation)setFull(true)}};
  const splitRef=useWebPointer(splitActions,splitLocked?'default':'ns-resize');
  const splitLineRef=useWebPointer(splitActions,splitLocked?'default':'ns-resize');
  const voiceRef=useWebPointer({start:beginPointer,move:movePointer,release:releasePointer,cancel:cancelPointer,activate:accessibleActivate},'grab');
@@ -1699,12 +1797,16 @@ function Main(){
   voicePane.current=node;
   voiceRef?.(node);
  },[voiceRef]);
- const nativeSplit=isBrowser?{}:{onStartShouldSetResponder:()=>!busy&&!editing,
+ const nativeSplit=isBrowser?{}:{onStartShouldSetResponder:()=>!splitLocked,
   onResponderGrant:(e:GestureResponderEvent)=>{if(e.nativeEvent.touches.length===1)startSplit(e.nativeEvent.pageX,e.nativeEvent.pageY)},
   onResponderMove:(e:GestureResponderEvent)=>{
    if(e.nativeEvent.touches.length!==1){cancelSplit();return}moveSplit(e.nativeEvent.pageX,e.nativeEvent.pageY);
   },
-  onResponderRelease:(e:GestureResponderEvent)=>releaseSplit(e.nativeEvent.pageX,e.nativeEvent.pageY),onResponderTerminate:cancelSplit};
+  onResponderRelease:(e:GestureResponderEvent)=>{
+   const {touches,changedTouches}=e.nativeEvent;
+   if(touches.length||changedTouches.length!==1){cancelSplit();return}
+   releaseSplit(changedTouches[0].pageX,changedTouches[0].pageY);
+  },onTouchCancel:cancelSplit,onResponderTerminate:cancelSplit};
  const nativeVoice=isBrowser?{}:{onStartShouldSetResponder:()=>canStartVoice(),
   onResponderGrant:grant,onResponderMove:(e:GestureResponderEvent)=>{
    const touches=e.nativeEvent.touches;
@@ -1746,54 +1848,51 @@ function Main(){
  const setupCaption=offerOffline?(choiceFailed?'设置保存失败':'普通话离线识别，文字保存在本地文稿'):
   offlineStatus|| (permissionRequest==='denied'?'请在系统设置允许麦克风后重试':setupReason);
  const offlineAction=setupVisible?setupAction:undefined;
+ // First-run local consent is optional. Reserve the split caption for speech and errors.
+ const firstLocalOffer=!!offlineAction&&offerOffline&&!full&&!choiceFailed&&!error;
  const deliveryFeedback=draftDeliveryFeedback||(receiverSelected?focusedFeedback:undefined);
  // A proved panel write belongs to the current caption, never a second line above it.
  const panelWritten=deliveryFeedback===PANEL_WRITTEN;
  const deliveryCaption=panelWritten?undefined:deliveryFeedback;
  // A restored destination has no failed press to supply a recovery message.
  const restoredBlock=!auto&&(pairingProblem||(receiverSelected&&(voiceReceiverHealth?.status==='offline'||(panelDraftMode&&voiceReceiverHealth?.problem))));
- const recoveryReason=receiverCaptureFailure||(!deliveryCaption&&restoredBlock&&
+ const recoveryReason=localSelected?undefined:receiverCaptureFailure||(!deliveryCaption&&restoredBlock&&
   !receiver.bindingLoading&&view.phase==='idle'?receiverBlock:undefined);
  const recoveryAction=!setupVisible&&!busy&&!practice&&recoveryReason?(recoveryReason===PAIR_COMPUTER?'配对电脑':'检查电脑'):undefined;
- const recoveryRailTop=recoveryAction?Math.max(52,Math.ceil(transcriptHeight)+8):undefined;
- const captionBoardTop=Math.max(50,Math.ceil(transcriptHeight)+8);
- const boardMaxWidth=Math.max(0,Math.min(480,voiceSize.width-16));
- const boardSizeAt=(top:number)=>Math.max(64,Math.min(420,voiceSize.width,voiceSize.height-top-30));
- const boardWidthAt=(size:number)=>Math.min(Math.max(size,200),boardMaxWidth);
- const defaultBoardWidth=boardWidthAt(boardSizeAt(captionBoardTop));
- const boardTop=full&&recoveryRailTop&&settings.devicesExpanded&&deviceRailLayout&&
-  (voiceSize.width-defaultBoardWidth)/2<deviceRailLayout.width
-  ?Math.max(captionBoardTop,recoveryRailTop+Math.ceil(deviceRailLayout.height)+4):captionBoardTop;
- const boardSize=boardSizeAt(boardTop);
- const boardWidth=boardWidthAt(boardSize);
+ // Stable reserves depend on the viewport and font scale only. The device
+ // list, error detail and partial text never enter the board measurement.
+ const boardTop=Math.max(56,captionHeight+16);
+ const bottomSpace=voiceSize.height>520?96:voiceSize.height>300?72:55;
+ const boardSize=Math.max(64,Math.min(full?418:364,voiceSize.width*(full?.99:.88),
+  windowHeight*(full?.52:.37),voiceSize.height-boardTop-bottomSpace));
  const waitingFinalAction=!busy&&!practice&&!recoveryAction&&recognizingCount>0&&view.phase==='idle'&&view.message==='正在识别，可继续录音';
  const asrUnreachable=asrCaptureFailure===ASR_UNREACHABLE||asrCaptureFailure===XFYUN_DIRECT_UNREACHABLE||
   (!!directIat&&SERVICE_FAILURES.includes(asrCaptureFailure));
  const showSetup=!setupVisible&&!busy&&!practice&&!receiverBlock&&!recoveryAction&&!waitingFinalAction&&!!doc&&!controlled&&!pending.length&&(!!setupReason||!!serviceFailure||asrUnreachable);
  const checkingTarget=voiceHold==='checking';
  const handsFreeActive=!pointer.current&&(checkingStart||voiceHold==='record'&&(view.phase==='starting'||view.phase==='recording'));
- const candidateLabel=candidate==='cancel'?t(practice?'无录音可取消':'取消本段'):formatLabel(locale,candidate);
+ const candidateLabel=candidate==='cancel'?t(practice?'无录音可取消':'取消'):formatLabel(locale,candidate);
  const tierLabel=candidate==='cancel'?'':t(candidate==='plain'?'默认档':FAR.has(candidate)?'远档':'近档');
  const releaseLabel=t(checkingStart?'未开始录音':practice?'松手归中':candidate==='cancel'?'松手取消':view.phase==='starting'?'等待麦克风':handsFreeActive?'录音中':'松手完成');
- const candidateText=[candidateLabel,tierLabel,releaseLabel].filter(Boolean).join(' · ');
- const hasWideVoiceAction=!!offlineAction||handsFreeActive||waitingFinalAction;
+ const candidateText=[candidate==='cancel'&&!practice?t('取消本段'):candidateLabel,tierLabel,releaseLabel].filter(Boolean).join(' · ');
+ const hasWideVoiceAction=!!offlineAction&&!firstLocalOffer;
  const transcriptActionStyle=hasWideVoiceAction?{
   paddingRight:Math.max(voiceActionSize.width,VOICE_ACTION_MIN_WIDTH)+6,
   minHeight:Math.max(44,voiceActionSize.height),
- }:showSetup||recoveryAction?s.transcriptWithIcon:undefined;
+ }:undefined;
  const showFinalCancel=busy&&view.phase==='finalizing'&&!['取消中…','正在保存录音…'].includes(view.message);
  const idleCaption=offline?'按住说普通话，边说边看本机字幕':'按住说话，拖动选格式';
  const tapLocalVoice=(offline||!!directIat)&&localSelected&&!controlled&&!unavailable&&!busy&&!editing&&!sheet&&!confirmation&&
   !waitingFinalAction&&!recognizingCount&&!showSetup&&!recoveryAction&&!deliveryCaption&&!asrCaptureFailure&&
   canRestartDictation();
- const idleVoice=offline&&tapLocalVoice?t('本机普通话')+' · '+t('轻点这里录音，或按住麦克风说话'):!offline&&directIat?t(XFYUN_DIRECT_LABEL)+' · '+t(tapLocalVoice?'轻点这里录音，或按住麦克风说话':idleCaption):!offline&&lanIat&&settings.endpoint===lanIat.endpoint?t(lanIat.label)+' · '+t(idleCaption):t(idleCaption);
+ const idleVoice=offline&&tapLocalVoice?t('轻点录音'):!offline&&directIat?t(XFYUN_DIRECT_LABEL)+' · '+t(tapLocalVoice?'轻点这里录音，或按住麦克风说话':idleCaption):!offline&&lanIat&&settings.endpoint===lanIat.endpoint?t(lanIat.label)+' · '+t(idleCaption):t(idleCaption);
  const focusedCaption=!busy&&!practice&&deliveryCaption?t(deliveryCaption):'';
  const shortcutMessage=shortcutCandidate?(shortcutCandidate==='undo'?'松手撤销上一句':'松手换行'):shortcutFeedback;
  const shortcutCaption=receiverSelected&&!busy&&!practice&&shortcutMessage?t(shortcutMessage):'';
  const staleRecoveryMessage=recordings!==null&&!busy&&(view.phase==='finalizing'
   ||(view.message==='正在识别，可继续录音'&&!recognizingCount));
  const showBackgroundRecognition=!busy&&recognizingCount>0&&(view.phase==='idle'||view.phase==='committed');
- const voiceCaption=showBackgroundRecognition?t('正在识别，可继续录音')
+ const voiceCaption=railNotice&&!busy&&!practice&&!showBackgroundRecognition?t(railNotice):showBackgroundRecognition?t('正在识别，可继续录音')
   :staleRecoveryMessage?idleVoice:view.text||(view.message?t(view.message):idleVoice);
  const discardedPending=view.phase==='cancelled'&&view.message==='未确认段已放弃';
  const asrBlockedCaption=!receiverBlock&&!controlled&&!practice&&asrCaptureFailure&&(asrCaptureFailure===unavailable||asrUnreachable)
@@ -1808,57 +1907,107 @@ function Main(){
  const captionLabel=showPanelProof?caption+' · '+t(PANEL_WRITTEN)+deliverySoundNote:practiceReason?caption+' · '+t(practiceReason)
   :view.phase==='recording'&&view.text?t('录音中')+' '+view.text:recordings!==null?caption+deliverySoundNote:undefined;
  const showTranscript=!!view.text&&caption===view.text;
+ // The clock already announces recording visually. Keep the live region and
+ // its layout until the first partial, including for screen readers.
+ const quietCaption=firstLocalOffer||view.phase==='recording'&&!practice&&!checkingStart&&!view.text&&
+  view.message==='录音中'&&caption===t('录音中')&&!deliverySoundNote&&!practiceReason;
  const androidVoice=Platform.OS==='android';
  const captionProps:React.ComponentProps<typeof Text>={
   testID:shortcutCaption?undefined:'voice-transcript-caption',accessibilityLiveRegion:shortcutCaption?'none':'polite',
   role:showPanelProof||recoveryAction||focusedCaption||asrBlockedCaption||view.phase==='failed'?'status':undefined,
   accessibilityLanguage:view.text&&!practice&&!focusedCaption&&!recoveryAction&&!asrBlockedCaption?undefined:language,
   // Android can keep a prior content description when the label is removed.
-  accessibilityLabel:captionLabel??(androidVoice?caption+deliverySoundNote:undefined),
+  accessibilityLabel:captionLabel??(androidVoice||quietCaption?caption+deliverySoundNote:undefined),
  };
  const voicePaneLabel=t('语音操作区');
  // Android clears the button's content description when its accessibilityValue is removed.
  const gestureActive=voiceHold==='record'||practice||checkingStart&&(motion.x!==0||motion.y!==0);
  const voicePaneAccessibilityLabel=androidVoice&&voiceHold?voicePaneLabel+', '+(checkingStart?caption:candidateText):voicePaneLabel;
  const waitingForReceipt=!!delivery.entry&&awaitsReceiverReceipt(delivery.entry);
- const shortcutSurfaceEnabled=canUseFocusedShortcut()&&(showFocusedNewline||showFocusedUndo||canTapToRecord());
+ const shortcutSurfaceEnabled=!recoveryAction&&canUseFocusedShortcut()&&(showFocusedNewline||showFocusedUndo||canTapToRecord());
  const shortcutActions=[
   ...(showFocusedNewline?[{name:'newline' as const,label:t('换行')}]:[]),
   ...(showFocusedUndo?[{name:'undo' as const,label:t('撤销上一句')}]:[]),
  ];
+ // Keep the focused shortcut surface above the globe: it needs room for a
+ // downward as well as an upward swipe. Never move an active shortcut.
+ // Completion is not a live caption. Keep the one-line outcome beside
+ // the tap button and leave the actual document / delivery proof intact.
+ const localOutcome=!busy&&!practice&&!showBackgroundRecognition&&!asrBlockedCaption&&
+  ((view.phase==='cancelled'&&view.message==='已取消本段'&&caption===t(view.message))||
+   (!full&&localSelected&&view.phase==='committed'&&view.message==='已保存到本地文稿'&&caption===view.text));
+ const bottomStatus=(caption===idleVoice||localOutcome)&&!busy&&!shortcutSurfaceEnabled&&!practice&&!checkingStart&&
+  !showSetup&&!recoveryAction&&!hasWideVoiceAction&&!showPanelProof&&!focusedCaption&&!shortcutCaption;
+ const panelTranscript=panelDraftMode&&!!focusedCaption&&view.phase==='committed'&&!!view.text;
+ const canScrollCaption=!busy&&!practice&&!shortcutSurfaceEnabled&&!shortcutCaption;
+ // Preserve the original full-screen inset when there is room above the board.
+ const boardStart=(voiceSize.height+boardTop-bottomSpace-boardSize)/2;
+ const fullTextTop=Math.max(4,Math.min(voiceSize.height*.06,boardStart-captionHeight-12));
+ const statusPosition=[s.transcriptSurface,full&&showTranscript&&!hasWideVoiceAction&&{top:fullTextTop}];
  const transcriptBody=<>
-  {/* Measure the original status so wrapped shortcut feedback cannot move the recording board. */}
-  <View onLayout={e=>setTranscriptHeight(e.nativeEvent.layout.height)} pointerEvents={shortcutCaption?'none':'auto'}
-   style={[s.transcript,busy&&s.transcriptActive,showPanelProof&&s.transcriptApplied,transcriptActionStyle,!!shortcutCaption&&s.concealedStatus]}
+  <View pointerEvents={shortcutCaption?'none':'box-none'}
+   style={[s.transcript,busy&&!quietCaption&&s.transcriptActive,showPanelProof&&s.transcriptApplied,transcriptActionStyle,!!shortcutCaption&&s.concealedStatus]}
      aria-hidden={shortcutCaption?true:undefined} accessibilityElementsHidden={!!shortcutCaption}
    importantForAccessibility={shortcutCaption?'no-hide-descendants':'auto'}>
-   {busy&&<View style={[s.dot,{backgroundColor:view.phase==='recording'?'#138269':'#a36c24'}]}/>}
-   <View style={s.transcriptCopy}>
-    {showTranscript?<TranscriptText {...captionProps} text={caption.trimEnd()+deliverySoundNote}/>:
-     <Text {...captionProps} style={s.transcriptText}>{caption+deliverySoundNote}</Text>}
-    {panelDraftMode&&!!focusedCaption&&view.phase==='committed'&&!!view.text&&
-     <TranscriptText testID="voice-panel-transcript" text={view.text}/>}
+   {busy&&!showTranscript&&!quietCaption&&<View style={[s.dot,{backgroundColor:view.phase==='recording'?'#138269':'#a36c24'}]}/>}
+   <CaptionWindow height={captionHeight} followTail={showTranscript} revision={caption} interactive={canScrollCaption}>
+    {showTranscript?<TranscriptText {...captionProps} inWindow text={caption.trimEnd()+deliverySoundNote}/>:
+     <Text {...captionProps} style={quietCaption?s.quietCaption:s.transcriptText}>{quietCaption?'':caption+deliverySoundNote}</Text>}
+    {panelTranscript&&<TranscriptText testID="voice-panel-transcript" inWindow text={view.text}/>}
     {recoveryAction&&receiver.feedbackHint&&<Text accessibilityLiveRegion="polite" style={s.practiceHint}>{t(receiver.feedbackHint)}</Text>}
     {!!practiceReason&&<Text accessibilityLanguage={language} style={s.practiceHint}>{t(practiceReason)}</Text>}
     {practice&&settings.voiceSound&&practiceAudioBlock&&<Text accessibilityLanguage={language}
      accessibilityLiveRegion="polite" style={s.practiceHint}>{t(feedbackAudioHint[practiceAudioBlock])}</Text>}
-   </View>
+   </CaptionWindow>
   </View>
-  {!!shortcutCaption&&<View pointerEvents="none" style={[s.transcript,s.shortcutStatus,transcriptActionStyle,{minHeight:Math.max(42,transcriptHeight)}]}>
+  {!!shortcutCaption&&<View pointerEvents="none" style={[s.transcript,s.shortcutStatus,transcriptActionStyle,{minHeight:captionHeight+8}]}>
    <Text testID="voice-transcript-caption" accessibilityLanguage={language} numberOfLines={2} style={[s.transcriptCopy,s.transcriptText]}
     accessibilityLiveRegion={shortcutCandidate?'none':'polite'} role={shortcutCandidate?undefined:'status'}>{shortcutCaption}</Text>
   </View>}
  </>;
  const voiceTranscript=tapLocalVoice?<Pressable testID="voice-transcript" accessibilityRole="button" accessibilityLanguage={language}
-  accessibilityHint={t('轻点这里录音，或按住麦克风说话')} style={s.transcriptSurface}
+  accessibilityHint={t('轻点这里录音，或按住麦克风说话')} style={statusPosition}
   onPress={()=>{
    const current=settingsRef.current;
    if((offline?current.offlineMandarin===true:!current.offlineMandarin&&current.xfyunDirect?.authorized)&&
       isLocalInputSelected(liveReceiver.current,current))startVoice();
   }}>{transcriptBody}</Pressable>:<View ref={shortcutSurfaceEnabled?shortcutSwipeRef:undefined} testID="voice-transcript"
-  pointerEvents={shortcutSurfaceEnabled?'auto':'none'} style={s.transcriptSurface} {...(shortcutSurfaceEnabled?nativeShortcutSwipe:{})}>
+  pointerEvents={shortcutSurfaceEnabled?'auto':canScrollCaption?'box-none':'none'} style={statusPosition} {...(shortcutSurfaceEnabled?nativeShortcutSwipe:{})}>
   {transcriptBody}
  </View>;
+ const canShowTap=!!doc&&!editing&&!showPending&&!error&&!practice&&!checkingStart&&!busy&&!offlineAction&&
+  !waitingFinalAction&&(!showSetup||(!setupReason&&view.phase==='failed'&&canRestartDictation()))&&
+  !recoveryAction&&!recognizingCount&&!headerChecking&&!setupVisible;
+ const tapPending=checkingStart||view.phase==='starting';
+ function finishTap(){
+  if(!handsFreeActive||pointer.current)return;
+  if(tapPending)cancelSegment();else accessibleActivate();
+ }
+ // A separate button, never a child of the hold responder. It shares the
+ // original readiness, route lock, cancellation and finish paths.
+ const sealing=busy&&view.phase==='finalizing'&&!showFinalCancel;
+ const tapCancel=showFinalCancel||waitingFinalAction||handsFreeActive&&tapPending;
+ const tapLabel=sealing?view.message:tapCancel?'取消本段':handsFreeActive?'停止':'轻点录音';
+ const tapId=waitingFinalAction?'cancel-waiting-final':showFinalCancel?'cancel-final':sealing?'voice-sealing':handsFreeActive?'hands-free':'voice-tap';
+ // Make the visual target stable across capture, sealing and the two final
+ // paths. The queued Android segment must only use cancelWaiting().
+ function pressWave(){
+  if(sealing)return;
+  if(waitingFinalAction){controller.current?.cancelWaiting?.();return}
+  if(showFinalCancel){cancelSegment();return}
+  if(handsFreeActive){finishTap();return}
+  if(canShowTap&&!pointer.current&&canStartVoice())startVoice();
+ }
+ const tapControl=(canShowTap||handsFreeActive||showFinalCancel||waitingFinalAction||sealing)&&<Pressable testID={tapId}
+   accessibilityRole="button" accessibilityLanguage={language} accessibilityLabel={t(tapLabel)}
+   accessibilityHint={canShowTap?t('轻点这里录音，或按住麦克风说话'):undefined}
+   disabled={sealing||!!sheet||!!confirmation||resizing} onPress={pressWave}
+   style={({pressed})=>[s.tapWave,{width:80+(locale==='zh'?88:154)*Math.max(1,windowFontScale)},pressed&&s.tapPressed]}>
+    <View pointerEvents="none" testID={bottomStatus?'voice-transcript':undefined} style={s.waveRow}>
+     <VoiceMark width={37} run={skyMotion} live={handsFreeActive&&!tapPending}/>
+     <Text testID="voice-tap-label" numberOfLines={1} style={[s.transcriptText,s.tapLabel]}>{t(tapLabel)}</Text>
+    </View>
+ </Pressable>;
  const presentation=confirmation?'dialog':sheet==='more'||deliveryVisible?'menu':sheet==='settings'?'drawer':'sheet';
  const reviewRow=reviewRows?.find(row=>row.id===reviewId);
  const sheetTitle=t(confirmation?.title??(presentation==='menu'?'更多操作':sheet==='devices'?'电脑连接':sheet==='confirm'?'恢复语音段':sheet==='segments'?'语音段':'设置'));
@@ -1922,31 +2071,43 @@ function Main(){
   if(receiverPreview)setDeliveryError(undefined);
   setSheet('delivery');
  }
- const menuComputerActions:{name:string;label:string;onPress:()=>void}[]=canUseMenuShortcuts
+ const menuComputerActions:{name:string;label:string;onPress?:()=>void}[]=canUseMenuShortcuts
   ?shortcutActions.map(({name,label})=>({name,label,onPress:()=>void runFocusedShortcut(name,true)})):[];
  const canViewPendingDelivery=!busy&&!deliveryBusy&&(directMode?waitingForReceipt||canRecoverDeliveryText(delivery.entry):hasPendingDelivery);
  if(canViewPendingDelivery)menuComputerActions.push({name:'delivery',label:t('查看投递'),onPress:openDelivery});
+ menuComputerActions.push({name:'deviceRail',label:t(devicesExpanded?'收起右侧设备':'展开右侧设备'),
+  onPress:()=>{closeSheet();toggleDevices()}});
+ if((!full||textOnly)&&doc){
+  menuComputerActions.push({name:'edit',label:t(editing?'保存文稿':'编辑文稿'),
+   onPress:pending.length||trialPending.length?undefined:()=>{closeSheet();toggleEdit()}});
+  menuComputerActions.push({name:'copy',label:t('复制全文'),onPress:()=>{closeSheet();copyDraft()}});
+  if(!textOnly)menuComputerActions.push({name:'full',label:t('全屏语音'),onPress:()=>{closeSheet();toggleFull()}});
+ }
  const canSendFromMenu=canSendDraft&&!waitingForReceipt&&!busy&&!deliveryBusy&&!receiver.working&&!receiverControlsLocked;
  return <SafeAreaView style={[s.safe,webFrame,isBrowser&&s.webShadow]} edges={['top','bottom','left','right']}
   onTouchStart={isBrowser?undefined:(e:GestureResponderEvent)=>{if(e.nativeEvent.touches.length>1)cancelFocusedSwipe()}}>
-  <DraftToolbar t={t} language={language} full={full} editing={editing} busy={busy} menuOpen={presentation==='menu'} devicesExpanded={settings.devicesExpanded} canToggleDevices={!!doc}
-   onLayout={e=>setToolbarHeight(e.nativeEvent.layout.height)} editButtonRef={editButton}
-   settingsOpen={sheet==='settings'} settingsButtonRef={settingsButton} onSettings={()=>openSheet('settings','settingsButton')}
+  <CloudSky run={skyMotion}/>
+  <DraftToolbar t={t} language={language} full={full} busy={busy} menuOpen={presentation==='menu'} canToggleDevices={!!doc}
+   reading={textOnly} onReading={toggleReading}
+   localSelected={localSelected} receiverSelected={receiverSelected} computerOpen={sheet==='devices'}
+   recoveryLabel={recoveryAction?t(recoveryAction):undefined} checking={headerChecking} targetLocked={headerTargetLocked()} ready={readyForHeader(receiver)}
+   onLocal={()=>{if(!headerProbe.current&&!headerTargetLocked())selectInputTarget(false)}} onComputer={chooseHeaderComputer}
+   onLayout={e=>setToolbarHeight(e.nativeEvent.layout.height)}
+   settingsHint={showSetup?t('打开语音设置'):undefined} settingsOpen={sheet==='settings'} settingsButtonRef={settingsButton} onSettings={()=>openSheet('settings','settingsButton')}
    onRevoke={handsFreeActive&&view.phase==='recording'&&!offline&&activeAsrSettings.authorized&&!controlled?revokeDuringCapture:undefined}
-   canEdit={!!doc&&pending.length===0&&trialPending.length===0} canCopy={!!doc} onEdit={toggleEdit} onCopy={copyDraft}
    pointing={auto} receiverName={receiverSelected?devices.find(d=>sameReceiverLane(d.lane,receiver.binding))?.alias||receiver.target?.name:undefined}
    receiverMode={!receiverSelected||!receiver.binding?undefined:receiver.health?.status==='offline'?'offline':panelDraftMode?'panel':'focused'}
    choosingInput={offerOffline&&!localSelected}
    inputStatus={!auto&&!localSelected&&!controlled?(receiver.bindingLoading?CHECKING_COMPUTER:receiverSelected?(receiverBlock?'电脑待检查':undefined):receiver.target||pairingProblem?'电脑待检查':'电脑未配对'):undefined}
    testDraft={testDraft} trialStatus={trialStatus} segmentsButtonRef={segmentsButton} onSegments={openSegments}
-   onFull={toggleFull} moreButtonRef={moreButton} onMore={()=>{sheetOrigin.current='more';setSheet('more')}} devicesButtonRef={devicesToggle} onToggleDevices={toggleDevices}/>
+   onFull={toggleFull} moreButtonRef={moreButton} onMore={()=>{cancelRailCheck();sheetOrigin.current='more';setSheet('more')}} devicesButtonRef={devicesToggle} railToggleRef={railToggle} devicesExpanded={devicesExpanded} onToggleDevices={toggleDevices}/>
   {error?<View style={s.storageAlert}>
    <Text accessibilityRole="alert" accessibilityLiveRegion="polite" accessibilityLanguage={language} style={[s.error,{flex:1}]}>{t(error)}</Text>
    {!doc&&<Pressable accessibilityRole="button" accessibilityLanguage={language} style={s.voiceAction} onPress={()=>{setError('');setStoreAttempt(attempt=>attempt+1)}}><Text style={s.link}>{t('重试')}</Text></Pressable>}
   </View>:null}
-  <View style={s.work} onLayout={e=>setWorkHeight(e.nativeEvent.layout.height)}>
-   {!full&&<>
-    <View testID="draft-pane" style={[s.draft,{height:available?draftHeight:'40%'}]}>
+  <View pointerEvents={headerChecking?'none':'auto'} style={s.work} onLayout={e=>setWorkHeight(e.nativeEvent.layout.height)}>
+   {(!full||textOnly)&&<>
+    <View testID="draft-pane" style={[s.draft,editing&&s.editingDraft,{height:textOnly?'100%':available?draftHeight:'40%'}]}>
     {editing?<><TextInput testID="draft-content" accessibilityLabel={t("Markdown 源文")} multiline value={edit} onChangeText={setEdit} style={s.editor} textAlignVertical="top" maxLength={1000000}/>
      <View style={{flexDirection:'row',justifyContent:'space-between',flexWrap:'wrap'}}>
      {Platform.OS==='android'&&<Pressable testID="switch-draft" accessibilityRole="button" accessibilityLanguage={language}
@@ -1959,10 +2120,11 @@ function Main(){
      onScroll={({nativeEvent:{contentOffset,layoutMeasurement,contentSize}})=>{
       followDraftEnd.current=contentOffset.y+layoutMeasurement.height>=contentSize.height-SPLIT_HIT_HEIGHT;
      }} scrollEventThrottle={32}>
-     {doc?<DraftPreview value={doc.body} locale={locale}/>:error?null:
+     {doc?<DraftPreview value={doc.body}/>:error?null:
       <Text accessibilityLiveRegion="polite" style={s.placeholder}>{t('正在打开本地文稿…')}</Text>}
     </ScrollView>}
     </View>
+    {!textOnly&&<>
     <View ref={splitLineRef} testID="draft-splitter-line" accessible={false} style={s.split} {...nativeSplit}>
      <View pointerEvents="none" style={[s.grip,splitLocked&&s.disabled]}/>
     </View>
@@ -1970,16 +2132,17 @@ function Main(){
      tabIndex={splitLocked?-1:0} aria-disabled={splitLocked} accessibilityState={{disabled:splitLocked}} pointerEvents={splitLocked?'none':'auto'}
      aria-valuemin={Math.round(minRatio*100)} aria-valuemax={Math.round(maxRatio*100)} aria-valuenow={Math.round(draftRatio*100)}
      accessibilityValue={{min:Math.round(minRatio*100),max:Math.round(maxRatio*100),now:Math.round(draftRatio*100)}}
-     accessibilityActions={[{name:'increment'},{name:'decrement'}]} onAccessibilityAction={e=>stepSplit(e.nativeEvent.actionName==='increment'?'ArrowDown':'ArrowUp')}
-     style={[s.splitHit,{top:draftHeight-(SPLIT_HIT_HEIGHT-SPLIT_HEIGHT)}]} {...nativeSplit}/>
+     accessibilityActions={[{name:'activate',label:t('全屏语音')},{name:'increment'},{name:'decrement'}]} onAccessibilityAction={e=>e.nativeEvent.actionName==='activate'?splitActions.activate():stepSplit(e.nativeEvent.actionName==='increment'?'ArrowDown':'ArrowUp')}
+     style={[s.splitHit,hasWideVoiceAction?{width:112}:undefined,{top:draftHeight-(SPLIT_HIT_HEIGHT-SPLIT_HEIGHT)/2}]} {...nativeSplit}/>
+    </>}
    </>}
    {showPending&&<View style={s.pending} onLayout={e=>setPendingHeight(e.nativeEvent.layout.height)}><Text numberOfLines={2} style={{flex:1,color:'#73562b'}}>{pendingFinal?.text||head.review_text||t('上次语音段未确认，无可恢复文字。')}</Text>
     {pendingFinal&&<Pressable ref={recoveryButton} accessibilityRole="button" style={s.voiceAction} onPress={()=>{sheetOrigin.current='recovery';setSheet('confirm')}}><Text style={s.link}>{t('恢复语音段')}</Text></Pressable>}
     {head.review_text&&<Pressable accessibilityRole="button" style={s.voiceAction} onPress={()=>void copy(head.review_text!)}><Text style={s.link}>{t('复制')}</Text></Pressable>}
     <Pressable accessibilityRole="button" style={s.voiceAction} onPress={()=>discard(head)}><Text style={s.cancelText}>{t('放弃')}</Text></Pressable>
    </View>}
-   <View style={s.voice}>
-   {androidVoice&&voiceTranscript}
+   {!textOnly&&<View style={s.voice}>
+   {!bottomStatus&&voiceTranscript}
    <View ref={bindVoicePane} testID="voice-pane" style={s.voice} onLayout={e=>setVoiceSize(e.nativeEvent.layout)}
     accessible accessibilityRole="button" accessibilityLanguage={language}
     accessibilityLabel={voicePaneAccessibilityLabel}
@@ -1991,47 +2154,47 @@ function Main(){
      if(name==='activate')accessibleActivate();
      else if(name==='newline'||name==='undo')void runFocusedShortcut(name);
     }} onAccessibilityTap={Platform.OS==='ios'?accessibleActivate:undefined} {...nativeVoice}>
-    {!androidVoice&&voiceTranscript}
-   <View pointerEvents="none" style={[s.boardArea,{paddingTop:boardTop}]}>{voiceSize.width>0&&<Board locale={locale} downFar={pointer.current?.downFar??100} size={boardSize} width={boardWidth} maxWidth={boardMaxWidth} dx={motion.x} dy={motion.y} candidate={candidate} guide={settings.guide} active={gestureActive} practice={practice} canUndo={shortcutSurfaceEnabled&&showFocusedUndo} rings={rings}/>}</View>
+    {full&&bottomStatus&&!!doc?.body&&<View pointerEvents="none" style={[s.summary,{top:fullTextTop}]}>
+     <TranscriptText text={doc.body.slice(-512).trimEnd().split('\n').pop()||''}/>
+    </View>}
+   <View pointerEvents="none" style={[s.boardArea,{paddingTop:boardTop,paddingBottom:bottomSpace}]}>
+    {voiceSize.width>0&&<CloudBoard locale={locale} full={full} size={boardSize}
+     candidate={candidate} guide={settings.guide} active={gestureActive} practice={practice}
+     handsFree={handsFreeActive} recording={view.phase==='recording'} rings={rings} run={skyMotion}/>}
+   </View>
     <View pointerEvents="none" style={s.feedback}>
-     {gestureActive?<View testID="gesture-candidate" pointerEvents="none" style={[s.candidate,candidate==='cancel'&&!practice&&s.cancelKnob]}>
+     {gestureActive&&!handsFreeActive?<View testID="gesture-candidate" pointerEvents="none" style={[s.candidate,candidate==='cancel'&&!practice&&s.cancelKnob]}>
       <Text accessibilityLiveRegion="polite" accessibilityLanguage={language} accessibilityLabel={candidateText} style={s.candidateText}>
        {candidateLabel}{tierLabel&&<Text style={s.candidateTier}>{'  '+tierLabel}</Text>}
        <Text style={[s.candidateAction,candidate==='cancel'&&!practice&&s.candidateCancelAction]}>{'  '+releaseLabel}</Text>
       </Text>
-     </View>:!focusedCaption&&!shortcutCaption&&!asrBlockedCaption&&!recoveryAction&&view.phase!=='failed'&&view.phase!=='finalizing'&&view.text&&view.message&&view.message!=='正在向电脑发送…'?<Text numberOfLines={1} style={s.result}>{t(view.message)}</Text>:null}
+     </View>:!canShowTap&&!focusedCaption&&!shortcutCaption&&!asrBlockedCaption&&!recoveryAction&&view.phase!=='failed'&&view.phase!=='recording'&&view.phase!=='finalizing'&&view.text&&view.message&&view.message!=='正在向电脑发送…'?<Text numberOfLines={1} style={s.result}>{t(view.message)}</Text>:null}
+     {view.phase==='recording'&&!practice&&!handsFreeActive&&<View style={s.waveRow}><VoiceMark live run={skyMotion}/><RecordingClock label={t('录音中')}/><VoiceMark live run={skyMotion}/></View>}
     </View>
    </View>
-   {showSetup&&<Pressable ref={voiceSettingsButton} testID="voice-settings" accessibilityRole="button" accessibilityLanguage={language} accessibilityLabel={t('打开语音设置')}
-    style={({pressed})=>[s.icon,s.voiceIcon,pressed&&s.iconPressed]} onPress={()=>openSheet('settings','voiceSettings')}><Text accessible={false} style={s.iconText}>{'⚙︎'}</Text></Pressable>}
-   {recoveryAction&&<Pressable ref={voiceComputerButton} testID="voice-computer-action" accessibilityRole="button" accessibilityLanguage={language} accessibilityLabel={t(recoveryAction)}
-    style={({pressed})=>[s.icon,s.voiceIcon,pressed&&s.iconPressed]} onPress={()=>openSheet('devices','voiceComputerButton')}>
-    <View pointerEvents="none" style={s.voiceComputerGlyph}>
-     <Image accessible={false} style={s.voiceComputerIcon} source={require('../assets/toolbar/computer.png')}/>
-     {recoveryAction==='配对电脑'&&<Image accessible={false} style={s.voiceComputerPlus} source={require('../assets/toolbar/add-device.png')}/>}
-    </View>
-   </Pressable>}
    {offlineAction&&<Pressable testID="offline-setup" accessibilityRole="button" accessibilityLanguage={language}
-    style={[s.voiceAction,s.voiceSetup]} onLayout={e=>setVoiceActionSize(e.nativeEvent.layout)} onPress={setupOffline}>
+    accessibilityHint={firstLocalOffer?t(setupCaption):undefined}
+    style={[s.voiceAction,firstLocalOffer?s.firstLocalOffer:s.voiceSetup]} onLayout={e=>setVoiceActionSize(e.nativeEvent.layout)} onPress={setupOffline}>
     <Text style={[s.link,s.voiceActionLabel]}>{t(offlineAction)}</Text></Pressable>}
-   {handsFreeActive&&<Pressable testID="hands-free" accessibilityRole="button" accessibilityLanguage={language} style={[s.voiceAction,s.voiceSetup]}
-    onLayout={e=>setVoiceActionSize(e.nativeEvent.layout)} onPress={checkingStart||view.phase==='starting'?cancelSegment:accessibleActivate}><Text style={[s.link,s.voiceActionLabel]}>{t(checkingStart||view.phase==='starting'?'取消本段':'停止')}</Text></Pressable>}
-   {waitingFinalAction&&<Pressable testID="cancel-waiting-final" accessibilityRole="button" accessibilityLanguage={language} style={[s.voiceAction,s.voiceSetup]}
-    onLayout={e=>setVoiceActionSize(e.nativeEvent.layout)} onPress={()=>controller.current?.cancelWaiting?.()}><Text style={[s.link,s.voiceActionLabel]}>{t('取消本段')}</Text></Pressable>}
-   </View>
-   <DeviceRail t={t} language={language} expanded={settings.devicesExpanded} busy={busy} full={full}
-    workHeight={full||!available?workHeight:draftHeight+SPLIT_HEIGHT+8}
-    minTop={recoveryRailTop}
-    onLayout={e=>setDeviceRailLayout(e.nativeEvent.layout)}
-    localSelected={localSelected} onLocal={()=>selectInputTarget(false)}
+   {bottomStatus&&localOutcome&&canShowTap&&<Text pointerEvents="none" testID="cloud-outcome" accessibilityLiveRegion="polite"
+    accessibilityLanguage={language} role="status" style={[s.result,s.completed]}>{t(view.message)}</Text>}
+   {handsFreeActive&&view.phase==='recording'&&<View pointerEvents="none" style={s.completed}>
+    <RecordingClock label={t('录音中')}/>
+   </View>}
+   {showFinalCancel&&!!view.text&&<Text pointerEvents="none" numberOfLines={1} style={[s.result,s.completed]}>{t(view.message)}</Text>}
+   {tapControl}
+   {handsFreeActive&&<View pointerEvents="box-none" style={[StyleSheet.absoluteFill,s.stopArea,{paddingTop:boardTop,paddingBottom:bottomSpace}]}>
+    <Pressable testID="cloud-center-stop" accessible={false} onPress={finishTap}
+      style={{width:Math.max(44,boardSize*.34),aspectRatio:1,borderRadius:boardSize/2}}/>
+   </View>}
+   </View>}
+   <DeviceRail t={t} language={language} expanded={devicesExpanded} dismissed={railState==='dismissed'} busy={busy||practice} full={full}
+    workHeight={full||textOnly||!available?workHeight:draftHeight}
+    localSelected={localSelected} onLocal={()=>selectInputTarget(false,true)}
     devices={manual.multi?devices.map(device=>({id:device.key,name:(device.alias||device.name)+
      (devices.filter(d=>(d.alias||d.name)===(device.alias||device.name)).length>1?' · '+device.address:''),
-     selected:receiverSelected&&sameReceiverLane(device.lane,receiver.binding),disabled:manual.working,onPress:()=>void chooseComputer(device)})):receiver.target?[{id:receiver.target.deviceId,name:receiver.target.name,selected:receiverSelected,disabled:!receiver.binding,onPress:()=>selectInputTarget(true,true)}]:[]}
+     selected:receiverSelected&&sameReceiverLane(device.lane,receiver.binding),disabled:manual.working,onPress:()=>void chooseRailComputer(device)})):receiver.target?[{id:receiver.target.deviceId,name:receiver.target.name,selected:receiverSelected,disabled:!receiver.binding,onPress:()=>selectInputTarget(true,true)}]:[]}
     buttonRef={deviceButton} onDevices={()=>openSheet('devices','deviceRail')}/>
-   {showFinalCancel&&<View pointerEvents="box-none" style={s.feedback}>
-    {view.text?<Text pointerEvents="none" numberOfLines={1} style={s.result}>{t(view.message)}</Text>:null}
-    <Pressable accessibilityRole="button" accessibilityLanguage={language} style={s.format} onPress={cancelSegment}><Text style={s.cancelText}>{t('取消本段')}</Text></Pressable>
-   </View>}
   </View>
   <AppOverlay visible={focusSheet} presentation={presentation} frameStyle={webFrame}
    title={receiverDiscoveryOpen?discoveryTitle:sheetTitle} dismissLabel={t('关闭')}
@@ -2043,6 +2206,7 @@ function Main(){
      onManual={receiver.settings?()=>chooseDiscoveredComputer():undefined} onSelect={receiver.settings?chooseDiscoveredComputer:undefined}/>
    </OverlayPanel>}>
    {presentation==='menu'?<DraftToolbarMenu t={t} language={language} toolbarHeight={toolbarHeight} firstItemRef={menuFirstItem}
+    reading={textOnly} onReading={doc&&!busy&&!showPending&&!error?()=>{closeSheet();toggleReading()}:undefined}
     onSend={canSendFromMenu?()=>void sendCurrentDraft():undefined} onDevices={()=>openSheet('devices')}
     recovery={deliveryVisible&&<>
       <View style={s.line}>
@@ -2113,6 +2277,8 @@ function Main(){
         catch{notify('文稿已变化，仍可复制原文')}
        }}/>
       :receiverVisible?<>
+       {sheet==='devices'&&sheetOrigin.current==='headerComputer'&&!!headerProblem&&
+        <Text testID="header-connection-status" accessibilityLiveRegion="polite" style={s.error}>{t(headerProblem)}</Text>}
        <ComputerSettings t={t} native={receiver.settings} bridgeLoading={receiver.bindingLoading||receiver.checking}
         findButton={receiverFindButton} onFind={openReceiverDiscovery}
         destination={!receiverManagementLocked&&!reviewRows?{
@@ -2125,7 +2291,7 @@ function Main(){
         }:undefined}
         choices={manual.multi&&!receiverManagementLocked?{devices:choiceDevices,
          selected:!auto&&receiverSelected&&manual.binding?profileKey(manual.binding):undefined,
-         disabled:busy||!doc||manual.working||manual.checking||deliveryBusy,onSelect:chooseComputer}:undefined}
+         disabled:busy||!doc||manual.working||manual.checking||deliveryBusy,onSelect:choosePanelDevice}:undefined}
         onRetryBridge={receiver.refreshByUser} deliveryBusy={deliveryBusy} onConfirmationChange={setConfirmingReceiverRevoke}/>
        {manual.multi&&!receiverManagementLocked&&<>
         {sheet==='settings'&&devices.length>0&&<ComputerChoices t={t} compact devices={choiceDevices} single={devices.length===1&&!!manual.binding} selected={!auto&&receiverSelected&&manual.binding?profileKey(manual.binding):undefined}
@@ -2184,8 +2350,8 @@ function Main(){
 const s=StyleSheet.create({
  deliveryTitle:{fontSize:15,fontWeight:'600',color:'#28483c',flexShrink:1},
  deliveryClose:{minWidth:44,minHeight:44,justifyContent:'center',alignItems:'center'},
- safe:{flex:1,backgroundColor:'#fff'},webBackdrop:{backgroundColor:'#edf0f3'},webShadow:{boxShadow:'0px 0px 28px #172b3516'},
- icon:{width:VOICE_ICON_SIZE,height:VOICE_ICON_SIZE,alignItems:'center',justifyContent:'center'},iconText:{fontSize:22,color:'#42645d'},disabled:{opacity:.35},
+ safe:{flex:1,backgroundColor:'#102144',overflow:'hidden'},webBackdrop:{backgroundColor:'#edf0f3'},webShadow:{boxShadow:'0px 0px 28px #172b3516'},
+ disabled:{opacity:.35},
  settingsNavigation:{flexDirection:'row',flexWrap:'wrap',gap:4,paddingVertical:4,borderBottomWidth:1,borderBottomColor:'#e2ebe6'},
  compactSettingsNavigation:{flexWrap:'nowrap',gap:2},
  settingsItem:{minHeight:44,borderRadius:7,justifyContent:'center',alignItems:'center'},
@@ -2197,45 +2363,41 @@ const s=StyleSheet.create({
   ...(isBrowser?{overflowWrap:'break-word',hyphens:'auto'}:{})},
  settingsLabelSelected:{color:'#135749',fontWeight:'700'},
  compactSettingsLabel:{fontSize:12},
- work:{flex:1,minHeight:0,overflow:'hidden'},draft:{backgroundColor:'#fff',overflow:'hidden',flexShrink:0},
+ work:{flex:1,minHeight:0,overflow:'hidden'},draft:{overflow:'hidden',flexShrink:0},editingDraft:{backgroundColor:'#fff'},
  sectionTitle:{fontWeight:'600',color:'#2c4440',flexShrink:1},editor:{flex:1,paddingHorizontal:15,paddingVertical:10,color:'#202b32',fontSize:14},
- placeholder:{fontSize:14,color:'#63786e',marginTop:3},paragraph:{fontSize:14,lineHeight:21,color:'#202b32'},blankLine:{height:9},
- split:{height:SPLIT_HEIGHT,flexShrink:0,alignItems:'center',justifyContent:'center',backgroundColor:'#f3f8f5',borderTopWidth:1,borderTopColor:'#cedbd4'},
-   splitHit:{position:'absolute',width:88,height:SPLIT_HIT_HEIGHT,alignSelf:'center',zIndex:2},grip:{height:4,width:38,borderRadius:3,backgroundColor:'#5e8275'},
- voice:{flex:1,minHeight:0,overflow:'hidden',backgroundColor:'#f5f9f7'},
+ placeholder:{fontSize:14,color:'#dfebff',marginTop:3},
+ cloudLine:{fontSize:16,lineHeight:28,color:'#fff',fontWeight:'500',textShadowColor:'#071531',textShadowRadius:5,textShadowOffset:{width:0,height:1}},
+ paragraph:{fontSize:14,lineHeight:21,color:'#202b32'},blankLine:{height:9},
+ split:{height:SPLIT_HEIGHT,flexShrink:0,alignItems:'center',justifyContent:'center',backgroundColor:'transparent',borderTopWidth:1,borderTopColor:'#dce7ff33'},
+   splitHit:{position:'absolute',width:'88%',height:SPLIT_HIT_HEIGHT,alignSelf:'center',zIndex:2},grip:{height:4,width:38,borderRadius:3,backgroundColor:'#dce7ffbb'},
+ voice:{flex:1,minHeight:0,overflow:'hidden',backgroundColor:'transparent'},
+ summary:{position:'absolute',left:28,right:28},
+ stopArea:{alignItems:'center',justifyContent:'center'},
+ waveRow:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:9},
+ tapPressed:{opacity:.82},
+ tapLabel:{flexShrink:1},
+ tapWave:{position:'absolute',bottom:6,alignSelf:'center',minWidth:92,minHeight:46,maxWidth:'96%',zIndex:2,
+  alignItems:'center',justifyContent:'center',paddingHorizontal:16,backgroundColor:'#14274f99',borderColor:'#f4f6ff70',borderWidth:1,borderRadius:25},
  transcriptSurface:{position:'absolute',top:4,left:12,right:12,minHeight:44,zIndex:1},
- transcript:{minHeight:42,flexDirection:'row',alignItems:'center',gap:7,paddingHorizontal:9,paddingVertical:3,borderWidth:1,borderRadius:7,borderColor:'#dce7e2'},
-   transcriptApplied:{borderColor:'#138269'},
-   transcriptActive:{backgroundColor:'#fff',borderColor:'#a4cbbd'},transcriptCopy:{flex:1,minWidth:0},transcriptText:{fontSize:14,color:'#35564a',lineHeight:18,flexShrink:0,includeFontPadding:false},
-   concealedStatus:{position:'absolute',top:0,left:0,right:0,opacity:0},shortcutStatus:{backgroundColor:'#f5f9f7'},
-   practiceHint:{fontSize:12,color:'#48685d'},voiceSetup:{position:'absolute',top:4,right:12,maxWidth:'45%',zIndex:1,paddingHorizontal:9},
-   transcriptWithIcon:{paddingRight:VOICE_ICON_SIZE+6,minHeight:VOICE_ICON_SIZE},
-   voiceIcon:{position:'absolute',top:4,right:12,zIndex:2,borderRadius:7},iconPressed:{backgroundColor:'#dcebe5'},
-   voiceComputerGlyph:{flexDirection:'row',alignItems:'center'},voiceComputerIcon:{width:20,height:20},
-   voiceComputerPlus:{width:16,height:16,marginLeft:-3},
+ transcript:{minHeight:42,flexDirection:'row',alignItems:'center',gap:7,paddingHorizontal:9,paddingVertical:3,borderWidth:1,borderRadius:18,borderColor:'transparent'},
+   transcriptApplied:{borderColor:'#a0ffd1',backgroundColor:'#102f54ba'},
+   quietCaption:{minHeight:20,fontSize:14,lineHeight:20,includeFontPadding:false},
+   transcriptActive:{backgroundColor:'#111f4526'},transcriptCopy:{flex:1,minWidth:0},transcriptText:{fontSize:14,textAlign:'center',fontWeight:'600',textShadowColor:'#061532',textShadowRadius:5,color:'#fff',lineHeight:20,flexShrink:0,includeFontPadding:false},
+   concealedStatus:{position:'absolute',top:0,left:0,right:0,opacity:0},shortcutStatus:{backgroundColor:'#192950ce'},
+   firstLocalOffer:{position:'absolute',bottom:7,alignSelf:'center',maxWidth:'94%',zIndex:2,paddingHorizontal:16,backgroundColor:'#fff0d1',borderRadius:22},
+   practiceHint:{fontSize:12,lineHeight:20,includeFontPadding:false,color:'#fff0c7',textAlign:'center'},voiceSetup:{position:'absolute',top:4,right:12,maxWidth:'45%',zIndex:1,paddingHorizontal:9,backgroundColor:'#fff0d1',borderRadius:22},
    voiceActionLabel:{textAlign:'center',flexShrink:1},
    clearDraft:{alignSelf:'flex-end',paddingHorizontal:15},
    voiceAction:{minHeight:44,minWidth:VOICE_ACTION_MIN_WIDTH,alignItems:'center',justifyContent:'center'},storageAlert:{flexDirection:'row',alignItems:'center',backgroundColor:'#fff0ed'},
  dot:{width:7,height:7,borderRadius:4,marginTop:6,alignSelf:'flex-start'},boardArea:{flex:1,alignItems:'center',justifyContent:'center',paddingBottom:30},
- axis:{position:'absolute',zIndex:0,height:1,backgroundColor:'#d5dfdb'},ring:{position:'absolute',zIndex:1,borderWidth:1,borderStyle:'dashed',borderColor:'#c7d6d2'},
- inner:{borderColor:'#a6c8bf'},outerTracking:{borderColor:'#9abdb3'},
- innerNear:{borderStyle:'solid',borderWidth:2,borderColor:'#388676'},innerFar:{borderStyle:'solid',borderColor:'#5e8c81'},
- outerFar:{borderStyle:'solid',borderWidth:2,borderColor:'#087f75'},innerCancel:{borderColor:'#c99893'},outerCancel:{borderStyle:'solid',borderWidth:2,borderColor:'#ad3e3e'},
- origin:{position:'absolute',zIndex:2,backgroundColor:'#087f7521'},
- anchor:{position:'absolute',zIndex:3,alignItems:'center',justifyContent:'center'},anchorText:{color:'#283a36',fontWeight:'600',textAlign:'center',flexShrink:0},
- activeDirection:{zIndex:4},
- pill:{borderRadius:8,borderWidth:1,borderColor:'transparent',backgroundColor:'#e2eeea',paddingHorizontal:3,paddingVertical:2},farPill:{backgroundColor:'#e9eeeb'},farAnchor:{color:'#475b55'},
- selectedPill:{borderColor:'#08796b'},
- activeAnchor:{color:'#075e54',backgroundColor:'#d7ebe4',fontWeight:'700'},cancelText:{color:'#a03832',fontWeight:'600'},
- cancelAnchor:{backgroundColor:'#fae4e2',color:'#a62b2b'},
- knob:{position:'absolute',zIndex:5,elevation:4,boxShadow:'0px 2px 5px #204b3e29'},knobImage:{width:'100%',height:'100%'},
- cancelKnob:{backgroundColor:'#ad3e3e'},
- feedback:{position:'absolute',bottom:0,left:8,right:8,minHeight:30,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:8},
- candidate:{backgroundColor:'#193e34',paddingHorizontal:9,paddingVertical:3,borderRadius:7,flexShrink:1},
- candidateText:{fontSize:12,lineHeight:18,color:'#fff',fontWeight:'700',textAlign:'center'},
- candidateTier:{fontSize:10,color:'#ebf7f1',fontWeight:'500'},
- candidateAction:{fontSize:11,color:'#d6e9df',fontWeight:'400'},candidateCancelAction:{color:'#ffe3e0'},
- result:{fontSize:12,color:'#385a4d',flexShrink:1},testLabel:{fontSize:10,color:'#755521'},
+ cancelText:{color:'#a03832',fontWeight:'600'},cancelKnob:{backgroundColor:'#ad3e3e'},
+ feedback:{position:'absolute',bottom:9,left:8,right:8,minHeight:30,alignItems:'center',justifyContent:'center',gap:3},
+ candidate:{backgroundColor:'#152347b8',paddingHorizontal:13,paddingVertical:4,borderRadius:16,flexShrink:1},
+ candidateText:{fontSize:15,lineHeight:20,color:'#ffe1a9',fontWeight:'700',textAlign:'center'},
+ candidateTier:{fontSize:12,color:'#fff',fontWeight:'500'},
+ candidateAction:{fontSize:13,color:'#fff',fontWeight:'400'},candidateCancelAction:{color:'#ffe3e0'},
+ completed:{position:'absolute',bottom:56,alignSelf:'center',textAlign:'center'},
+ result:{fontSize:14,color:'#fff',fontWeight:'600',textShadowColor:'#061532',textShadowRadius:6,flexShrink:1},testLabel:{fontSize:10,color:'#755521'},
  pending:{paddingHorizontal:12,flexDirection:'row',alignItems:'center',backgroundColor:'#fff2dd'},
  line:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',minHeight:46,gap:10},link:{fontSize:15,fontWeight:'600',color:'#08796b'},
  help:{fontSize:12,lineHeight:18,color:'#556e64',marginVertical:8},

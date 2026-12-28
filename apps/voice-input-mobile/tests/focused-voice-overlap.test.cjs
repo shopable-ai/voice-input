@@ -34,7 +34,7 @@ test('F4.1/PC06 toolbar, pointing and connection radios identify the computer wi
   const mocks = {'react/jsx-runtime':require('react/jsx-runtime'),
     react:{useState:v=>[v,()=>{}], useRef:current=>({current}), useEffect(){}},
     'react-native':{Platform:{OS:'android'},StyleSheet:{create:v=>v},useWindowDimensions:()=>({width:393,fontScale:1})},
-    './receiverDiscovery':load('receiverDiscovery.ts',{})};
+    './receiverDiscovery':load('receiverDiscovery.ts',{}),'./webPointer':{useWebPointer:()=>null}};
   const {DraftToolbar} = load('DraftToolbar.tsx',mocks);
   mocks['./ComputerChoices'] = load('ComputerChoices.tsx',mocks);
   mocks['./InputDestination'] = load('InputDestination.tsx',mocks);
@@ -52,16 +52,18 @@ test('F4.1/PC06 toolbar, pointing and connection radios identify the computer wi
     const t=key=>translate(locale,key);
     const toolbar=props=>nodes(DraftToolbar({t,...props}));
     const heading=props=>toolbar(props).find(p=>p.accessibilityRole==='header');
-    assert.equal(heading({}).children,t('本地文稿'));
+    assert.equal(heading({}).accessibilityLabel,t('本地文稿'));
+    assert.equal(heading({}).children,null);
     assert.equal(heading({receiverName:name,receiverMode:'offline'}).children,name);
     assert.ok(toolbar({receiverName:name,receiverMode:'offline'}).some(p=>p.children===t('电脑离线')));
     for (const mode of ['panel','focused']) {
       assert.equal(t(computerDestination({mode})),t('已确认电脑'));
       for (const pointing of [false,true]) {
-        const props={receiverName:name,receiverMode:mode,pointing};
-        assert.equal(heading(props).children,name);
+        const props={receiverName:name,receiverMode:mode,pointing,receiverSelected:true,ready:true};
+        assert.equal(heading(props).children,pointing?name:null);
+        assert.equal(toolbar(props).find(p=>p.testID==='cloud-computer').accessibilityLabel,name);
         assert.equal(heading(props).accessibilityLabel,name);
-        assert.deepEqual(toolbar(props).filter(p=>typeof p.children==='string').map(p=>p.children),pointing?[name,t('指向选机')]:[name]);
+        assert.deepEqual(toolbar(props).filter(p=>typeof p.children==='string').map(p=>p.children),pointing?[name,t('指向选机')]:[]);
       }
       const target={name,address,deviceId:'one',status:'online',panelDraft:mode==='panel'};
       const rows=nodes(ComputerSettings({t,native:{target},destination:{mode,paired:true,local:false,disabled:false}}));
@@ -95,7 +97,7 @@ test('F5.5 only proved receipts announce a computer write and a changed binding 
   assert.deepEqual(actions.receiverDeliveryActions({entry:changed,segment:null}),['query']);
 });
 
-async function home(t, workstation, recognitionFailures = []) {
+async function home(t, workstation, recognitionFailures = [], host) {
   const db = new DatabaseSync(':memory:');
   const saved = new delivery.ReceiverDeliveryStore(db);
   const binding = {senderId: randomUUID(), targetDeviceId: randomUUID(), pairingEpoch: randomUUID(), pin: 'a'.repeat(64)};
@@ -142,7 +144,9 @@ async function home(t, workstation, recognitionFailures = []) {
   const store = {saveSettings:next=>Object.assign(settings,next), document: () => ({id: 'doc', body: '文稿'}), blockingPending: () => [], pendingFinal: () => null,
     settings: () => settings, automaticRefinement: () => null, trialSegments: () => [], receiver: () => saved};
   const prepared = new Set();
+  let partial;
   function createVoiceController(_store, _stream, update) {
+    partial = text => update({phase:'recording', message:'录音中', text});
     return {
       busy: false,
       begin(config, _preview, _invocation, onFinal, gate, socket) {
@@ -155,6 +159,7 @@ async function home(t, workstation, recognitionFailures = []) {
         update({phase: 'recording', message: '', text: '字幕' + starts.length});
         return true;
       },
+      cancel() { if (this.busy) this.finish("cancel"); },
       finish(format) {
         this.busy = false;
         if(format==='cancel'){update({phase:'cancelled',text:'',message:''});return;}
@@ -195,11 +200,12 @@ async function home(t, workstation, recognitionFailures = []) {
     './xfyunSocket': {xfyunFailureMessages: {}}, './DraftToolbar': {DraftToolbar: 'toolbar', DraftToolbarMenu: 'menu'},
     './voiceRuntime': {isBrowser: false, useVoiceStream: noop, isControlledVoice: () => false, isCandidateTrialFixture: () => false,
       isCandidateTrialAvailable: () => false, getPermission: async () => true, openStore: async () => store, createVoiceController},
-    './voiceFeedback': {readFeedbackAudioBlock:()=>null, useVoiceFeedback: () => ({emit: noop, emitDelivery: (event,_,sound=true) => sound && cues.push(event), emitCaptureBlocked: noop, clearGesture: noop})},
-    './feedbackEvents': load('feedbackEvents.ts', {}), './gestureRings': {useGestureRings: () => ({reset: noop})},
-    './webPointer': {useWebPointer: noop}, './gestureBoundaryFeedback': {createGestureBoundaryFeedback: () => ({end: noop})},
+    './voiceFeedback': {readFeedbackAudioBlock:()=>null, useVoiceFeedback: () => ({emit: noop, emitDelivery: (event,_,sound=true) => sound && cues.push(event), emitCaptureBlocked: noop, clear: noop, clearGesture: noop})},
+    './feedbackEvents': load('feedbackEvents.ts', {}), './CloudHome':{CloudBoard:'board'},
+    './gestureRings': {...load('gestureRings.ts', {}),useGestureRings: () => ({reset: noop,play:noop})},
+    './webPointer': {useWebPointer: noop}, './gestureBoundaryFeedback': {createGestureBoundaryFeedback: () => ({end: noop,update:noop})},
     './refinement/useNativeSegmentReview': {useNativeSegmentReview: noop},
-    './refinement/automaticRefinement': {AutomaticRefinement: class {setGrant() {} getSnapshot() {return {};}}, captureFocusedDictionary: () => null},
+    './refinement/automaticRefinement': {AutomaticRefinement: class {cancelPending() {} setGrant() {} getSnapshot() {return {};}}, captureFocusedDictionary: () => null},
   };
   if (workstation) {
     modules['./receiverProfiles'] = profiles;
@@ -211,7 +217,8 @@ async function home(t, workstation, recognitionFailures = []) {
   }
   modules['./useReceiverConnection'] = {...load('useReceiverConnection.ts', modules),
     receiverTransport: {exchangeOnce}, useReceiverConnection: () => receiver, sampleDirection:workstation?.sample};
-  const Main = load('App.tsx', modules).default().props.children.type;
+  host?.install(modules, load);
+  const Main = load('App.tsx', modules, host?.asset).default().props.children.type;
   function render() {
     cursor = 0; nodes.clear();
     function visit(node) {
@@ -221,7 +228,9 @@ async function home(t, workstation, recognitionFailures = []) {
       visit(node.props.children);
       if(node.type==='menu') visit(node.props.recovery);
     }
-    visit(Main()); mounted = true;
+    const tree=Main();
+    if(host)host.tree=tree;
+    visit(tree); mounted = true;
     for (const effect of effects.splice(0)) effect();
     return nodes.get('voice-pane');
   }
@@ -236,7 +245,7 @@ async function home(t, workstation, recognitionFailures = []) {
     render().onResponderRelease({nativeEvent: {touches: [], changedTouches: [point]}});
     await settle();
   }
-  return {press, release, render, nodes, receiver, settings, saved, captures, posts, queries, undos, starts, cues,
+  return {press, release, render, partial, nodes, receiver, settings, saved, captures, posts, queries, undos, starts, cues,
     receiptA, captureB, lookup, undo};
 }
 
@@ -628,6 +637,56 @@ test('SE16 RECEIVED, wrong field or wrong payload proof never plays a success cu
   }
 });
 
+for (const failure of ['unbound', 'lost on selection']) {
+  test('Cloudsea full voice rail keeps the phone and its recording controls when the panel is ' + failure, async t => {
+    const w = threeComputers(['panel']);
+    const row = w.rows[0];
+    const unbind = () => Object.assign(row, {
+      reason: 'panel-draft-unbound', target: null, receiveReady: false, applyReady: false,
+    });
+    if (failure === 'unbound') unbind();
+    const current = connectionFor(row);
+    Object.assign(w.receiver, current, {computers: [current]});
+    w.settings = {localInputPairingEpoch: row.pairingEpoch, devicesExpanded: false};
+    const select = w.receiver.selectComputer;
+    let selections = 0;
+    w.receiver.selectComputer = async function (lane) {
+      selections++;
+      if (failure === 'lost on selection') unbind();
+      return select.call(this, lane);
+    };
+    const h = await home(t, w);
+    h.nodes.get('toolbar').onFull(); h.render();
+    h.nodes.get('toolbar').onMore(); h.render();
+    h.nodes.get('menu').computerActions.find(a => a.name === 'deviceRail').onPress(); h.render();
+    assert.equal(h.nodes.get('rail').expanded, true);
+    assert.equal(h.nodes.get('toolbar').full, true);
+    assert.equal(h.nodes.get('toolbar').localSelected, true);
+    h.nodes.get('rail').devices[0].onPress();
+    await settle(); h.render();
+
+    const afterSelection = {
+      checks: [...w.checks], selections, phone: h.nodes.get('toolbar').localSelected,
+      keptChoice: h.settings.localInputPairingEpoch === row.pairingEpoch,
+      modal: h.nodes.get('overlay').visible, extraIcon: h.nodes.has('voice-computer-action'),
+      tap: h.nodes.get('voice-tap')?.accessibilityLabel, starts: h.starts.length,
+    };
+    assert.ok(!h.settings.receiverAutoSendEpoch && !h.settings.panelSelection?.pending);
+    // Dispatch directly to the pane to distinguish admission from native hit testing.
+    await h.press(); h.render();
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.nodes.has('hands-free'), false);
+    await h.release(); h.render();
+    assert.equal(h.nodes.get('rail').expanded, false);
+    assert.equal(h.nodes.get('voice-pane').onStartShouldSetResponder(), true);
+    assert.deepEqual(w.calls, []);
+    assert.deepEqual(afterSelection, {
+      checks: [0], selections: failure === 'unbound' ? 0 : 1, phone: true,
+      keptChoice: true, modal: false, extraIcon: false, tap: '轻点录音', starts: 0,
+    });
+  });
+}
+
 test('SE14/19 explicit selection exits pointing, keeps calibrated peers and invalidates only a changed panel',async t=>{
   const w=threeComputers(),h=await home(t,w);
   const select=async i=>{h.render();h.nodes.get('rail').devices[i].onPress();await settle();h.render();};
@@ -715,4 +774,222 @@ test('SE14/16 only voice capture samples direction; LF, verified undo and full d
   assert.equal(h.starts.length,1);assert.equal(w.samples,1);
   assert.ok(w.calls.every(c=>c.i===1));
   assert.deepEqual(w.calls.filter(c=>c.body?.kind==='applied').map(c=>c.i),[1,1]);
+});
+
+test('F4.1 T2c held directions and tiers preserve live text through return, cancel and restart', async t=>{
+  const h=await home(t);
+  h.captureB.resolve();
+  const point=(dx,dy)=>({...touch,pageX:touch.pageX+dx,pageY:touch.pageY+dy});
+  const caption=()=>h.nodes.get('voice-transcript-caption');
+  for(const full of [false,true]){
+    h.render();
+    if(h.nodes.get('toolbar').full!==full)h.nodes.get('toolbar').onFull();
+    h.render().onLayout({nativeEvent:{layout:{width:393,height:full?682:406}}});
+    await h.press();
+    h.partial('');h.render();
+    assert.equal(caption().children,'','no placeholder before first partial');
+    let words='测试字幕';
+    h.partial(words);
+    for(const [x,y,f] of [[50,0,'h3'],[90,0,'h4'],[69,0,'h4'],[58,0,'h3'],[44,44,'bold'],
+      [0,50,'nl'],[0,102,'nn'],[0,94,'nn'],[0,68,'nl'],[-44,44,'quote'],[-50,0,'h2'],[-90,0,'h1'],
+      [-64,0,'h2'],[-44,-44,'list'],[0,-55,'cancel'],[0,0,'plain'],[44,-44,'todo'],[0,-55,'cancel']]){
+      h.render().onResponderMove({nativeEvent:{touches:[point(x,y)]}});
+      if(f==='bold'){words='测试字幕更新';h.partial(words);}
+      h.render();
+      const board=h.nodes.get('board');
+      assert.equal(board.full,full);
+      assert.equal(board.candidate,f);
+      assert.equal(board.active,true);
+      assert.equal(board.handsFree,false);
+      assert.ok(h.nodes.has('gesture-candidate'));
+      assert.equal(caption().text,words);
+    }
+    await h.release(point(0,-55));h.render();
+    assert.ok(!h.nodes.has('gesture-candidate'));
+    assert.notEqual(caption()?.text,words);
+    assert.equal(h.posts.length,0);
+    await h.press(); h.partial('新一段');h.render();
+    assert.equal(h.nodes.get('board').candidate,'plain');
+    assert.equal(caption().text,'新一段');
+    await h.release(point(0,-55));
+  }
+  assert.equal(h.starts.length,4);
+  assert.equal(h.posts.length,0);
+});
+
+test('Cloudsea delayed rail validation cannot displace a new phone hold or a collapsed list', async t => {
+  for (const action of ['hold','collapse','phone']) {
+    const w = threeComputers(['panel']), row=w.rows[0];
+    const check = Promise.withResolvers();
+    const current=connectionFor(row);
+    let selected=0;
+    Object.assign(w.receiver, current, {computers:[current], authenticate:()=>check.promise, selectComputer:()=>{selected++}});
+    w.settings={localInputPairingEpoch:row.pairingEpoch, devicesExpanded:true};
+    const h=await home(t,w);
+    h.nodes.get('toolbar').onToggleDevices();h.render();
+    assert.equal(h.nodes.get('rail').expanded,true);
+    h.nodes.get('rail').devices[0].onPress();
+    h.render();
+    if(action==='hold')await h.press();
+    else if(action==='collapse')h.nodes.get('toolbar').onToggleDevices();
+    else h.nodes.get('toolbar').onLocal();
+    check.resolve(row);
+    await settle(); h.render();
+    assert.equal(selected,0);
+    assert.equal(h.nodes.get('toolbar').localSelected,true);
+    assert.equal(h.starts.length,action==='hold'?1:0);
+    if(action==='hold')await h.release();
+    assert.deepEqual(w.calls,[]);
+  }
+});
+
+if (process.env.CLOUDSEA_OVERLAY_PROOF) {
+  test('Cloudsea isolated Chromium geometry', t => require('./cloudsea-overlay-render.cjs')({
+    t, home, threeComputers, connectionFor, out:process.env.CLOUDSEA_OVERLAY_PROOF,
+  }));
+}
+
+test('Cloudsea selected blocked computer exposes one recovery route and never silently records locally',async t=>{
+  const w=threeComputers(['panel']),row=w.rows[0];
+  Object.assign(row,{reason:'panel-draft-unbound',target:null,receiveReady:false,applyReady:false});
+  const current=connectionFor(row);
+  Object.assign(w.receiver,current,{computers:[current]});
+  w.settings={devicesExpanded:true,receiverAutoSendEpoch:row.pairingEpoch};
+  const h=await home(t,w);
+  const toolbar=()=>h.nodes.get('toolbar');
+  assert.equal(toolbar().localSelected,false);
+  assert.equal(toolbar().recoveryLabel,'检查电脑');
+  assert.equal(h.nodes.has('voice-computer-action'),false);
+  assert.equal(h.nodes.get('voice-transcript').pointerEvents,'box-none');
+  assert.equal(h.nodes.get('voice-transcript-caption').children,current.health.problem);
+  await h.press();await h.release();h.render();
+  assert.equal(h.starts.length,0);
+  assert.equal(h.nodes.has('voice-tap'),false);
+  await toolbar().onComputer();h.render();
+  assert.equal(h.nodes.get('overlay').visible,true);
+  assert.equal(h.nodes.get('overlay').title,'电脑连接');
+  h.nodes.get('overlay').onClose();h.render();
+  toolbar().onLocal();h.render();
+  assert.equal(toolbar().localSelected,true);
+  assert.equal(toolbar().recoveryLabel,undefined);
+  assert.equal(h.nodes.get('voice-tap').accessibilityLabel,'轻点录音');
+  await h.press();await h.release();
+  assert.equal(h.starts.length,1);
+  assert.deepEqual(w.calls,[]);
+});
+
+test('Cloudsea caption scrolls updates to the tail and keeps passive touch out of the way',()=>{
+  let overflow=false,position='';
+  const scroll={current:{scrollToEnd:()=>position='end',scrollTo:({y})=>position=y}};
+  const react={useRef:()=>scroll,useLayoutEffect:fn=>fn(),useCallback:fn=>fn,
+    useState:()=>[overflow,value=>{overflow=value}]};
+  const {CaptionWindow}=load('TranscriptText.tsx',{
+    react,'react/jsx-runtime':require('react/jsx-runtime'),
+    'react-native':{Platform:{OS:'android'},ScrollView:'scroll',StyleSheet:{create:v=>v}},
+  });
+  for(const fontScale of [1,1.3,2]){
+    const height=2*Math.ceil(20*fontScale);
+    const render=(followTail,interactive)=>CaptionWindow({height,followTail,interactive,revision:'测试'}).props;
+    const live=render(true,false);
+    live.onContentSizeChange(320,height*4);
+    assert.equal(position,'end');
+    assert.equal(live.style.height,height);
+    assert.equal(render(true,false).pointerEvents,'none');
+    const blocked=render(false,true);
+    assert.equal(position,0);
+    assert.equal(blocked.scrollEnabled,true);
+    assert.equal(blocked.pointerEvents,'auto');
+    blocked.onContentSizeChange(320,height);
+    assert.equal(render(false,true).pointerEvents,'none');
+    assert.equal(render(false,true).scrollEnabled,false);
+  }
+});
+
+test('Cloudsea device popover stays dismissed through hold, release, cancel and re-entry without changing the selected peer', async t=>{
+  const w=threeComputers();
+  // A version that persisted this option must not open the new popover at startup.
+  w.settings.devicesExpanded=true;
+  let change;
+  const h=await home(t,w,[],{install(modules){
+    modules['react-native'].AppState.addEventListener=(name,fn)=>{
+      if(name==='change')change=fn;
+      return {remove(){}};
+    };
+  }});
+  const rail=()=>h.nodes.get('rail');
+  const toolbar=()=>h.nodes.get('toolbar');
+  function expectOpen(value){
+    h.render();
+    assert.equal(rail().expanded,value);
+    assert.equal(toolbar().devicesExpanded,value);
+  }
+  function open(){
+    toolbar().onMore();h.render();
+    const item=h.nodes.get('menu').computerActions.find(a=>a.name==='deviceRail');
+    assert.equal(item.label,'展开右侧设备');
+    item.onPress();expectOpen(true);
+  }
+  expectOpen(false);
+  open();
+  rail().devices[1].onPress();await settle();
+  expectOpen(false);
+  const selected=h.receiver.binding;
+  assert.equal(selected.targetDeviceId,w.rows[1].targetDeviceId);
+  const trust=structuredClone(h.settings.receiverProfiles);
+  function kept(){
+    assert.deepEqual(h.receiver.binding,selected);
+    assert.equal(h.receiver.health.status,'online');
+    assert.equal(rail().devices[1].selected,true);
+    assert.deepEqual(h.settings.receiverProfiles,trust);
+  }
+  for(const cancel of [true,false]){
+    open();kept();
+    await h.press();expectOpen(false);
+    assert.equal(rail().busy,true);
+    assert.equal(rail().dismissed,true);
+    h.partial('两行字幕。'.repeat(26));expectOpen(false);
+    await h.release(cancel?{...touch,pageY:touch.pageY-60}:touch);expectOpen(false);
+    assert.equal(rail().busy,false);
+    assert.equal(rail().dismissed,true);
+    kept();
+  }
+  assert.equal(h.starts.length,2);
+  assert.equal(w.fields[1],'B:语音2');
+  open();
+  change('background');change('active');await settle();
+  expectOpen(false);kept();
+  open();kept();
+  toolbar().onToggleDevices();expectOpen(false);
+  assert.equal(rail().dismissed,false,'manual close keeps its transition');
+});
+
+test('Cloudsea practice and tap capture both dismiss the device popover until explicitly reopened', async t=>{
+  for(const blocked of [false,true]){
+    const w=threeComputers(['panel']),row=w.rows[0];
+    if(blocked)Object.assign(row,{reason:'panel-draft-unbound',target:null,receiveReady:false,applyReady:false});
+    const current=connectionFor(row);
+    Object.assign(w.receiver,current,{computers:[current]});
+    w.settings=blocked?{receiverAutoSendEpoch:row.pairingEpoch}:{localInputPairingEpoch:row.pairingEpoch};
+    const h=await home(t,w);
+    const rail=()=>h.nodes.get('rail');
+    h.nodes.get('toolbar').onToggleDevices();h.render();
+    assert.equal(rail().expanded,true);
+    if(blocked){
+      await h.press();
+      h.render().onResponderMove({nativeEvent:{touches:[{...touch,pageY:touch.pageY-60}]}});
+    }else h.nodes.get('voice-tap').onPress();
+    await settle();h.render();
+    assert.equal(rail().expanded,false);
+    assert.equal(rail().dismissed,true);
+    assert.equal(h.starts.length,blocked?0:1);
+    if(blocked)await h.release();
+    else h.nodes.get('cloud-center-stop').onPress();
+    await settle();h.render();
+    assert.equal(rail().expanded,false);
+    assert.equal(rail().busy,false);
+    assert.equal(h.nodes.get('toolbar').localSelected,!blocked);
+    h.nodes.get('toolbar').onToggleDevices();h.render();
+    assert.equal(rail().expanded,true);
+    assert.deepEqual(w.calls,[]);
+  }
 });

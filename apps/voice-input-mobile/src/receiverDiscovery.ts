@@ -23,18 +23,28 @@ export function receiverAddressForNative(address: string): string {
 }
 
 export function receiverCandidateKey(candidate: ReceiverCandidate): string {
-  return candidate.deviceId || candidateAddress(candidate).toLowerCase();
+  return JSON.stringify([candidate.deviceId || null, endpointKey(candidateAddress(candidate))]);
 }
 
 // Resolve conflicts before filtering known computers. A later repeat or an
 // anonymous record cannot make a disputed address selectable again.
-export function receiverEndpoints(candidates: ReceiverCandidate[]) {
+export function receiverEndpoints(candidates: ReceiverCandidate[], known: ComputerAddress[] = []) {
+  const saved = new Map<string, Set<string>>();
+  for (const row of known) {
+    if (!row.deviceId) continue;
+    const key = endpointKey(row.address);
+    const ids = saved.get(key) ?? new Set<string>();
+    ids.add(row.deviceId);
+    saved.set(key, ids);
+  }
   const byAddress = new Map<string, ReceiverCandidate | null>();
   for (const candidate of candidates) {
-    const address = candidateAddress(candidate).toLowerCase();
+    const address = endpointKey(candidateAddress(candidate));
+    const ids = saved.get(address);
     const previous = byAddress.get(address);
     if (previous === null) continue;
-    if (previous?.deviceId && candidate.deviceId && previous.deviceId !== candidate.deviceId) {
+    if (candidate.deviceId && ((previous?.deviceId && previous.deviceId !== candidate.deviceId) ||
+        (ids && (ids.size !== 1 || !ids.has(candidate.deviceId))))) {
       byAddress.set(address, null);
     } else if (!previous || (candidate.deviceId && !previous.deviceId)) {
       byAddress.set(address, candidate);
@@ -52,12 +62,19 @@ export function receiverAddresses(endpoints: ReceiverCandidate[], deviceId: stri
 
 type ComputerAddress = { deviceId: string; address: string };
 
-// Compare the advertised IP only. Keep an IPv6 scope because its address may
-// refer to a different interface. Never resolve hostnames or change an endpoint.
-function computerRowIP(address: string): string | undefined {
-  const host = address.replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
-  if (isIPv4(host)) return host;
-  if (!isIPv6(host)) return;
+// Only HTTPS is supported. Compare locally without resolving hostnames or
+// rewriting the address used for authentication.
+function endpointKey(address: string): string {
+  const authority = normalizeReceiverAddressInput(address.trim());
+  if (!isReceiverAddress(authority)) return JSON.stringify(['invalid', address]);
+  const split = authority.lastIndexOf(':');
+  const host = authority.slice(0, split).replace(/^\[|\]$/g, '');
+  const canonical = isIPv6(host) ? canonicalIPv6(host) : host.toLowerCase().replace(/\.$/, '');
+  return JSON.stringify(['https', canonical, Number(authority.slice(split + 1))]);
+}
+
+// A scope is part of the address. Interface names are case sensitive.
+function canonicalIPv6(host: string): string {
   const [ip, scope] = host.split('%25');
   const [left, right] = ip.split('::');
   const groups = (part: string) => (part ? part.split(':') : []).flatMap(group => {
@@ -69,35 +86,28 @@ function computerRowIP(address: string): string | undefined {
   return [...start, ...Array(Math.max(0, 8 - start.length - end.length)).fill('0'), ...end].join(':') + (scope ? '%' + scope : '');
 }
 
-function claimComputerRow(address: string, seen: Set<string>): boolean {
-  const ip = computerRowIP(address);
-  if (!ip) return true;
-  if (seen.has(ip)) return false;
-  seen.add(ip);
-  return true;
-}
-
-// Saved order wins. The retained rows still reference their original bindings.
+// Preserve vault order and original records. A pending authorization and the
+// active epoch are managed separately, even when both use the same port.
 export function visibleConfiguredComputers<T extends ComputerAddress & { epoch?: string }>(records: T[]): T[] {
   const identities = new Set<string>();
-  const ips = new Set<string>();
   return records.filter(item => {
-    const key = JSON.stringify([item.deviceId, item.epoch]);
-    if (identities.has(key) || !claimComputerRow(item.address, ips)) return false;
+    const key = JSON.stringify([item.deviceId || endpointKey(item.address), item.epoch]);
+    if (identities.has(key)) return false;
     identities.add(key);
     return true;
   });
 }
 
 export function visibleReceiverCandidates(candidates: ReceiverCandidate[], known: ComputerAddress[] = []): ReceiverCandidate[] {
-  const ips = new Set<string>();
-  for (const row of visibleConfiguredComputers(known)) claimComputerRow(row.address, ips);
   const seen = new Set(known.map(row => row.deviceId));
-  const knownAddresses = new Set(known.map(row => row.address.toLowerCase()));
-  return receiverEndpoints(candidates).endpoints.filter(candidate => {
-    const key = receiverCandidateKey(candidate);
-    if (seen.has(key) || (!candidate.deviceId && knownAddresses.has(key)) || !claimComputerRow(candidateAddress(candidate), ips)) return false;
-    seen.add(key);
+  const saved = new Set(known.map(row => endpointKey(row.address)));
+  return receiverEndpoints(candidates, known).endpoints.filter(candidate => {
+    if (saved.has(endpointKey(candidateAddress(candidate)))) return false;
+    // One display hint per advertised ID, never a grant of trust. Anonymous
+    // announcements were already grouped by endpoint, not by name or host.
+    if (!candidate.deviceId) return true;
+    if (seen.has(candidate.deviceId)) return false;
+    seen.add(candidate.deviceId);
     return true;
   });
 }

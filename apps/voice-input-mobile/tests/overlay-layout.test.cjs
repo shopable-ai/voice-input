@@ -18,7 +18,7 @@ function load(path, imports = {}) {
 const layout = load('../src/overlayLayout.ts');
 const discovery = load('../src/receiverDiscovery.ts');
 
-test('IP deduplication keeps the first saved display row and preserves every underlying binding', () => {
+test('saved rows retain identities and active or pending epochs even on one host', () => {
   const saved = [
     {deviceId: 'a', epoch: '1', name: '原电脑', address: '192.168.1.20:48448', status: 'offline'},
     {deviceId: 'b', epoch: '2', name: '后到异名', address: '192.168.1.20:48448', status: 'online'},
@@ -27,21 +27,23 @@ test('IP deduplication keeps the first saved display row and preserves every und
   ].map(Object.freeze);
   Object.freeze(saved);
   const rows = discovery.visibleConfiguredComputers(saved);
-  assert.deepEqual(rows, [saved[0], saved[3]]);
+  assert.deepEqual(rows, saved);
   assert.equal(rows[0], saved[0]);
-  assert.equal(rows[1], saved[3]);
+  assert.equal(rows[3], saved[3]);
   assert.equal(saved.length, 4);
   const found = [
     {deviceId: 'e', name: '后到同址', host: '192.168.1.20', port: 48448},
     {deviceId: 'f', name: '后到同址异端口', host: '192.168.1.20', port: 48450},
     {deviceId: 'g', name: '原电脑', host: '192.168.1.22', port: 48448},
   ];
-  assert.deepEqual(discovery.visibleReceiverCandidates(found, saved), [found[2]]);
-  assert.deepEqual(discovery.visibleReceiverCandidates([...found, {...found[2], name: '后到名称'}]), [found[0], found[2]]);
+  assert.deepEqual(discovery.visibleReceiverCandidates(found, saved), [found[1], found[2]]);
+  assert.deepEqual(discovery.visibleReceiverCandidates([...found, {...found[2], name: '后到名称'}]), found);
   const healthChanged = saved.map(row => ({...row, status: 'checking'}));
-  assert.deepEqual(discovery.visibleConfiguredComputers(healthChanged).map(row => row.deviceId), ['a', 'd']);
+  assert.deepEqual(discovery.visibleConfiguredComputers(healthChanged).map(row => row.deviceId), ['a', 'b', 'c', 'd']);
   const moved = saved.map(row => row === saved[0] ? {...row, address: '192.168.1.23:48451'} : row);
-  assert.deepEqual(discovery.visibleConfiguredComputers(moved).map(row => row.deviceId), ['a', 'b', 'd']);
+  assert.deepEqual(discovery.visibleConfiguredComputers(moved).map(row => row.deviceId), ['a', 'b', 'c', 'd']);
+  const pending = {...saved[0], epoch:''};
+  assert.deepEqual(discovery.visibleConfiguredComputers([...saved,moved[0],pending]), [...saved,pending]);
 });
 
 test('the safe viewport and font size control tab scrolling, including IME resize', () => {
@@ -81,12 +83,13 @@ test('320 px settings and connection sheet keep the icon, name and endpoint on o
     const page = await browser.newPage({viewport: {width: 320, height: 660}});
     const name = '長い名前 Long computer 这是一台名字很长的电脑 '.repeat(3).trim();
     const a = {deviceId: 'saved-a', epoch: 'lane-a', address: '192.0.2.1:48448', name, status: 'offline', reason: '电脑面板无响应'};
-    const b = {...a, deviceId: 'saved-b', epoch: 'lane-b', name: '不应出现的名字', status: 'online'};
+    const b = {...a, deviceId: 'saved-b', epoch: 'lane-b', address: '192.0.2.1:48449', status: 'online', reason: undefined};
     const c = {...a, deviceId: 'saved-c', epoch: 'lane-c', address: '192.0.2.2:48448', status: 'online', reason: undefined};
     const targets = [a, b, c];
     const candidates = [{deviceId: 'new-d', name: '不应出现的发现', host: '192.0.2.1', port: 48449},
       {deviceId: 'new-e', name, host: '192.0.2.3', port: 48448},
-      {deviceId: 'new-f', name: '不应出现的异端口', host: '192.0.2.3', port: 48449}];
+      {deviceId: 'new-f', name, host: '192.0.2.3', port: 48449},
+      {deviceId:'new-g', name, host:'fe80:1234:5678:9012:3456:7890:abcd:1234%en0', port:58449}];
     const noop = () => {};
     const identity = key => key;
     for (const presentation of ['drawer', 'sheet']) for (fontScale of [1, 2]) {
@@ -101,9 +104,9 @@ test('320 px settings and connection sheet keep the icon, name and endpoint on o
         '[data-testid=computer-row-address]{font-size:22px !important;line-height:32px !important}' : '';
       await page.setContent('<!doctype html><style>' + rn.StyleSheet.getSheet().textContent + large + '</style>' + html);
       const rows = page.locator('[data-testid=configured-computer],[data-testid=discovered-computer]');
-      const addresses = [a.address, c.address, '192.0.2.3:48448'];
+      const addresses = [a.address, b.address, c.address, ...candidates.slice(1).map(discovery.candidateAddress)];
       assert.deepEqual(await rows.allTextContents(), addresses.map(address => name + address));
-      assert.deepEqual(await rows.getByTestId('computer-row-name').allTextContents(), [name, name, name]);
+      assert.deepEqual(await rows.getByTestId('computer-row-name').allTextContents(), addresses.map(() => name));
       assert.deepEqual(await rows.getByTestId('computer-row-address').allTextContents(), addresses);
       assert.equal(await page.getByTestId('computer-selected-marker').count(), 0);
       for (const row of await rows.all()) {
@@ -112,14 +115,21 @@ test('320 px settings and connection sheet keep the icon, name and endpoint on o
           const row = el.closest('[data-testid=configured-computer],[data-testid=discovered-computer]');
           const address = row.querySelector('[data-testid=computer-row-address]');
           const endpoint = address.getBoundingClientRect();
+          const text = document.createTreeWalker(address, NodeFilter.SHOW_TEXT).nextNode();
+          const range = document.createRange();
+          range.setStart(text, text.data.lastIndexOf(':'));
+          range.setEnd(text, text.length);
+          const port = range.getBoundingClientRect();
           return {line: box.height, lineHeight: parseFloat(css.lineHeight), row: row.getBoundingClientRect().height,
             width: box.width, overflow: el.scrollWidth > el.clientWidth,
             addressLine: endpoint.height, addressLineHeight: parseFloat(getComputedStyle(address).lineHeight),
+            portVisible: port.left >= endpoint.left - 1 && port.right <= endpoint.right + 1 && port.width > 25,
             inlineAddress: endpoint.width > 35 && endpoint.left >= box.right && endpoint.top < box.bottom && endpoint.bottom > box.top};
         });
         assert.equal(geometry.line, geometry.lineHeight);
         assert.equal(geometry.addressLine, geometry.addressLineHeight);
         assert.equal(geometry.inlineAddress, true, JSON.stringify(geometry));
+        assert.equal(geometry.portVisible, true, JSON.stringify(geometry));
         assert.ok(geometry.row >= 44 && geometry.row <= (fontScale === 1 ? 50 : 56), JSON.stringify(geometry));
         assert.ok(geometry.width >= 32 && geometry.overflow, JSON.stringify(geometry));
       }
@@ -127,8 +137,8 @@ test('320 px settings and connection sheet keep the icon, name and endpoint on o
       assert.equal(await page.getByRole('radio', {name: /面板|光标|写入位置/}).count(), 0);
       assert.equal(await page.getByRole('radio', {name: name + ' · ' + c.address + ' · 在线'}).getAttribute('aria-checked'), 'false');
       assert.equal(await page.getByRole('button', {name: '选择, ' + name + ', 192.0.2.3:48448'}).count(), 1);
-      assert.equal(await page.getByTestId('computer-counts').textContent(), '已配对 2 台 · 在线 1 台');
-      assert.equal(await page.getByText('找到 1 台电脑', {exact: true}).count(), 1);
+      assert.equal(await page.getByTestId('computer-counts').textContent(), '已配对 3 台 · 在线 2 台');
+      assert.equal(await page.getByText('找到 3 台电脑', {exact: true}).count(), 1);
     }
   });
 test('short and long forms share the full safe frame, bounded tail and fixed heading',

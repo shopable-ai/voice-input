@@ -170,11 +170,9 @@ async function open(t, { hasTouch = false, reject = false, record = true, config
     if (message.type() === 'error' || message.text().startsWith('[voice-feedback]')) consoleErrors.push(message.text());
   });
   await page.goto(origin, { timeout: 60000 });
-  await button(page, '编辑文稿').click({ trial: true });
+  await page.getByTestId('cloud-more').click({ trial: true });
   if (local) {
-    await button(page.getByTestId('app-toolbar'), '展开右侧设备').click();
-    await button(page.getByTestId('device-rail'), '本地文稿').click();
-    await button(page.getByTestId('app-toolbar'), '收起右侧设备').click();
+    await page.getByTestId('cloud-local').click();
   }
   return { page, consoleErrors, sessions };
 }
@@ -260,7 +258,7 @@ test('missing and unauthorized recognition each play one failure before release'
     assert.equal(result.media[index].liveTracks, 0);
     checkPlayback(result.media[index], ['voice-failure', 0.39175]);
     if (index === 0) {
-      await button(page, '打开语音设置').click();
+      await button(page, '打开设置').click();
       await dialog.waitFor();
       await button(dialog, '更改地址').click();
       await dialog.getByRole('textbox', { name: '识别服务地址' }).fill(streamUrl);
@@ -321,7 +319,7 @@ test('an unreachable saved stream stays out of capture and quick release cancels
   assert.equal(result.microphones, 0);
   assert.equal(result.media.length, 1);
   checkPlayback(result.media[0], ['voice-failure', 0.39175]);
-  await page.getByTestId('draft-pane').getByText('文稿为空', {exact:true}).waitFor();
+  assert.equal(await page.getByTestId('draft-pane').innerText(), '');
   await screenshot(page, 'asr-service-unreachable-released.png');
 
   await hold(2);
@@ -390,7 +388,7 @@ test('feedback previews respect switches without starting capture and preference
   assert.deepEqual(consoleErrors, []);
 
   await page.reload();
-  await button(page, '编辑文稿').click({ trial: true });
+  await page.getByTestId('cloud-more').click({ trial: true });
   dialog = await preferences(page);
   for (const [name, checked] of [['方向文字', false], ['识别提示音', false], ['震动反馈', true], ['远档双短震', true]]) {
     assert.equal(await dialog.getByRole('switch', { name, exact: true }).isChecked(), checked, name);
@@ -412,7 +410,7 @@ for (const [sound, haptic] of [[true, true], [true, false], [false, true], [fals
     await setting(dialog, '识别提示音', sound);
     await setting(dialog, '震动反馈', haptic);
     await page.reload();
-    await button(page, '编辑文稿').click({ trial:true });
+    await page.getByTestId('cloud-more').click({ trial:true });
     dialog = await preferences(page);
     for (const [label, value] of [['识别提示音', sound], ['震动反馈', haptic]]) {
       assert.equal(await dialog.getByRole('switch', { name:label, exact:true }).isChecked(), value);
@@ -440,7 +438,7 @@ for (const [sound, haptic] of [[true, true], [true, false], [false, true], [fals
       if (label === '待确认') await screenshot(page, 'previews-' + name + '.png');
     }
     await button(dialog, '关闭').click();
-    await page.getByTestId('draft-pane').getByText('文稿为空', {exact:true}).waitFor();
+    assert.equal(await page.getByTestId('draft-pane').innerText(), '');
     assert.deepEqual(mutations, []);
     assert.deepEqual(consoleErrors, []);
     save('previews-' + name + '.json', {sound, haptic, outcomes, ...await audit(page), mutations, physicalOutput:false, simulatedVibration:true});
@@ -502,7 +500,7 @@ for (const hasTouch of [false, true]) test('practice audio through ' + (hasTouch
   await screenshot(page, hasTouch ? 'web-touch-cancel-candidate.png' : 'web-mouse-cancel-candidate.png');
   await pointer('up');
   await candidate(page).waitFor({ state: 'hidden' });
-  await page.getByTestId('draft-pane').getByText('文稿为空', { exact: true }).waitFor();
+  assert.equal(await page.getByTestId('draft-pane').innerText(), '');
   assert.equal(await page.getByText('已取消本段', { exact: true }).count(), 0);
   const result = await audit(page);
   save(hasTouch ? 'web-touch-playback.json' : 'web-mouse-playback.json', { physicalOutput, ...result, consoleErrors });
@@ -641,12 +639,12 @@ for (const physical of [false, true]) test(physical
     session.reply(text);
     await caption.getByText(text, { exact:true }).waitFor();
   }
-  await page.getByTestId('draft-pane').getByText('文稿为空', { exact:true }).waitFor();
+  assert.equal(await page.getByTestId('draft-pane').innerText(), '');
   assert.equal(session.timeline.stopMarkers, 0);
   await page.mouse.up();
   await fixtureEvent(session.stop, 'stop marker');
   assert.deepEqual((await audit(page)).releases.map(release => release.state), ['ended']);
-  await page.getByTestId('draft-pane').getByText('文稿为空', { exact:true }).waitFor();
+  assert.equal(await page.getByTestId('draft-pane').innerText(), '');
   session.reply(transcript, true);
   await fixtureEvent(session.closed, 'completed connection to close');
   assert.equal(sessions.length, 1);
@@ -794,7 +792,7 @@ test('physical G08 Web controls use microphone PCM and local SenseVoice', {
   assert.equal(sessions.length, scenarios.length);
   const beforeReload = (await draft.innerText()).trim();
   await page.reload();
-  await button(page, '编辑文稿').click({trial:true});
+  await page.getByTestId('cloud-more').click({trial:true});
   const afterReload = (await draft.innerText()).trim();
   save('g08-controls.json', {results, mutations, bindingChecks, consoleErrors, reference, browserDspControl, beforeReload, afterReload});
   assert.deepEqual(mutations, []);

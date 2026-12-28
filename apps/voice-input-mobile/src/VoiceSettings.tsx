@@ -497,6 +497,7 @@ export function VoiceSettings({ section, locale, settings, offlineStatus, store,
         <Text accessibilityRole="header" accessibilityLanguage={language} style={styles.heading}>{t('输入反馈')}</Text>
         {feedbackToggle('guide', '方向文字')}
         {feedbackToggle('voiceSound', '识别提示音')}
+        {Platform.OS==='android'&&settings.voiceSound&&<Text style={styles.detail}>{t('为避免录入提示音，录音中的起始音和手势音仅在确认有线或 USB 耳麦输出时播放。')}</Text>}
         {feedbackToggle('haptic', '震动反馈')}
         {settings.haptic && <View style={styles.hapticStyle}>
           <Text style={styles.fieldLabel}>{t('远档震动方式')}</Text>

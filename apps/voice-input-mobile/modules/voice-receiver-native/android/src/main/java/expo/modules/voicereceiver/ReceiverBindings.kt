@@ -288,6 +288,15 @@ internal class ReceiverBindings(
     return pairNew(address, code, null) ?: throw ReceiverFailure("invalid-response")
   }
 
+  // Explicit recovery is bound to one saved device. Never fall back to
+  // unscoped manual pairing or rotate a valid/uncertain grant on a timeout.
+  fun pairForDevice(address: String, deviceId: String, code: String): Map<String, Any?> {
+    if (address.length !in 1..350) throw ReceiverFailure("invalid-address")
+    if (!uuid.matches(deviceId)) throw ReceiverFailure("identity-mismatch")
+    if (code.length != 6 || code.any { it !in '0'..'9' }) throw ReceiverFailure("invalid-code")
+    return pairNew(address, code, deviceId) ?: throw ReceiverFailure("binding-unavailable")
+  }
+
   // Only an explicit tap on a discovered row can start a code-free pairing.
   // null leaves the selected address in the ordinary six-digit form.
   fun pairDiscovered(address: String, deviceId: String): Map<String, Any?>? {
@@ -306,9 +315,20 @@ internal class ReceiverBindings(
     val firstPair = starting.bindings.none { it.epoch.isNotEmpty() }
     if (deviceId != null) {
       // A stale discovery list must not replace an existing pin or an uncertain finish.
-      if (prior != null) return verifyAddress(prior, address)
-      if (deviceId in starting.requiresCode) return null
+      if (prior != null) {
+        try { return verifyAddress(prior, address) }
+        catch (failure: ReceiverFailure) {
+          // Only authenticated revocation removes the exact prior record.
+          if (code == null || failure.reason != "authorization-revoked") throw failure
+          val latest = vaultAction { state() }
+          if (deviceId !in latest.requiresCode || latest.bindings.any { it.targetDeviceId == deviceId }) throw failure
+        }
+      } else if (code != null && deviceId !in starting.requiresCode) {
+        throw ReceiverFailure("binding-unavailable")
+      }
+      if (code == null && deviceId in starting.requiresCode) return null
     }
+    var mismatchedDevice = false
     var staged: ReceiverBinding? = null
     val save = ReceiverPendingSave { data ->
       try {
@@ -316,8 +336,11 @@ internal class ReceiverBindings(
         vaultAction {
           val current = vault.read() ?: starting
           require(binding.senderId == starting.senderId && binding.epoch.isEmpty())
-          if (deviceId != null) require(binding.targetDeviceId == deviceId && deviceId !in current.requiresCode &&
-            current.bindings.none { it.targetDeviceId == deviceId })
+          if (deviceId != null) {
+            mismatchedDevice = binding.targetDeviceId != deviceId
+            require(!mismatchedDevice && (code != null || deviceId !in current.requiresCode) &&
+              current.bindings.none { it.targetDeviceId == deviceId })
+          }
           // Keep other uncertain finishes. A second attempt for the same
           // unresolved device requires checking or forgetting that record first.
           vault.write(current.copy(bindings = current.bindings + binding))
@@ -328,13 +351,15 @@ internal class ReceiverBindings(
       finally { data.fill(0) }
     }
     val payload = JSONObject().put("address", address).put("senderId", starting.senderId).put("name", "Yulian Android")
-    val result = if (deviceId == null) call("pair", payload.put("code", code).toString(), save)
+    val result = if (code != null) call("pair", payload.put("code", code).toString(), save)
       else call("pair-discovered", payload.put("deviceId", deviceId).toString(), save)
+    if (mismatchedDevice) throw ReceiverFailure("identity-mismatch")
     val error = result.optString("error")
-    if (error.isNotEmpty() && error != "pairing-pending") {
+    val confirmationTimedOut = error == "pairing-pending-timeout"
+    if (error.isNotEmpty() && error != "pairing-pending" && !confirmationTimedOut) {
       // Explicit rejection after staging must not strand a pending row. A lost
       // finish reply is handled below via pinned health, without another start.
-      if (deviceId != null) staged?.let { rejected -> vaultAction {
+      if (code == null || error in setOf("incorrect-code", "code-unavailable", "code-locked")) staged?.let { rejected -> vaultAction {
         val current = state()
         if (rejected in current.bindings) vault.write(current.without(rejected))
       } }
@@ -342,7 +367,11 @@ internal class ReceiverBindings(
     }
     if (deviceId != null && staged == null && result.opt("manual") == true) return null
     val pending = staged ?: throw ReceiverFailure("vault-unavailable")
-    if (error == "pairing-pending") return checkHealth(vaultAction { startCheck(pending) }, firstPair = firstPair)
+    if (error == "pairing-pending" || confirmationTimedOut) {
+      val recovered = checkHealth(vaultAction { startCheck(pending) }, firstPair = firstPair)
+      return if (confirmationTimedOut && recovered["state"] == "PENDING")
+        recovered + ("confirmationTimedOut" to true) else recovered
+    }
     val active = pending.copy(epoch = result.getString("pairingEpoch"))
     if (!uuid.matches(active.epoch)) throw ReceiverFailure("identity-mismatch")
     val check = vaultAction {

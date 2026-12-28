@@ -474,6 +474,8 @@ test('only live headset gestures are attenuated, including after preview reuses 
  for(const [index,stage] of ['live','preview','practice','live'].entries()){
   if(stage==='live'){
    await q.holdCapture();q.emit(event('start','mic-'+index,'captureStarted','CAPTURE_CONFIRMED'));
+   await settle();t.mock.timers.tick(200);await settle();
+   assert.deepEqual(h.levels.splice(0),[['voice-start.wav',.25]]);
   }
   for(const cue of cues){
    if(stage==='preview')q.preview(cue,assert.fail);

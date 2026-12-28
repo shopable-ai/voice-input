@@ -122,6 +122,9 @@ class VoiceReceiverNativeModule : Module() {
     AsyncFunction("pair") { address: String, code: String, promise: Promise ->
       submit(promise, PAIR) { bindingStatus(it) { pair(address, code) } }
     }
+    AsyncFunction("pairForDevice") { address: String, deviceId: String, code: String, promise: Promise ->
+      submit(promise, PAIR) { bindingStatus(it) { pairForDevice(address, deviceId, code) } }
+    }
     AsyncFunction("pairDiscovered") { address: String, deviceId: String, promise: Promise ->
       submit(promise, PAIR) { bindingStatus(it) { pairDiscovered(address, deviceId) } }
     }
