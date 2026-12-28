@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="theme-color" content="#100905">
+<title>木鱼</title>
+<!--STYLE-->
+</head>
+<body data-layout="sheet" class="playing">
+<main id="play" hidden aria-label="木鱼">
+  <canvas id="surround" width="128" height="422" aria-hidden="true"></canvas>
+  <button id="hit" data-kind="wood" aria-label="敲木鱼" aria-describedby="sceneName" disabled></button>
+  <div id="stage">
+    <canvas id="base" width="780" height="1688" aria-hidden="true"></canvas>
+    <div id="atmos" aria-hidden="true"></div>
+    <canvas id="wood" hidden aria-hidden="true"></canvas>
+    <div id="notes" aria-hidden="true"></div>
+    <button id="bowl" class="metal" aria-label="敲铜磬" data-kind="bowl"><span></span></button>
+    <button id="bell" class="metal" aria-label="敲寺钟" data-kind="bell"><span></span></button>
+  </div>
+  <span hidden id="sceneName"></span>
+  <div id="footer"><span id="hint">轻触屏幕敲木鱼</span><output id="total" aria-label="本轮木鱼次数" aria-live="off" hidden></output></div>
+  <button id="open" aria-label="设置" aria-haspopup="dialog" aria-controls="settings" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.8 2.5h4.4l.6 2.4 1.9 1.1 2.4-.7 2.2 3.8-1.8 1.8v2.2l1.8 1.8-2.2 3.8-2.4-.7-1.9 1.1-.6 2.4H9.8l-.6-2.4L7.3 18l-2.4.7-2.2-3.8 1.8-1.8v-2.2L2.7 9.1l2.2-3.8 2.4.7 1.9-1.1Z"/><circle cx="12" cy="12" r="3.5"/></svg>
+    <svg id="silent" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></svg>
+  </button>
+</main>
+<dialog id="settings" aria-labelledby="heading">
+  <div id="sheet">
+    <header>
+      <h1 id="heading">设置</h1>
+      <button id="done" autofocus>完成</button>
+    </header>
+    <div id="options">
+      <section id="visual">
+        <h2 id="skinsTitle">背景皮肤</h2>
+        <div id="skins" role="radiogroup" aria-labelledby="skinsTitle">
+          <template id="skin">
+            <label><input type="radio" name="scene"><span><canvas width="240" height="520" aria-hidden="true"></canvas><b></b><i></i></span></label>
+          </template>
+        </div>
+        <section id="pace" aria-labelledby="pace-title">
+          <h2 id="pace-title">长按木鱼</h2>
+          <div role="radiogroup" aria-labelledby="pace-title">
+            <label><input type="radio" name="pace" value="single"><span>只敲一下</span></label>
+            <label><input type="radio" name="pace" value="slow" checked><span>舒缓<small>1.2 秒</small></span></label>
+            <label><input type="radio" name="pace" value="steady"><span>平稳<small>1 秒</small></span></label>
+          </div>
+        </section>
+      </section>
+      <section id="mixer">
+        <div class="line">
+          <h2 id="tonesTitle">铜磬音色</h2>
+          <button id="try" aria-label="试听所选铜磬">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.4q0-1.3 1.3-.6l11 6.4q1.3.8 0 1.6l-11 6.4q-1.3.7-1.3-.6z"/></svg>
+            <span>试听</span>
+          </button>
+        </div>
+        <div id="tones" role="radiogroup" aria-labelledby="tonesTitle">
+          <label><input type="radio" name="tone" value="warm"><span>温润</span></label>
+          <label><input type="radio" name="tone" value="clear"><span>清越</span></label>
+          <label><input type="radio" name="tone" value="deep"><span>浑厚</span></label>
+          <label><input type="radio" name="tone" value="bowl"><span>原版</span></label>
+        </div>
+        <div id="volume">
+          <label for="vol">音量</label>
+          <input id="vol" type="range" min="0" max="100" step="1" value="65">
+          <span id="percent">65%</span>
+        </div>
+        <label class="toggle">静音<input id="quiet" type="checkbox" role="switch"><i></i></label>
+        <label class="toggle" id="countRow">显示木鱼次数<input id="counting" type="checkbox" role="switch"><i></i></label>
+      </section>
+    </div>
+    <span id="audioNotice" role="status" hidden></span>
+  </div>
+</dialog>
+<div id="notice" role="status" hidden></div>
+<noscript>请用支持 JavaScript 的浏览器打开。</noscript>
+<!--SCRIPTS-->
+</body>
+</html>

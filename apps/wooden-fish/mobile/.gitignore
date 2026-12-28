@@ -1,0 +1,5 @@
+# Portable HTML contains private images and sounds, including the two original branded plates.
+/index.html
+/index.html.tmp
+/proof/
+*.log

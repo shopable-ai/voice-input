@@ -2,6 +2,10 @@
 
 本页保留逐批验收结论。部分原图、原声、录屏和设备日志只保存在产生它们的工作区。通过 Git 检出时，这些证据链接可能无法打开。本页所列待验项仍需复测。
 
+## 12 月 29 日 · 独立木鱼手机版
+
+[浏览器验收与复测记录](../apps/wooden-fish/mobile/验收.md)覆盖五款切换、按下首击、长按取消与两项历史 P0。Chromium 和 WebKit 中 80 次独立首击均同步启动声源，30 秒长按分别 26 和 31 击，松开后新增零。独立审核 96/100，仅限本机木鱼浏览器候选。未验证实体手机和扬声器延迟。语链半屏短触、P1–P10、XF01–XF06、AR01–AR06 的历史结论保持原状。
+
 ## 12 月 27 日 · F4.5 原生云海动效与入口实测
 
 [熄屏到取消验证 33 秒](../apps/voice-input-mobile/evidence/cloud-lock-2026-12-27/se01a/motion/motion.mp4) · [超时与再亮](../apps/voice-input-mobile/evidence/cloud-lock-2026-12-27/se01a/motion/interruption.mp4) · [系统冲突](../apps/voice-input-mobile/evidence/cloud-lock-2026-12-27/se01a/motion/edges.mp4) · [逐项原图、构建与差异](../apps/voice-input-mobile/evidence/cloud-lock-2026-12-27/se01a/motion/README.md) · [应用调用边界](voice-input-lockscreen-feasibility.zh-CN.md#应用入口和系统边界复核)。仅空白 Android 15 模拟器，禁用宿主音频。解锁首页未改。

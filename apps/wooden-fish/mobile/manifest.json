@@ -1,0 +1,97 @@
+{
+  "product": "木鱼",
+  "version": 1,
+  "skins": [
+    {
+      "id": "stone",
+      "title": "静坐",
+      "baseScene": "stone"
+    },
+    {
+      "id": "light",
+      "title": "流光",
+      "baseScene": "light"
+    },
+    {
+      "id": "front",
+      "title": "窗下",
+      "baseScene": "front"
+    },
+    {
+      "id": "ai-stone",
+      "title": "雕塑许愿",
+      "baseScene": "stone",
+      "preserve": [
+        121,
+        199,
+        155,
+        59
+      ]
+    },
+    {
+      "id": "ai-light",
+      "title": "光体许愿",
+      "baseScene": "light",
+      "preserve": [
+        102,
+        191,
+        193,
+        60
+      ]
+    }
+  ],
+  "r2": {
+    "stone": {
+      "file": "src/stone.png",
+      "sha256": "0e38b1ed1609f8019c22fa7124797c36935efcadc4db5e68137678e6b7b32c61"
+    },
+    "light": {
+      "file": "src/light.png",
+      "sha256": "68ccf17d13d87d69c6bd906f38c2573f5135a9f8d37e3b8471fe92af3506b90d"
+    },
+    "front": {
+      "file": "src/front.webp",
+      "sha256": "80415a68573848fea1cd13b435183fa774f4e8ce3050ca6aa9f22fea2d122f67"
+    },
+    "metals": {
+      "file": "src/metals.png",
+      "sha256": "ed22013dcd4ef6a82062c6e641a43d20305cb2d885793460e3e257bdb3474e8f"
+    }
+  },
+  "sounds": {
+    "wood": {
+      "file": "audio/v1-wood.mp3",
+      "sha256": "c1f2b9dd8d71d4d217cdce17b05191e2b38b57b063a716c3e908b23a1c8563e6"
+    },
+    "bell": {
+      "file": "audio/v1-bell.mp3",
+      "sha256": "c21db9637de838cbab07b32e7f79369a2631c409e42614a6672b3d5b182151b0"
+    },
+    "bowl": {
+      "file": "audio/v1-bowl.mp3",
+      "sha256": "a7183f4bb0fc4da24acab6ce59c761d6b26bba90f0f02e12d0c3268889fd4955"
+    },
+    "warm": {
+      "file": "audio/A-温润.wav",
+      "sha256": "229a0eed71862bbff6e72f570af3a665e19eb01261e704f740b7c4fb0e128c6f"
+    },
+    "clear": {
+      "file": "audio/B-清越.wav",
+      "sha256": "5000018e0399854f54947e9ec85570eee4796c76bf54b6a93c3c91baea06a821"
+    },
+    "deep": {
+      "file": "audio/C-浑厚.wav",
+      "sha256": "a3a7bf6dfbdc71564fd439be7ba79db757223777de156a150a8ab163aa67b912"
+    }
+  },
+  "optional": {
+    "ai-stone": {
+      "file": "ai-stone.png",
+      "sha256": "0d45fddac3ed2b99e0744335154c694acc788fecdec1851c9554cbb112f03957"
+    },
+    "ai-light": {
+      "file": "ai-light.png",
+      "sha256": "9d259355f484fad36c5762507395a467c9782d9c6354c972155034a7160b47d3"
+    }
+  }
+}
