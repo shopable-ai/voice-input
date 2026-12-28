@@ -147,7 +147,15 @@ const dlg = name => role(page,'dialog',name);
 const frames = () => page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
 const tabs=['语音服务','电脑连接','偏好设置','文字整理'];
 async function open(entry,id) {
-  const from=button(page,entry==='菜单设置'?'更多操作':entry);
+  const action=button(page,entry==='菜单设置'?'更多操作':entry);
+  const recovery=entry==='配对电脑'||entry==='检查电脑';
+  const from=recovery?page.getByTestId('app-toolbar').getByTestId('cloud-computer').and(action):action;
+  if (recovery) {
+    await from.waitFor();
+    const headers=await page.getByTestId('cloud-computer').count();
+    const inline=await page.getByTestId('voice-computer-action').count();
+    check(id+'-entry','恢复操作复用唯一顶栏电脑键，语音区无电脑键',headers===1&&!inline,{headers,inline});
+  }
   await from.tap();
   if (entry==='更多操作'||entry==='菜单设置') await button(dlg('更多操作'),entry==='更多操作'?'电脑连接':'设置').tap();
   const panel=dlg(['更多操作','配对电脑','检查电脑'].includes(entry)?'电脑连接':'设置');
@@ -159,7 +167,8 @@ async function close(panel,id,entry,via='Escape') {
   else if (via==='关闭') await button(panel,'关闭').tap();
   else await page.touchscreen.tap(via.x,via.y);
   await panel.waitFor({state:'hidden'});
-  const target=entry==='语音操作区'?page.getByTestId('voice-pane'):button(page,entry);
+  const target=entry==='语音操作区'?page.getByTestId('voice-pane')
+    :entry==='配对电脑'||entry==='检查电脑'?page.getByTestId('cloud-computer'):button(page,entry);
   await expectFocus(target,id+'-out');
 }
 async function bounds(panel,last) {

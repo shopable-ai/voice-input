@@ -13,6 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/shopable-ai/voice-input/apps/desktop-receiver/internal/pairingcode"
 	"github.com/shopable-ai/voice-input/apps/desktop-receiver/internal/receiver"
@@ -23,7 +24,16 @@ func TestAndroidBridgeAgainstProductionReceiver(t *testing.T) {
 	t.Run("OpenDesk invocations", func(t *testing.T) { testProductionReceiver(t, true) })
 }
 
-func testProductionReceiver(t *testing.T, openDesk bool) {
+func TestAndroidWaitForComputer(t *testing.T) {
+	if testing.Short() {
+		t.Skip("real-time confirmation window")
+	}
+	testProductionReceiver(t, false, 6500*time.Millisecond)
+	testProductionReceiver(t, false, 9800*time.Millisecond)
+	testProductionReceiver(t, false, 12500*time.Millisecond)
+}
+
+func testProductionReceiver(t *testing.T, openDesk bool, approvalDelay ...time.Duration) {
 	t.Helper()
 	certSource := httptest.NewTLSServer(nil)
 	certificate := certSource.TLS.Certificates[0]
@@ -57,6 +67,16 @@ func testProductionReceiver(t *testing.T, openDesk bool) {
 			postCount++
 		}
 		mu.Unlock()
+		if len(approvalDelay) > 0 && r.URL.Path == pairingcode.FinishPath {
+			select {
+			case <-time.After(approvalDelay[0]):
+				if approvalDelay[0] > 10*time.Second {
+					return
+				}
+			case <-r.Context().Done():
+				return
+			}
+		}
 		production.LAN().ServeHTTP(w, r)
 	}))
 	lan.TLS = &tls.Config{MinVersion: tls.VersionTLS13, MaxVersion: tls.VersionTLS13, Certificates: []tls.Certificate{certificate}}
@@ -134,6 +154,13 @@ func testProductionReceiver(t *testing.T, openDesk bool) {
 	mu.Lock()
 	sameConnection := len(pairConnections) == 3 && pairConnections[0] == pairConnections[1] && pairConnections[1] == pairConnections[2]
 	mu.Unlock()
+	if len(approvalDelay) > 0 && approvalDelay[0] > 10*time.Second {
+		if paired["error"] != "pairing-pending-timeout" || paired["pairingEpoch"] != nil || !sameConnection {
+			t.Fatal("late finish was not left unconfirmed")
+		}
+		t.Log("late finish: no active pairing, only pending recovery")
+		return
+	}
 	epoch, ok := paired["pairingEpoch"].(string)
 	if !ok || !uuidPattern.MatchString(epoch) || !sameConnection {
 		t.Fatal("production PAKE did not finish on its original TLS connection")
@@ -145,6 +172,10 @@ func testProductionReceiver(t *testing.T, openDesk bool) {
 	}
 	if h.Capabilities.OpenDeskInvocation != openDesk || h.Target != nil {
 		t.Fatalf("unexpected capabilities or target before opening a document: %+v", h)
+	}
+	if len(approvalDelay) > 0 {
+		t.Logf("simulated decision at %s: active on original session, verified health", approvalDelay[0])
+		return
 	}
 	input.Binding.Epoch = epoch
 	manage(http.MethodPost, "/resume")

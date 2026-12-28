@@ -474,7 +474,34 @@ private fun discoveryPorts() {
   println("NSD synthetic records: " + endpoints.map { it.address } + ", conflicting address excluded from reconnect")
 }
 
+private fun scopedCodeRecovery() {
+  val lab = Lab(a, b, c)
+  val original = ReceiverVaultState(sender, listOf(a, b), a.identity)
+  lab.store.write(original)
+  val bridge = lab.load()
+  lab.endpoints.remove(b.address)
+  unavailable("offline") { bridge.pairForDevice(b.address, b.targetDeviceId, "012345") }
+  unavailable("identity-mismatch") { bridge.pairForDevice(c.address, b.targetDeviceId, "012345") }
+  check(lab.store.read() == original)
+  lab.endpoints[b.address] = b
+  check(bridge.pairForDevice(b.address, b.targetDeviceId, "000111")["pairingEpoch"] == b.epoch)
+  val rotated = b.copy(epoch = id(), token = "test-replacement")
+  lab.endpoints[b.address] = rotated
+  unavailable("incorrect-code") { bridge.pairForDevice(b.address, b.targetDeviceId, "000111") }
+  check(lab.store.read()!!.requiresCode.contains(b.targetDeviceId))
+  unavailable("identity-mismatch") { bridge.pairForDevice(c.address, b.targetDeviceId, "012345") }
+  check(lab.store.read()!!.bindings.single() == a)
+  check(bridge.pairForDevice(b.address, b.targetDeviceId, "012345")["pairingEpoch"] == rotated.epoch)
+  check(lab.load().getStoredPairingEpoch() == a.epoch)
+  check(lab.automaticAttempts == 0 && lab.exchanges.isEmpty() && lab.revocations.isEmpty())
+  val pending = Lab(a, pending = b)
+  unavailable("offline") { pending.load().pairForDevice(b.address, b.targetDeviceId, "012345") }
+  check(pending.store.read()!!.bindings.size == 2 && pending.load().getStoredPairingEpoch() == a.epoch)
+  println("PC07/08/09: scoped recovery retains offline and pending grants, rejects other IDs and replaces revoked trust only")
+}
+
 fun main() {
+  scopedCodeRecovery()
   discoveryPorts()
   discoveredPairing()
   migrationAndSelection()

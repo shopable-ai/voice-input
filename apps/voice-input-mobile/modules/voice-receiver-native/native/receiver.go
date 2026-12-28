@@ -172,7 +172,7 @@ func run(ctx context.Context, op string, input []byte, save func(string, pairing
 			return failure("invalid-code")
 		}
 		saved, vaultFailed := false, false
-		active, pairErr := pairingcode.Pair(ctx, u.String(), "-", in.Code, in.Sender, in.Name, func(p pairingcode.Pending) error {
+		active, pairErr := pairingcode.PairWithConfirmation(ctx, u.String(), "-", in.Code, in.Sender, in.Name, func(p pairingcode.Pending) error {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
@@ -191,6 +191,9 @@ func run(ctx context.Context, op string, input []byte, save func(string, pairing
 			return failure("vault-unavailable")
 		}
 		if saved {
+			if networkReason(ctx, pairErr) == "timeout" {
+				return failure("pairing-pending-timeout")
+			}
 			return failure("pairing-pending")
 		}
 		switch message := pairErr.Error(); {

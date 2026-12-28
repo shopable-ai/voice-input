@@ -274,7 +274,7 @@ export function useVoiceFeedback(prefs:{current:Prefs}) {
      // Clear playWhenReady from a previous completion before reattaching the source.
      if(player.isLoaded)player.pause();
      // The same player is reused for live gestures, practice and Settings previews.
-     if(isBoundary(e.kind))player.volume=duringCapture?CAPTURE_GESTURE_GAIN:1;
+     if(isBoundary(e.kind)||e.kind==='start')player.volume=duringCapture?CAPTURE_GESTURE_GAIN:1;
      player.replace(shortSources[e.kind]);
     }else await player.seekTo(0);
     if(!valid()){finish();return}
@@ -315,7 +315,14 @@ export function useVoiceFeedback(prefs:{current:Prefs}) {
     if(superseded(s.currentAudio)&&!s.audioStarted)stopAudio();
    }
   }
-  if(e.kind==='start'&&e.evidenceLevel==='CAPTURE_CONFIRMED'&&s.held)s.captureReady=true;
+  if(e.kind==='start'&&e.evidenceLevel==='CAPTURE_CONFIRMED'&&s.held){
+   s.captureReady=true;
+   // Only a verified private route may play the original start cue while
+   // recording. The player checks again before and during playback.
+   if(Platform.OS==='android'&&sound&&prefs.current.voiceSound){
+    try{if(!androidAudioBlock(true))item={...item,captureBoundary:true}}catch{/* haptics only */}
+   }
+  }
   if(!audioOnly){
    const startingDuringGesture=e.kind==='start'&&s.currentHaptic?.isCurrent?.();
    if(haptic&&prefs.current.haptic&&!startingDuringGesture)enqueueHaptic(item);

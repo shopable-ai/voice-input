@@ -39,6 +39,7 @@ export type ReceiverPairingForm = {
   fromDiscovery?: boolean;
   identity?: { name: string; fingerprint: string };
   addressChecked?: boolean;
+  retryDeviceId?: string;
 };
 
 export type NativeComputerSettings = {
@@ -50,6 +51,10 @@ export type NativeComputerSettings = {
   revoking?: boolean;
   // Error and reason values are user-facing text or translation keys supplied by the controller.
   actionError?: string;
+  pairedDeviceId?: string;
+  reusedPairingEpoch?: string;
+  confirmationTimedOut?: boolean;
+  supportsScopedPairing?: boolean;
   onStartPairing(source?: ReceiverCandidate | 'edit' | 'discovery', edit?: AuthorizedReceiverTarget): void;
   onAddressChange(address: string): void;
   onCodeChange(code: string): void;
@@ -97,7 +102,10 @@ function ComputerRowIdentity({ name, address }: { name: string; address: string 
     <Text testID="computer-row-name" accessible={false} aria-hidden numberOfLines={1} ellipsizeMode="tail"
       style={styles.deviceName}>{name}</Text>
     <Text testID="computer-row-address" accessible={false} aria-hidden numberOfLines={1} ellipsizeMode="middle"
-      style={styles.deviceAddress}>{address}</Text>
+      {...(Platform.OS === 'web' ? {dir: 'rtl'} : {})} style={styles.deviceAddress}>
+      {/* Web only supports end ellipsis. Clip the host on the left while keeping the address and port LTR. */}
+      {Platform.OS === 'web' ? <bdi dir="ltr">{address}</bdi> : address}
+    </Text>
   </View>;
 }
 
@@ -242,14 +250,20 @@ export function ComputerSettings({ t, native, destination, choices, bridgeLoadin
   const discoveryLocked = targetMutationPending || !!(deliveryBusy || pairing || confirmingRevoke);
   const actionsLocked = discoveryLocked || !!receiver?.targetLoading;
   const validPairAddress = !!pairing && isReceiverAddress(pairing.address);
-  const needsIdentity = editingTarget && !!receiver?.onInspectIdentity;
+  // Visibility is independent of submission. Empty edits still check the
+  // existing identity. Only typing a code opts into scoped re-pairing.
+  const editForm = pairingOpener.current === 'edit';
   const addressChecked = !!(pairing?.identity || pairing?.addressChecked);
-  const codeLocked = needsIdentity && !addressChecked;
+  const checkExisting = editForm && !!receiver?.onInspectIdentity && !addressChecked &&
+    (!pairing?.retryDeviceId || (!pairingBusy && !pairing.code));
+  const inlineCode = editingTarget && !!receiver?.supportsScopedPairing && !receiver.bindingReadFailed &&
+    target.status !== 'pending';
+  const codeDisabled = targetMutationPending || (editForm && !inlineCode);
   const showDiscoveredName = !!discovered && !pairing.identity && pairing.address.trim() === discovered.address;
   const computerName = pairing?.identity?.name ?? (showDiscoveredName ? discovered.name
     : editingTarget && pairing.address.trim() === target.address ? target.name : undefined);
-  const canInspect = validPairAddress && !targetMutationPending;
-  const canPair = canInspect && !codeLocked && /^[0-9]{6}$/.test(pairing.code);
+  const canInspect = validPairAddress && !targetMutationPending && (!editForm || target?.status !== 'checking');
+  const canPair = canInspect && !codeDisabled && !checkExisting && /^[0-9]{6}$/.test(pairing.code);
   const focusCode = !!discovered && validPairAddress;
   const pairingError = pairing?.status === 'error' ? pairing.error || '配对失败，请重试。' :
     addressBlurred && !validPairAddress ? '请输入有效的主机名或 IP 地址及端口。IPv6 地址需放在方括号内。' : '';
@@ -275,14 +289,14 @@ export function ComputerSettings({ t, native, destination, choices, bridgeLoadin
     if (!submittedPairing.current || pairingBusy || (!pairing && actionsLocked)) return;
     const frame = requestAnimationFrame(() => {
       submittedPairing.current = false;
-      if (pairing?.status === 'error') (codeLocked ? addressInput.current : codeInput.current)?.focus();
+      if (pairing?.status === 'error') (checkExisting && !pairing.retryDeviceId ? addressInput.current : codeInput.current)?.focus();
       else if (!pairing) {
         focusControl((pairingOpener.current === 'edit' ? editButton.current : addButton.current) ?? findButton.current);
         pairingOpener.current = null;
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [actionsLocked, codeLocked, findButton, pairing, pairingBusy]);
+  }, [actionsLocked, checkExisting, findButton, pairing, pairingBusy]);
 
   async function refreshIp() {
     setRefreshing(true);
@@ -344,7 +358,7 @@ export function ComputerSettings({ t, native, destination, choices, bridgeLoadin
   function submitAddress() {
     setAddressBlurred(true);
     if (!pairing || !canInspect) return;
-    if (needsIdentity && !addressChecked) {
+    if (checkExisting) {
       submittedPairing.current = true;
       receiver?.onInspectIdentity?.(pairing.address.trim());
     }
@@ -359,23 +373,23 @@ export function ComputerSettings({ t, native, destination, choices, bridgeLoadin
   }
 
   const pairingForm = receiver && pairing && <View style={[styles.form, confirmingRevoke && styles.hidden]}>
-    <View style={[styles.row, web && styles.wrapRow]}>
-      <Text accessibilityRole="header" style={styles.heading}>{t(editingTarget ? '编辑电脑' : '新增电脑')}</Text>
+    <View style={[styles.row, styles.wrapRow]}>
+      <Text accessibilityRole="header" style={styles.heading}>{t(editForm ? '编辑电脑' : '新增电脑')}</Text>
       <ComputerButton label={t('取消')} disabled={pairing.committing} onPress={cancelPairing} />
     </View>
     {editingTarget && <Text style={styles.note}>{t(targetMessages[target.status])}{target.reason ? ' · ' + t(target.reason) : ''}</Text>}
     <View style={styles.fields}>
       <PairingField ref={addressInput} label={t('地址')} labelWidth={labelWidth} stacked={stackActions} accessibilityState={{ disabled: targetMutationPending || !!pairing.automatic }}
-        autoFocus={!focusCode} autoCapitalize="none" autoCorrect={false} inputMode="url" disableFullscreenUI
+        autoFocus={!focusCode && (web || !inlineCode)} autoCapitalize="none" autoCorrect={false} inputMode="url" disableFullscreenUI
         placeholder="192.168.1.101:8088" placeholderTextColor="#6b7972"
         onBlur={() => { if (pairing.address.trim()) setAddressBlurred(true); }}
-        returnKeyType="next" blurOnSubmit={web ? false : undefined} submitBehavior="submit" onSubmitEditing={submitAddress}
+        returnKeyType="next" blurOnSubmit={web ? false : undefined} submitBehavior="submit" onSubmitEditing={inlineCode ? () => codeInput.current?.focus() : submitAddress}
         editable={!targetMutationPending && !pairing.automatic} value={pairing.address} onChangeText={receiver.onAddressChange} />
-      {!pairing.automatic && !codeLocked && <PairingField ref={codeInput} label={t('配对码')} labelWidth={labelWidth} stacked={stackActions} divided
-        accessibilityState={{ disabled: targetMutationPending }} autoFocus={focusCode || addressChecked}
+      {!pairing.automatic && (editForm ? inlineCode : !checkExisting) && <PairingField ref={codeInput} label={t('配对码')} labelWidth={labelWidth} stacked={stackActions} divided
+        accessibilityState={{ disabled: codeDisabled }} autoFocus={!editForm && (focusCode || addressChecked)}
         autoComplete="off" importantForAutofill="no" inputMode="numeric" autoCorrect={false} spellCheck={false} disableFullscreenUI returnKeyType="done"
-        placeholder={t('电脑显示的六位码')} placeholderTextColor="#6b7972"
-        submitBehavior="submit" onSubmitEditing={submitPairing} editable={!targetMutationPending} value={pairing.code}
+        placeholder={t(inlineCode ? '选填，六位新码' : '电脑显示的六位码')} placeholderTextColor="#6b7972"
+        submitBehavior="submit" onSubmitEditing={submitPairing} editable={!codeDisabled} value={pairing.code}
         onChangeText={value => receiver.onCodeChange(value.replace(/[^0-9]/g, '').slice(0, 6))} /> }
       <View style={[styles.field, web && styles.webPairingRow, styles.divider, stackActions && styles.stackedField]}>
         <Text style={[styles.prefixLabel, !stackActions && (web ? styles.webLabel : { width: labelWidth })]}>{t('名称')}</Text>
@@ -383,21 +397,28 @@ export function ComputerSettings({ t, native, destination, choices, bridgeLoadin
           <Text style={[computerName ? styles.heading : styles.candidateAddress, web && styles.wrap]}>{computerName ?? t('配对后自动获取')}</Text>
         </View>
       </View>
-      {needsIdentity && pairing.identity && <View style={[styles.identity, styles.divider]}>
+      {editForm && !pairing.retryDeviceId && pairing.identity && <View style={[styles.identity, styles.divider]}>
         <Text style={styles.candidateAddress}>{t('TLS 身份指纹')}</Text>
         <Text selectable style={[styles.candidateAddress, web && styles.wrap]}>{pairing.identity.fingerprint.match(/.{1,8}/g)?.join(' ')}</Text>
       </View>}
     </View>
-    {codeLocked && !pairingError && !pairingBusy && <Text style={styles.note}>{t('先检查这个地址是否属于已配对电脑。')}</Text>}
-    {pairing.discovered && !codeLocked && !pairingError && !pairingBusy && <Text style={styles.note}>{t('请输入电脑上「连接手机」显示的六位码。')}</Text>}
+    {inlineCode && !pairingBusy && !pairingError && <Text style={styles.note}>
+      {t('留空沿用原配对。新码仅在原配对失效时使用。')}
+    </Text>}
+    {checkExisting && !inlineCode && !pairingError && !pairingBusy && <Text style={styles.note}>
+      {t(target?.status === 'pending' ? '配对结果待确认。恢复连接后请刷新原电脑的状态。' : '先检查这个地址是否属于已配对电脑。')}
+    </Text>}
+    {pairing.discovered && !checkExisting && !pairingError && !pairingBusy && <Text style={styles.note}>{t('请输入电脑上「连接手机」显示的六位码。')}</Text>}
+    {pairingBusy && !checkExisting && !pairing.automatic && <Text role="status" accessibilityLiveRegion="polite"
+      style={styles.note}>{t('等待电脑响应。如电脑提示确认，请在倒计时内允许。')}</Text>}
     {(pairingBusy || !!pairingError) && <Text accessibilityLiveRegion="polite" role="status"
       style={[styles.note, !pairingBusy && styles.error]}>
-      {t(pairingBusy ? codeLocked ? '正在检查连接…' : '正在配对…' : pairingError)}
+      {t(pairingBusy ? checkExisting ? '正在检查连接…' : '正在配对…' : pairingError)}
     </Text>}
     <View style={[styles.actions, stackActions && styles.stack]}>
-      {codeLocked && <ComputerButton label={t(web ? '检查电脑身份' : '检查连接')} disabled={!canInspect}
+      {checkExisting && <ComputerButton label={t(web ? '检查电脑身份' : '检查连接')} disabled={!canInspect}
         stretch={!stackActions} onPress={submitAddress} />}
-      {!pairing.automatic && !codeLocked && <ComputerButton label={t('配对')} primary disabled={!canPair} stretch={!stackActions} onPress={submitPairing} />}
+      {!pairing.automatic && !checkExisting && <ComputerButton label={t('配对')} primary disabled={!canPair} stretch={!stackActions} onPress={submitPairing} />}
       {editingTarget && target && <Pressable ref={revokeButton} accessibilityRole="button" accessibilityLabel={t('删除电脑')}
         accessibilityState={{ disabled: targetMutationPending }} disabled={targetMutationPending}
         onPress={() => {
@@ -410,8 +431,18 @@ export function ComputerSettings({ t, native, destination, choices, bridgeLoadin
     </View>
   </View>;
 
-  const pairedCount = targets.filter(item => item.status !== 'pending' && item.status !== 'reauthorize').length;
-  const onlineCount = targets.filter(item => item.status === 'online' || item.status === 'blocked').length;
+  const pairedCount = targets.filter(item => item.epoch && item.status !== 'pending' && item.status !== 'reauthorize').length;
+  const result = records.find(row => row.deviceId === receiver?.pairedDeviceId && row.status === 'pending') ??
+    records.find(row => row.deviceId === receiver?.pairedDeviceId) ?? (targets.length === 1 ? targets[0] : undefined);
+  const outcome = result?.status === 'pending' || (result && !result.epoch)
+    ? receiver?.confirmationTimedOut && result.deviceId === receiver.pairedDeviceId
+      ? '电脑确认超时，结果待查。请刷新状态，暂勿重复配对。'
+      : '已保存连接信息，配对待确认。请刷新状态。'
+    : result?.status === 'offline' ? '已配对 · 离线，恢复连接后可重试。'
+    : result?.status === 'reauthorize' ? '需要重新配对'
+    : result?.status === 'blocked' ? '已配对 · 在线 · 暂无法使用'
+    : result?.status === 'online' && receiver?.pairedDeviceId === result.deviceId ? '已配对 · 在线 · 可用' : undefined;
+  const onlineCount = targets.filter(item => item.epoch && (item.status === 'online' || item.status === 'blocked')).length;
   const heading = <View style={[styles.row, styles.listHeader]}>
     <View style={styles.listSummary}>
       <Text accessibilityRole="header" style={styles.heading}>{t(destination ? '下一段文字去向' : '已配置电脑')}</Text>
@@ -419,6 +450,14 @@ export function ComputerSettings({ t, native, destination, choices, bridgeLoadin
         {receiver.targetLoading ? t('正在检查连接…') : t('已配对 {count} 台 · 在线 {online} 台')
           .replace('{count}', String(pairedCount)).replace('{online}', String(onlineCount))}
       </Text>}
+      {!pairing && !receiver?.targetLoading && !receiver?.bindingReadFailed && outcome && result &&
+        <Text testID="connection-outcome" role="status" accessibilityLiveRegion="polite" style={styles.note}>
+          {targets.length > 1 ? result.name + ' · ' + result.address + ' · ' : ''}{t(outcome)}
+        </Text>}
+      {!pairing && !receiver?.targetLoading && !receiver?.bindingReadFailed && !!result?.epoch &&
+        result.deviceId === receiver?.pairedDeviceId && result.epoch === receiver.reusedPairingEpoch &&
+        (result.status === 'online' || result.status === 'blocked') &&
+        <Text role="status" accessibilityLiveRegion="polite" style={styles.note}>{t('已沿用原配对，未使用新码。')}</Text>}
       {target && statusRefresh?.deviceId === target.deviceId && statusRefresh.result !== 'pending' &&
         <Text role="status" accessibilityLiveRegion="polite" style={styles.candidateAddress}>
           {t(statusRefresh.result === 'updated' || target.status === 'blocked' ? '已刷新连接状态' : '无法刷新连接状态。请重试。')}
@@ -443,7 +482,8 @@ export function ComputerSettings({ t, native, destination, choices, bridgeLoadin
     const disabled = actionsLocked || item.status === 'reauthorize' || (choices?.disabled ?? destination?.disabled ?? true);
     const name = device ? computerTitle(device) : item.name;
     const status = t(targetMessages[item.status]);
-    const detail = item.reason || (current && destination?.problem) ? '请检查电脑连接。'
+    const detail = item.status === 'blocked' && item.reason ? item.reason
+      : item.reason || (current && destination?.problem) ? '请检查电脑连接。'
       : item.status === 'online' && selectable && targets.length === 1
         ? destinationNote(item.panelDraft ? 'panel' : destination.mode) : undefined;
     const label = [name, item.address, status, detail && t(detail)].filter(Boolean).join(' · ');

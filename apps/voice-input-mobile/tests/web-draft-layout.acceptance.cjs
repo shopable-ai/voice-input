@@ -91,6 +91,8 @@ for (const [width, height] of viewports) {
       assert.deepEqual(await checkLayout(true, empty), fullWidth);
       await page.reload();
       await empty.waitFor();
+      assert.deepEqual(await checkLayout(false, empty), fullWidth);
+      await expand.tap();
       assert.deepEqual(await checkLayout(true, empty), fullWidth);
 
       await devices.tap();
@@ -130,6 +132,8 @@ for (const [width, height] of viewports) {
 
       await page.reload();
       await renderedFirst.waitFor();
+      assert.deepEqual(await checkLayout(false, renderedFirst), fullWidth);
+      await expand.tap();
       await button('编辑文稿').tap();
       assert.equal(await edit.inputValue(), draft);
       assert.deepEqual(await checkLayout(true), fullWidth);

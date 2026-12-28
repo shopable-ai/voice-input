@@ -1,5 +1,28 @@
-import React, {useMemo, useState} from 'react';
-import {Platform, StyleSheet, Text, useWindowDimensions, View, type TextProps} from 'react-native';
+import React, {useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View, type TextProps} from 'react-native';
+
+// One native scroll window for both speech and status. Let the layout engine
+// wrap the entire string, including emoji, line breaks and interim corrections.
+// Passive updates must not win the responder from hold, tap or shortcut swipes.
+export function CaptionWindow({height,followTail,revision,interactive,children}:{
+ height:number;followTail:boolean;revision:string;interactive:boolean;children:React.ReactNode;
+}){
+ const scroll=useRef<React.ComponentRef<typeof ScrollView>>(null);
+ const [overflow,setOverflow]=useState(false);
+ const align=React.useCallback(()=>{
+  if(followTail)scroll.current?.scrollToEnd({animated:false});
+  else scroll.current?.scrollTo({y:0,animated:false});
+ },[followTail]);
+ useLayoutEffect(align,[align,revision,height]);
+ const enabled=interactive&&overflow;
+ return <ScrollView ref={scroll} testID="voice-caption-window" style={{height,flex:1,minWidth:0}}
+   contentContainerStyle={{flexGrow:1,justifyContent:'center'}}
+   pointerEvents={enabled?'auto':'none'} scrollEnabled={enabled} showsVerticalScrollIndicator={enabled}
+   bounces={false} overScrollMode="never" keyboardShouldPersistTaps="handled"
+   onContentSizeChange={(_,contentHeight)=>{setOverflow(contentHeight>height+0.5);align()}}>
+   {children}
+ </ScrollView>;
+}
 
 const fontSize = 14;
 const lineHeight = 18;
@@ -31,7 +54,19 @@ function tailStart(text: string, columns: number) {
   return first === last ? 0 : first;
 }
 
-export function TranscriptText({text, ...props}: TextProps & {text: string}) {
+type TranscriptProps = TextProps & {text: string};
+
+export function TranscriptText({inWindow, ...props}: TranscriptProps & {inWindow?: boolean}) {
+  // A scrollable parent owns the viewport. Keep the complete text in native
+  // layout so the newest line can be followed without guessing glyph widths.
+  if (inWindow) {
+    const {text, ...rest} = props;
+    return <Text {...rest} textBreakStrategy="simple" style={[styles.text, {lineHeight: 20}]}>{text}</Text>;
+  }
+  return <SummaryText {...props}/>;
+}
+
+function SummaryText({text, ...props}: TranscriptProps) {
   const [width, setWidth] = useState(0);
   const {fontScale, scale} = useWindowDimensions();
   const em = android ? Math.ceil(fontSize * fontScale * scale) / scale : fontSize * fontScale;
@@ -57,5 +92,5 @@ const styles = StyleSheet.create({
   window: {overflow: 'hidden', justifyContent: 'flex-end'},
   anchor: {position: 'absolute', left: 0, right: 0, bottom: 0, justifyContent: 'center'},
   prefix: {display: 'none'},
-  text: {fontSize, lineHeight, color: '#35564a', flexShrink: 0, includeFontPadding: false},
+  text: {fontSize, lineHeight, color: '#fff', textAlign:'center', fontWeight:'600', textShadowColor:'#061532', textShadowRadius:6, flexShrink: 0, includeFontPadding: false},
 });

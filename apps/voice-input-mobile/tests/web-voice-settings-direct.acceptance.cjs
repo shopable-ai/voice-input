@@ -485,10 +485,16 @@ async function pairing(a) {
     await block(a,blocked);
     const b=await snap(a,'keyboard-before');await p.getByTestId('voice-pane').press('Enter');
     await until(async()=>(await ui(p)).failures===b.ui.failures+1,'键盘拒绝');
-    const opener=btn(p,'配对电脑');await opener.tap();const sheet=dialog(p,'电脑连接');
+    const opener=p.getByTestId('app-toolbar').getByTestId('cloud-computer').and(btn(p,'配对电脑'));
+    await opener.waitFor();
+    assert.equal(await p.getByTestId('cloud-computer').count(),1);
+    assert.equal(await p.getByTestId('voice-computer-action').count(),0);
+    await opener.tap();const sheet=dialog(p,'电脑连接');
     await btn(sheet,'手动添加').click();await snap(a,'pair-form');
     await btn(sheet,'取消').click();await btn(sheet,'关闭').click();
-    await p.waitForFunction(()=>document.activeElement?.getAttribute('data-testid')==='voice-computer-action');
+    await sheet.waitFor({state:'hidden'});
+    await p.waitForFunction(()=>document.activeElement?.getAttribute('data-testid')==='cloud-computer');
+    assert.ok(await opener.evaluate(node=>node===document.activeElement));
     quiet(b,await snap(a,'refocus'));assert.equal(a.paired,false);
   });
   await scenario(a,'A00-local','主动选本地，重载仍为本地。录音只存手机，零电脑捕获',async()=>{

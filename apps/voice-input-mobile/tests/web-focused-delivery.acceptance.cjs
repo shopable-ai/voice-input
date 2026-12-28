@@ -24,7 +24,16 @@ const written = '电脑已完成写入';
 const offlineReason = '无法连接已配对电脑。请确认接收器正在运行且手机与电脑连接同一局域网，再刷新状态。';
 const caption = page => page.getByTestId('voice-transcript-caption');
 const button = (scope, name) => scope.getByRole('button', {name, exact: true});
-const status = (page, text) => caption(page).and(page.getByText(text, {exact: true})).waitFor();
+async function reopenDeviceRail(page) {
+  const rail=page.getByTestId('device-rail');
+  await rail.waitFor({state:'hidden'});
+  const toggle=button(page.getByTestId('app-toolbar'),'展开右侧设备');
+  if(!await toggle.isVisible())await button(page,'更多操作').click();
+  await button(page,'展开右侧设备').click();
+  await rail.getByRole('button').first().waitFor();
+}
+
+const status = (page, text) => caption(page).or(page.getByTestId('cloud-outcome')).and(page.getByText(text, {exact: true})).waitFor();
 let browser, microphoneDirectory;
 
 before(async () => {
@@ -69,6 +78,7 @@ async function recordEvidence(name, page, receiver, timeline, layout) {
 }
 
 async function withApp(t, run, prepare, {locale = 'zh-CN', viewport = {width: 390, height: 844}, grantMic = true, recording} = {}) {
+  if(process.env.CLOUD_RECORD_STREAM==='1'&&t.name.startsWith('normal touch release automatically'))recording='cloud-stream';
   const recordVideo = evidence && recording ? {dir:evidence, size:viewport} : undefined;
   const context = await browser.newContext({locale, viewport,
     hasTouch: true, serviceWorkers: 'block', recordVideo});
@@ -286,6 +296,11 @@ async function streamAsr(context, timeline, errors, maxAttempts = 1) {
 async function liveCaption(page, stream, errors, {text = '实时草稿', revised} = {}) {
   await until(() => stream.frames >= 2 && stream.nonSilent, 'non-silent production PCM during recording', errors);
   assert.equal(stream.stopped, false);
+  // The delivery fixture runs production browser capture. It must never use the
+  // UI-only controlled voice hook from the visual gesture tests.
+  assert.equal(await page.evaluate(()=>typeof window.__voiceInputUiTest),'undefined');
+  await page.getByTestId('cloud-clock').waitFor();
+  assert.equal(await page.getByTestId('cloud-mic').count(),0);
   const firstBytes = stream.bytes;
   stream.reply(text, false, true);
   await status(page, text);
@@ -304,6 +319,7 @@ async function liveCaption(page, stream, errors, {text = '实时草稿', revised
 
 async function finishStream(page, stream, errors, pcmIndex) {
   await until(() => stream.stopped, 'end marker on the original audio socket', errors);
+  await page.getByTestId('cloud-clock').waitFor({state:'detached'});
   const capture = (await audit(page)).pcm[pcmIndex];
   assert.equal(capture?.stopped, true, 'production worklet acknowledged its stop');
   assert.deepEqual(stream.chunks, capture.chunks, 'all captured PCM, including any tail, must precede the end marker');
@@ -480,6 +496,7 @@ test('normal touch release automatically delivers one proved streaming final and
     assert.equal(await button(page, '停止').count(), 0);
     assert.equal(receiver.posts.length, 0);
     assert.equal(receiver.target.text, initialText);
+    assert.equal(await page.getByTestId('cloud-recording-mic').count(),1);
     await recordEvidence('web-stream-partial', page, receiver, timeline, {asr: live});
 
     timeline.push('touch-release');
@@ -748,7 +765,7 @@ async function stopStreaming({context, page, receiver, timeline, errors}, {
   const attemptIndex = fixture.attempts.length;
   const previous = await audit(page);
   const pane = page.getByTestId('voice-pane');
-  if (tap) await page.getByTestId('voice-transcript').tap();
+  if (tap) await page.getByTestId('voice-tap').tap();
   else await pane.press('Enter');
   const stop = button(page, '停止');
   await stop.waitFor();
@@ -861,7 +878,7 @@ for (const oldGrant of [false, true]) {
       assert.equal(await page.getByRole('dialog').count(), 0);
 
       const settings = page.getByRole('dialog', {name: '设置', exact: true});
-      await page.getByTestId('voice-settings').and(button(page, '打开语音设置')).tap();
+      await page.getByTestId('cloud-settings').and(button(page, '打开设置')).tap();
       await settings.getByRole('button', {name: '语音服务', exact: true, pressed: true}).waitFor();
       await settings.getByTestId('active-asr-address').and(settings.getByText(legacyUrl, {exact: true})).waitFor();
       await settings.getByText(legacyBlocked, {exact: true}).waitFor();
@@ -1000,6 +1017,7 @@ test('selecting local draft keeps one recording local and selecting the computer
     await button(page, '展开右侧设备').click();
     await rail.getByRole('button', {name: computerName, exact: true, pressed: true}).waitFor();
     await local.click();
+    await reopenDeviceRail(page);
     await rail.getByRole('button', {name: '本地文稿', exact: true, pressed: true}).waitFor();
     assert.equal(await page.getByRole('dialog').count(), 0);
     assert.deepEqual(timeline, []);
@@ -1015,7 +1033,9 @@ test('selecting local draft keeps one recording local and selecting the computer
     assert.deepEqual(receiver.writes, []);
     await recordEvidence('web-target-local-draft', page, receiver, timeline);
 
+    await reopenDeviceRail(page);
     await computer.click();
+    await reopenDeviceRail(page);
     await rail.getByRole('button', {name: computerName, exact: true, pressed: true}).waitFor();
     await button(page, '显示文稿').waitFor();
     assert.equal(await page.getByRole('dialog').count(), 0);
@@ -1119,7 +1139,7 @@ test('the direct computer sheet has no delivery footer and More actions opens th
     assert.equal(await computers.getByTestId('open-receiver-delivery').count(), 0);
     await button(computers, '关闭').click();
 
-    await button(page, '编辑文稿').click();
+    await button(await openMore(page), '编辑文稿').click();
     const manualDraft = '从菜单发送的文稿';
     await page.getByRole('textbox', {name: 'Markdown 源文', exact: true}).fill(manualDraft);
     await openMore(page);
@@ -1147,7 +1167,7 @@ const undoCandidate = '松手撤销上一句';
 const rejectedNewline = '换行需要多行输入框。';
 const shortcutSurface = page => page.getByTestId('voice-transcript');
 const moreMenu = page => page.getByRole('dialog', {name: '更多操作', exact: true});
-const shortcutCaption = (page, text) => caption(page).and(page.getByText(text, {exact: true}));
+const shortcutCaption = (page, text) => caption(page).or(page.getByTestId('cloud-outcome')).and(page.getByText(text, {exact: true}));
 
 async function openMore(page) {
   await button(page.getByTestId('app-toolbar'), '更多操作').tap();
@@ -1264,7 +1284,7 @@ for (const {label, viewport, doubleText} of [
       };
 
       await page.getByText('电脑未配对', {exact: true}).waitFor();
-      await draft.getByText('文稿为空').waitFor();
+      assert.equal(await draft.innerText(), '');
       await pane.waitFor();
       await capture('default');
       let menu = await openMore(page);
@@ -1430,7 +1450,7 @@ for (const {label, viewport, doubleText} of [
       }
       assert.deepEqual(problems, []);
 
-      await button(page, '全屏语音').click();
+      await button(await openMore(page), '全屏语音').click();
       await page.getByTestId('draft-pane').waitFor({state: 'hidden'});
       assert.equal(await page.getByText(/^(点击录音|免长按录音)$/).count(), 0);
       await recordEvidence('web-home-' + label + '-voice-only', page, receiver, timeline);
@@ -1465,9 +1485,9 @@ function checkUndo(receiver, voice, text) {
 test('More actions exposes touch and keyboard alternatives that preserve one independent LF', async t => {
   await withApp(t, async app => {
     const {page, receiver, timeline} = app;
-    await button(page, '编辑文稿').click();
+    await button(await openMore(page), '编辑文稿').click();
     await page.getByRole('textbox', {name: 'Markdown 源文'}).fill('本机测试文稿');
-    await button(page, '保存文稿').click();
+    await button(await openMore(page), '保存文稿').click();
     const {stream} = await stopStreaming(app);
     stream.finish();
     await status(page, written);
@@ -1518,7 +1538,7 @@ test('a single-line rejection explains the independent newline and leaves both f
     }
     receiver.multiline = false;
     Object.assign(receiver.target, {text: 'AB', start: 1, end: 1});
-    await page.getByTestId('draft-content').getByText('文稿为空').waitFor();
+    assert.equal(await page.getByTestId('draft-content').innerText(), '');
     await button(await openMore(page), '换行').tap();
     await status(page, rejectedNewline);
     assert.equal(receiver.captureCount, 1);
@@ -1707,12 +1727,14 @@ test('switching the selected target or leaving the foreground invalidates a pend
     await armed.waitFor();
     await local.focus();
     await page.keyboard.press('Enter');
+    await reopenDeviceRail(page);
     await rail.getByRole('button', {name:'本地文稿', exact:true, pressed:true}).waitFor();
     await armed.waitFor({state:'hidden'});
     await touch.end();
     assertShortcutUnchanged(receiver);
     await recordEvidence('web-shortcut-cancel-target-switch', page, receiver, timeline);
     await computer.click();
+    await reopenDeviceRail(page);
     await rail.getByRole('button', {name:'Focused receiver fixture', exact:true, pressed:true}).waitFor();
 
     touch = await touchHold(context, page, surface);
@@ -1748,8 +1770,9 @@ test('unpaired touch and keyboard fail once per attempt; explicit Local Draft re
     await page.getByText('电脑未配对', {exact:true}).waitFor();
     const hold = await touchHold(context, page);
     await status(page, blocked);
-    const recovery = page.getByTestId('voice-computer-action').and(button(page, '配对电脑'));
+    const recovery = headerRecovery(page, '配对电脑');
     await recovery.waitFor();
+    assert.equal(await page.getByTestId('voice-computer-action').count(), 0);
     await hold.move(-95);
     await recordEvidence('web-unpaired-press', page, receiver, timeline);
     await hold.end();
@@ -1784,7 +1807,7 @@ test('unpaired touch and keyboard fail once per attempt; explicit Local Draft re
     await button(connection, '关闭').click();
     await connection.waitFor({state:'hidden'});
     await status(page, blocked);
-    await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'voice-computer-action');
+    await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'cloud-computer');
     const afterRecovery = await audit(page);
     assert.deepEqual(afterRecovery.sounds, observed.sounds);
     assert.deepEqual(afterRecovery.haptics, observed.haptics);
@@ -1797,9 +1820,11 @@ test('unpaired touch and keyboard fail once per attempt; explicit Local Draft re
     await local.click();
     await page.getByTestId('app-toolbar').getByRole('heading', {name:'本地文稿', exact:true}).waitFor();
     assert.equal(await recovery.count(), 0);
+    await headerRecovery(page, '选择或配对电脑').waitFor();
     assert.equal((await audit(page)).microphones, 0);
     await page.reload();
     await page.getByTestId('app-toolbar').getByRole('heading', {name:'本地文稿', exact:true}).waitFor();
+    await reopenDeviceRail(page);
     await local.waitFor();
     assert.equal(await local.getAttribute('aria-pressed'), 'true');
     assert.equal(await button(page, '免长按录音').count(), 0);
@@ -1826,93 +1851,142 @@ function assertNoRecoverySideEffects(receiver, observed, stream) {
   assert.equal(receiver.control.text, controlText);
 }
 
-async function recoveryLayout(recovery, pairing) {
+const headerRecovery = (page, name) => page.getByTestId('app-toolbar').getByTestId('cloud-computer')
+  .and(button(page, name));
+
+async function recoveryLayout(recovery) {
+  const page = recovery.page();
   await recovery.locator('img').first().waitFor({state:'attached'});
-  await recovery.page().waitForFunction(() => {
-    const rail = document.querySelector('[data-testid="device-rail"]:not([aria-hidden="true"])')?.getBoundingClientRect();
-    const board = document.querySelector('[data-testid="gesture-board"]')?.getBoundingClientRect();
-    return !rail?.height || board && (rail.bottom <= board.top || rail.left >= board.right);
-  });
+  await page.getByTestId('gesture-board').waitFor();
+  await page.getByTestId('voice-caption-window').waitFor();
+  assert.equal(await page.getByTestId('cloud-computer').count(), 1);
+  assert.equal(await page.getByTestId('voice-computer-action').count(), 0);
   const layout = await recovery.evaluate(async node => {
     const images = [...node.querySelectorAll('img')];
     await Promise.all(images.map(image => image.decode()));
-    const text = document.querySelector('[data-testid="voice-transcript-caption"]');
+    await document.fonts.ready;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const find = id => document.querySelector('[data-testid="' + id + '"]');
+    const rect = ({left, top, right, bottom, width, height}) => ({left, top, right, bottom, width, height});
+    const box = el => el?.getClientRects().length ? rect(el.getBoundingClientRect()) : null;
+    const text = find('voice-transcript-caption');
     const transcript = text.closest('[data-testid="voice-transcript"]');
-    const pane = document.querySelector('[data-testid="voice-pane"]');
+    const pane = find('voice-pane');
+    const viewport = box(find('voice-caption-window'));
     const range = document.createRange();
     range.selectNodeContents(text);
-    const rect = ({left, top, right, bottom, width, height}) => ({left, top, right, bottom, width, height});
-    const action = rect(node.getBoundingClientRect());
-    const rail = document.querySelector('[data-testid="device-rail"]:not([aria-hidden="true"])');
-    const board = document.querySelector('[data-testid="gesture-board"]');
-    return {action, transcript: rect(transcript.getBoundingClientRect()), pane: rect(pane.getBoundingClientRect()),
-      lines: [...range.getClientRects()].map(rect), image: rect(images[0].getBoundingClientRect()),
+    // Ignore clipped lines and group mixed-script glyph runs by their visible row.
+    const lines = [...range.getClientRects()].map(rect).filter(line => {
+      const center = (line.top + line.bottom) / 2;
+      return line.width && center >= viewport.top && center < viewport.bottom;
+    });
+    const action = box(node);
+    const board = box(find('gesture-board'));
+    const center = {x:board.left + board.width / 2, y:board.top + board.height / 2};
+    const voiceHits = [-21.5, 0, 21.5].flatMap(dx => [-21.5, 0, 21.5].map(dy => {
+      const hit = document.elementFromPoint(center.x + dx, center.y + dy);
+      return hit?.closest('[role="button"]') === pane && !transcript.contains(hit);
+    }));
+    const rail = find('device-rail');
+    return {action, toolbar: box(find('app-toolbar')), transcript: box(transcript), pane: box(pane),
+      draft:box(find('draft-pane')), splitter:box(find('draft-splitter-line')), viewport, center, board,
+      lines, lineHeight:parseFloat(getComputedStyle(text).lineHeight), image: rect(images[0].getBoundingClientRect()),
       actionHit: node.contains(document.elementFromPoint(action.right - 2, action.top + action.height / 2)),
-      voiceHit: pane.contains(document.elementFromPoint(action.left - 2, action.top + action.height / 2)),
-      icons: images.map(image => decodeURIComponent(image.currentSrc).match(/[/](computer|add-device)(?:[.][a-f0-9]{32})?[.]png(?:[?]|$)/)?.[1]),
-      visibleLabel: node.textContent, rail: rail?.getClientRects().length ? rect(rail.getBoundingClientRect()) : null,
-      board: board && rect(board.getBoundingClientRect()),
-      caption: text.textContent};
+      voiceHits, icons:images.map(image => {
+        const url = new URL(image.currentSrc);
+        return (url.searchParams.get('unstable_path') || url.pathname).split('/').at(-1);
+      }),
+      inlineControls:transcript.querySelectorAll('img,button,[role="button"]').length,
+      visibleLabel:node.textContent, rail:box(rail), railPosition:rail && getComputedStyle(rail).position,
+      caption:text.textContent};
   });
-  const {action, image, lines, transcript, pane} = layout;
+  const {action, image, lines, transcript, pane, toolbar, viewport} = layout;
   assert.deepEqual([action.width, action.height], [44, 44]);
   assert.ok(image.width >= 18 && image.height >= 18);
-  assert.deepEqual(layout.icons, pairing ? ['computer', 'add-device'] : ['computer']);
-  assert.ok(action.top >= pane.top && action.bottom <= pane.bottom && action.right <= pane.right);
+  assert.equal(layout.icons.length, 1);
+  assert.match(layout.icons[0], /^top-screen(?:[.-][a-f0-9]{32})?[.]png$/);
+  assert.ok(action.top >= toolbar.top && action.bottom <= toolbar.bottom && action.right <= toolbar.right);
+  assert.ok(action.left > toolbar.left + toolbar.width / 2 && action.bottom <= pane.top);
   assert.equal(layout.visibleLabel, '');
-  assert.ok(lines.length && lines.every(line => line.right <= action.left - 4 && line.bottom <= transcript.bottom));
-  assert.ok(layout.actionHit && layout.voiceHit, JSON.stringify(layout));
+  assert.equal(layout.inlineControls, 0);
+  assert.ok(viewport.top >= transcript.top && viewport.bottom <= transcript.bottom);
+  const rows = new Set(lines.map(line => Math.floor(((line.top + line.bottom) / 2 - viewport.top) / layout.lineHeight)));
+  assert.ok(viewport.height <= 2 * layout.lineHeight + 1 && rows.size >= 1 && rows.size <= 2, JSON.stringify(layout));
+  assert.ok(lines.every(line => line.left >= viewport.left - 1 && line.right <= viewport.right + 1));
+  assert.ok(layout.actionHit && layout.voiceHits.every(Boolean), JSON.stringify(layout));
   if (layout.rail) {
-    assert.ok(layout.rail.bottom <= transcript.top || layout.rail.top >= transcript.bottom,
-      JSON.stringify(layout));
-    assert.ok(layout.rail.bottom <= layout.board.top || layout.rail.left >= layout.board.right,
+    assert.equal(layout.railPosition, 'absolute');
+    assert.ok(layout.rail.right <= toolbar.right && layout.rail.top >= toolbar.bottom);
+    // Expanded cards can cover the right edge. The text must keep its original wrap.
+    assert.ok(layout.rail.left > layout.center.x + 22, JSON.stringify(layout));
+  } else {
+    assert.ok(viewport.left >= pane.left && viewport.right <= pane.right && viewport.bottom <= layout.board.top + 1,
       JSON.stringify(layout));
   }
   return layout;
 }
 
+function assertRailDoesNotReflow(before, after) {
+  for (const id of ['toolbar','action','draft','splitter','pane','transcript','viewport','lines','board']) {
+    assert.deepEqual(after[id], before[id], id + ' must stay fixed when the rail toggles');
+  }
+}
+
 for (const scenario of [
   {locale: 'en-US', viewport:{width:320, height:568}, label:'Pair a computer', name:'320-en',
-    unpaired:'Computer not paired', empty:'Draft is empty', full:'Full-screen voice',
+    unpaired:'Computer not paired', full:'Full-screen voice',
     blocked:'Pair a computer or choose Local Draft.', connection:'Computers',
     check:'Check computer', offlineTitle:'Computer offline'},
   {locale: 'ja-JP', viewport:{width:844, height:390}, label:'PC をペアリング', name:'844-ja',
-    unpaired:'PC 未ペアリング', empty:'下書きは空です', full:'全画面音声入力',
+    unpaired:'PC 未ペアリング', full:'全画面音声入力',
     blocked:'PC をペアリングするか、ローカル原稿を選んでください。', connection:'PC 接続',
     check:'PC を確認', offlineTitle:'PC オフライン'},
 ]) {
   test('recovery layout, hit testing and keyboard in ' + scenario.name, async t => {
     let paired = false;
-    await withApp(t, async ({page, receiver, timeline}) => {
+    await withApp(t, async ({context, page, receiver, timeline}) => {
       const toolbar = page.getByTestId('app-toolbar');
       await toolbar.getByText(scenario.unpaired, {exact:true}).waitFor();
-      await page.getByTestId('draft-pane').getByText(scenario.empty, {exact:true}).waitFor();
+      const enterFull = async () => {
+        await toolbar.getByTestId('cloud-more').click();
+        await button(page.getByRole('dialog'), scenario.full).click();
+        await toolbar.getByTestId('cloud-layout').waitFor();
+      };
+      await page.getByTestId('draft-content').waitFor();
+      assert.equal(await page.getByTestId('draft-content').innerText(), '');
       const pane = page.getByTestId('voice-pane');
       await pane.press('Enter');
       await status(page, scenario.blocked);
-      const recovery = page.getByTestId('voice-computer-action').and(button(page, scenario.label));
-      const split = await recoveryLayout(recovery, true);
+      const recovery = headerRecovery(page, scenario.label);
+      const split = await recoveryLayout(recovery);
       assert.equal(await recovery.count(), 1);
       await recordEvidence('web-recovery-split-' + scenario.name, page, receiver, timeline, split);
-      await page.keyboard.press('Tab');
-      assert.ok(await recovery.evaluate(node => node === document.activeElement));
+      await tabTo(page, recovery);
       await page.keyboard.press('Enter');
       const connection = page.getByRole('dialog', {name:scenario.connection, exact:true});
       await connection.waitFor();
       await page.keyboard.press('Escape');
       await connection.waitFor({state:'hidden'});
-      await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'voice-computer-action');
+      await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'cloud-computer');
       await status(page, scenario.blocked);
       await toolbar.locator('[aria-controls="device-rail"]').click();
       await page.getByTestId('device-rail').getByRole('button').first().waitFor();
-      const expandedSplit = await recoveryLayout(recovery, true);
+      const expandedSplit = await recoveryLayout(recovery);
       assert.ok(expandedSplit.rail);
+      assertRailDoesNotReflow(split, expandedSplit);
       await recordEvidence('web-recovery-split-rail-' + scenario.name, page, receiver, timeline, expandedSplit);
-      await button(toolbar, scenario.full).click();
-      const full = await recoveryLayout(recovery, true);
+      await enterFull();
+      const full = await recoveryLayout(recovery);
       assert.ok(full.rail);
       await recordEvidence('web-recovery-full-rail-' + scenario.name, page, receiver, timeline, full);
-      await page.touchscreen.tap(full.action.left - 2, full.action.top + 10);
+      const toggle = toolbar.locator('[aria-controls="device-rail"]');
+      await toggle.click();
+      await page.getByTestId('device-rail').waitFor({state:'hidden'});
+      assertRailDoesNotReflow(full, await recoveryLayout(recovery));
+      await toggle.click();
+      await page.getByTestId('device-rail').getByRole('button').first().waitFor();
+      assertRailDoesNotReflow(full, await recoveryLayout(recovery));
+      await page.touchscreen.tap(full.center.x, full.center.y);
       assert.equal(await connection.count(), 0);
       await status(page, scenario.blocked);
       await recovery.tap();
@@ -1927,15 +2001,37 @@ for (const scenario of [
       await toolbar.getByText(receiver.binding.deviceName, {exact:true}).waitFor();
       await toolbar.locator('[aria-controls="device-rail"]').click({trial:true});
       await pane.press('Enter');
-      const check = page.getByTestId('voice-computer-action').and(button(page, scenario.check));
+      const check = headerRecovery(page, scenario.check);
       await check.waitFor();
-      const offline = await recoveryLayout(check, false);
+      const offline = await recoveryLayout(check);
       await recordEvidence('web-recovery-offline-' + scenario.name, page, receiver, timeline, offline);
-      await button(toolbar, scenario.full).click();
+      await enterFull();
       await page.getByTestId('device-rail').getByRole('button').first().waitFor();
-      const offlineFull = await recoveryLayout(check, false);
+      const offlineFull = await recoveryLayout(check);
       assert.ok(offlineFull.rail);
       await recordEvidence('web-recovery-offline-full-rail-' + scenario.name, page, receiver, timeline, offlineFull);
+      await toggle.click();
+      await page.getByTestId('device-rail').waitFor({state:'hidden'});
+      assertRailDoesNotReflow(offlineFull, await recoveryLayout(check));
+      if (scenario.viewport.width === 320) {
+        const scroll = page.getByTestId('voice-caption-window');
+        assert.ok(await scroll.evaluate(node => node.scrollHeight > node.clientHeight && node.scrollTop === 0));
+        const before = await audit(page);
+        const drag = await touchHold(context, page, scroll);
+        await drag.move(-22);
+        await drag.move(-60);
+        await drag.move(-90);
+        await drag.end();
+        await page.waitForFunction(() => {
+          const node = document.querySelector('[data-testid="voice-caption-window"]');
+          return node && node.scrollTop > 0 && node.scrollTop + node.clientHeight >= node.scrollHeight - 1;
+        });
+        const scrolled = await recoveryLayout(check);
+        assert.deepEqual(scrolled.board, offlineFull.board);
+        assert.equal(scrolled.caption, offlineFull.caption);
+        assert.deepEqual((await audit(page)).sounds, before.sounds);
+        await recordEvidence('web-recovery-offline-tail-' + scenario.name, page, receiver, timeline, scrolled);
+      }
       assertNoRecoverySideEffects(receiver, await audit(page));
     }, (context, _page, receiver) => context.route(origin + '/voice-input/receiver/binding', route =>
       route.fulfill({json: paired ? {...receiver.binding, online:false, receiveReady:false, applyReady:false} : null})),
@@ -1964,8 +2060,8 @@ test('known offline fails on down and honors disabled sound and haptic preferenc
     assert.equal(receiver.captureCount, 0);
     assert.equal(stream.attempts.length, 0);
     assert.deepEqual(receiver.posts, []);
-    const recovery = page.getByTestId('voice-computer-action').and(button(page, '检查电脑'));
-    await recordEvidence('web-offline-silent', page, receiver, timeline, await recoveryLayout(recovery, false));
+    const recovery = headerRecovery(page, '检查电脑');
+    await recordEvidence('web-offline-silent', page, receiver, timeline, await recoveryLayout(recovery));
     await recovery.tap();
     const connection = page.getByRole('dialog', {name:'电脑连接', exact:true});
     await connection.waitFor();
@@ -1990,6 +2086,9 @@ test('known offline fails on down and honors disabled sound and haptic preferenc
     await button(connection, '关闭').click();
     await connection.waitFor({state:'hidden'});
     await recovery.waitFor({state:'detached'});
+    await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'cloud-computer');
+    await headerRecovery(page, receiver.binding.deviceName).waitFor();
+    assert.equal(await page.getByTestId('voice-computer-action').count(), 0);
     assertNoRecoverySideEffects(receiver, await audit(page), stream);
     await recordEvidence('web-recovery-online', page, receiver, timeline);
   }, (_context, _page, receiver) => Object.assign(receiver.binding, {online:false, receiveReady:false, applyReady:false}));
@@ -2019,7 +2118,7 @@ test('practice and voice setup keep their controls, and finalizing keeps the tex
   await withApp(t, async app => {
     const {page, context, receiver, timeline} = app;
     await status(page, '识别服务尚未配置');
-    const gear = page.getByTestId('voice-settings').and(button(page, '打开语音设置'));
+    const gear = page.getByTestId('cloud-settings').and(button(page, '打开设置'));
     const recovery = page.getByTestId('voice-computer-action');
     await gear.waitFor();
     assert.equal(await recovery.count(), 0);
@@ -2065,12 +2164,12 @@ test('a later pairing consumes the old unpaired local choice before that pairing
     active = true;
     await page.reload();
     await page.getByTestId('app-toolbar').getByRole('heading', {name:'Focused receiver fixture', exact:true}).waitFor();
-    await button(page.getByTestId('app-toolbar'), '收起右侧设备').click();
+    await page.getByTestId('device-rail').waitFor({state:'hidden'});
     active = false;
     await page.reload();
     await page.getByText('电脑未配对', {exact:true}).waitFor();
-    await page.getByTestId('draft-pane').getByText('文稿为空', {exact:true}).waitFor();
-    await button(page.getByTestId('app-toolbar'), '编辑文稿').click({trial:true});
+    assert.equal(await page.getByTestId('draft-pane').innerText(), '');
+    await button(page.getByTestId('app-toolbar'), '更多操作').click({trial:true});
     await page.getByTestId('voice-pane').press('Enter');
     await status(page, '请先配对电脑，或选择本地文稿。');
     assert.equal((await audit(page)).microphones, 0);
@@ -2708,7 +2807,7 @@ for (const variant of ['focus', 'caret', 'readonly', 'restart']) {
       assert.equal(receiver.rejections[0].applyStatus, 'REJECTED');
       assert.equal(receiver.rejections[0].state, 'NOT_APPLIED');
       assert.equal(receiver.posts[0].invocationId, receiver.captureLog[0].id);
-      await button(page, '复制全文').click();
+      await button(await openMore(page), '复制全文').click();
       await page.waitForFunction(() => window.recoveryProbe.clipboard.length === 1);
       assert.equal(await page.evaluate(() => window.recoveryProbe.clipboard[0]), '## ' + termRaw + '\n');
       await recoveryEvidence('ar06-' + variant, app, {afterFault, mode: take.mode, format: take.format});
@@ -2937,7 +3036,7 @@ test('AR06 disconnect before admission keeps both fields untouched through recon
     await until(() => receiver.queries.length === 1, 'same-ID lookup on lost admission', errors);
     await status(page, '电脑结果待查，已保留原投递。');
     assert.deepEqual(await receiver.fields.read(), take.before.fields);
-    await button(page, '复制全文').click();
+    await button(await openMore(page), '复制全文').click();
     await page.waitForFunction(() => window.recoveryProbe.clipboard.length === 1);
     assert.equal(await page.evaluate(() => window.recoveryProbe.clipboard[0]), '## ' + termRaw + '\n');
     const [wire] = receiver.posts;
@@ -2966,3 +3065,125 @@ test('AR06 disconnect before admission keeps both fields untouched through recon
     await button(delivery, '关闭').click();
   });
 });
+
+test('cloud empty recording keeps its pane and shows the first partial without moving the controls', async t => {
+  await withApp(t, async ({context, page, receiver, timeline, errors}) => {
+    const stream = await streamAsr(context, timeline, errors);
+    const id = name => page.getByTestId(name);
+    await configureAsr(page);
+    await id('draft-content').waitFor();
+    assert.equal(await id('draft-content').innerText(),'');
+    assert.equal(await id('voice-settings').count(),0);
+    assert.equal(await page.evaluate(() => typeof window.__voiceInputUiTest), 'undefined');
+    await delay(350);
+    await page.evaluate(() => {
+      const el = key => document.querySelector('[data-testid="' + key + '"]');
+      const draft = el('draft-content');
+      const rect = key => {
+        const {x,y,width,height} = el(key).getBoundingClientRect();
+        return [x,y,width,height];
+      };
+      const samples = window.cloudSamples = [];
+      const tick = () => {
+        const caption = el('voice-transcript-caption')||el('cloud-outcome');
+        samples.push({ms: Math.round(performance.now()), recording: !!el('cloud-clock'),
+          same: draft === el('draft-content'), draft: draft.innerText, caption: caption.innerText, spoken:caption.getAttribute('aria-label'),
+          live: caption.getAttribute('aria-live'), color:getComputedStyle(caption).color,shadow:getComputedStyle(caption).textShadow,
+          pane:rect('draft-pane'), split:rect('draft-splitter'), board:rect('gesture-board'), orb:rect('gesture-handle')});
+        window.cloudFrame = requestAnimationFrame(tick);
+      };
+      tick();
+    });
+    const snap = async name => {
+      await delay(evidence ? 650 : 180);
+      if (evidence) await page.screenshot({path:join(evidence, name + '.png')});
+    };
+    const hold = await touchHold(context, page, id('gesture-handle'));
+    await until(() => stream.frames >= 2 && stream.nonSilent, 'audio frames', errors);
+    await id('cloud-clock').waitFor();
+    await snap('empty');
+    for (const [key,text] of [['first','春'], ['partial','春天来了，去海边走走。']]) {
+      stream.reply(text, false, true);
+      await status(page,text);
+      await snap(key);
+    }
+    await hold.move(-62,62);
+    await id('anchor-todo').waitFor();
+    await snap('todo');
+    await hold.move(-90);
+    await id('anchor-cancel').waitFor();
+    await snap('cancel');
+    await hold.end();
+    await status(page,'已取消本段');
+    await snap('cancelled');
+    const frames = await page.evaluate(() => {
+      cancelAnimationFrame(window.cloudFrame);
+      return window.cloudSamples;
+    });
+    if (evidence) await writeFile(join(evidence,'frames.json'),JSON.stringify(frames));
+    const live = frames.filter(f => f.recording);
+    assert.ok(live.some(f => f.caption === '' && f.spoken === '录音中' && f.live === 'polite'));
+    assert.ok(live.some(f => f.caption === '春' && f.color === 'rgb(255, 255, 255)'));
+    assert.ok(live.some(f => f.caption === '春天来了，去海边走走。'));
+    assert.ok(live.every(f => f.draft === ''), 'recording showed empty placeholder');
+    assert.ok(live.every(f => f.caption !== '录音中'));
+    for (const f of frames) {
+      assert.ok(f.same);
+      for (const key of ['pane','split','board']) assert.deepEqual(f[key],frames[0][key],key);
+    }
+    assert.equal(frames.at(-1).draft,'');
+    assert.equal(stream.stopped,false);
+    assert.deepEqual(receiver.posts,[]);
+    assert.deepEqual(receiver.writes,[]);
+    assert.equal(receiver.target.text,initialText);
+  }, undefined, {recording:'empty-recording'});
+});
+
+for(const [width,height,layout] of [[390,844,'split'],[320,640,'full']]){
+ test('cloud bottom '+layout+' keeps tap, Stop, final cancellation and retry in the same capsule', async t=>{
+  await withApp(t,async ({page,context,receiver,timeline,errors})=>{
+   const fixture=await streamAsr(context,timeline,errors,2);
+   await configureAsr(page);
+   if(layout==='full'){await page.getByTestId('draft-splitter').tap();await page.getByTestId('cloud-layout').waitFor()}
+   const controls=[];
+   const sample=async(name,label)=>{
+    const item=button(page,label);await item.waitFor();
+    assert.equal(await item.count(),1);
+    const metrics=await item.evaluate(e=>{
+     const {x,y,width,height}=e.getBoundingClientRect(),s=getComputedStyle(e);
+     return {x,y,width,height,background:s.backgroundColor,radius:s.borderRadius,border:s.borderColor,
+      bars:e.querySelectorAll('[data-testid^="wave-bar-"]').length};
+    });
+    controls.push(metrics);
+    if(process.env.CLOUD_UI_CAPTURE){
+     const prefix=join(process.env.CLOUD_UI_CAPTURE,layout+'-'+name);
+     await page.screenshot({path:prefix+'.png'});
+     await writeFile(prefix+'.json',JSON.stringify(metrics));
+    }
+    return item;
+   };
+   await (await sample('idle','轻点录音')).tap();
+   await until(()=>fixture.attempts.length===1,'sole ASR start',errors);
+   const stream=fixture.attempts[0];
+   await liveCaption(page,stream,errors,{revised:'今天天气晴朗'});
+   await (await sample('live','停止')).tap();
+   await until(()=>stream.stopped,'sole ASR stop',errors);
+   await (await sample('pending','取消本段')).tap();
+   await status(page,'已取消本段');
+   await (await sample('restored','轻点录音')).tap();
+   await until(()=>fixture.attempts.length===2,'explicit second attempt',errors);
+   const retry=fixture.attempts[1];
+   await until(()=>retry.frames>=2&&retry.nonSilent,'live retry',errors);
+   await (await sample('retry','停止')).tap();
+   await finishStream(page,retry,errors,1);
+   retry.disconnect();
+   await status(page,'识别未完成，请重说');
+   await sample('failure','轻点录音');
+   assert.deepEqual(receiver.posts,[]);assert.deepEqual(receiver.writes,[]);
+   assert.equal((await audit(page)).microphones,2);
+   for(const state of controls)assert.deepEqual(state,controls[0]);
+   assert.equal(controls[0].bars,8);
+   assert.ok(controls[0].height>=44&&controls[0].y+controls[0].height<=height);
+  },undefined,{viewport:{width,height}});
+ });
+}

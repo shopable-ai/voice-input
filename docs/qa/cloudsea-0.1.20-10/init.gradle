@@ -1,0 +1,18 @@
+// Isolated, stable candidate application ID. Apply after iat-qa.gradle.
+allprojects {
+    pluginManager.withPlugin('com.android.application') {
+        if (path != ':app') return
+        androidComponents.finalizeDsl { extension ->
+            extension.defaultConfig.applicationId = 'com.shopable.voiceinput.mobile.cloudseaqa'
+            extension.defaultConfig.versionCode = 29
+            extension.defaultConfig.versionName = '0.1.20-cloudsea.10'
+        }
+        tasks.named('prepareIatQaResources').configure {
+            doLast {
+                ['values':'Yulian Cloud QA', 'values-zh-rCN':'语链云海测试'].each { lang, title ->
+                    new File(destinationDir,lang+'/strings.xml').setText('<resources><string name="app_name">'+title+'</string></resources>', 'UTF-8')
+                }
+            }
+        }
+    }
+}

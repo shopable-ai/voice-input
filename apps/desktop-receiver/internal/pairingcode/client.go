@@ -80,6 +80,16 @@ func directClient(transport *http.Transport) *http.Client {
 // untrusted candidate UUID to be authenticated by CPace. A save error aborts
 // without sending the client token.
 func Pair(ctx context.Context, rawEndpoint, target, code, sender, name string, save func(Pending) error) (Credentials, error) {
+	return pair(ctx, rawEndpoint, target, code, sender, name, save, 6*time.Second)
+}
+
+// PairWithConfirmation allows a bounded computer-owner decision on the final
+// request only. The caller's cancellation and overall deadline remain in force.
+func PairWithConfirmation(ctx context.Context, rawEndpoint, target, code, sender, name string, save func(Pending) error) (Credentials, error) {
+	return pair(ctx, rawEndpoint, target, code, sender, name, save, 12*time.Second)
+}
+
+func pair(ctx context.Context, rawEndpoint, target, code, sender, name string, save func(Pending) error, finishTimeout time.Duration) (Credentials, error) {
 	var active Credentials
 	u, err := endpoint(rawEndpoint)
 	if err != nil {
@@ -163,7 +173,9 @@ func Pair(ctx context.Context, rawEndpoint, target, code, sender, name string, s
 		return active, fmt.Errorf("save pending pairing: %w", err)
 	}
 	finish := Finish{Version: 1, Attempt: started.Attempt, Message: Encode(confirm), Token: pending.Token}
-	if err = request(ctx, client, u.String()+FinishPath, finish, "", &active); err != nil {
+	finishClient := directClient(transport)
+	finishClient.Timeout = finishTimeout
+	if err = request(ctx, finishClient, u.String()+FinishPath, finish, "", &active); err != nil {
 		return Credentials{}, err
 	}
 	if active.State != "ACTIVE" || !validEpoch(active, pending) {

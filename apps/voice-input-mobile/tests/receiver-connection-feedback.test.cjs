@@ -543,6 +543,25 @@ test('frozen A authenticates independently before, during and after a manual swi
   assert.deepEqual([...h.cues,...h.exchanges],[]);
 });
 
+test('same host retains the old pairing, isolates new ports and blocks a changed identity before delivery', async () => {
+  const neighbor = {...B, address:'192.168.1.1:48449'};
+  const h = multi([A], A, false); await settle();
+  const legacy = {name:A.deviceName,host:'192.168.1.1',port:48448};
+  const next = {...legacy,port:48449,deviceId:B.targetDeviceId};
+  h.native.discover = async () => [{...legacy,deviceId:'conflict'},legacy,next,{...next,host:'192.168.1.7'}];
+  await h.render().discover();
+  assert.deepEqual(h.render().discovery,{status:'found',identityConflict:true,candidates:[next]});
+  assert.deepEqual(h.vault.rows,[A]);
+  assert.deepEqual(h.render().binding,laneOf(A));
+  assert.deepEqual(h.selections,[]);
+  h.vault.rows = [A,neighbor]; await h.render().refresh(true); await settle();
+  assert.deepEqual((await h.render().selectComputer(laneOf(neighbor))).binding,laneOf(neighbor));
+  h.native.checkBinding = async () => ({...A,address:neighbor.address});
+  assert.equal(await h.render().authenticate(laneOf(neighbor)),undefined);
+  assert.deepEqual(h.render().binding,laneOf(neighbor));
+  assert.deepEqual(h.exchanges,[]);
+});
+
 test('the full lane must match for selection, health and delayed identity checks, even at the same address', async () => {
   const h = multi([A,B,C],A,false); await settle();
   const lane = laneOf(A);
@@ -736,4 +755,342 @@ test('PC05 editing an unselected computer authenticates only its original lane a
   assert.deepEqual(h.render().settings.targets.map(t=>t.address),[A.address,move.address]);
   assert.deepEqual(h.render().binding,laneOf(A));
   assert.deepEqual([...h.exchanges,...h.selections],[]);
+});
+
+test('Cloud skin upgrade reopens synthetic metadata only in its own application sandbox without resetting an offline selection', async () => {
+  // The map models Android storage isolation. The JVM suite separately
+  // exercises ReceiverVaultState.parse and the actual native selection.
+  const daily='release', qa='cloudseaqa';
+  const storage=new Map([[daily,{rows:[A],selected:A}]]);
+  const launch=async key=>{
+    const {rows,selected}=structuredClone(storage.get(key)??{rows:[],selected:null});
+    const h=multi(rows,selected,false);await settle();
+    assert.deepEqual(h.exchanges,[]);assert.deepEqual(h.selections,[]);
+    return h;
+  };
+  const first=await launch(qa);
+  assert.equal(first.render().computers.length,0);
+  assert.deepEqual((await launch(daily)).render().binding,laneOf(A));
+  storage.set(qa,{rows:[A,B],selected:B});
+  for(const version of [21,22,23]){
+    const resumed=await launch(qa);
+    assert.equal(resumed.render().computers.length,2,String(version));
+    assert.deepEqual(resumed.render().binding,laneOf(B));
+    const unreachable=unavailable(B);
+    storage.set(qa,{rows:[A,unreachable],selected:unreachable});
+  }
+  storage.set(qa,{rows:[A,B],selected:B});
+  const restored=await launch(qa);
+  assert.deepEqual(restored.render().binding,laneOf(B));
+  assert.deepEqual((await launch(daily)).render().binding,laneOf(A));
+});
+
+test('PC07–09 recovery is explicit, bound to the edited computer and never auto-selects or saves the code',async()=>{
+  const h=multi([A,unavailable(B)],A,false);await settle();
+  const calls=[];
+  h.native.pairForDevice=async (address,id,code)=>{
+    calls.push(id);
+    assert.equal(id,B.targetDeviceId);
+    assert.equal(code.length,6);
+    throw Object.assign(Error('unavailable'),{code:'code-unavailable'});
+  };
+  h.native.pair=assert.fail;
+  h.native.reuseKnownBinding=async()=>{throw Object.assign(Error('offline'),{code:'offline'})};
+  const entry=()=>h.render().settings;
+  const original=structuredClone(h.vault.rows);
+  entry().onStartPairing('edit',entry().targets[1]);
+  await entry().onInspectIdentity(B.address);
+  assert.equal(entry().pairing.status,'error');
+  await entry().onPair({address:B.address,code:'000123'});
+  assert.equal(calls.length,0);
+  entry().onCodeChange('000123');
+  assert.equal(entry().pairing.retryDeviceId,B.targetDeviceId);
+  await entry().onPair({address:B.address,code:entry().pairing.code});await settle();
+  assert.deepEqual(calls,[B.targetDeviceId]);
+  assert.equal(entry().pairing.code,'');
+  assert.match(entry().pairing.error,/已失效/);
+  entry().onCodeChange('000555');
+  entry().onAddressChange(A.address);
+  assert.equal(entry().pairing.code,'');
+  assert.ok(entry().onCancelPairing());
+  assert.equal(entry().pairing,null);
+  assert.deepEqual(h.vault.rows,original);
+  assert.deepEqual(h.render().binding,laneOf(A));
+  assert.deepEqual([...h.exchanges,...h.selections],[]);
+});
+
+test('RP04a Edit B leaves A selected and reports reuse only for B’s verified original epoch',async()=>{
+  const blocked={...B,online:true,receiveReady:false,applyReady:false,reason:'receiver-paused'};
+  const h=multi([A,blocked],A);
+  await settle();
+  const entry=()=>h.render().settings;
+  const original=structuredClone(h.vault.rows);
+  const calls=[];
+  h.native.pair=assert.fail;
+  h.native.reuseKnownBinding=assert.fail;
+  h.native.pairForDevice=async (address,id,code)=>{
+    assert.equal(id,B.targetDeviceId);
+    assert.equal(code.length,6);
+    calls.push(id);
+    return blocked;
+  };
+  function editB() {
+    const row=entry().targets.find(t=>t.deviceId===B.targetDeviceId);
+    assert.equal(row.status,'blocked');
+    entry().onStartPairing('edit',row);
+    assert.equal(entry().reusedPairingEpoch,undefined);
+    assert.equal(entry().pairing.retryDeviceId,undefined);
+    assert.equal(entry().pairing.code,'');
+  }
+  editB();
+  entry().onCodeChange('001234');
+  assert.equal(entry().pairing.retryDeviceId,B.targetDeviceId);
+  assert.ok(entry().onCancelPairing());
+  assert.deepEqual(calls,[]);
+  editB();
+  entry().onCodeChange('000222');
+  await entry().onPair({address:B.address,code:'000222'});
+  await settle();
+  assert.equal(entry().pairing,null);
+  assert.equal(entry().pairedDeviceId,B.targetDeviceId);
+  assert.equal(entry().reusedPairingEpoch,B.pairingEpoch);
+  assert.deepEqual(calls,[B.targetDeviceId]);
+  assert.deepEqual(h.vault.rows,original);
+  await entry().onRefreshTarget();
+  await settle();
+  assert.equal(entry().reusedPairingEpoch,undefined);
+  // A confirmed new epoch must not inherit a previous reuse receipt.
+  editB();
+  const next={...B,pairingEpoch:'B2'};
+  h.native.pairForDevice=async()=>{ h.vault.rows[1]=next; return next; };
+  entry().onCodeChange('000234');
+  await entry().onPair({address:B.address,code:'000234'});
+  await settle();
+  assert.equal(entry().pairedDeviceId,B.targetDeviceId);
+  assert.equal(entry().reusedPairingEpoch,undefined);
+  assert.deepEqual(h.render().binding,laneOf(A));
+  assert.deepEqual([...h.selections,...h.exchanges],[]);
+});
+
+test('RP04a scoped edit rejects another identity and ignores late completion after cancellation',async()=>{
+  const h=multi([A,B],A);
+  await settle();
+  const entry=()=>h.render().settings;
+  const edit=()=>entry().onStartPairing('edit',entry().targets[1]);
+  h.native.pair=assert.fail;
+  const initial=structuredClone(h.vault.rows);
+  h.native.pairForDevice=async()=>C;
+  edit();
+  entry().onAddressChange(C.address);
+  entry().onCodeChange('001234');
+  await entry().onPair({address:C.address,code:'001234'}); await settle();
+  assert.equal(entry().pairing.status,'error');
+  assert.equal(entry().pairing.code,'');
+  assert.equal(entry().reusedPairingEpoch,undefined);
+  assert.ok(entry().onCancelPairing());
+  edit();
+  const gate=Promise.withResolvers();
+  let calls=0;
+  h.native.pairForDevice=()=>{calls++;return gate.promise};
+  h.native.cancelPairing=()=>true;
+  entry().onCodeChange('000234');
+  const pending=entry().onPair({address:B.address,code:'000234'});
+  await settle();
+  assert.equal(entry().pairing.status,'pairing');
+  assert.equal(entry().pairing.code,'');
+  entry().onAddressChange(A.address);
+  entry().onCodeChange('000235');
+  assert.equal(entry().pairing.address,B.address);
+  assert.equal(entry().pairing.code,'');
+  assert.equal(entry().pairing.status,'pairing');
+  await entry().onPair({address:B.address,code:'000235'});
+  assert.equal(calls,1);
+  assert.ok(entry().onCancelPairing());
+  gate.resolve(B);await pending;await settle();
+  assert.equal(entry().pairing,null);
+  assert.equal(entry().pairedDeviceId,undefined);
+  assert.equal(entry().reusedPairingEpoch,undefined);
+  assert.deepEqual(h.vault.rows,initial);
+  assert.deepEqual(h.render().binding,laneOf(A));
+  assert.deepEqual([...h.exchanges,...h.selections],[]);
+});
+
+test('RP04a an active renewal carries explicit phone selection only into that edited lane',async()=>{
+  const h=multi([A,B],B);
+  await settle();
+  const before=h.render();
+  const phone=h.inputTargetChoice(before,{},false);
+  const next={...B,pairingEpoch:'renewed'};
+  h.native.pairForDevice=async()=>{ h.vault.rows[1]=next;h.vault.selected=next;return next; };
+  before.settings.onStartPairing('edit',before.settings.targets[1]);
+  h.render().settings.onCodeChange('000222');
+  await h.render().settings.onPair({address:B.address,code:'000222'});
+  await settle();
+  const after=h.render();
+  assert.equal(after.renewedFromEpoch,B.pairingEpoch);
+  assert.equal(h.isLocalInputSelected(after,phone),true);
+  const saved=h.reconcilePanelChoice(after,phone);
+  assert.equal(saved.localInputPairingEpoch,next.pairingEpoch);
+  assert.equal(saved.receiverAutoSendEpoch,null);
+  assert.equal(h.reconcilePanelChoice(after,{...phone,localInputPairingEpoch:'other'}),undefined);
+  assert.equal(h.reconcilePanelChoice(after,{...phone,receiverAutoSendEpoch:'other'}),undefined);
+  await after.selectComputer(laneOf(A));
+  assert.equal(h.render().renewedFromEpoch,undefined);
+  assert.deepEqual(h.exchanges,[]);
+});
+
+// RP04b: open the real row, rather than priming a recovery state by hand.
+// Keep the component's refs across renders. The bridge below is synthetic.
+function editPanel(h, width) {
+  const refs=[];
+  let index;
+  const mocks={'react/jsx-runtime':require('react/jsx-runtime'),
+    react:{useState:v=>[v,()=>{}],useRef:current=>refs[index++]??={current},useEffect(){}},
+    'react-native':{Platform:{OS:'android'},StyleSheet:{create:v=>v},Keyboard:{dismiss(){}},
+      useWindowDimensions:()=>({width,fontScale:1}),TextInput:'TextInput',Pressable:'Pressable',View:'View',Text:'Text',Image:'Image'}};
+  function load(file) {
+    const source=readFileSync(require.resolve('../src/'+file),'utf8');
+    const js=ts.transpileModule(source,{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,
+      jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
+    const out={};
+    new Function('exports','require',js)(out,n=>mocks[n]??{});
+    return out;
+  }
+  mocks['./receiverDiscovery']=load('receiverDiscovery.ts');
+  const {ComputerSettings}=load('ComputerSettings.tsx');
+  function walk(n) {
+    if(Array.isArray(n)) return n.flatMap(walk);
+    if(!n?.props) return [];
+    if(typeof n.type==='function') return walk(n.type(n.props));
+    if(n.props.style?.display==='none') return [];
+    return [n.props,...walk(n.props.children)];
+  }
+  return label=>{
+    index=0;
+    const tree=walk(ComputerSettings({t:key=>key,native:h.render().settings,findButton:{current:null}}));
+    return tree.find(p=>p.accessibilityLabel===label);
+  };
+}
+
+for(const [width,state] of [[320,'online'],[375,'offline'],[390,'blocked'],[393,'reauthorize']]) {
+  test('RP04b pencil immediately exposes the optional numeric field · '+state+' '+width,async()=>{
+    const row=state==='offline'?unavailable(B):state==='reauthorize'?unavailable(B,'authorization-revoked'):state==='blocked'?{...B,receiveReady:false,applyReady:false,reason:'receiver-paused'}:B;
+    const h=multi([row],row);
+    await settle();
+    const original=structuredClone(h.vault.rows);
+    const actions=[];
+    h.native.pair=assert.fail;
+    h.native.pairForDevice=async(address,id,code)=>{
+      assert.equal(id,row.targetDeviceId);
+      assert.equal(address,row.address);
+      assert.equal(code.length,6);
+      actions.push('scoped');
+      throw Object.assign(Error('expired'),{code:'code-unavailable'});
+    };
+    h.native.reuseKnownBinding=async(address,id,epoch)=>{
+      assert.equal(id,row.targetDeviceId);
+      assert.equal(epoch,row.pairingEpoch);
+      actions.push('check');
+      if(!row.online) throw Error('offline');
+      return row;
+    };
+    const ui=editPanel(h,width);
+    assert.equal(h.render().settings.targets[0].status,state);
+    ui('编辑电脑').onPress();
+    const code=()=>ui('配对码');
+    assert.ok(code(),'Missing code field on first edit render');
+    assert.ok(code().editable);
+    assert.equal(code().inputMode,'numeric');
+    assert.equal(code().value,'');
+    assert.equal(code().autoFocus,false);
+    assert.equal(code().autoComplete,'off');
+    assert.equal(ui('用新码配对'),undefined);
+    assert.equal(ui('检查连接').disabled,false);
+    assert.deepEqual(actions,[]);
+    code().onChangeText('0');
+    assert.equal(code().value.length,1,'first character survives');
+    assert.ok(ui('配对').disabled);
+    code().onChangeText('00123');
+    assert.ok(ui('配对').disabled);
+    code().onChangeText('001234');
+    assert.ok(!ui('配对').disabled);
+    code().onChangeText('');
+    assert.ok(!ui('检查连接').disabled);
+    code().onChangeText('001234');
+    ui('地址').onChangeText(A.address);
+    assert.equal(code().value,'');
+    assert.ok(!ui('检查连接').disabled);
+    ui('取消').onPress();
+    assert.deepEqual(actions,[]);
+    ui('编辑电脑').onPress();
+    assert.equal(code().value,'');
+    ui('检查连接').onPress();await settle();
+    assert.deepEqual(actions,['check']);
+    if(!row.online) assert.ok(code().editable);
+    else {assert.equal(code(),undefined);ui('编辑电脑').onPress();}
+    code().onChangeText('000234');
+    ui('配对').onPress();await settle();
+    assert.deepEqual(actions,['check','scoped']);
+    assert.equal(code().value,'');
+    assert.ok(code().editable);
+    assert.match(h.render().settings.pairing.error,/已失效/);
+    assert.ok(!ui('检查连接').disabled);
+    code().onChangeText('000235');
+    assert.equal(ui('配对').disabled,false);
+    ui('取消').onPress();
+    assert.deepEqual(h.vault.rows,original);
+    assert.deepEqual([...h.exchanges,...h.selections],[]);
+  });
+}
+
+
+test('RP04b pending, unsupported and unreadable records never enable an unscoped re-pair',async()=>{
+  for(const row of [pendingA,B]) {
+    const h=multi([row],row===B?B:null,false);
+    await settle();
+    h.native.pair=assert.fail;
+    h.native.reuseKnownBinding=assert.fail;
+    if(row===pendingA) h.native.pairForDevice=assert.fail;
+    const ui=editPanel(h,375);
+    ui('编辑电脑').onPress();
+    assert.equal(ui('配对码'),undefined);
+    const entry=()=>h.render().settings;
+    entry().onCodeChange('001234');
+    assert.equal(entry().pairing.code,'');
+    assert.equal(entry().pairing.retryDeviceId,undefined);
+    ui('取消').onPress();
+    assert.deepEqual([...h.exchanges,...h.selections],[]);
+    if(row===B) {
+      h.native.pairForDevice=assert.fail;
+      h.native.getBinding=async()=>{throw Error('unavailable')};
+      await h.render().refresh();
+      assert.equal(entry().bindingReadFailed,true);
+      entry().onStartPairing('edit',entry().target||{deviceId:B.targetDeviceId,epoch:B.pairingEpoch,address:B.address,status:'offline'});
+      entry().onCodeChange('001234');
+      assert.equal(entry().pairing.code,'');
+      assert.equal(entry().pairing.retryDeviceId,undefined);
+    }
+  }
+});
+
+test('RP04b an old six-digit submit must not act after cancellation or an epoch change',async()=>{
+  for (const cancel of [true,false]) {
+    const h=multi([B],B);
+    await settle();
+    let attempts=0;
+    h.native.pairForDevice=h.native.pair=async()=>{attempts++;return B};
+    const entry=()=>h.render().settings;
+    entry().onStartPairing('edit',entry().target);
+    entry().onCodeChange('000123');
+    const stale=entry().onPair;
+    if(cancel) assert.equal(entry().onCancelPairing(),true);
+    else {
+      const next={...B,pairingEpoch:'updated'};
+      h.vault.rows=[next];h.vault.selected=next;
+      await h.render().refresh();await settle();
+    }
+    await stale({address:B.address,code:'000123'});await settle();
+    assert.equal(attempts,0);
+    assert.deepEqual([...h.exchanges,...h.selections],[]);
+  }
 });
