@@ -1,0 +1,139 @@
+[
+  {
+    "theme": "forest",
+    "state": "01-full-idle",
+    "layout": "full",
+    "classes": "cloud",
+    "mode": "off",
+    "hold": {
+      "x": 117.78125,
+      "y": 327.890625,
+      "width": 154.4375,
+      "height": 154.4375,
+      "top": 327.890625,
+      "right": 272.21875,
+      "bottom": 482.328125,
+      "left": 117.78125
+    },
+    "toolbar": {
+      "x": 0,
+      "y": 0,
+      "width": 390,
+      "height": 61.1875,
+      "top": 0,
+      "right": 390,
+      "bottom": 61.1875,
+      "left": 0
+    }
+  },
+  {
+    "theme": "forest",
+    "state": "02-full-guide",
+    "layout": "full",
+    "classes": "cloud live held",
+    "mode": "guide",
+    "hold": {
+      "x": 130.13626098632812,
+      "y": 340.2456359863281,
+      "width": 129.72750854492188,
+      "height": 129.72750854492188,
+      "top": 340.2456359863281,
+      "right": 259.86376953125,
+      "bottom": 469.97314453125,
+      "left": 130.13626098632812
+    },
+    "toolbar": {
+      "x": 0,
+      "y": 0,
+      "width": 390,
+      "height": 61.1875,
+      "top": 0,
+      "right": 390,
+      "bottom": 61.1875,
+      "left": 0
+    }
+  },
+  {
+    "theme": "forest",
+    "state": "03-full-selected",
+    "layout": "full",
+    "classes": "cloud live held picked",
+    "mode": "selected",
+    "chosen": "待办 ↗",
+    "hold": {
+      "x": 130.13626098632812,
+      "y": 340.2456359863281,
+      "width": 129.72750854492188,
+      "height": 129.72750854492188,
+      "top": 340.2456359863281,
+      "right": 259.86376953125,
+      "bottom": 469.97314453125,
+      "left": 130.13626098632812
+    },
+    "toolbar": {
+      "x": 0,
+      "y": 0,
+      "width": 390,
+      "height": 61.1875,
+      "top": 0,
+      "right": 390,
+      "bottom": 61.1875,
+      "left": 0
+    }
+  },
+  {
+    "theme": "forest",
+    "state": "04-half-idle",
+    "layout": "split",
+    "classes": "cloud",
+    "mode": "off",
+    "hold": {
+      "x": 132.5390625,
+      "y": 498.3515625,
+      "width": 124.90625,
+      "height": 124.90625,
+      "top": 498.3515625,
+      "right": 257.4453125,
+      "bottom": 623.2578125,
+      "left": 132.5390625
+    },
+    "toolbar": {
+      "x": 0,
+      "y": 0,
+      "width": 390,
+      "height": 61.1875,
+      "top": 0,
+      "right": 390,
+      "bottom": 61.1875,
+      "left": 0
+    }
+  },
+  {
+    "theme": "forest",
+    "state": "05-half-selected",
+    "layout": "split",
+    "classes": "cloud live held picked",
+    "mode": "selected",
+    "chosen": "待办 ↗",
+    "hold": {
+      "x": 142.53155517578125,
+      "y": 508.34405517578125,
+      "width": 104.9212646484375,
+      "height": 104.9212646484375,
+      "top": 508.34405517578125,
+      "right": 247.45281982421875,
+      "bottom": 613.2653198242188,
+      "left": 142.53155517578125
+    },
+    "toolbar": {
+      "x": 0,
+      "y": 0,
+      "width": 390,
+      "height": 61.1875,
+      "top": 0,
+      "right": 390,
+      "bottom": 61.1875,
+      "left": 0
+    }
+  }
+]
