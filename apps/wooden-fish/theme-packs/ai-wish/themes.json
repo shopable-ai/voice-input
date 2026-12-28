@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "ai-wish-r8b",
+  "order": ["stone", "light", "front", "ai-stone", "ai-light"],
+  "notice": "GPT、Claude、Gemini 只在原画中作为许愿意象。未接入相关服务，也无品牌合作或背书。",
+  "viewport": [390, 844],
+  "pixelSize": [780, 1688],
+  "themes": [
+    {
+      "id": "ai-stone", "title": "AI 许愿 · 雕塑", "baseScene": "stone",
+      "image": "ai-stone.png", "caption": "许愿",
+      "labels": ["GPT", "Claude", "Gemini"],
+      "labelCenters": [[144,222],[195,222],[246,222]],
+      "titleCenter": [195,403], "staticUI": true
+    },
+    {
+      "id": "ai-light", "title": "AI 许愿 · 光体", "baseScene": "light",
+      "image": "ai-light.png", "caption": "许愿",
+      "labels": ["GPT", "Claude", "Gemini"],
+      "labelCenters": [[128.5,212.5],[195,212.5],[261.5,212.5]],
+      "titleCenter": [195,280], "staticUI": true
+    }
+  ]
+}

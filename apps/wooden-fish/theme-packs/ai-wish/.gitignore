@@ -1,0 +1,7 @@
+# This optional pack is source-only. Local art and renders stay outside Git.
+*
+!.gitignore
+!README.md
+!themes.json
+!catalog.cjs
+!catalog.test.cjs
