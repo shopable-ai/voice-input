@@ -1,0 +1,61 @@
+/* QA6 owns all text geometry. Apply contrast only over the words. */
+#summary {display:none}
+#phone #summary,#caption,[data-layout=split] #text {
+  color:var(--ink);
+  text-shadow:0 1px 2px var(--paper),0 0 4px var(--paper),0 0 8px var(--paper);
+}
+#caption,#tail,#draftFlow {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.42}
+#draftFlow {margin:0}
+#phone :is(#caption,#summary).single-line {max-height:1lh}
+#caption {overflow:clip;overflow-wrap:anywhere;max-height:2lh;align-content:unsafe end;isolation:isolate;z-index:2}
+#caption:empty {display:none}
+:is(#summary,#caption):not(:empty)::before {
+  content:'';position:absolute;z-index:-1;inset-block:0;left:50%;translate:-50% 0;
+  width:min(100%,calc(var(--words,0px) + 18px));border-radius:.55em;
+  background:color-mix(in srgb,var(--paper) 55%,transparent);
+  -webkit-backdrop-filter:blur(1.65px);backdrop-filter:blur(1.65px);pointer-events:none;
+}
+[data-layout=split] #draftFlow,[data-layout=split] #text h1 {
+  background:linear-gradient(90deg,color-mix(in srgb,var(--paper) 55%,transparent),color-mix(in srgb,var(--paper) 40%,transparent) 80%,transparent);
+  width:fit-content;max-width:100%;border-radius:.32em;
+}
+#phone.night #text {--accent:var(--tone)}
+/* The voice tray, text and device sheet remain above this non-interactive 390×844 plane. */
+#motionPlane {position:absolute;inset:0;width:390px;height:844px;transform-origin:0 0;--shine:#fff1c8}
+#motionPlane>* {position:absolute;pointer-events:none}
+.options {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 5px}
+.options label.long {gap:5px;cursor:pointer;font-size:13px}
+.options input {margin:0}
+#phone:not(.motion) #hammer {transform:none}
+.motion.live #hammer {animation:pressWood 220ms ease-out both}
+@keyframes pressWood {
+  0% {transform:rotate(3deg)}
+  36% {transform:rotate(28deg)}
+  100% {transform:rotate(11deg)}
+}
+.motion #sun {
+  width:342px;height:390px;top:62px;left:-102px;transform:rotate(-39deg);
+  background:linear-gradient(90deg,transparent 16%,#ffe8a8a6 32%,transparent 40%,#fff1c463 47%,transparent 55%,#ffe29f66 59%,transparent 70%);
+  mask-image:radial-gradient(ellipse,black 15%,transparent 70%);opacity:0;animation:ray 12s ease-in-out infinite alternate
+}
+[data-scene=front][data-layout=split] #sun {top:170px}
+[data-scene=overhead] #sun {top:360px}
+.night #sun {top:-24px;left:-108px}
+@keyframes ray {0%{opacity:0}55%{opacity:.15}100%{opacity:.035}}
+#phone.live #sun,#phone[data-layout=text] #sun,#effectsBoard.paused #sun {animation-play-state:paused}
+
+/* Brief format feedback, entirely inside the voice tray. */
+#flecks {position:absolute;inset:0;pointer-events:none;color:var(--selected)}
+#flecks svg {position:absolute;fill:currentColor;stroke:none;overflow:visible;
+ filter:drop-shadow(0 0 1px var(--halo)) drop-shadow(0 1px 2px var(--halo));
+ animation:floatMark .39s ease-out both}
+@keyframes floatMark {
+  from {opacity:0;transform:translate(-50%,-50%) scale(.42)}
+  24% {opacity:1}
+  to {opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.8)}
+}
+#phone:not(.still)[data-finished=ok][data-hint=result] #mini {animation:commitVoice .32s ease-out}
+#phone:not(.still)[data-finished=cancel][data-hint=result] #mini {animation:cancelVoice .24s ease-out}
+@keyframes commitVoice {from{filter:drop-shadow(0 0 4px var(--selected));scale:.93}}
+@keyframes cancelVoice {from{filter:drop-shadow(0 0 3px #c13b27);scale:.96}}
+#phone:not(.night) #flecks svg {color:#fff1b5;stroke:#743a16;stroke-width:1;stroke-linejoin:round;filter:drop-shadow(0 1px 1px #471e087f)}

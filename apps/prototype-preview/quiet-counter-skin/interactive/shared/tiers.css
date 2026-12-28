@@ -1,0 +1,25 @@
+/* The labels alone have two radii. Keep them anchored to the voice stage.
+   The matching pointer boundary is measured from these same labels on press. */
+#phone #compass {--near:26%;--far:42.5%}
+#phone[data-layout=split] #compass {--far:46%}
+#phone #compass .guide {--radius:var(--near);text-align:center}
+#phone #compass .guide.far {--radius:var(--far)}
+#phone #compass .guide.south {top:calc(50% + var(--radius));min-inline-size:55px}
+#phone #compass .guide.west {left:calc(50% - var(--radius))}
+#phone #compass .guide.east {left:calc(50% + var(--radius))}
+#phone[data-layout=split] #compass .guide.south {min-inline-size:calc(12px + 3 * clamp(11px,1.55cqh,13px))}
+@container (height < 720px) {
+  #phone #compass .guide.south {min-inline-size:48px}
+  #phone[data-layout=split] #compass {--near:max(26%,57px);--far:max(46%,96px)}
+}
+@container (height < 500px) {
+  #phone #compass {--near:max(26%,45px);--far:max(41%,78px)}
+  #phone[data-layout=split] #compass {--near:max(26%,34px);--far:max(44%,59px)}
+  #phone[data-layout=split] #compass .guide.south,#phone #compass .guide.south {min-inline-size:39px}
+  #phone[data-layout=split] .guide:is(.nw,.sw) {left:calc(50% - 46px)}
+  #phone[data-layout=split] .guide:is(.ne,.se) {left:calc(50% + 46px)}
+  #phone[data-layout=split] .guide:is(.sw,.se) {top:calc(50% + max(25%,32px))}
+  #phone[data-layout=split] footer {display:flex;justify-content:center;align-items:center;gap:6px;
+    line-height:1.15;font-size:10px;letter-spacing:0}
+  #phone[data-layout=split] footer strong {font-size:12px;letter-spacing:0}
+}

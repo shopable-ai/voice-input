@@ -1,0 +1,94 @@
+/* Single continuous R11 right hand panel. Native UI is live on top.
+   Isolate the old ink using only local frosted areas, in the plate's coordinates. */
+#phone[data-scene=overhead] #scene {border-radius:6.55% / 3.04%}
+#phone[data-scene=overhead] #scene::before,
+#phone[data-scene=overhead] #scene::after {
+  content:'';position:absolute;inset:0;z-index:1;pointer-events:none;
+}
+#phone[data-scene=overhead] #scene::after {
+  mask-image:
+    radial-gradient(ellipse 10.3% 3.35% at 50% 48.55%,black 71%,transparent 100%),
+    radial-gradient(ellipse 3% 1.42% at 43.7% 44.6%,black 58%,transparent 100%),
+    radial-gradient(ellipse 2.9% 1.45% at 42.15% 45.4%,black 51%,transparent 100%),
+    radial-gradient(ellipse 2.9% 1.45% at 40.85% 46.3%,black 51%,transparent 100%),
+    radial-gradient(ellipse 2.9% 1.45% at 39.7% 47.2%,black 51%,transparent 100%);
+  background:linear-gradient(transparent 41%,#d19b6755 44%,#e0b68bd9 47%,#e4b791d4 50%),url(../../motion-lab/assets/above.webp) 0 0/100% 100% no-repeat;filter:blur(6px) brightness(1.008);
+}
+#phone[data-scene=overhead] #scene {
+  --bar-ink:
+    radial-gradient(ellipse 10.8% 5.3% at 9.85% 4.5%,black 54%,transparent),
+    radial-gradient(ellipse 10.8% 5.3% at 22.25% 4.5%,black 54%,transparent),
+    radial-gradient(ellipse 7.5% 1.2% at 50% 4.5%,black 77%,transparent),
+    radial-gradient(ellipse 23% 6.5% at 84% 4.5%,black 56%,transparent),
+    radial-gradient(ellipse 26% 3.65% at 50% 87.65%,black 64%,transparent),
+    radial-gradient(ellipse 21% 6% at 50% 92.75%,black 55%,transparent);
+}
+#phone[data-scene=overhead] #scene img {
+  mask-image:linear-gradient(black,black),var(--bar-ink);
+  mask-composite:subtract,add,add,add,add,add,add;
+}
+#phone[data-scene=overhead] #scene::before {
+  mask-image:var(--bar-ink);
+  filter:blur(23px);
+  background:linear-gradient(#dfb89473,#dfb89473),url(../../motion-lab/assets/above.webp) 0 0/100% 100% no-repeat;
+}
+#phone {--paper:#fff5e2;--halo:#fff0d6;--selected:#6c310b;--selected-ink:#fff8ef}
+#phone.night {--paper:#160d08;--halo:#1d0b00;--selected:#ffda8b;--selected-ink:#351d07}
+#phone[data-scene=light] {--paper:#09201f;--halo:#041917;--selected:#a9f7e9}
+#phone[data-layout=text] #home {background:var(--paper)}
+#phone[data-layout=text] :is(#scene,#effectsBoard),.restore,.arcs {visibility:hidden}
+#phone[data-layout=text] .restore {visibility:visible;gap:6px}
+#phone:not([data-layout=text]) .restore,.arcs {display:none}
+.night .grip {box-shadow:0 0 3px #281b09;background:#ffefc9;opacity:1}
+#home:has(#devicePicker:not([hidden])) #draft {visibility:hidden}
+#phone.live #text {pointer-events:none}
+#voice {inset:0;height:auto;pointer-events:none;overflow:clip}
+#hold,#tap {pointer-events:auto}
+#phone[data-layout=full] #home {touch-action:none;-webkit-touch-callout:none;user-select:none}
+#tap {color:var(--tone);background:var(--surface);backdrop-filter:blur(6px);box-shadow:inset 0 0 0 1px var(--line)}
+#phone.held #tap {background:none;backdrop-filter:none;box-shadow:none;border-color:transparent;pointer-events:none}
+#phone.held #tap,#phone footer {color:var(--ink);text-shadow:0 0 3px var(--halo),0 0 6px var(--halo),0 0 12px var(--halo)}
+#phone .wave {--wave-crest:var(--selected)}
+#phone #hold {position:absolute;display:grid;place-items:center;touch-action:none;-webkit-touch-callout:none;
+  aspect-ratio:1;border-radius:50%;color:var(--tone);z-index:2}
+#mini {width:67%;height:auto;overflow:visible;filter:drop-shadow(0 1px 1px #ffedcf);pointer-events:none}
+.night #mini {width:48%;filter:drop-shadow(0 1px 2px #120502)}
+/* Inside the centred AI button the engraving sits above the baked-in 许愿 lettering.
+   None of these decorative pieces is a layout or hit-test reference. */
+#phone.night[data-layout=full] #mini {width:min(17cqw,48%);translate:0 -3.55cqh}
+#phone.night[data-layout=full] .arcs {display:block;visibility:visible;position:absolute;top:50%;left:50%;
+  translate:-50% -50%;width:min(41cqw,66%);height:auto;color:var(--tone);stroke-width:1;pointer-events:none}
+#phone[data-scene=sculpture][data-layout=full] #mini {width:min(15.6cqw,44%);color:#50260b;filter:drop-shadow(0 1px .5px #ffeacc)}
+#phone[data-layout=split] #mini {width:61%}
+#levels,#stopMark,.live #glyph {display:none}
+.held #levels,.live:not(.held) #stopMark {display:block}
+#hammer {transform-origin:-42px -6px}
+#phone .guide {color:var(--ink);text-shadow:0 0 4px var(--halo),0 0 7px var(--halo);
+  white-space:nowrap;border-color:transparent;background:color-mix(in srgb,var(--paper) 55%,transparent);
+  backdrop-filter:blur(2px);box-shadow:none}
+#phone .guide.chosen {color:var(--selected-ink);background:var(--selected);border-color:var(--paper);
+ box-shadow:0 0 8px color-mix(in srgb,var(--selected) 65%,transparent);text-shadow:none}
+#phone.cancelling .guide.chosen {color:white;background:#9b2d23}
+#phone.cancelling footer strong {color:#aa2013}
+#phone.night.cancelling footer strong {color:#ffb7ad}
+#phone #fan .lit {stroke:var(--selected);filter:drop-shadow(0 0 4px var(--selected))}
+#phone .guide.chosen,#phone footer {pointer-events:none}
+#phone:not(.still) .guide.chosen {animation:selection .18s ease-out}
+@keyframes selection {from {filter:brightness(1.5);box-shadow:0 0 0 4px var(--halo)}}
+#phone.still #tap .wave rect,#phone.still #fan path {animation:none}
+@container(height < 720px){
+  #home #devicePicker {--picker-top:47px;max-height:calc(48% - 47px - 14cqw)}
+}
+@container(height < 500px){
+  #phone #home #devicePicker {--picker-top:46px;max-height:calc(48% - 46px - 8cqw)}
+  #phone #home #hold {min-width:52px}
+  #phone .guide {font-size:11px;padding:1px 2px}
+  #phone #home #divider {min-height:44px}
+}
+/* The light plate contains a title at the same height as QA6's cancel cue.
+   Frost only those two printed characters while that cue is visible. */
+#phone[data-scene=light][data-layout=full]:is([data-hint=guide]:not(.picked),.cancelling) #scene::after {
+  content:'';position:absolute;left:36.5%;top:29.7%;width:27%;height:7%;
+  background:#102726bf;backdrop-filter:blur(7px);border-radius:50%;
+  mask-image:radial-gradient(ellipse,black 58%,transparent 98%);
+}

@@ -1,0 +1,60 @@
+/* A consistent 390 × 844 artboard. Short windows keep the whole illustration. */
+body { color:#423327; background:#f4f0e9; gap:clamp(36px,6vw,100px); overflow:hidden; }
+#phone { --ink:#39210f; --sub:#402917; --accent:#783a17; --line:#56341536; --surface:#fff3dba8;
+  --active:var(--tone); --shimmer:#fff8; --font:"Songti SC","Noto Serif CJK SC",serif;
+  flex:none; background:var(--floor); }
+#phone.night {--ink:#fff5dc;--sub:#fff0d7;--accent:var(--tone);--line:#fff2d734;--surface:#1b11088c}
+#phone[data-scene=light] {--surface:#031e1da3}
+#scene,#effectsBoard {position:absolute;left:50%;top:50%;translate:-50% -50%;width:min(100cqw,46.20853cqh);height:min(100cqh,216.41026cqw);pointer-events:none;user-select:none;overflow:hidden}
+#scene img {position:absolute;left:0;width:100%;display:block;object-fit:fill}
+#home header {padding-inline:4cqw}
+#tools button,#destination {backdrop-filter:blur(6px)}
+#phone.night #destination button[aria-pressed=true],#devicePicker .deviceRow[aria-pressed=true] {color:var(--floor)}
+#phone:not(.night) #devicePicker .deviceRow[aria-pressed=true]{color:white}
+#devicePicker {color:var(--ink);background:#fff9ef}
+.night #devicePicker {background:var(--floor);--line:#fff4}
+.night #devicePicker .presence {background:#6dd69a}
+#previewRail {background:#2c231ff0;border:1px solid #fff4}
+#dialog {color:#422d1c;background:#faf5ec}
+#tabs [aria-pressed=true],#toPrefs,#tryFeedback,#replay {background:#f4e9d8;color:#713c19}
+#toPrefs,#tryFeedback,#replay {border-radius:12px;margin-top:12px;width:100%}
+#panels p,#panels select {color:#625246}
+#panels input {accent-color:#6b461c}
+#panels select {max-width:64%;font-size:14px}
+#feedbackHint {display:block}
+.studio {display:none}
+@media(min-width:720px) {
+  body {background:radial-gradient(ellipse at 8% 80%,#e5ded2,transparent 54%),#f6f3ed}
+  #phone {border-radius:min(3.2cqh,27px);
+    box-shadow:0 20px 55px #4a341b27,0 0 0 1px #78481d25,0 0 0 6px #fffaf2}
+  .studio {display:block;width:clamp(270px,27vw,330px);max-height:95dvh;overflow:auto;padding:5px;scrollbar-width:thin}
+  .brand {display:flex;align-items:center;gap:10px;letter-spacing:1.5px;font-size:14px;color:#75583d}
+  .brand svg {width:29px;height:29px;stroke-width:2.6}
+  .studio h1 {font:700 clamp(26px,3vw,34px)/1.3 "Songti SC",serif;margin:16px 0 20px}
+  #themes {display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  #themes button {display:flex;flex-direction:column;gap:5px;line-height:22px;border-radius:10px;font-size:14px}
+  #themes img {display:block; width:100%; height:clamp(62px,12vh,110px); object-fit:cover;object-position:50% 31%;border-radius:9px}
+  #themes [aria-pressed=true] img {outline:2px solid #87542f;outline-offset:2px}
+  #themes [aria-pressed=true] {font-weight:700;color:#76411d}
+  .switch {display:flex;background:#e8e2d8;border-radius:14px;padding:4px;margin:19px 0 0}
+  .switch button {flex:1;border-radius:11px;font-size:14px;line-height:1.36}
+  .switch [aria-pressed=true] {background:#fffdf9;font-weight:600;box-shadow:0 1px 5px #3b271920}
+  .how {font-size:15px;line-height:1.9;margin:20px 0 12px}
+  .actions {display:flex;gap:9px}
+  .actions button {flex:1;border-radius:23px;font-size:14px;box-shadow:inset 0 0 0 1px #87673a4a}
+  #again {background:#583b27;color:#fff9f2}
+  .long {display:flex;justify-content:space-between;align-items:center;margin:12px 0 0;font-size:14px;min-height:36px}
+  .long input {width:17px;height:17px;accent-color:#68442c}
+  .sound-name {margin:12px 0 0;font-size:13px;color:#5b4a39}
+  #feedbackModes {margin-top:5px}
+  .keys {margin-top:20px;border-top:1px solid #90785930;padding-top:15px;font-size:13px;line-height:2.3;color:#5b4a39}
+  kbd {font:inherit;background:#fffcf5;border:1px solid #6c441e26;padding:2px 4px;border-radius:4px}
+  .note {font-size:13px;line-height:1.65;color:#746653;margin:14px 0 0}
+  .studio button:hover {filter:brightness(.93)}
+}
+
+@media(prefers-reduced-motion:reduce) { *,*::before,*::after {transition:none!important;animation:none!important} }
+#text {overflow-anchor:none}
+@media(min-width:720px) and (max-width:780px) {
+  body {gap:22px}
+}

@@ -1,0 +1,247 @@
+/* QA6 menu and editor geometry, scoped to the independent preview. */
+
+#morePanel {
+  position:absolute; z-index:10; width:160px; padding:2px 4px; background:white;
+  color:#243931; box-shadow:0 5px 18px #19352b22; border:1px solid #dce4e1; border-radius:9px;
+}
+#morePanel button {
+  display:flex; align-items:center; justify-content:space-between; padding:0 10px;
+  width:100%; min-height:44px; color:inherit; font-size:14px; text-align:left;
+}
+#morePanel button:focus-visible,#morePanel button:hover {background:#f0f6f3; border-radius:5px}
+#readItem[aria-pressed=true]::after {content:'✓'}
+#tools #reading {position:absolute; left:50%; transform:translateX(-50%)}
+#tools #reading[hidden],#morePanel[hidden] {display:none}
+#phone[data-layout=text] .restore {display:flex}
+#phone.live #draft.empty::before {content:none}
+#phone .guide {transition-duration:.14s}
+#phone.picked .guide:not(.chosen) {transition-duration:.12s}
+#phone.picked .guide.chosen {transition-duration:0s}
+#phone.still #hold {scale:1}
+
+#morePanel button[hidden] {display:none}
+#morePanel {max-height:calc(100% - 92px);overflow:auto}
+#draftEdit {width:min(90%,380px);margin:auto;padding:14px;border:0;border-radius:16px;color:#243931}
+#draftEdit::backdrop {background:#14274f80}
+#draftEdit textarea {display:block;width:100%;height:42vh;padding:10px;border:1px solid #b6c7d2;border-radius:8px;font:inherit}
+#draftEdit button {min-height:44px;padding:0 14px;color:inherit}
+#computer[aria-expanded=true][aria-pressed=false] {outline:1.5px solid #ffe0a9;outline-offset:-3px;background:#ffe0a91c}
+#destination:has(#computer.offline)::before {opacity:0}
+
+#menuDismiss:not([hidden]) {position:absolute;inset:0;z-index:9;touch-action:none}
+#morePanel button:disabled {color:#77848a;cursor:default;background:none}
+#morePanel #openPreferences {margin-top:3px;position:relative}
+#morePanel #openPreferences::before {content:"";position:absolute;top:-2px;left:10px;right:10px;border-top:1px solid #e5ebe8}
+#tools #more[aria-expanded=true] {box-shadow:inset 0 0 0 1px #ffdda780;background:#ffe0a91c}
+#previewRail {position:absolute;top:calc(var(--head) + 54px);right:4cqw;z-index:4;display:grid;
+  gap:3px;max-height:min(34cqh,208px);overflow:auto;overscroll-behavior:contain;
+  padding:4px;border-radius:26px;border:1px solid #d6e5ff38;background:#182743e6;color:#f7f6ff}
+#previewRail button {display:grid;place-items:center;width:54px;min-height:44px;border-radius:22px;color:inherit}
+#previewRail button[aria-pressed=true] {background:linear-gradient(155deg,#fff4da,#ffce97);color:#2e3054}
+#previewRail button:disabled {opacity:.5}
+#previewRail svg {width:20px;height:20px}
+#previewRail span {font-size:10px;max-width:52px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#previewRail button:focus-visible {outline:1px solid white;outline-offset:-2px}
+#previewRail[hidden],.dragging #previewRail,#home:has(#devicePicker:not([hidden])) #previewRail,
+#home:has(#morePanel:not([hidden])) #previewRail {display:none}
+#home:has(#previewRail:not([hidden])) #text {padding-right:calc(4cqw + 70px)}
+
+/* Keep the draft at its scroll position and clear space for up to two live subtitle lines. */
+.live[data-layout=split] #draft {
+  display:flex; pointer-events:none;
+  --caption-space:calc(24px + 1.42 * var(--line-size));
+  mask-image:linear-gradient(black calc(100% - var(--caption-space) - 14px),transparent calc(100% - var(--caption-space)));
+}
+#phone:not(.cloud) + .studio .switch {border:1px solid transparent}
+#effects[aria-disabled=true],label:has(#effect:disabled) {opacity:.62}
+/* On short screens adjacent near/far labels still need room for both glass edges. */
+@container (height < 720px) {
+  .voice-layout[data-layout=split] .west.far {left:min(9%,calc(21% - 32px))}
+  .voice-layout[data-layout=split] .east.far {left:max(91%,calc(79% + 32px))}
+}
+.voice-layout .petals {overflow:visible}
+
+
+/* Ivory and warm wood. Layout and controls stay in QA6. */
+#phone.breeze {
+ --ink:#fffefa; --accent:#ffdda4; --line:#fff3df7d; --active:#ffdf9d; --pearl:#25171270;
+ --shadow:0 1px 2px #140807,0 0 5px #160603,0 2px 9px #170903cc;
+ background:radial-gradient(ellipse at 30% 35%,#624237,#291d1b 55%,#131111)
+}
+#film { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:29.5% 48%; pointer-events:none; user-select:none }
+#filmError { position:absolute; top:22%; inset-inline:12px; text-align:center; font-size:14px; color:#ffe2bc }
+/* Leave room for QA6's fixed text without shifting the controls or moving the
+   crop during a gesture. Extend the very top edge behind the toolbar. */
+@supports (-webkit-box-reflect:above) {
+  #phone.breeze #film {top:9%;height:91%;object-position:29.5% 0%;-webkit-box-reflect:above 0}
+  #phone.breeze::before {content:"";position:absolute;inset:0 0 auto;height:13%;z-index:1;pointer-events:none;
+    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);background:#1f110d38;mask-image:linear-gradient(black 60%,transparent)}
+  #phone.breeze #home {z-index:2}
+}
+#phone.breeze #home {background:none}
+/* Keep the captured finger on the voice surface. Reading and popovers retain scrolling. */
+#phone.breeze[data-layout=full] #home:not(:has(#devicePicker:not([hidden]),#morePanel:not([hidden]),dialog[open])) {
+  touch-action:none; -webkit-touch-callout:none; user-select:none
+}
+#phone.breeze[data-layout=text] #home {background:#100a0990}
+.breeze #voice::before,.breeze footer::before,.breeze #fan,.breeze #reminder,.breeze #sparks {display:none}
+.breeze #tools button,.breeze #destination { background:#160d0c63; box-shadow:inset 0 0 0 .75px #fffaef70; backdrop-filter:blur(5px) }
+.breeze #destination::before {background:linear-gradient(140deg,#fff0cf,#ffdeb0)}
+.breeze #destination [aria-pressed=true] {color:#291d16}
+.breeze .grip {background:#fffdf1;box-shadow:0 1px 3px #120906,0 1px 8px #140b05ab; opacity:.9}
+.breeze #draft,.breeze #summary,.breeze footer,.breeze #caption,.breeze .guide,.breeze #state {
+ text-shadow:var(--shadow); color:var(--ink)
+}
+.breeze .guide {font-size:clamp(13px,3.85cqw,16px);font-weight:600}
+.breeze .guide.chosen {color:#442615; background:linear-gradient(145deg,#fff4da,#ffdda8 66%,#ffd193); border:1px solid #fff3da; box-shadow:0 2px 6px #1c09077a,0 0 13px #ffbd6570; text-shadow:none;min-width:50px; border-radius:20px}
+.breeze .guide.chosen:is(.far,.east,.west) {min-width:34px}
+.breeze .guide.chosen.north {color:#fff; background:#a83237; border-color:#ffd3ca}
+#phone.breeze #hold {color:#fff3d6; border:0; background:transparent; box-shadow:none; isolation:isolate;overflow:visible}
+#phone.breeze #hold > svg {width:26%;height:31%;filter:drop-shadow(0 1px 2px #140500) drop-shadow(0 1px 4px #120400c2)}
+#phone.breeze.held #hold .wave {color:#fff1ce;filter:drop-shadow(0 1px 2px #190506) drop-shadow(0 0 4px #190806)}
+.breeze #hold .dial { position:absolute; inset:0; border-radius:50%;pointer-events:none;}
+.breeze .dial::before { content:"";position:absolute;inset:5.3%;border-radius:50%;background:linear-gradient(130deg,#ffffff2e,#fffafd03 43%,#190c0f23 70%,#fff7ed24),#160c1317;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.breeze.live .dial::before {background:linear-gradient(130deg,#fff6ee3c,transparent 55%,#fff2da22),#29161280;backdrop-filter:none;-webkit-backdrop-filter:none}
+.breeze.cancelling .dial::before {background:#87201f7a}
+.breeze .dial svg {width:100%;height:100%;overflow:visible;position:absolute;inset:0}
+.breeze .silk {animation:silk-drift 4s ease-in-out infinite alternate;transition:opacity .18s}
+.breeze.live .silk {opacity:0}
+@keyframes silk-drift { from{transform:translateX(-4px) rotate(-1deg)} to{transform:translateX(4px) rotate(1deg)} }
+
+/* Independent, stationary marks along the drag. No stroke joins the hearts. */
+.breeze .gestureHeart {
+  position:absolute;pointer-events:none;z-index:3;width:12px;height:12px;translate:-50% -50%;
+  fill:#edb2b4;stroke:#ffefdfcc;stroke-width:.9;filter:drop-shadow(0 1px 2px #6d222988);
+  transform-origin:center;opacity:0;animation:heart-bloom .76s ease-in-out both
+}
+@keyframes heart-bloom {
+  0% {opacity:0;transform:scale(.57)}
+  16% {opacity:.98;transform:scale(1.04)}
+  40% {opacity:.94;transform:scale(1)}
+  72% {opacity:.5;transform:scale(.86)}
+  100% {opacity:0;transform:scale(.64)}
+}
+/* One quiet, finite acknowledgment beside the active label. */
+.breeze .heartNote { position:absolute;pointer-events:none;z-index:3;width:0;height:0 }
+.breeze .heartNote svg {position:absolute;left:0;top:0;fill:#edb2b4;stroke:#ffefdf99;stroke-width:.75;
+  width:14px;height:14px;opacity:0;filter:drop-shadow(0 1px 2px #6d222966);animation:heart-lift .76s ease-out both}
+.breeze .heartNote svg+svg {width:9px;height:9px;left:8px;top:-6px;fill:#f7c9c7;animation-delay:.095s}
+@keyframes heart-lift {
+  0% {opacity:0;transform:translate(-50%,-20%) scale(.63)}
+  20% {opacity:.92;transform:translate(-40%,-60%) scale(1)}
+  60% {opacity:.82;transform:translate(-54%,-105%) rotate(-7deg)}
+  100% {opacity:0;transform:translate(-31%,-172%) rotate(6deg) scale(.9)}
+}
+#phone.breeze #tap {background:linear-gradient(134deg,#ffffff24,#25160c36 52%,#ffe6c738);color:#ffe2b4;border:1px solid #f4d6ad95;backdrop-filter:blur(5px);box-shadow:none;gap:0}
+#phone.breeze:not(.live)[data-destination=local] #tap #state {display:none}
+#phone.breeze:not(.live)[data-destination=computer] #tap {gap:8px}
+#phone.breeze.live #tap {gap:8px;padding-inline:15px}
+#phone.breeze.held #tap {border:0;backdrop-filter:none;background:none}
+#phone.breeze.held #tap .wave {display:none}
+#phone.breeze #tap .wave {--wave-crest:#ffe0b6;filter:drop-shadow(0 1px 2px #130905)}
+.breeze:not([data-hint=error]) #outcome {visibility:hidden}
+.breeze.live #outcome {display:none}
+.breeze #choice {font-size:clamp(15px,4.6cqw,18px);line-height:1.75}
+#phone.breeze:not(.held).live #choice {font-size:16px}
+/* QA6 owns the location, line box, safe width and alignment. This layer only paints. */
+.breeze #caption {max-height:2lh;overflow:clip;align-content:unsafe end;isolation:isolate}
+.breeze.picked #caption:not(:empty)::before {
+  content:"";position:absolute;pointer-events:none;z-index:-1;inset-block:0;left:50%;translate:-50%;
+  width:min(100%,calc(var(--words,0px) + 18px));border-radius:.55em;
+  background:linear-gradient(140deg,#fff8ed22,#30131623 55%,#f9decc1c);
+  backdrop-filter:blur(1.65px);-webkit-backdrop-filter:blur(1.65px);
+}
+#phone.breeze[data-layout=text] #text {text-shadow:0 1px 3px #080201}
+#phone.breeze .guide:not(.chosen) {color:#fffdf9}
+#phone.breeze.still * {transition-duration:0s!important;animation:none!important}
+@container (height < 720px) {
+ .breeze #choice {font-size:15px}
+}
+@media(min-width:720px){
+ body:has(.breeze) {color:#fff9ee;background:radial-gradient(ellipse at 25% 30%,#57372c 0%,transparent 58%),linear-gradient(125deg,#271b19,#140f0f 84%);gap:clamp(34px,7vw,120px)}
+ #phone.breeze {box-shadow:0 22px 65px #090201ad,0 0 0 1px #e6c5a976,0 0 0 6px #100c0b,0 0 0 7px #f1cac136}
+ .breeze + .studio {width:clamp(250px,34vw,330px);padding:16px 4px;scrollbar-width:thin}
+ .breeze + .studio h2 {margin:16px 0 8px;font:600 44px/1.3 "Songti SC",serif;letter-spacing:3px}
+ .breeze + .studio p {font-size:15px;line-height:1.8;color:#f2dece;margin:0 0 23px}
+ .breeze + .studio .switch {background:#120c0a73;border-color:#f2dcc330}
+ .breeze + .studio .switch button[aria-pressed=true] {color:#3a241d;background:#ffe3ba;box-shadow:none}
+ .breeze + .studio #again {padding:0;font-size:15px;margin:0 0 12px;min-height:34px}
+ .transport {padding:18px 0 20px;border-block:1px solid #f6dec22c}
+ .transport div {display:flex;align-items:center;justify-content:space-between;gap:12px}
+ .transport button {font-size:15px;flex:1;border-radius:14px;border:1px solid #f6dfbe5c;color:#ffe5c1;background:#ffe8d00b}
+ .transport strong {font-size:15px;font-weight:550}
+ #filmTime {color:#dcbca4;font-size:14px;font-variant-numeric:tabular-nums}
+ #seekFilm {accent-color:#f3c694;display:block;width:100%;height:19px;margin:12px 0 17px;cursor:pointer}
+ .breeze + .studio .keys {margin:22px 0 14px;color:#f1e6df;font-size:14px;line-height:2.2}
+ .breeze + .studio .info {color:#c7b2a4;font-size:13px}
+ kbd {padding:2px 5px;border:1px solid #f8ddc84a;border-radius:5px;font:500 12px system-ui;color:#ffe6c4}
+ .breeze + .studio .references {display:flex;gap:25px;margin-top:18px}
+ .breeze + .studio .references a {color:#efcfaa}
+ .studio button:hover {background:#fff7dd16}
+}
+#phone.breeze #panels :is(.filmSwitch,.filmStill) {font-size:14px;color:#5d4029;padding-inline:14px;background:#fcf0e1;border-radius:13px}
+@media (prefers-reduced-motion:reduce){.breeze * {animation:none!important;transition:none!important}}
+
+
+/* Retain the source's portrait composition on a wide short screen, without
+   zooming past the face or letting the small draft pane collapse. */
+@media (min-width:500px) and (max-width:719px) {
+ body:has(.breeze){background:#211714}
+ #phone.breeze {width:min(100vw,max(260px,59dvh))}
+}
+@media (min-width:720px) and (max-height:710px){
+ #phone.breeze {width:max(260px,min(390px,58dvh));height:calc(100dvh - 20px)}
+}
+@media (orientation:landscape) and (max-height:500px) {
+ body:has(.breeze){background:linear-gradient(125deg,#38241e,#140f0f 84%)}
+ #phone.breeze {width:max(260px,min(310px,63dvh))}
+ #phone.breeze #home {inset:0}
+ .studio {scrollbar-width:thin}
+}
+@container (height < 500px) {
+ #film {object-position:29.5% 5%}
+ #phone.breeze #home {--s:min(53cqh,247px); --head:2px; --tap-gap:8px}
+ #phone.breeze[data-layout=split] #home {--s:clamp(110px,34cqh,170px);--voice-h:calc(var(--s) + 84px)}
+ #phone.breeze #divider {max-width:20%}
+ #phone.breeze[data-layout=split] #divider {max-width:none}
+ #phone.breeze .guide {font-size:11px;line-height:1.2;min-width:0;padding:2px 3px}
+ #phone.breeze #tap {min-height:35px}
+ #phone.breeze #choice {font-size:13px}
+ #phone.breeze footer {bottom:calc(var(--tap-gap) + 36px)}
+ #phone.breeze:not(.live) #outcome {display:none}
+ #phone.breeze .west.far {left:min(9%,calc(20% - 27px))}
+ #phone.breeze .east.far {left:max(91%,calc(80% + 27px))}
+ #phone.breeze .south.far {top:max(90%,calc(77% + 18px))}
+ #phone.breeze .guide.chosen {min-width:30px}
+ #phone.breeze .guide.chosen:not(.east,.west) {min-width:37px}
+ #phone.breeze #hold .wave i {width:2px;height:var(--height)}
+ #phone.breeze[data-layout=text] #divider {max-width:none}
+}
+
+
+/* All caption states keep the QA6 anchors. Preserve the actual line breaks. */
+#phone.breeze :is(#caption,#tail,#draftFlow) {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.42}
+#phone.breeze :is(#caption,#summary).singleLine {max-height:1lh}
+#phone.breeze #text {line-height:1.42}
+#phone.breeze #draftFlow {margin:0}
+#phone.breeze #draftFlow .quote {box-decoration-break:clone}
+
+/* The two levels are coordinates only. No artwork or new targets.
+   Percentages refer to QA6's square compass centred on the voice tray. */
+#phone.breeze #compass {--near:25%;--far:45%}
+#phone.breeze #compass .guide:is(.west,.east,.south) {
+  --radius:var(--near); display:grid;place-items:center;white-space:nowrap;
+  text-align:center;min-width:0;padding-inline:3px;width:35px
+}
+#phone.breeze #compass .guide.far {--radius:var(--far)}
+#phone.breeze #compass .west {left:calc(50% - var(--radius))}
+#phone.breeze #compass .east {left:calc(50% + var(--radius))}
+#phone.breeze #compass .guide.south {top:calc(50% + var(--radius));width:58px}
+@container (height < 500px) {
+  /* Keep near labels beyond the 28px dead zone at a 110px tray size. */
+  #phone.breeze #compass {--near:max(25%,31px);--far:max(47%,58px)}
+  #phone.breeze #compass .guide:is(.west,.east) {width:25px;padding-inline:1px}
+  #phone.breeze #compass .guide.south {width:40px}
+  #phone.breeze[data-layout=split] #compass :is(.nw,.sw) {left:14%}
+  #phone.breeze[data-layout=split] #compass :is(.ne,.se) {left:86%}
+}

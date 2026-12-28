@@ -1,0 +1,215 @@
+/* Keep the horizon visible under the orbit. The film and the interactive
+   study use the same still and glass, with independent controls. */
+#phone.cloud {
+  --ink:#fff; --sub:#e1e9ff; --accent:#ffdda7; --active:#ffd293;
+  --surface:#101d4380; --line:#d7e2ff45; --shimmer:#e6ecff55; --pearl:#132147a8;
+  --font:-apple-system,"PingFang SC",sans-serif;
+  background:linear-gradient(180deg,#06122b47 0%,#0a174122 30%,#131b4038 59%,transparent 76%,#071329b0),
+    url(cloudsea/dawn.png) 27% center / cover no-repeat #18254a;
+}
+/* The current preview keeps .voice-layout across skin changes. Archived Cloud previews
+   still use .cloud alone. Geometry is shared, material and motion remain skin-specific. */
+#phone.voice-layout { --font:-apple-system,"PingFang SC",sans-serif }
+:is(.cloud,.voice-layout) #home {
+  --s:min(99cqw,52cqh,418px); --axis:48%; --tap-gap:clamp(14px,4.5cqh,42px);
+  --sky-end:calc(var(--axis) - var(--s) / 2);
+  --text-y:calc((var(--sky-end) + var(--head) + 46px) / 2);
+}
+.cloud :is(#destination,#tools button) {
+  background:linear-gradient(155deg,#d8e6ff1a,#c9dfff08),#0c1e452b;
+  box-shadow:inset 0 0 0 1px #d6e5ff2b; backdrop-filter:blur(12px);
+}
+.cloud #destination::before { background:linear-gradient(155deg,#fff4da,#ffce97); box-shadow:0 1px 10px #efad6a38,inset 0 1px #ffffffe0 }
+.cloud #destination [aria-pressed=true] { color:#2e3054 }
+:is(.cloud,.voice-layout) header svg { stroke-width:1.7 }
+.cloud #tools [aria-pressed=true] { color:var(--accent); border-color:#ffdda780 }
+.cloud .petals { display:none }
+:is(.cloud,.voice-layout) #status::before, :is(.cloud,.voice-layout) #cue { display:none }
+.cloud #draft { text-shadow:0 2px 10px #001437 }
+.cloud.live #draft { display:none }
+.cloud[data-layout=text] #home { background:linear-gradient(#071b3c21,#08173994 42%,#081736e3) }
+:is(.cloud,.voice-layout) #text p { margin-bottom:.5em }
+:is(.cloud,.voice-layout) #text p:last-child::after { display:none }
+:is(.cloud,.voice-layout) :is(#summary,#caption) {
+  font-size:var(--line-size); font-weight:550; line-height:1.42; letter-spacing:.5px; text-align:center;
+}
+.cloud :is(#summary,#caption) { text-shadow:0 1px 8px #101e45,0 0 24px #101e45;
+}
+:is(.cloud,.voice-layout) #voice { pointer-events:none; overflow:clip; inset:0; height:auto }
+.cloud #summary { text-shadow:none; filter:drop-shadow(0 1px 6px #101e45) }
+:is(.cloud,.voice-layout) :is(#hold,#tap) { pointer-events:auto }
+:is(.cloud,.voice-layout) #stage { position:absolute; top:var(--axis); left:50%; translate:-50% -50%; width:var(--s) }
+.cloud .art { width:136%; transform:translate(-50%,-50%); background:radial-gradient(closest-side,#a3bcff6b 4%,#403f7f40 48%,#152b5425 68%,transparent) }
+:is(.cloud,.voice-layout)[data-layout=split] #home {
+  --s:clamp(208px,min(88cqw,37cqh),364px); --axis:calc(100% - var(--voice-h) + var(--s)/2 + 2px);
+  --tap-gap:clamp(8px,1.9cqh,18px); --voice-h:calc(var(--s) + var(--tap-gap) + 113px);
+}
+.cloud[data-layout=split] #voice::before { content:''; position:absolute; inset:auto 0 0; height:calc(var(--voice-h) * 1.15); background:linear-gradient(transparent,#141f4f47 30%,#151e463d 76%,#07102963) }
+.cloud[data-layout=split] .art { background:radial-gradient(closest-side,#a3bcff6b 4%,#181e4c52 55%,transparent) }
+:is(.cloud,.voice-layout)[data-layout=split] #caption { top:calc(100% - var(--voice-h) - 64px); padding-inline:var(--gap) }
+:is(.cloud,.voice-layout)[data-layout=split] footer { bottom:calc(var(--tap-gap) + 50px) }
+:is(.cloud,.voice-layout)[data-layout=split] .guide { padding:3px 5px; font-size:clamp(12px,1.7cqh,15px) }
+:is(.cloud,.voice-layout)[data-layout=split] .guide.far { font-size:clamp(11px,1.55cqh,13px) }
+:is(.cloud,.voice-layout)[data-layout=split] .north { top:11% }
+:is(.cloud,.voice-layout)[data-layout=split] .south { top:77% }
+:is(.cloud,.voice-layout)[data-layout=split] .south.far { top:89.5% }
+:is(.cloud,.voice-layout)[data-layout=split] .west { left:21% }
+:is(.cloud,.voice-layout)[data-layout=split] .east { left:79% }
+/* Orbital periods scale roughly with radius to the power 3/2. The two
+   gold beacons retain their distance from the outer planet. */
+.cloud .orbit { --year:54s; width:90%; border:none; box-shadow:inset 0 0 48px #637fdb24,0 0 44px #809eff20 }
+.cloud .orbit::before { inset:0; border:none; background:conic-gradient(#edecff,#ffb050 9%,#fff4cb 11%,#fcc1a82e 18%,#adcaff48 24%,#a4daff 38%,#ffe8eb 47%,#ffaf6d 55%,#ffb68366 61%,#eacbff20 76%,#98bbff 87%,#edecff); mask:radial-gradient(closest-side,transparent calc(100% - 1.5px),black calc(100% - 1px),transparent); animation:rim var(--year) linear infinite }
+.cloud .orbit::after { inset:8%; border:.8px dashed #e4e4ff5c; box-shadow:0 0 22px #cfdfff14 }
+.cloud .orbit i { --angle:34deg; width:9px; height:auto; aspect-ratio:1; background:white; border:1px solid white; box-shadow:0 0 0 3px #ffc273a8,0 0 0 4px #fff7d3,0 0 14px 7px #ffb35bd9,0 0 29px 11px #ffa05288 }
+.cloud .orbit i:nth-child(2) { --angle:203deg; width:5px; box-shadow:0 0 8px 3px #ffbd76,0 0 24px 9px #ffa570ad }
+.cloud .orbit i:nth-child(3) { --angle:67deg; --r:calc(var(--s)*-.278); --year:26s; width:6px; box-shadow:0 0 0 3px #8592ffad,0 0 0 4px #ffffffb8,0 0 13px 6px #a9b6ffac }
+.cloud .orbit b { --angle:-41deg; position:absolute; left:50%; top:50%; width:7%; aspect-ratio:1; border-radius:50%; background:radial-gradient(ellipse at 85% 17%,#fff 2%,#ffdbbc 13%,#cca6ac 25%,#8b87a8 41%,#394773 69%,#353f66 83%,#aaccff); box-shadow:inset -1px 1px 1px #fff2d4b5,0 0 18px #a2bfff99 }
+.cloud .orbit b:last-child { --angle:139deg; --r:calc(var(--s)*-.378); --year:41.6s; --light:-100deg; width:7.3%; background:radial-gradient(ellipse at 85% 17%,#fff,#c8e2ff 15%,#8294d5 32%,#454378 56%,#292e5e 77%,#cce6ff); box-shadow:inset -1px 1px 2px #efffff,0 0 16px #a6ceff94 }
+.cloud #stage .orbit > * {
+  z-index:1;
+  --distance:var(--r,calc(var(--s)*-.45)); --tilt:calc(var(--light,0deg) - var(--angle));
+  transform:translate(-50%,-50%) rotate(var(--angle)) translateY(var(--distance)) rotate(var(--tilt));
+  animation:revolve var(--year) linear infinite; transition:opacity .25s;
+}
+/* Name both endpoints. With an implicit start WebKit can reduce the two
+   equivalent rotation matrices to a stationary point. */
+@keyframes revolve {
+  from { transform:translate(-50%,-50%) rotate(var(--angle)) translateY(var(--distance)) rotate(var(--tilt)) }
+  to { transform:translate(-50%,-50%) rotate(calc(var(--angle) + 1turn)) translateY(var(--distance)) rotate(calc(var(--tilt) - 1turn)) }
+}
+@keyframes rim { to { rotate:1turn } }
+.cloud:is([data-hint=guide],.picked) #stage .orbit > * { opacity:.33 }
+.cloud.live:not(.held) #stage .orbit > * { opacity:.7 }
+
+/* Match the cover crop and 27% anchor of dawn.png. Both fans pivot at
+   the sunrise even when the preview gets taller or wider. */
+.cloud .mist { display:block; position:absolute; width:max(100cqw,56.28cqh); height:max(100cqh,177.68cqw); top:50%; left:27%; translate:-27% -50%; pointer-events:none }
+.cloud .rays {
+  position:absolute; top:75.8%; left:10%; width:165%; aspect-ratio:1; translate:-50% -50%;
+  background:radial-gradient(closest-side,#fffde3 0%,#fff1ba80 5%,#ff945034 20%,transparent 51%);
+  mask-image:radial-gradient(closest-side,#000 8%,#000a 45%,transparent 96%);
+}
+.rays::before, .rays::after {
+  position:absolute; content:''; inset:0;
+  background:conic-gradient(transparent 8deg,#ffdfac36 14deg,transparent 15deg 20deg,#ffe8c554 25deg,#ffcca213 27deg,transparent 32deg,
+    #ffefd42b 39deg,#fff4cb47 40deg,transparent 47deg 56deg,#fff4d771 62deg,#ffeece38 63deg,transparent 66deg,
+    #ffe3af63 72deg,transparent 77deg,#ffe5b542 81deg,transparent 84deg);
+  animation:shafts 8s ease-in-out infinite alternate;
+}
+.rays::after { background:conic-gradient(transparent 28deg,#ffecb93d 32deg,transparent 34deg 44deg,#fff6e270 47deg,#ffdaa454 50deg,transparent 51deg 72deg,#fff6d34a 74deg,transparent 77deg); animation:shafts 5.4s -1s ease-in-out infinite alternate-reverse }
+@keyframes shafts { from { transform:rotate(-7deg); opacity:.42 } to { transform:rotate(6deg); opacity:1 } }
+.cloud .mist i { position:absolute; left:-30%; width:160%; top:73%; height:13%; background:url(art/mist-19.png) center/100% 100% no-repeat; opacity:.50; animation:mist-far 18s -4s ease-in-out infinite alternate }
+.cloud .mist i + i { top:79%; height:20%; background-image:url(art/mist-12.png); opacity:.64; animation:mist-near 14s -2s ease-in-out infinite alternate }
+@keyframes mist-far { from { transform:translate(-11%,4%) } to { transform:translate(11%,-4%) } }
+@keyframes mist-near { from { transform:translate(17%,5%) } to { transform:translate(-17%,-7%) } }
+.cloud #sparks { display:block; position:absolute; inset:1%; border-radius:50%; overflow:hidden; pointer-events:none; color:#fff5d3; transition:opacity .2s }
+.cloud #sparks svg {
+  position:absolute; height:auto; aspect-ratio:1; translate:-50% -50%; fill:currentColor; stroke:none;
+  filter:drop-shadow(0 0 3px currentColor); animation:drift ease-in-out infinite;
+}
+.cloud #sparks svg:nth-child(even) { color:#ccf6ff; animation-direction:reverse }
+.cloud #sparks svg:nth-child(3n) { rotate:18deg }
+.cloud[data-effect=heart] #sparks svg:nth-child(-n+6) { color:#ffd2e2; rotate:-14deg; scale:1.05 }
+.cloud[data-effect=paw] #sparks svg:nth-child(-n+6) { color:#fff4c6; rotate:22deg; scale:1.2 }
+.cloud[data-effect=paw] #sparks svg:nth-child(odd) { rotate:-25deg }
+@keyframes drift {
+  0%,100% { opacity:0; transform:translate(-15%,55%) scale(.4) }
+  35% { opacity:1; transform:translate(5%,0) scale(1.04) }
+  68% { opacity:.8; transform:translate(-5%,-36%) scale(.83) }
+  99% { opacity:0; transform:translate(2%,-80%) scale(.36) }
+}
+/* Keep the sky moving through dictation. Soften the sparks behind the waveform. */
+.cloud.live #sparks { opacity:.78 }
+:is(.cloud,.voice-layout).held #hold .wave { width:min(42%,52px); gap:0; justify-content:space-between }
+.cloud:is(.background,.dragging,:has(#home[inert]),[data-layout=text]) :is(.mist i,#stage .orbit > *,#sparks svg),
+.cloud:is(.background,.dragging,:has(#home[inert]),[data-layout=text]) :is(.rays,.orbit)::before,
+.cloud:is(.background,.dragging,:has(#home[inert]),[data-layout=text]) .rays::after { animation-play-state:paused }
+:is(.cloud,.voice-layout) #hold { width:40% }
+.cloud #hold { background:url(cloudsea/orb.svg) center/122.4% no-repeat; box-shadow:0 0 26px #a9acff61; border:0 }
+.cloud.live #hold { filter:none; box-shadow:0 0 36px #cbd8ff97 }
+.cloud #hold::before { display:none }
+.cloud .art::before { position:absolute; content:""; inset:34.4%; border-radius:100%; border:1px solid #f5e5ff61; outline:1px solid #cddcff40; outline-offset:calc(var(--s)*.065); transition:scale .4s,opacity .45s }
+.cloud.live .art::before { scale:.93; opacity:.82; box-shadow:0 0 13px #d6e9ff69,inset 0 0 12px #9fc4ff45; animation:pulse 2.6s ease-in-out infinite }
+@keyframes pulse { 50% { scale:1.06; opacity:.4 } }
+.cloud .art::after { content:""; position:absolute; inset:29.56%; border-radius:50%; border:1px solid #fff5; mask:conic-gradient(#fff,transparent 12%,#fff2 41%,white 56%,transparent 78%,white); }
+.cloud[data-hint=result] .art::after { animation:release .58s ease-out }
+@keyframes release { from { scale:.54; border-color:white } to { scale:1.43; opacity:0 } }
+:is(.cloud,.voice-layout) #hold > svg { width:28%; height:28%; stroke-width:1.8 }
+.cloud #hold > svg { filter:drop-shadow(0 0 8px #9fcfff) }
+:is(.cloud,.voice-layout).live:not(.held) #hold > svg { width:29%; height:29% }
+.cloud.live:not(.held) #hold > svg { filter:drop-shadow(0 0 10px #ff9b8d) }
+:is(.cloud,.voice-layout) #status { display:contents }
+:is(.cloud,.voice-layout) #caption { position:absolute; top:var(--text-y); translate:0 -50%; width:100%; padding-inline:41px }
+.cloud #caption:not(:empty)::after { content:""; display:inline-block; width:2px; height:1em; vertical-align:-.13em; background:#ffdc98; margin:0 -6px 0 4px; box-shadow:0 0 8px #ffbc64a8 }
+:is(.cloud,.voice-layout) #tap { position:absolute; left:50%; translate:-50%; bottom:var(--tap-gap); min-height:46px; padding:0 20px; font-size:14px; font-weight:500; border:1px solid var(--shimmer) }
+.cloud #tap { color:#fffbf6; box-shadow:inset 0 1px 4px #ffffff14,0 4px 18px #080f2929; border:1px solid #fcf4ff70; background:#1722407d; backdrop-filter:blur(12px) }
+:is(.cloud,.voice-layout).live:not(.held) #tap { position:absolute }
+.cloud.held #tap { background:none; box-shadow:none; border-color:transparent; backdrop-filter:none; text-shadow:0 1px 7px #061333; pointer-events:none }
+:is(.cloud,.voice-layout).live #tap .wave { display:inline-flex }
+.cloud.live #tap .wave { color:#f9e3dc }
+:is(.cloud,.voice-layout):not(.live) #tap { padding-inline:21px }
+.cloud:not(.live) #tap { background:linear-gradient(155deg,#c5dfff2b,#34467437 45%,#202d5385); border-color:#e2ebff6e; box-shadow:inset 0 1px 1px #e8efff23,0 4px 16px #05133138 }
+:is(.cloud,.voice-layout):not(.live) #tap .wave { width:37px }
+.cloud:not(.live) #tap .wave { --wave-crest:#ffdfa0 }
+.cloud.live .wave :is(i,rect) { animation:voice-level .88s ease-in-out var(--beat) infinite }
+@keyframes voice-level { 0%,100% { transform:scaleY(.3) } 32% { transform:scaleY(1) } 65% { transform:scaleY(.48) } 82% { transform:scaleY(.72) } }
+.cloud.live .wave { scale:1 var(--activity,1); transition:scale .18s }
+.cloud.held #tap .wave { --activity:.53; opacity:.8 }
+.cloud.live.quiet .wave, .cloud.held.quiet #tap .wave { --activity:.42 }
+.cloud.still.live .wave { scale:none }
+@media (prefers-reduced-motion:reduce) { .cloud.live .wave { scale:none } }
+.cloud #hold > svg, .cloud.held #hold .wave { animation:reveal-glyph .2s ease-out }
+@keyframes reveal-glyph { from { scale:.75; opacity:.35 } }
+.cloud.live #state::before { background:#ff937c; box-shadow:0 0 8px #ff8e70ad }
+:is(.cloud,.voice-layout) footer { position:absolute; width:100%; bottom:calc(var(--tap-gap) + 6.8cqh); height:auto; padding:0; font-size:13px }
+.cloud footer { color:white; text-shadow:0 1px 6px #05112d,0 1px 14px #111c3e }
+.cloud footer::before { content:""; position:absolute; z-index:-1; inset:-36px 0 -90px; background:linear-gradient(transparent,#101f3f70 29%,#12224970 59%,transparent); }
+:is(.cloud,.voice-layout) footer strong { color:var(--ink); font-size:19px; margin:0; letter-spacing:1px }
+:is(.cloud,.voice-layout) #reminder { bottom:calc(var(--tap-gap) + 80px) }
+.cloud #reminder { background:#101d40d9 }
+.cloud.picked footer strong { color:#ffdfa6 }
+.cloud.cancelling footer strong { color:#ffc8bf }
+:is(.cloud,.voice-layout) .guide { padding:4px 7px; font-weight:550 }
+.cloud .guide { background:none; border-color:transparent; box-shadow:none; backdrop-filter:none; text-shadow:0 1px 5px #1b2c5d,0 1px 14px #151e42; color:#fffbf8 }
+:is(.cloud,.voice-layout) .guide.far { font-size:13px }
+.cloud .guide.far { color:#ebf0ff }
+:is(.cloud,.voice-layout) .north { top:17% }
+:is(.cloud,.voice-layout) .nw,:is(.cloud,.voice-layout) .ne { top:25% }
+:is(.cloud,.voice-layout) .sw,:is(.cloud,.voice-layout) .se { top:75% }
+:is(.cloud,.voice-layout) .nw,:is(.cloud,.voice-layout) .sw { left:26% }
+:is(.cloud,.voice-layout) .ne,:is(.cloud,.voice-layout) .se { left:74% }
+:is(.cloud,.voice-layout) .west { left:20% } :is(.cloud,.voice-layout) .east { left:80% }
+:is(.cloud,.voice-layout) .west.far { left:9% } :is(.cloud,.voice-layout) .east.far { left:91% }
+:is(.cloud,.voice-layout) .south { top:78.5% } :is(.cloud,.voice-layout) .south.far { top:88.5% }
+.cloud #fan path { opacity:0; fill:var(--active); stroke-width:1; stroke:#ffe8b2 }
+.cloud #fan .lit { fill:url(#ray); stroke:var(--active); stroke-width:.6; opacity:.85; filter:drop-shadow(0 0 8px var(--active)); animation:open .22s ease-out }
+#phone.cloud.cancelling { --active:#ff776e }
+.cloud .guide.chosen { color:#382418; background:#ffe1a9; border-color:white; box-shadow:0 0 18px #ffb85190; text-shadow:none }
+.cloud .guide.chosen.north { color:white; background:#993b4b; box-shadow:0 0 18px #ff785f99 }
+@container (height < 720px) {
+  :is(.cloud,.voice-layout) #home { --head:5px; --line-size:clamp(15px,4.9cqw,18px); --axis:47%; --s:min(97cqw,50cqh); --tap-gap:clamp(9px,2.4cqh,16px) }
+  :is(.cloud,.voice-layout) footer { bottom:calc(var(--tap-gap) + 46px); font-size:12px }
+  :is(.cloud,.voice-layout) footer strong { font-size:16px }
+  :is(.cloud,.voice-layout) #caption { padding-inline:34px }
+  :is(.cloud,.voice-layout) .guide { font-size:13px; padding:3px 5px }
+  :is(.cloud,.voice-layout) .guide.far { font-size:12px }
+}
+/* Preserve the rose, falling petals, northern lights and their original glass controls. */
+.voice-layout:not(.cloud).live:not(.held) #tap { color:var(--accent); background:var(--surface) }
+.voice-layout:not(.cloud).held #tap { background:none; border-color:transparent; pointer-events:none; color:var(--ink) }
+.voice-layout:not(.cloud).picked footer strong { color:var(--accent) }
+.voice-layout:not(.cloud) .guide.chosen.north { color:white; background:#993b4b }
+.voice-layout:not(.cloud) #caption:not(:empty)::after {
+  content:""; display:inline-block; width:2px; height:1em; vertical-align:-.13em; background:var(--accent); margin:0 -6px 0 4px
+}
+.voice-layout.aurora .art { mask-image:linear-gradient(transparent,#000 18% 86%,transparent) }
+.voice-layout.aurora #caption { text-shadow:0 1px 5px #021536 }
+.voice-layout.aurora.cancelling footer strong { color:#ffc8bf }
+@media (min-width:720px){
+  body:has(.cloud){ background:radial-gradient(ellipse at 20% 85%,#353953,transparent 60%),linear-gradient(120deg,#19243e,#0c1326 85%); color:#eff3ff }
+  #phone.cloud { box-shadow:0 30px 90px #050819a1,0 0 0 1px #c4d1f040,0 0 0 6px #080f21,0 0 0 7px #afc6f04a }
+  .cloud + .studio .switch { background:#050e2187; border:1px solid #e5eaff17 }
+  .cloud + .studio .switch button[aria-pressed=true] { background:#344363; box-shadow:inset 0 1px 1px #b5c7ec30 }
+  .cloud + .studio :is(#again,.signature) { color:#ffdbb2 }
+  .cloud + .studio a { color:#c2cbea; font-size:14px }
+}

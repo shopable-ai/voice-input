@@ -37,3 +37,12 @@ speech-applications.md
 /apps/preview-image/private/
 /apps/prototype-preview/local-preview.html
 /apps/prototype-preview/local-inventory.json
+
+# Offline preview assets. Only the verification manifest is published.
+/apps/siyin/fan.mp4
+/apps/prototype-preview/quiet-counter-skin/interactive/art/
+/apps/prototype-preview/quiet-counter-skin/interactive/shared/wood.js
+/apps/prototype-preview/quiet-counter-skin/motion-lab/assets/
+/apps/prototype-preview/cloudsea/feedback/cat-voice/natural-rhythm-20261226/07-original.wav
+/apps/prototype-preview/feedback/cat-voice/natural-rhythm-20261226/07-original.wav
+/docs/voice-input-visual-design/feedback/cat-voice/natural-rhythm-20261226/07-original.wav
