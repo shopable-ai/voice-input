@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>语链 · 指向选机设置演示</title>
+<style>
+:root{font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#163137;background:#f4f5ef;--teal:#006756;--line:#d7e1da;--warm:#944113}
+
+*{box-sizing:border-box}
+body{margin:0;overflow-wrap:anywhere}
+main{width:min(1020px,93%);margin:32px auto 52px}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+nav{font-size:14px;color:var(--teal);font-weight:650}
+nav span{letter-spacing:.09em}
+button,input{font:inherit;color:inherit;min-height:44px;border:1px solid #b9cec6;border-radius:11px;background:white;padding:9px 14px;max-width:100%}
+button{cursor:pointer;font-weight:550}
+button:hover{background:#e1f2ec}
+button:focus-visible,input:focus-visible{outline:3px solid #cd6b32;outline-offset:2px}
+.primary{background:var(--teal);border-color:var(--teal);color:white}
+.primary:hover{background:#03493c}
+h1,h2,p{margin:0}
+h1{font-size:clamp(28px,4vw,41px);line-height:1.35;letter-spacing:-.025em}
+h2{font-size:21px}
+p,small,footer{color:#48625f}
+header{margin:24px 0 26px}
+header p{margin-top:8px}
+.metric{background:#e3ece2;padding:12px 18px;border-radius:16px;color:#274d43;font-size:15px}
+.metric{display:flex;align-items:center;gap:2px 14px;flex-wrap:wrap}
+.metric span{white-space:nowrap}
+.metric b{color:var(--teal);font-size:22px}
+.demo{display:grid;grid-template-columns:1.25fr 1fr;gap:14px}
+article,aside,.guide{background:white;border-radius:24px;padding:26px;border:1px solid var(--line);min-width:0}
+article{background:#103d39;color:white;display:flex;flex-direction:column;justify-content:space-between;gap:24px}
+article p,article small{color:#ccded6}
+article h2{font-size:26px;margin-bottom:6px}
+.stage{display:flex;gap:5px;margin:10px 0 16px}
+.stage i{flex:1;height:4px;background:#42665e;border-radius:3px}
+.stage i.on{background:#a4ecc3}
+.desks{display:flex;gap:10px;align-items:stretch}
+.screen{flex:1;position:relative;display:flex;justify-content:center;align-items:center;text-align:center;background:#24504c;border:2px solid #60847b;color:#f3f9f5;border-radius:10px;min-height:94px;padding:7px 2px;margin-bottom:22px;font-size:14px;flex-direction:column}
+.screen b{font-size:19px}
+.screen:before,.screen:after{content:'';position:absolute;width:6px;height:11px;background:#83a097;bottom:-13px}
+.screen:after{width:43px;height:3px;bottom:-15px;border-radius:3px}
+.screen.lit{background:#b7f4c7;color:#033d30;border-color:#b7f4c7}
+.readout{min-height:66px;background:#092e2b;padding:13px 15px;color:#dff7ea;border-radius:12px}
+.row{justify-content:flex-start;gap:8px}
+form{margin:16px 0}
+label{display:block;font-size:14px;margin-bottom:6px}
+form input{min-width:100px;flex:1}
+#actions{margin-bottom:12px}
+#message{border-left:3px solid #88c7ad;padding:6px 12px;margin:14px 0;min-height:56px;background:#f4f9f6}
+#message.warn{border-color:#d78a44;background:#fff6e8;color:var(--warm)}
+details{margin-top:16px}
+summary{cursor:pointer;color:var(--teal)}
+details .row{margin-top:10px}
+details button{font-size:14px}
+aside small{display:block;margin-top:4px}
+.guide{margin:18px 0}
+ol{padding:0;margin:8px 0 0;counter-reset:item}
+li{list-style:none;counter-increment:item;border-bottom:1px solid var(--line);padding:14px 0;display:grid;grid-template-columns:34px 38% 1fr;gap:12px}
+li:before{content:counter(item,decimal-leading-zero);font-weight:bold;color:var(--teal)}
+li:last-child{border:0}
+li b{font-size:17px}
+li span{color:#415956}
+.notes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.notes div{padding:18px;background:#e3ece2;border-radius:16px}
+.notes b{display:block;margin-bottom:4px}
+footer{font-size:14px;margin-top:18px}
+.print{display:none}
+
+@media(max-width:800px){main{margin:16px auto}
+.demo,.notes{grid-template-columns:1fr}
+article,aside,.guide{padding:18px}
+li{grid-template-columns:25px 1fr;gap:6px}
+li span{grid-column:2}
+.screen{font-size:12px}
+.screen b{font-size:16px}
+.desks{gap:6px}
+.metric{font-size:14px;display:grid;grid-template-columns:auto auto;padding:10px 18px;flex:1}
+.metric b{font-size:18px}
+.readout{font-size:14px;display:grid;grid-template-columns:1fr 1fr}
+#actions button{font-size:15px;padding:8px}
+header{margin:14px 0}
+article{gap:14px}
+article h2{font-size:22px}
+}
+
+@media screen and (max-width:350px){.guide li b{font-size:15px}
+.guide li{gap:3px}
+#actions button{font-size:14px;padding:7px}
+}
+
+@page{size:A4;margin:14mm}
+
+@media print{:root{background:white}
+*{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+body{background:white}
+main{width:100%;margin:0}
+.demo,nav button,.online{display:none}
+.print{display:block}
+header{margin:16px 0;display:block}
+header h1{font-size:32px}
+.metric{display:flex;gap:16px;width:100%;font-size:16px;margin-top:12px}
+li{grid-template-columns:27px 39% 1fr;gap:9px;padding:13px 0}
+li span{grid-column:auto}
+.notes{grid-template-columns:1fr 1fr}
+.notes div{font-size:15px;padding:15px}
+.guide{padding:18px;margin:14px 0}
+footer{font-size:13px}
+}
+
+</style>
+</head>
+<body>
+<main>
+<nav><span>语链　 /　F5.2　指向选机</span><span>第五版设计提案 · 尚未上线</span><button onclick="window.print()">打印一页说明</button></nav>
+<header><div><h1>先说「语链，开始设置」</h1><p class="online">输入一句话，看手机会怎么做。下方按钮模拟说话和举机，不开麦、不接电脑。</p><p class="print">进入指向选机后，单独说这句。等手机提示选电脑，再说下一句。</p></div>
+<div class="metric"><span>三台电脑</span> <span><b>5</b> 句</span> <span><b>48</b> 次指向握稳</span> <span>进入后 <b>0</b> 次点按</span></div></header>
+<section class="demo" aria-label="模拟三台电脑的设置">
+<article><div><div class="row" style="justify-content:space-between"><small id="step"></small><small>模拟工位 · A / B / C</small></div><div class="stage" id="bars"></div><h2 id="title"></h2><p id="cue"></p></div>
+<div class="desks" id="desks"></div><div class="readout" id="status"></div></article>
+<aside><div class="row" style="justify-content:space-between"><h2>试一试</h2><button id="reset">重新开始</button></div>
+<p id="message" role="status"></p><div id="actions" class="row"></div>
+<form id="form"><label for="sentence">模拟本机识别出的完整一句话</label><div class="row"><input autocomplete="off" id="sentence" placeholder="例如，开始设置"><button type="submit">试这句</button></div></form>
+<details open><summary>试试容易误触的说法</summary><div class="row" id="examples"></div></details>
+</aside></section>
+<section class="guide"><h2>三台电脑怎么设置</h2><p>已配对、已授权、去向已核实，各台支持屏幕亮标。坐在平时的位置，用手机顶边指。</p>
+<ol>
+<li><b>进入「电脑连接 → 指向选机」</b><span>看到本机聆听提示再开口。只浏览电脑列表时，手机不开麦。</span></li>
+<li><b>「语链，开始设置」</b><span>独立说一句。此时只允许选择电脑，还没有采集方向。</span></li>
+<li><b>「把这个方向设为电脑 A」</b><span>指向 A 的中心，核对名称和去向。看到「方向已取」再放下。</span></li>
+<li><b>按提示举起，再对 B、C 重复</b><span>中心、左、右、上、下各三次。放低再举起才算新的一次。每台只需说一次名字。</span></li>
+<li><b>哪台亮标，就指哪台</b><span>三台随机依次显示「试指 · 请指这里」。到 3/3 后核对去向，全程不写正文。</span></li>
+<li><b>「语链，启用指向选机，三七六」</b><span>376 仅供演示。照着手机当次显示的三位数逐位念，连成一句。保存成功自动回首页。</span></li>
+</ol></section>
+<div class="notes"><div><b>什么情况不会执行？</b>没说启动句就选机，或把两句连在一起说，系统都会请你重说。单说旧启用句无效。三位数只防误触，旁人能看见时请用手动确认。</div><div><b>说错或指错怎么办？</b>采集中说「重新选电脑」或「撤回上一次采样」。暂存后可说「重校电脑 A」。聆听时说「取消设置」放弃本轮。</div></div>
+<footer>语链 · 2026 年 12 月 26 日　｜　三台操作量按 45 次校准和 3 次试指推算。接收器不支持亮标时使用手动路径。<span class="online">演示将多次握稳合并成一步，使用固定试指顺序和演示专用数字，只模拟常用操作，省略音频、计时、传感器和真实存储。</span></footer>
+</main>
+<script>
+// Only a text and gesture walkthrough. No device, microphone or storage access.
+const byId = id => document.getElementById(id);
+const start = '语链，开始设置';
+const enable = '语链，启用指向选机';
+const choose = name => '把这个方向设为电脑 ' + name;
+const devices = ['A','B','C'];
+const trial = ['B','C','A'];
+const stages = ['只听开始','等电脑','校准方向','试指','核对汇总','手动确认','已启用'];
+const normalized = value => value.replace(/[！-～]/g, c=>String.fromCharCode(c.charCodeAt(0)-65248))
+  .replace(/[ 　]/g,'').toLowerCase().replace(/^语链,/, '语链').replace(/[。!](?![\s\S])/, '');
+let stage, calibrated, active, tested, count, replacing, number, misses, undo;
+const words = code => code.replace(/[0-9]/g,d=>'零一二三四五六七八九'[d]);
+// Repeatable examples for the walkthrough, never real confirmation numbers.
+const examples=['376','037','481','295','507','629'];
+let index;
+function issueNumber() { number=examples[index++]; misses=0; }
+function reset() {
+  stage=0; calibrated=[]; active=''; tested=0; index=0; undo=null; number=null; misses=0; count=0; replacing=false;
+  byId('sentence').value='';
+  render('已进入指向选机。先试「把这个方向设为电脑 A」，观察它会不会执行。');
+}
+function button(target, text, action, primary=false) {
+  const el=document.createElement('button');
+  el.textContent=text;
+  if(primary) el.className='primary';
+  el.onclick=action;
+  byId(target).append(el);
+}
+function speak(text) {
+  if(stage===6) return render('已回首页。同一句按正文处理。');
+  const said = normalized(text);
+  if(stage!==5 && said==='取消设置') {
+    reset();
+    return render('已取消，模拟重新进入。需要重新说启动句。');
+  }
+  if(stage===5) return render('语音已停，请选择手动确认或取消。',true);
+  if(stage===0 && said===normalized(start)) {
+    stage=1;
+    return render('已开始。尚未选中电脑，也没有采样。');
+  }
+  if(undo && said==='恢复上一步') {
+    ({active,count}=undo); undo=null; stage=2;
+    return render('已恢复刚才的样本。');
+  }
+  if(stage===1) {
+    const found=devices.find(d=>!calibrated.includes(d) && said===normalized(choose(d)));
+    if(found) {
+      stage=2; undo=null; active=found; count=0;
+      return render('只选中电脑 '+found+'，还需要独立的方向样本。');
+    }
+  }
+  if(stage===2 && !replacing && said==='重新选电脑') {
+    undo={active,count}; stage=1; count=0; active='';
+    return render('已清空这台的未完成样本，其他电脑仍保留。');
+  }
+  if(stage===2 && count>0 && said==='撤回上一次采样') {
+    undo={active,count}; count--;
+    return render('退回一个点，请重新举起。');
+  }
+  if(stage===2 && replacing && said==='放弃重校') {
+    undo=null;
+    replacing=false; active=''; count=0; stage=calibrated.length===3?3:1;
+    return render('保留原范围，重新核对去向。');
+  }
+  if([1,3,4].includes(stage)) {
+    const redo=calibrated.find(d=>said===normalized('重校电脑 '+d));
+    if(redo) {
+      undo=null; active=redo; count=0; tested=0; number=null; replacing=true; stage=2;
+      return render('先保留旧范围。新采样合格后才替换，也可说「放弃重校」。');
+    }
+  }
+  if(stage===4) {
+    const expected=normalized(enable);
+    const previous=number;
+    number=null;
+    if(words(said)===expected+words(previous) || words(said)===expected+','+words(previous)) {
+      stage=6;
+      return render('完整启用句匹配，模拟复核及保存成功。');
+    }
+    if(++misses===3 || index===examples.length) {
+      stage=5;
+      return render('已结束本次语音确认，模拟停麦完成。',true);
+    }
+    number=examples[index++];
+    return render('未保存，旧号已作废。请按新数字重说整句。',true);
+  }
+  render('没有执行「'+text+'」。请按当前提示单独说完整的一句。',true);
+}
+function sample(all) {
+  undo=null; count=all?15:count+1;
+  if(count<15) return render('已记下一个点。放低再举起，停在原处不重复计数。');
+  if(!replacing) calibrated.push(active);
+  active=''; replacing=false; count=0;
+  stage=calibrated.length===3?3:1;
+  render('本台范围已暂存，尚未启用。');
+}
+function point(d) {
+  const lit=trial[tested];
+  if(d!==lit) {
+    calibrated=calibrated.filter(name=>name!==lit && name!==d);
+    stage=1; tested=0;
+    return render('亮标 '+lit+'，却命中 '+d+'。须重校这两台，再逐台试指。', true);
+  }
+  if(++tested===3) {stage=4; issueNumber(); if(!number) stage=5;}
+  render('确认电脑 '+d+' · 面板文稿。没有写入任何文字。');
+}
+function render(message, warning=false) {
+  const msg=byId('message');
+  msg.textContent=message; msg.classList.toggle('warn', warning);
+  const action=(text,fn,primary=false)=>button('actions',text,fn,primary);
+  const say=text=>action('说「'+text+'」',()=>speak(text),true);
+  byId('actions').replaceChildren();
+  byId('form').hidden=stage===5;
+  document.querySelector('details').hidden=stage===5;
+  byId('step').textContent='0'+(stage+1)+' / 07　'+stages[stage];
+  byId('bars').innerHTML=stages.map((_,i)=>i<=stage?'<i class="on"></i>':'<i></i>').join('');
+  byId('desks').innerHTML=devices.map(d=>{
+    const lit=stage===3 && d===trial[tested];
+    const note=lit?'试指 · 请指这里':active===d?count+'/15':calibrated.includes(d)?'面板文稿':'待校准';
+    return '<div class="screen '+(lit?'lit':'')+'"><b>电脑 '+d+'</b>'+note+'</div>';
+  }).join('');
+  byId('status').replaceChildren(...['校准 '+calibrated.length+'/3', '试指 '+tested+'/3',
+      stage===6?'模拟已启用':'未启用','正文写入 0'].map(label=>{
+    const span=document.createElement('span');
+    span.textContent=label+'　';
+    return span;
+  }));
+  const prompt=(title,cue)=>{byId('title').textContent=title;byId('cue').textContent=cue};
+  switch(stage) {
+    case 0:
+      prompt(start,'请单独说这一句。等下一步提示后再说电脑名。'); say(start); break;
+    case 1: {
+      const next=devices.find(d=>!calibrated.includes(d));
+      prompt('请指向这台电脑','例如「'+choose(next)+'」。提示方向已取后，手就可以放松。'); say(choose(next)); break;
+    }
+    case 2:
+      prompt('电脑 '+active+' · '+['中心','左侧','右侧','上方','下方'][Math.floor(count/3)]+' '+(count%3+1)+'/3','手机顶边对准目标。每处放低再举起，共三次。');
+      action('模拟完成本台采样',()=>sample(true),true);
+      action('只采一个点',()=>sample(false)); break;
+    case 3:
+      prompt('请指亮标的电脑','看电脑屏幕上的「试指」提示。指向另一台会触发重校。');
+      devices.forEach(d=>action('指向 '+d,()=>point(d))); break;
+    case 4:
+      prompt('3/3 · 示例数字 '+number, '三台均为面板文稿，沿用手机提示。请看当次数字，连着读完整句。');
+      say(enable+'，'+words(number));
+      action('改用手动确认',()=>{number=null;stage=5;render('已清除示例数字，模拟停麦完成。')}); break;
+    case 5:
+      prompt('核对后手动确认','已停听。再次核对三台均为面板文稿，沿用手机提示。');
+      action('确认启用',()=>{stage=6;render('手动确认，模拟保存成功。')},true);
+      action('取消',reset); break;
+    case 6:
+      prompt('已回首页','设置结束。日常说话无需唤醒词，任何口令都按正文处理。');
+      action('再试一次',reset,true); break;
+  }
+}
+byId('form').onsubmit=e=>{e.preventDefault();const input=byId('sentence');speak(input.value);input.value=''};
+byId('reset').onclick=reset;
+for(const example of ['把这个方向设为电脑 A','开始设置','他说语链开始设置','语链，开始设置，把这个方向设为电脑 A',enable,'取消设置']) {
+  button('examples',example,()=>speak(example));
+}
+reset();
+</script>
+</body>
+</html>

@@ -1,82 +1,13 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>三版同屏对照 · 语链</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;color:#33242b;font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:linear-gradient(115deg,#ffefed78,transparent 55%,#e8ecfa73),#fbf9f6}
-main{width:min(1260px,96%);margin:auto;padding:24px 0 42px}
-header,nav,.row,section{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
-header{margin:0 8px 18px}h1,h2,p{margin:0}
-h1{font-size:24px;letter-spacing:.5px}h1 img{vertical-align:-6px;margin-right:9px}h2{font-size:18px}
-a{color:inherit;text-decoration:underline;text-underline-offset:4px}
-nav{padding:10px 8px 14px;border-block:1px solid #b568781e}
-.group{display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin;max-width:100%;padding:1px}
-button{font:inherit;font-size:14px;background:none;color:#593843;white-space:nowrap;border-radius:13px;padding:0 14px;min-height:42px;border:0;cursor:pointer}
-button[aria-pressed=true]{color:white;background:#622638}
-#sizes{background:#4015250c;border-radius:14px;padding:3px}#sizes button{min-height:38px}
-#sizes button[aria-pressed=true]{color:#522331;background:white;box-shadow:0 1px 4px #41223115}
-section{align-items:start;flex-wrap:nowrap;gap:24px;margin:18px auto 0;padding:0 9px;max-width:calc(var(--w) * 3px + 66px)}
-article{flex:1;min-width:0}.row{margin-bottom:12px;gap:4px}.row a{font-size:14px}
-.frame{display:block;background:white;border-radius:22px;overflow:hidden;box-shadow:0 14px 32px #39132410,0 0 0 1px #3610270d}
-.frame img{display:block;width:100%;height:auto}
-p,header a{font-size:14px;color:#6a555d} article p{margin:14px 2px 0}footer{margin:24px 8px 0;border-top:1px solid #b5687824;padding-top:14px}
-@media(max-width:825px){section{overflow-x:auto;scroll-snap-type:x mandatory;gap:16px;padding:0 4px 16px}article{min-width:min(90%,var(--w) * 1px);scroll-snap-align:center}main{padding-top:15px}header,nav{gap:8px}h1{font-size:20px}nav{padding-bottom:9px}button{padding-inline:11px}.group{flex-wrap:wrap;gap:2px}}
-</style>
-</head>
-<body>
-<main>
-  <header><h1><img src="art/petal.png" width="32" height="32" alt="">语链 · 三版对照</h1><a href="../../apps/prototype-preview/极光晶耀语音手势控制界面.png">查看「极光晶耀」历史原图 ↗</a></header>
-  <nav aria-label="选择截图">
-    <div class="group" id="states" aria-label="操作" role="group">
-      <button value="idle">待机</button><button value="live">按住</button><button value="near">左滑近档</button><button value="far">左滑远档</button><button value="cancel">上滑取消</button><button value="released">松手后</button><button value="targets">文字去向</button><button value="settings">设置</button>
-    </div>
-    <div class="group" id="sizes" aria-label="屏幕尺寸" role="group"><button value="320">320 × 568</button><button value="390">390 × 844</button></div>
-  </nav>
-  <section aria-label="完整手机画面">
-    <article data-id="rose">
-      <div class="row"><h2>玫瑰花语</h2><a href="preview.html?theme=rose">试用交互 ↗</a></div>
-      <a class="frame"><img alt=""></a>
-      <p>新设计。左上用齿轮配「设置」两字，右侧直接选去向。按住花心后，沿拖动方向点亮花瓣。</p>
-    </article>
-    <article data-id="aurora">
-      <div class="row"><h2>极光山湖</h2><a href="preview.html?theme=aurora">试用交互 ↗</a></div>
-      <a class="frame"><img alt=""></a>
-      <p>新设计。沿用历史图的左右分工。去向放在左上，设置放在右上，两处都加玻璃底。</p>
-    </article>
-    <article data-id="simple">
-      <div class="row"><h2>简洁版</h2><a href="../../apps/prototype-preview/voice-input.html">打开原预览 ↗</a></div>
-      <a class="frame"><img alt=""></a>
-      <p>原预览实截。保留编辑、复制等工具，右侧设备栏可展开。此版齿轮在右上。</p>
-    </article>
-  </section>
-  <footer><p>2026 年 12 月 26 日早期截图　同一篇《海边的周末》，去向均为本地文稿。点画面看完整截图，小屏可左右滑动。新版可<a href="preview.html">试用云海与手势提示淡出</a>，使用模拟字幕，未连接手机麦克风或真实电脑。</p></footer>
-</main>
+<title>语链 · 预览已迁移</title>
+<p>预览地址已更新。<a href="../../apps/prototype-preview/compare.html">打开预览</a></p>
 <script>
-let state = 'live', width = '390';
-function render(){
-  document.querySelector('section').style.setProperty('--w',width);
-  for (const button of document.querySelectorAll('button')) {
-    button.setAttribute('aria-pressed', [state,width].includes(button.value));
-  }
-  const label = document.querySelector('#states [aria-pressed=true]').textContent;
-  for (const article of document.querySelectorAll('article')) {
-    const link = article.querySelector('.frame');
-    const img = link.querySelector('img');
-    img.width = Number(width);
-    img.height = width==='390'?844:568;
-    img.alt = article.querySelector('h2').textContent + ' · ' + width + ' · ' + label;
-    link.href = img.src = 'review/' + article.dataset.id + '-' + width + '-' + state + '.png';
-  }
-}
-for (const button of document.querySelectorAll('button')) button.onclick = () => {
-  if(button.parentElement.id==='sizes') width = button.value;
-  else state = button.value;
-  render();
-};
-render();
+const next = new URL(document.querySelector("a").href)
+next.search = location.search
+next.hash = location.hash
+location.replace(next.href)
 </script>
-</body>
 </html>

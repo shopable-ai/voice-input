@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>语链 · 交互预览</title>
+<style>
+*{box-sizing:border-box}
+body{font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:#f7f6f1;color:#173d37;margin:0}
+main{width:min(960px,91%);margin:auto;padding:clamp(32px,6vw,72px) 0}
+header{display:flex;align-items:center;gap:14px;color:#406b61;font-weight:600}
+mark{display:flex;align-items:center;justify-content:center;gap:3px;width:38px;height:38px;background:#1a5a4c;border-radius:13px}
+i{display:block;background:#ebf3cf;width:3px;height:10px;border-radius:8px}
+i:nth-child(2){height:21px}i:nth-child(3){height:15px}
+h1{font-size:clamp(32px,5vw,46px);letter-spacing:.03em;margin:18px 0 0}
+h2{font-size:19px;margin:0 0 12px}p{margin:8px 0 20px;color:#536b65}
+a{color:#15584a;text-underline-offset:4px;overflow-wrap:anywhere}
+a:focus-visible,summary:focus-visible{outline:3px solid #ab5726;outline-offset:4px}
+nav{display:flex;flex-wrap:wrap;gap:10px 24px;font-size:15px}
+section,details{margin-top:30px;border-top:1px solid #d2dcd3;padding-top:20px}
+.links,.gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.links a{border-radius:10px;background:white;border:1px solid #d6e1d6;padding:14px 16px;text-decoration:none;display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:550}
+.links a::after{content:"↗";color:#668175}
+.links a:hover,.gallery a:hover{background:#e8efdf}
+.gallery a{display:block;text-decoration:none;padding:8px;border-radius:12px;background:#fff;text-align:center}
+img{display:block;border-radius:7px;width:100%;height:clamp(140px,24vw,240px);object-fit:contain;background:#eeefe9;margin-bottom:7px}
+summary{cursor:pointer;font-weight:600}li{margin:6px 0}
+@media(max-width:650px){.links{grid-template-columns:1fr 1fr}.links a{font-size:15px;padding:10px}.gallery{grid-template-columns:1fr}img{height:240px}}
+@media(max-width:360px){.links{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main>
+<header><mark aria-hidden="true"><i></i><i></i><i></i><i></i></mark>语链</header>
+<h1>交互预览</h1>
+<p>选择一项即可在浏览器中打开。演示页面可能使用模拟数据，正式功能以验收记录为准。</p>
+<nav><a href="#gallery">预览图</a><a href="../../docs/README.md">文档导航</a><a href="../../docs/voice-input-ui-acceptance.md">验收条件</a></nav>
+<section><h2>交互与外观</h2><div class="links"><a href="voice-input.html">手机操作</a><a href="compare.html">三版同屏对照</a><a href="../../docs/voice-input-visual-design/preview.html">云海与手势</a><a href="voice-input-motion-lab.html">动效实验室</a><a href="desktop-receiver-preview.html">桌面接收</a><a href="website/index.html">官网演示</a></div></section><section><h2>方向与配对</h2><div class="links"><a href="pointing-setup/index.html">指向选机</a><a href="../../docs/previews/pointing-setup/hearing.html">听错了怎么办</a><a href="../../docs/previews/pointing-setup/in-recording.html">录音中改方向</a></div></section><section><h2>口语练习</h2><div class="links"><a href="voice-practice-homework/index.html">雨中的换书角</a><a href="../../docs/previews/voice-practice/index.html">短练习</a><a href="../../docs/previews/voice-practice-long/index.html">长练习</a><a href="../../docs/previews/voice-practice-listen/index.html">听力与跟读</a><a href="../../docs/previews/voice-practice-listen/study.html">一场练习</a><a href="../../docs/previews/voice-practice-sounds/index.html">发音训练</a></div></section>
+<section id="gallery"><h2>预览图</h2><div class="gallery">
+<a href="../preview-image/极光晶耀语音手势控制界面.png"><img alt="极光晶耀" src="../preview-image/极光晶耀语音手势控制界面.png">极光晶耀</a>
+<a href="../preview-image/深海星环语音控制界面-5.png"><img alt="深海星环" src="../preview-image/深海星环语音控制界面-5.png">深海星环</a>
+<a href="../preview-image/六大主题语音交互界面概念拼贴-2.png"><img alt="六大主题" src="../preview-image/六大主题语音交互界面概念拼贴-2.png">六大主题</a>
+</div></section>
+</main></body></html>

@@ -31,3 +31,9 @@ voice-input-speech/
 credentials.json
 *.credentials.json
 speech-applications.md
+
+# Private source media and machine-specific preview inventories
+/apps/siyin/
+/apps/preview-image/private/
+/apps/prototype-preview/local-preview.html
+/apps/prototype-preview/local-inventory.json
