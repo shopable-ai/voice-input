@@ -1,0 +1,7 @@
+{
+  "api": 1,
+  "id": "ink",
+  "slots": {"dawn": "#291839", "far": "#514875", "near": "#976EB1", "orb": "#91EBB5"},
+  "motion": "static",
+  "sound": "inherit"
+}

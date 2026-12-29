@@ -1,0 +1,7 @@
+{
+  "api": 1,
+  "id": "dawn",
+  "slots": {"dawn": "#193451", "far": "#6094AA", "near": "#98DAED", "orb": "#EFBC6C"},
+  "motion": "inherit",
+  "sound": "inherit"
+}
