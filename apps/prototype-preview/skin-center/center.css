@@ -1,0 +1,18 @@
+/* Only the middle of the cloud scene participates in the personal picture. */
+#phone #centerPicture {
+  display:none; position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
+  pointer-events:none; filter:brightness(.74);
+  mask-image:linear-gradient(transparent 17%, black 34%, black 67%, transparent 84%);
+}
+#phone.cloud:not([data-layout=text]) #centerPicture[src]{display:block}
+/* Keep light artwork below white copy in the reading and caption areas. */
+#phone.cloud[data-layout=split] #centerPicture,
+#phone.cloud.live #centerPicture {filter:brightness(.43)}
+#personalStyle {padding:10px 0 14px; border-bottom:1px solid #dce5ef}
+#personalStyle img {display:block; width:100%; height:clamp(104px,22dvh,178px); object-fit:cover; border-radius:16px; margin-bottom:10px}
+#personalStyle .row {display:flex; gap:8px; flex-wrap:wrap}
+#personalStyle button {background:#edf2fb; color:#213960; flex:auto; min-height:44px; border-radius:13px; padding:0 10px; font-size:14px}
+#personalStyle button.primary {background:#214676;color:white}
+#panels #personalStyle p {font-size:13px;line-height:1.6;margin:6px 0 8px}
+@media(max-height:440px){#personalStyle img {height:80px}}
+#personalStyle [hidden]{display:none}
