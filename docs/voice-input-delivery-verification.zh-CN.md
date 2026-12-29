@@ -2,6 +2,12 @@
 
 本页保留逐批验收结论。部分原图、原声、录屏和设备日志只保存在产生它们的工作区。通过 Git 检出时，这些证据链接可能无法打开。本页所列待验项仍需复测。
 
+## 12 月 29 日 · F8.1 听写中间区域独立网页验证
+
+基于 10b1923 的[云海派生预览](../apps/prototype-preview/skin-center/README.md)，由离线 Chromium 160.0.8195.19 读取两份本机 PNG，目标为浏览器图层及本机副本。[逐项原图索引与复跑方法](../apps/prototype-preview/skin-center/VERIFICATION.zh-CN.md)。三种视口默认和还原与原版截图一致。半屏应用后变化只在中间，试选取消、异常恢复及模拟失焦保稿已核。844×390 触发桌面对照布局，原版及候选均有分隔条截获纯文本点击的问题，半屏正文不可读。先复核中间区在矮屏上的空间和实际手机横屏，补圆外起手、真实权限及整包验收。
+
+未修改手机应用或原预览，未接系统屏保、发布和安装服务。没有真实发送端或电脑目标，配对、面板实收、光标直写、P0、P1–P10、XF01–XF06 和 AR01–AR06 保留旧结论。
+
 ## 12 月 27 日 · F4.5 原生云海动效与入口实测
 
 [熄屏到取消验证 33 秒](../apps/voice-input-mobile/evidence/cloud-lock-2026-12-27/se01a/motion/motion.mp4) · [超时与再亮](../apps/voice-input-mobile/evidence/cloud-lock-2026-12-27/se01a/motion/interruption.mp4) · [系统冲突](../apps/voice-input-mobile/evidence/cloud-lock-2026-12-27/se01a/motion/edges.mp4) · [逐项原图、构建与差异](../apps/voice-input-mobile/evidence/cloud-lock-2026-12-27/se01a/motion/README.md) · [应用调用边界](voice-input-lockscreen-feasibility.zh-CN.md#应用入口和系统边界复核)。仅空白 Android 15 模拟器，禁用宿主音频。解锁首页未改。
