@@ -1,0 +1,5418 @@
+{
+  "mode": "official WASM live worker start/audio/stop, fixed zh-Hans, 640 PCM samples per real-time scheduled 40ms chunk; not microphone",
+  "device": "ShopMe MacBook Pro M2 Max, four-thread headless Chrome, official browser demo BEAM=1",
+  "references": {
+    "speech.wav": "你好，今天我们测试语音输入。请在下午三点半完成项目报告。",
+    "stream-mixed.wav": "请在下午三点四十五分运行 React 和 Python。今天需要提交 API 测试报告。"
+  },
+  "prep": {
+    "speech.wav": 6.38025,
+    "stream-mixed.wav": 9.5718125
+  },
+  "network": {
+    "preload_http_requests": [
+      {
+        "method": "GET",
+        "url": "/web/"
+      },
+      {
+        "method": "GET",
+        "url": "/web/tinyasr-relaxed.wasm"
+      },
+      {
+        "method": "GET",
+        "url": "/models/tinylid.bin.gz"
+      },
+      {
+        "method": "GET",
+        "url": "/web/tinyasr-mt-relaxed.wasm"
+      },
+      {
+        "method": "GET",
+        "url": "/models/silero_vad.onnx.gz"
+      },
+      {
+        "method": "GET",
+        "url": "/models/tinypar.tpar.gz"
+      },
+      {
+        "method": "GET",
+        "url": "/web/tinyasr-mt-relaxed.wasm"
+      },
+      {
+        "method": "GET",
+        "url": "/web/tinyasr-relaxed.wasm"
+      },
+      {
+        "method": "GET",
+        "url": "/models/tinylid.bin"
+      },
+      {
+        "method": "GET",
+        "url": "/favicon.ico"
+      },
+      {
+        "method": "GET",
+        "url": "/models/zh.tzf.gz"
+      },
+      {
+        "method": "GET",
+        "url": "/speech.wav"
+      },
+      {
+        "method": "GET",
+        "url": "/stream-mixed.wav"
+      }
+    ],
+    "post_block_http_requests": [],
+    "cdp_requests_during_stream": [],
+    "cdp_offline": true,
+    "host_resolver_external_dns_disabled": true,
+    "loopback_server_stopped_before_audio": true,
+    "limitations": "Not system-wide packet capture; test data already resident in memory before offline switch."
+  },
+  "results": [
+    {
+      "name": "speech.wav",
+      "audio_seconds": 6.38025,
+      "chunk_ms": 40,
+      "chunk_count": 160,
+      "received_chunk_results": 160,
+      "first_nonempty_partial": {
+        "wall_ms": 369.44,
+        "audio_ms": 320,
+        "text": "你好，我是。",
+        "revision": false
+      },
+      "distinct_nonempty_partial_count": 18,
+      "partial_revisions": 17,
+      "release_wall_ms": 6381.14,
+      "stop_ack_wall_ms": 6551.2,
+      "final_after_release_ms": 170.05,
+      "final_text": "你好，今天我们测试语音输入，请在下午3点半完成项目报告。",
+      "done": true,
+      "max_chunk_lateness_ms": 2.98,
+      "partials": [
+        {
+          "wall_ms": 369.44,
+          "audio_ms": 320,
+          "text": "你好，我是。",
+          "revision": false
+        },
+        {
+          "wall_ms": 1084.8,
+          "audio_ms": 1040,
+          "text": "你好，今天。",
+          "revision": true
+        },
+        {
+          "wall_ms": 1413.33,
+          "audio_ms": 1360,
+          "text": "你好，今天我们。",
+          "revision": true
+        },
+        {
+          "wall_ms": 1721.33,
+          "audio_ms": 1680,
+          "text": "你好，今天我们再来看。",
+          "revision": true
+        },
+        {
+          "wall_ms": 2041.35,
+          "audio_ms": 2000,
+          "text": "你好，今天我们测试一下。",
+          "revision": true
+        },
+        {
+          "wall_ms": 2383.94,
+          "audio_ms": 2320,
+          "text": "你好，今天我们测试与验证。",
+          "revision": true
+        },
+        {
+          "wall_ms": 2693.87,
+          "audio_ms": 2640,
+          "text": "你好，今天我们测试语音说。",
+          "revision": true
+        },
+        {
+          "wall_ms": 3032.92,
+          "audio_ms": 2960,
+          "text": "你好，今天我们测试语音输入。",
+          "revision": true
+        },
+        {
+          "wall_ms": 3457.14,
+          "audio_ms": 3400,
+          "text": "你好，今天我们测试语音输入青春。",
+          "revision": true
+        },
+        {
+          "wall_ms": 3782.98,
+          "audio_ms": 3720,
+          "text": "你好，今天我们测试语音输入，请再写。",
+          "revision": true
+        },
+        {
+          "wall_ms": 4094.69,
+          "audio_ms": 4040,
+          "text": "你好，今天我们测试语音输入，请在下午。",
+          "revision": true
+        },
+        {
+          "wall_ms": 4421.2,
+          "audio_ms": 4360,
+          "text": "你好，今天我们测试语音输入，请在下午3点。",
+          "revision": true
+        },
+        {
+          "wall_ms": 4744.52,
+          "audio_ms": 4680,
+          "text": "你好，今天我们测试语音输入，请在下午3点半。",
+          "revision": true
+        },
+        {
+          "wall_ms": 5089.07,
+          "audio_ms": 5000,
+          "text": "你好，今天我们测试语音输入，请在下午3点半完。",
+          "revision": true
+        },
+        {
+          "wall_ms": 5411.61,
+          "audio_ms": 5320,
+          "text": "你好，今天我们测试语音输入，请在下午3点半完成。",
+          "revision": true
+        },
+        {
+          "wall_ms": 5720.54,
+          "audio_ms": 5640,
+          "text": "你好，今天我们测试语音输入，请在下午3点半完成项目。",
+          "revision": true
+        },
+        {
+          "wall_ms": 6035.63,
+          "audio_ms": 5960,
+          "text": "你好，今天我们测试语音输入，请在下午3点半完成项目报。",
+          "revision": true
+        },
+        {
+          "wall_ms": 6362.95,
+          "audio_ms": 6280,
+          "text": "你好，今天我们测试语音输入，请在下午3点半完成项目报告。",
+          "revision": true
+        }
+      ],
+      "commits": [
+        {
+          "wall_ms": 6550.97,
+          "audio_ms": 6380.25,
+          "sent_ms": 6381.1449999809265,
+          "type": "commit",
+          "data": {
+            "type": "commit",
+            "words": [
+              {
+                "text": "你",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "好，",
+                "start": 0.32,
+                "end": 0.6,
+                "join": true
+              },
+              {
+                "text": "今",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 1,
+                "end": 1.04,
+                "join": true
+              },
+              {
+                "text": "我",
+                "start": 1.44,
+                "end": 1.48,
+                "join": true
+              },
+              {
+                "text": "们",
+                "start": 1.48,
+                "end": 1.52,
+                "join": true
+              },
+              {
+                "text": "测",
+                "start": 1.76,
+                "end": 1.92,
+                "join": true
+              },
+              {
+                "text": "试",
+                "start": 1.92,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "语",
+                "start": 2.08,
+                "end": 2.24,
+                "join": true
+              },
+              {
+                "text": "音",
+                "start": 2.24,
+                "end": 2.28,
+                "join": true
+              },
+              {
+                "text": "输",
+                "start": 2.56,
+                "end": 2.72,
+                "join": true
+              },
+              {
+                "text": "入，",
+                "start": 2.72,
+                "end": 3,
+                "join": true
+              },
+              {
+                "text": "请",
+                "start": 3.2,
+                "end": 3.24,
+                "join": true
+              },
+              {
+                "text": "在",
+                "start": 3.52,
+                "end": 3.56,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 3.84,
+                "end": 4,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 4,
+                "end": 4.16,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 4.16,
+                "end": 4.32,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 4.32,
+                "end": 4.36,
+                "join": true
+              },
+              {
+                "text": "半",
+                "start": 4.64,
+                "end": 4.68,
+                "join": true
+              },
+              {
+                "text": "完",
+                "start": 4.96,
+                "end": 5.12,
+                "join": true
+              },
+              {
+                "text": "成",
+                "start": 5.12,
+                "end": 5.16,
+                "join": true
+              },
+              {
+                "text": "项",
+                "start": 5.44,
+                "end": 5.6,
+                "join": true
+              },
+              {
+                "text": "目",
+                "start": 5.6,
+                "end": 5.64,
+                "join": true
+              },
+              {
+                "text": "报",
+                "start": 5.92,
+                "end": 6.04,
+                "join": true
+              },
+              {
+                "text": "告。",
+                "start": 6.04,
+                "end": 6.08,
+                "join": true
+              }
+            ]
+          },
+          "text": "你好，今天我们测试语音输入，请在下午3点半完成项目报告。"
+        }
+      ],
+      "display": [
+        {
+          "wall_ms": 369.44,
+          "audio_ms": 320,
+          "text": "你好，我是。"
+        },
+        {
+          "wall_ms": 1084.8,
+          "audio_ms": 1040,
+          "text": "你好，今天。"
+        },
+        {
+          "wall_ms": 1413.33,
+          "audio_ms": 1360,
+          "text": "你好，今天我们。"
+        },
+        {
+          "wall_ms": 1721.33,
+          "audio_ms": 1680,
+          "text": "你好，今天我们再来看。"
+        },
+        {
+          "wall_ms": 2041.35,
+          "audio_ms": 2000,
+          "text": "你好，今天我们测试一下。"
+        },
+        {
+          "wall_ms": 2383.94,
+          "audio_ms": 2320,
+          "text": "你好，今天我们测试与验证。"
+        },
+        {
+          "wall_ms": 2693.87,
+          "audio_ms": 2640,
+          "text": "你好，今天我们测试语音说。"
+        },
+        {
+          "wall_ms": 3032.92,
+          "audio_ms": 2960,
+          "text": "你好，今天我们测试语音输入。"
+        },
+        {
+          "wall_ms": 3457.14,
+          "audio_ms": 3400,
+          "text": "你好，今天我们测试语音输入青春。"
+        },
+        {
+          "wall_ms": 3782.98,
+          "audio_ms": 3720,
+          "text": "你好，今天我们测试语音输入，请再写。"
+        },
+        {
+          "wall_ms": 4094.69,
+          "audio_ms": 4040,
+          "text": "你好，今天我们测试语音输入，请在下午。"
+        },
+        {
+          "wall_ms": 4421.2,
+          "audio_ms": 4360,
+          "text": "你好，今天我们测试语音输入，请在下午3点。"
+        },
+        {
+          "wall_ms": 4744.52,
+          "audio_ms": 4680,
+          "text": "你好，今天我们测试语音输入，请在下午3点半。"
+        },
+        {
+          "wall_ms": 5089.07,
+          "audio_ms": 5000,
+          "text": "你好，今天我们测试语音输入，请在下午3点半完。"
+        },
+        {
+          "wall_ms": 5411.61,
+          "audio_ms": 5320,
+          "text": "你好，今天我们测试语音输入，请在下午3点半完成。"
+        },
+        {
+          "wall_ms": 5720.54,
+          "audio_ms": 5640,
+          "text": "你好，今天我们测试语音输入，请在下午3点半完成项目。"
+        },
+        {
+          "wall_ms": 6035.63,
+          "audio_ms": 5960,
+          "text": "你好，今天我们测试语音输入，请在下午3点半完成项目报。"
+        },
+        {
+          "wall_ms": 6362.95,
+          "audio_ms": 6280,
+          "text": "你好，今天我们测试语音输入，请在下午3点半完成项目报告。"
+        }
+      ],
+      "events": [
+        {
+          "wall_ms": 41.92,
+          "audio_ms": 40,
+          "sent_ms": 39.82,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [],
+            "tail": []
+          },
+          "text": ""
+        },
+        {
+          "wall_ms": 369.44,
+          "audio_ms": 320,
+          "sent_ms": 322.2,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "你",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "好，",
+                "start": 0.04,
+                "end": 0.08,
+                "join": true
+              },
+              {
+                "text": "我",
+                "start": 0.08,
+                "end": 0.12,
+                "join": true
+              },
+              {
+                "text": "是。",
+                "start": 0.12,
+                "end": 0.16,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "你好，我是。"
+        },
+        {
+          "wall_ms": 1084.8,
+          "audio_ms": 1040,
+          "sent_ms": 1042.59,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "你",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "好，",
+                "start": 0.32,
+                "end": 0.52,
+                "join": true
+              },
+              {
+                "text": "今",
+                "start": 0.68,
+                "end": 0.72,
+                "join": true
+              },
+              {
+                "text": "天。",
+                "start": 0.72,
+                "end": 0.76,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "你好，今天。"
+        },
+        {
+          "wall_ms": 1413.33,
+          "audio_ms": 1360,
+          "sent_ms": 1361.91,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "你",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "好，",
+                "start": 0.32,
+                "end": 0.6,
+                "join": true
+              },
+              {
+                "text": "今",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 1,
+                "end": 1.04,
+                "join": true
+              },
+              {
+                "text": "我",
+                "start": 1.04,
+                "end": 1.08,
+                "join": true
+              },
+              {
+                "text": "们。",
+                "start": 1.08,
+                "end": 1.12,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "你好，今天我们。"
+        },
+        {
+          "wall_ms": 1721.33,
+          "audio_ms": 1680,
+          "sent_ms": 1681.59,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "你",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "好，",
+                "start": 0.32,
+                "end": 0.6,
+                "join": true
+              },
+              {
+                "text": "今",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 1,
+                "end": 1.04,
+                "join": true
+              },
+              {
+                "text": "我",
+                "start": 1.32,
+                "end": 1.36,
+                "join": true
+              },
+              {
+                "text": "们",
+                "start": 1.36,
+                "end": 1.4,
+                "join": true
+              },
+              {
+                "text": "再",
+                "start": 1.4,
+                "end": 1.44,
+                "join": true
+              },
+              {
+                "text": "来",
+                "start": 1.44,
+                "end": 1.48,
+                "join": true
+              },
+              {
+                "text": "看。",
+                "start": 1.48,
+                "end": 1.52,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "你好，今天我们再来看。"
+        },
+        {
+          "wall_ms": 2041.35,
+          "audio_ms": 2000,
+          "sent_ms": 2001.12,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "你",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "好，",
+                "start": 0.32,
+                "end": 0.6,
+                "join": true
+              },
+              {
+                "text": "今",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 1,
+                "end": 1.04,
+                "join": true
+              },
+              {
+                "text": "我",
+                "start": 1.44,
+                "end": 1.48,
+                "join": true
+              },
+              {
+                "text": "们",
+                "start": 1.48,
+                "end": 1.6,
+                "join": true
+              },
+              {
+                "text": "测",
+                "start": 1.6,
+                "end": 1.64,
+                "join": true
+              },
+              {
+                "text": "试",
+                "start": 1.64,
+                "end": 1.68,
+                "join": true
+              },
+              {
+                "text": "一",
+                "start": 1.68,
+                "end": 1.72,
+                "join": true
+              },
+              {
+                "text": "下。",
+                "start": 1.72,
+                "end": 1.76,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "你好，今天我们测试一下。"
+        },
+        {
+          "wall_ms": 2383.94,
+          "audio_ms": 2320,
+          "sent_ms": 2321.88,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "你",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "好，",
+                "start": 0.32,
+                "end": 0.6,
+                "join": true
+              },
+              {
+                "text": "今",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 1,
+                "end": 1.04,
+                "join": true
+              },
+              {
+                "text": "我",
+                "start": 1.44,
+                "end": 1.48,
+                "join": true
+              },
+              {
+                "text": "们",
+                "start": 1.48,
+                "end": 1.52,
+                "join": true
+              },
+              {
+                "text": "测",
+                "start": 1.76,
+                "end": 1.92,
+                "join": true
+              },
+              {
+                "text": "试",
+                "start": 1.92,
+                "end": 1.96,
+                "join": true
+              },
+              {
+                "text": "与",
+                "start": 1.96,
+                "end": 2,
+                "join": true
+              },
+              {
+                "text": "验",
+                "start": 2,
+                "end": 2.04,
+                "join": true
+              },
+              {
+                "text": "证。",
+                "start": 2.04,
+                "end": 2.08,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "你好，今天我们测试与验证。"
+        },
+        {
+          "wall_ms": 2693.87,
+          "audio_ms": 2640,
+          "sent_ms": 2641.7,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "你",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "好，",
+                "start": 0.32,
+                "end": 0.6,
+                "join": true
+              },
+              {
+                "text": "今",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 1,
+                "end": 1.04,
+                "join": true
+              },
+              {
+                "text": "我",
+                "start": 1.44,
+                "end": 1.48,
+                "join": true
+              },
+              {
+                "text": "们",
+                "start": 1.48,
+                "end": 1.52,
+                "join": true
+              },
+              {
+                "text": "测",
+                "start": 1.76,
+                "end": 1.92,
+                "join": true
+              },
+              {
+                "text": "试",
+                "start": 1.92,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "语",
+                "start": 2.08,
+                "end": 2.24,
+                "join": true
+              },
+              {
+                "text": "音",
+                "start": 2.24,
+                "end": 2.28,
+                "join": true
+              },
+              {
+                "text": "说。",
+                "start": 2.28,
+                "end": 2.32,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "你好，今天我们测试语音说。"
+        },
+        {
+          "wall_ms": 3032.92,
+          "audio_ms": 2960,
+          "sent_ms": 2962.38,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "你",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "好，",
+                "start": 0.32,
+                "end": 0.6,
+                "join": true
+              },
+              {
+                "text": "今",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 1,
+                "end": 1.04,
+                "join": true
+              },
+              {
+                "text": "我",
+                "start": 1.44,
+                "end": 1.48,
+                "join": true
+              },
+              {
+                "text": "们",
+                "start": 1.48,
+                "end": 1.52,
+                "join": true
+              },
+              {
+                "text": "测",
+                "start": 1.76,
+                "end": 1.92,
+                "join": true
+              },
+              {
+                "text": "试",
+                "start": 1.92,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "语",
+                "start": 2.08,
+                "end": 2.24,
+                "join": true
+              },
+              {
+                "text": "音",
+                "start": 2.24,
+                "end": 2.4,
+                "join": true
+              },
+              {
+                "text": "输",
+                "start": 2.4,
+                "end": 2.44,
+                "join": true
+              },
+              {
+                "text": "入。",
+                "start": 2.6,
+                "end": 2.64,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "你好，今天我们测试语音输入。"
+        },
+        {
+          "wall_ms": 3457.14,
+          "audio_ms": 3400,
+          "sent_ms": 3400.21,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "你",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "好，",
+                "start": 0.32,
+                "end": 0.6,
+                "join": true
+              },
+              {
+                "text": "今",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 1,
+                "end": 1.04,
+                "join": true
+              },
+              {
+                "text": "我",
+                "start": 1.44,
+                "end": 1.48,
+                "join": true
+              },
+              {
+                "text": "们",
+                "start": 1.48,
+                "end": 1.52,
+                "join": true
+              },
+              {
+                "text": "测",
+                "start": 1.76,
+                "end": 1.92,
+                "join": true
+              },
+              {
+                "text": "试",
+                "start": 1.92,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "语",
+                "start": 2.08,
+                "end": 2.24,
+                "join": true
+              },
+              {
+                "text": "音",
+                "start": 2.24,
+                "end": 2.28,
+                "join": true
+              },
+              {
+                "text": "输",
+                "start": 2.56,
+                "end": 2.72,
+                "join": true
+              },
+              {
+                "text": "入",
+                "start": 2.72,
+                "end": 2.76,
+                "join": true
+              },
+              {
+                "text": "青",
+                "start": 3.04,
+                "end": 3.08,
+                "join": true
+              },
+              {
+                "text": "春。",
+                "start": 3.08,
+                "end": 3.12,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "你好，今天我们测试语音输入青春。"
+        },
+        {
+          "wall_ms": 3782.98,
+          "audio_ms": 3720,
+          "sent_ms": 3722.02,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "你",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "好，",
+                "start": 0.32,
+                "end": 0.6,
+                "join": true
+              },
+              {
+                "text": "今",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 1,
+                "end": 1.04,
+                "join": true
+              },
+              {
+                "text": "我",
+                "start": 1.44,
+                "end": 1.48,
+                "join": true
+              },
+              {
+                "text": "们",
+                "start": 1.48,
+                "end": 1.52,
+                "join": true
+              },
+              {
+                "text": "测",
+                "start": 1.76,
+                "end": 1.92,
+                "join": true
+              },
+              {
+                "text": "试",
+                "start": 1.92,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "语",
+                "start": 2.08,
+                "end": 2.24,
+                "join": true
+              },
+              {
+                "text": "音",
+                "start": 2.24,
+                "end": 2.28,
+                "join": true
+              },
+              {
+                "text": "输",
+                "start": 2.56,
+                "end": 2.72,
+                "join": true
+              },
+              {
+                "text": "入，",
+                "start": 2.72,
+                "end": 3,
+                "join": true
+              },
+              {
+                "text": "请",
+                "start": 3.2,
+                "end": 3.36,
+                "join": true
+              },
+              {
+                "text": "再",
+                "start": 3.36,
+                "end": 3.4,
+                "join": true
+              },
+              {
+                "text": "写。",
+                "start": 3.4,
+                "end": 3.44,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "你好，今天我们测试语音输入，请再写。"
+        },
+        {
+          "wall_ms": 4094.69,
+          "audio_ms": 4040,
+          "sent_ms": 4041.96,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "你",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "好，",
+                "start": 0.32,
+                "end": 0.6,
+                "join": true
+              },
+              {
+                "text": "今",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 1,
+                "end": 1.04,
+                "join": true
+              },
+              {
+                "text": "我",
+                "start": 1.44,
+                "end": 1.48,
+                "join": true
+              },
+              {
+                "text": "们",
+                "start": 1.48,
+                "end": 1.52,
+                "join": true
+              },
+              {
+                "text": "测",
+                "start": 1.76,
+                "end": 1.92,
+                "join": true
+              },
+              {
+                "text": "试",
+                "start": 1.92,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "语",
+                "start": 2.08,
+                "end": 2.24,
+                "join": true
+              },
+              {
+                "text": "音",
+                "start": 2.24,
+                "end": 2.28,
+                "join": true
+              },
+              {
+                "text": "输",
+                "start": 2.56,
+                "end": 2.72,
+                "join": true
+              },
+              {
+                "text": "入，",
+                "start": 2.72,
+                "end": 3,
+                "join": true
+              },
+              {
+                "text": "请",
+                "start": 3.2,
+                "end": 3.24,
+                "join": true
+              },
+              {
+                "text": "在",
+                "start": 3.52,
+                "end": 3.68,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 3.68,
+                "end": 3.72,
+                "join": true
+              },
+              {
+                "text": "午。",
+                "start": 3.72,
+                "end": 3.76,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "你好，今天我们测试语音输入，请在下午。"
+        },
+        {
+          "wall_ms": 4421.2,
+          "audio_ms": 4360,
+          "sent_ms": 4360.3,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "你",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "好，",
+                "start": 0.32,
+                "end": 0.6,
+                "join": true
+              },
+              {
+                "text": "今",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 1,
+                "end": 1.04,
+                "join": true
+              },
+              {
+                "text": "我",
+                "start": 1.44,
+                "end": 1.48,
+                "join": true
+              },
+              {
+                "text": "们",
+                "start": 1.48,
+                "end": 1.52,
+                "join": true
+              },
+              {
+                "text": "测",
+                "start": 1.76,
+                "end": 1.92,
+                "join": true
+              },
+              {
+                "text": "试",
+                "start": 1.92,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "语",
+                "start": 2.08,
+                "end": 2.24,
+                "join": true
+              },
+              {
+                "text": "音",
+                "start": 2.24,
+                "end": 2.28,
+                "join": true
+              },
+              {
+                "text": "输",
+                "start": 2.56,
+                "end": 2.72,
+                "join": true
+              },
+              {
+                "text": "入，",
+                "start": 2.72,
+                "end": 3,
+                "join": true
+              },
+              {
+                "text": "请",
+                "start": 3.2,
+                "end": 3.24,
+                "join": true
+              },
+              {
+                "text": "在",
+                "start": 3.52,
+                "end": 3.68,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 3.68,
+                "end": 3.84,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 3.84,
+                "end": 4,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 4,
+                "end": 4.04,
+                "join": true
+              },
+              {
+                "text": "点。",
+                "start": 4.04,
+                "end": 4.08,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "你好，今天我们测试语音输入，请在下午3点。"
+        },
+        {
+          "wall_ms": 4744.52,
+          "audio_ms": 4680,
+          "sent_ms": 4682.59,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "你",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "好，",
+                "start": 0.32,
+                "end": 0.6,
+                "join": true
+              },
+              {
+                "text": "今",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 1,
+                "end": 1.04,
+                "join": true
+              },
+              {
+                "text": "我",
+                "start": 1.44,
+                "end": 1.48,
+                "join": true
+              },
+              {
+                "text": "们",
+                "start": 1.48,
+                "end": 1.52,
+                "join": true
+              },
+              {
+                "text": "测",
+                "start": 1.76,
+                "end": 1.92,
+                "join": true
+              },
+              {
+                "text": "试",
+                "start": 1.92,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "语",
+                "start": 2.08,
+                "end": 2.24,
+                "join": true
+              },
+              {
+                "text": "音",
+                "start": 2.24,
+                "end": 2.28,
+                "join": true
+              },
+              {
+                "text": "输",
+                "start": 2.56,
+                "end": 2.72,
+                "join": true
+              },
+              {
+                "text": "入，",
+                "start": 2.72,
+                "end": 3,
+                "join": true
+              },
+              {
+                "text": "请",
+                "start": 3.2,
+                "end": 3.24,
+                "join": true
+              },
+              {
+                "text": "在",
+                "start": 3.52,
+                "end": 3.68,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 3.68,
+                "end": 3.72,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 4,
+                "end": 4.16,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 4.16,
+                "end": 4.32,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 4.32,
+                "end": 4.36,
+                "join": true
+              },
+              {
+                "text": "半。",
+                "start": 4.36,
+                "end": 4.4,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "你好，今天我们测试语音输入，请在下午3点半。"
+        },
+        {
+          "wall_ms": 5089.07,
+          "audio_ms": 5000,
+          "sent_ms": 5001.62,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "你",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "好，",
+                "start": 0.32,
+                "end": 0.6,
+                "join": true
+              },
+              {
+                "text": "今",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 1,
+                "end": 1.04,
+                "join": true
+              },
+              {
+                "text": "我",
+                "start": 1.44,
+                "end": 1.48,
+                "join": true
+              },
+              {
+                "text": "们",
+                "start": 1.48,
+                "end": 1.52,
+                "join": true
+              },
+              {
+                "text": "测",
+                "start": 1.76,
+                "end": 1.92,
+                "join": true
+              },
+              {
+                "text": "试",
+                "start": 1.92,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "语",
+                "start": 2.08,
+                "end": 2.24,
+                "join": true
+              },
+              {
+                "text": "音",
+                "start": 2.24,
+                "end": 2.28,
+                "join": true
+              },
+              {
+                "text": "输",
+                "start": 2.56,
+                "end": 2.72,
+                "join": true
+              },
+              {
+                "text": "入，",
+                "start": 2.72,
+                "end": 3,
+                "join": true
+              },
+              {
+                "text": "请",
+                "start": 3.2,
+                "end": 3.24,
+                "join": true
+              },
+              {
+                "text": "在",
+                "start": 3.52,
+                "end": 3.56,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 3.84,
+                "end": 4,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 4,
+                "end": 4.16,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 4.16,
+                "end": 4.32,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 4.32,
+                "end": 4.36,
+                "join": true
+              },
+              {
+                "text": "半",
+                "start": 4.64,
+                "end": 4.68,
+                "join": true
+              },
+              {
+                "text": "完。",
+                "start": 4.68,
+                "end": 4.72,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "你好，今天我们测试语音输入，请在下午3点半完。"
+        },
+        {
+          "wall_ms": 5411.61,
+          "audio_ms": 5320,
+          "sent_ms": 5321.83,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "你",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "好，",
+                "start": 0.32,
+                "end": 0.6,
+                "join": true
+              },
+              {
+                "text": "今",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 1,
+                "end": 1.04,
+                "join": true
+              },
+              {
+                "text": "我",
+                "start": 1.44,
+                "end": 1.48,
+                "join": true
+              },
+              {
+                "text": "们",
+                "start": 1.48,
+                "end": 1.52,
+                "join": true
+              },
+              {
+                "text": "测",
+                "start": 1.76,
+                "end": 1.92,
+                "join": true
+              },
+              {
+                "text": "试",
+                "start": 1.92,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "语",
+                "start": 2.08,
+                "end": 2.24,
+                "join": true
+              },
+              {
+                "text": "音",
+                "start": 2.24,
+                "end": 2.28,
+                "join": true
+              },
+              {
+                "text": "输",
+                "start": 2.56,
+                "end": 2.72,
+                "join": true
+              },
+              {
+                "text": "入，",
+                "start": 2.72,
+                "end": 3,
+                "join": true
+              },
+              {
+                "text": "请",
+                "start": 3.2,
+                "end": 3.24,
+                "join": true
+              },
+              {
+                "text": "在",
+                "start": 3.52,
+                "end": 3.56,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 3.84,
+                "end": 4,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 4,
+                "end": 4.16,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 4.16,
+                "end": 4.32,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 4.32,
+                "end": 4.36,
+                "join": true
+              },
+              {
+                "text": "半",
+                "start": 4.64,
+                "end": 4.68,
+                "join": true
+              },
+              {
+                "text": "完",
+                "start": 4.96,
+                "end": 5,
+                "join": true
+              },
+              {
+                "text": "成。",
+                "start": 5,
+                "end": 5.04,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "你好，今天我们测试语音输入，请在下午3点半完成。"
+        },
+        {
+          "wall_ms": 5720.54,
+          "audio_ms": 5640,
+          "sent_ms": 5641.68,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "你",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "好，",
+                "start": 0.32,
+                "end": 0.6,
+                "join": true
+              },
+              {
+                "text": "今",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 1,
+                "end": 1.04,
+                "join": true
+              },
+              {
+                "text": "我",
+                "start": 1.44,
+                "end": 1.48,
+                "join": true
+              },
+              {
+                "text": "们",
+                "start": 1.48,
+                "end": 1.52,
+                "join": true
+              },
+              {
+                "text": "测",
+                "start": 1.76,
+                "end": 1.92,
+                "join": true
+              },
+              {
+                "text": "试",
+                "start": 1.92,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "语",
+                "start": 2.08,
+                "end": 2.24,
+                "join": true
+              },
+              {
+                "text": "音",
+                "start": 2.24,
+                "end": 2.28,
+                "join": true
+              },
+              {
+                "text": "输",
+                "start": 2.56,
+                "end": 2.72,
+                "join": true
+              },
+              {
+                "text": "入，",
+                "start": 2.72,
+                "end": 3,
+                "join": true
+              },
+              {
+                "text": "请",
+                "start": 3.2,
+                "end": 3.24,
+                "join": true
+              },
+              {
+                "text": "在",
+                "start": 3.52,
+                "end": 3.56,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 3.84,
+                "end": 4,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 4,
+                "end": 4.16,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 4.16,
+                "end": 4.32,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 4.32,
+                "end": 4.36,
+                "join": true
+              },
+              {
+                "text": "半",
+                "start": 4.64,
+                "end": 4.68,
+                "join": true
+              },
+              {
+                "text": "完",
+                "start": 4.96,
+                "end": 5.12,
+                "join": true
+              },
+              {
+                "text": "成",
+                "start": 5.12,
+                "end": 5.28,
+                "join": true
+              },
+              {
+                "text": "项",
+                "start": 5.28,
+                "end": 5.32,
+                "join": true
+              },
+              {
+                "text": "目。",
+                "start": 5.32,
+                "end": 5.36,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "你好，今天我们测试语音输入，请在下午3点半完成项目。"
+        },
+        {
+          "wall_ms": 6035.63,
+          "audio_ms": 5960,
+          "sent_ms": 5961.92,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "你",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "好，",
+                "start": 0.32,
+                "end": 0.6,
+                "join": true
+              },
+              {
+                "text": "今",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 1,
+                "end": 1.04,
+                "join": true
+              },
+              {
+                "text": "我",
+                "start": 1.44,
+                "end": 1.48,
+                "join": true
+              },
+              {
+                "text": "们",
+                "start": 1.48,
+                "end": 1.52,
+                "join": true
+              },
+              {
+                "text": "测",
+                "start": 1.76,
+                "end": 1.92,
+                "join": true
+              },
+              {
+                "text": "试",
+                "start": 1.92,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "语",
+                "start": 2.08,
+                "end": 2.24,
+                "join": true
+              },
+              {
+                "text": "音",
+                "start": 2.24,
+                "end": 2.28,
+                "join": true
+              },
+              {
+                "text": "输",
+                "start": 2.56,
+                "end": 2.72,
+                "join": true
+              },
+              {
+                "text": "入，",
+                "start": 2.72,
+                "end": 3,
+                "join": true
+              },
+              {
+                "text": "请",
+                "start": 3.2,
+                "end": 3.24,
+                "join": true
+              },
+              {
+                "text": "在",
+                "start": 3.52,
+                "end": 3.56,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 3.84,
+                "end": 4,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 4,
+                "end": 4.16,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 4.16,
+                "end": 4.32,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 4.32,
+                "end": 4.36,
+                "join": true
+              },
+              {
+                "text": "半",
+                "start": 4.64,
+                "end": 4.68,
+                "join": true
+              },
+              {
+                "text": "完",
+                "start": 4.96,
+                "end": 5.12,
+                "join": true
+              },
+              {
+                "text": "成",
+                "start": 5.12,
+                "end": 5.16,
+                "join": true
+              },
+              {
+                "text": "项",
+                "start": 5.44,
+                "end": 5.6,
+                "join": true
+              },
+              {
+                "text": "目",
+                "start": 5.6,
+                "end": 5.64,
+                "join": true
+              },
+              {
+                "text": "报。",
+                "start": 5.64,
+                "end": 5.68,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "你好，今天我们测试语音输入，请在下午3点半完成项目报。"
+        },
+        {
+          "wall_ms": 6362.95,
+          "audio_ms": 6280,
+          "sent_ms": 6282.29,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "你",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "好，",
+                "start": 0.32,
+                "end": 0.6,
+                "join": true
+              },
+              {
+                "text": "今",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 1,
+                "end": 1.04,
+                "join": true
+              },
+              {
+                "text": "我",
+                "start": 1.44,
+                "end": 1.48,
+                "join": true
+              },
+              {
+                "text": "们",
+                "start": 1.48,
+                "end": 1.52,
+                "join": true
+              },
+              {
+                "text": "测",
+                "start": 1.76,
+                "end": 1.92,
+                "join": true
+              },
+              {
+                "text": "试",
+                "start": 1.92,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "语",
+                "start": 2.08,
+                "end": 2.24,
+                "join": true
+              },
+              {
+                "text": "音",
+                "start": 2.24,
+                "end": 2.28,
+                "join": true
+              },
+              {
+                "text": "输",
+                "start": 2.56,
+                "end": 2.72,
+                "join": true
+              },
+              {
+                "text": "入，",
+                "start": 2.72,
+                "end": 3,
+                "join": true
+              },
+              {
+                "text": "请",
+                "start": 3.2,
+                "end": 3.24,
+                "join": true
+              },
+              {
+                "text": "在",
+                "start": 3.52,
+                "end": 3.56,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 3.84,
+                "end": 4,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 4,
+                "end": 4.16,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 4.16,
+                "end": 4.32,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 4.32,
+                "end": 4.36,
+                "join": true
+              },
+              {
+                "text": "半",
+                "start": 4.64,
+                "end": 4.68,
+                "join": true
+              },
+              {
+                "text": "完",
+                "start": 4.96,
+                "end": 5.12,
+                "join": true
+              },
+              {
+                "text": "成",
+                "start": 5.12,
+                "end": 5.16,
+                "join": true
+              },
+              {
+                "text": "项",
+                "start": 5.44,
+                "end": 5.6,
+                "join": true
+              },
+              {
+                "text": "目",
+                "start": 5.6,
+                "end": 5.64,
+                "join": true
+              },
+              {
+                "text": "报",
+                "start": 5.92,
+                "end": 5.96,
+                "join": true
+              },
+              {
+                "text": "告。",
+                "start": 5.96,
+                "end": 6,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "你好，今天我们测试语音输入，请在下午3点半完成项目报告。"
+        },
+        {
+          "wall_ms": 6550.97,
+          "audio_ms": 6380.25,
+          "sent_ms": 6381.1449999809265,
+          "type": "commit",
+          "data": {
+            "type": "commit",
+            "words": [
+              {
+                "text": "你",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "好，",
+                "start": 0.32,
+                "end": 0.6,
+                "join": true
+              },
+              {
+                "text": "今",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 1,
+                "end": 1.04,
+                "join": true
+              },
+              {
+                "text": "我",
+                "start": 1.44,
+                "end": 1.48,
+                "join": true
+              },
+              {
+                "text": "们",
+                "start": 1.48,
+                "end": 1.52,
+                "join": true
+              },
+              {
+                "text": "测",
+                "start": 1.76,
+                "end": 1.92,
+                "join": true
+              },
+              {
+                "text": "试",
+                "start": 1.92,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "语",
+                "start": 2.08,
+                "end": 2.24,
+                "join": true
+              },
+              {
+                "text": "音",
+                "start": 2.24,
+                "end": 2.28,
+                "join": true
+              },
+              {
+                "text": "输",
+                "start": 2.56,
+                "end": 2.72,
+                "join": true
+              },
+              {
+                "text": "入，",
+                "start": 2.72,
+                "end": 3,
+                "join": true
+              },
+              {
+                "text": "请",
+                "start": 3.2,
+                "end": 3.24,
+                "join": true
+              },
+              {
+                "text": "在",
+                "start": 3.52,
+                "end": 3.56,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 3.84,
+                "end": 4,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 4,
+                "end": 4.16,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 4.16,
+                "end": 4.32,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 4.32,
+                "end": 4.36,
+                "join": true
+              },
+              {
+                "text": "半",
+                "start": 4.64,
+                "end": 4.68,
+                "join": true
+              },
+              {
+                "text": "完",
+                "start": 4.96,
+                "end": 5.12,
+                "join": true
+              },
+              {
+                "text": "成",
+                "start": 5.12,
+                "end": 5.16,
+                "join": true
+              },
+              {
+                "text": "项",
+                "start": 5.44,
+                "end": 5.6,
+                "join": true
+              },
+              {
+                "text": "目",
+                "start": 5.6,
+                "end": 5.64,
+                "join": true
+              },
+              {
+                "text": "报",
+                "start": 5.92,
+                "end": 6.04,
+                "join": true
+              },
+              {
+                "text": "告。",
+                "start": 6.04,
+                "end": 6.08,
+                "join": true
+              }
+            ]
+          },
+          "text": "你好，今天我们测试语音输入，请在下午3点半完成项目报告。"
+        },
+        {
+          "wall_ms": 6550.97,
+          "audio_ms": 6380.25,
+          "sent_ms": 6381.1449999809265,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [],
+            "tail": []
+          },
+          "text": ""
+        }
+      ],
+      "errors": []
+    },
+    {
+      "name": "stream-mixed.wav",
+      "audio_seconds": 9.5718125,
+      "chunk_ms": 40,
+      "chunk_count": 240,
+      "received_chunk_results": 240,
+      "first_nonempty_partial": {
+        "wall_ms": 348.77,
+        "audio_ms": 320,
+        "text": "请坐下来。",
+        "revision": false
+      },
+      "distinct_nonempty_partial_count": 25,
+      "partial_revisions": 23,
+      "release_wall_ms": 9573.58,
+      "stop_ack_wall_ms": 9804.51,
+      "final_after_release_ms": 230.93,
+      "final_text": "请在下午3点45分运行 react 和 person。今天需要提交 API 测试报告。",
+      "done": true,
+      "max_chunk_lateness_ms": 2.76,
+      "partials": [
+        {
+          "wall_ms": 348.77,
+          "audio_ms": 320,
+          "text": "请坐下来。",
+          "revision": false
+        },
+        {
+          "wall_ms": 675.82,
+          "audio_ms": 640,
+          "text": "请再下一步。",
+          "revision": true
+        },
+        {
+          "wall_ms": 994.82,
+          "audio_ms": 960,
+          "text": "请再下午10点钟。",
+          "revision": true
+        },
+        {
+          "wall_ms": 1333.62,
+          "audio_ms": 1280,
+          "text": "请再下午3点到。",
+          "revision": true
+        },
+        {
+          "wall_ms": 1657.88,
+          "audio_ms": 1600,
+          "text": "请在下午3点45。",
+          "revision": true
+        },
+        {
+          "wall_ms": 1965,
+          "audio_ms": 1920,
+          "text": "请在下午3点45分。",
+          "revision": true
+        },
+        {
+          "wall_ms": 2304.6,
+          "audio_ms": 2240,
+          "text": "请在下午3点45分钟。",
+          "revision": true
+        },
+        {
+          "wall_ms": 2631.03,
+          "audio_ms": 2560,
+          "text": "请在下午3点45分遇到。",
+          "revision": true
+        },
+        {
+          "wall_ms": 2934.26,
+          "audio_ms": 2880,
+          "text": "请在下午3点45分运行。",
+          "revision": true
+        },
+        {
+          "wall_ms": 3272.84,
+          "audio_ms": 3200,
+          "text": "请在下午3点45分运行 reaction。",
+          "revision": true
+        },
+        {
+          "wall_ms": 3597.28,
+          "audio_ms": 3520,
+          "text": "请在下午3点45分运行 React。",
+          "revision": true
+        },
+        {
+          "wall_ms": 3910.95,
+          "audio_ms": 3840,
+          "text": "请在下午3点45分运行 React 和 Pixels 的。",
+          "revision": true
+        },
+        {
+          "wall_ms": 4227.98,
+          "audio_ms": 4160,
+          "text": "请在下午3点45分运行 react 和 piece。",
+          "revision": true
+        },
+        {
+          "wall_ms": 4566.09,
+          "audio_ms": 4480,
+          "text": "请在下午3点45分运行 react 和 person。",
+          "revision": true
+        },
+        {
+          "wall_ms": 5899.37,
+          "audio_ms": 5800,
+          "text": "请在下午3点45分运行 react 和 person。今天。",
+          "revision": false
+        },
+        {
+          "wall_ms": 6199.05,
+          "audio_ms": 6120,
+          "text": "请在下午3点45分运行 react 和 person。今天是。",
+          "revision": true
+        },
+        {
+          "wall_ms": 6543.14,
+          "audio_ms": 6440,
+          "text": "请在下午3点45分运行 react 和 person。今天需要。",
+          "revision": true
+        },
+        {
+          "wall_ms": 6863.3,
+          "audio_ms": 6760,
+          "text": "请在下午3点45分运行 react 和 person。今天需要提前。",
+          "revision": true
+        },
+        {
+          "wall_ms": 7170.06,
+          "audio_ms": 7080,
+          "text": "请在下午3点45分运行 React 和 Python。今天需要提交。",
+          "revision": true
+        },
+        {
+          "wall_ms": 7489.28,
+          "audio_ms": 7400,
+          "text": "请在下午3点45分运行 react 和 person。今天需要提交 A。",
+          "revision": true
+        },
+        {
+          "wall_ms": 7953.28,
+          "audio_ms": 7840,
+          "text": "请在下午3点45分运行 react 和 person。今天需要提交 AP。",
+          "revision": true
+        },
+        {
+          "wall_ms": 8607.78,
+          "audio_ms": 8480,
+          "text": "请在下午3点45分运行 react 和 person。今天需要提交 API。",
+          "revision": true
+        },
+        {
+          "wall_ms": 8945.01,
+          "audio_ms": 8840,
+          "text": "请在下午3点45分运行 react 和 person。今天需要提交 API 测试。",
+          "revision": true
+        },
+        {
+          "wall_ms": 9258.82,
+          "audio_ms": 9160,
+          "text": "请在下午3点45分运行 react 和 person。今天需要提交 API 测试报。",
+          "revision": true
+        },
+        {
+          "wall_ms": 9597.98,
+          "audio_ms": 9480,
+          "text": "请在下午3点45分运行 react 和 person。今天需要提交 API 测试报告。",
+          "revision": true
+        }
+      ],
+      "commits": [
+        {
+          "wall_ms": 9804.27,
+          "audio_ms": 9571.8125,
+          "sent_ms": 9573.579999923706,
+          "type": "commit",
+          "data": {
+            "type": "commit",
+            "words": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "在",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.64,
+                "end": 0.8,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 1.28,
+                "end": 1.32,
+                "join": true
+              },
+              {
+                "text": "45",
+                "start": 1.6,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "分",
+                "start": 2.08,
+                "end": 2.12,
+                "join": true
+              },
+              {
+                "text": "运",
+                "start": 2.4,
+                "end": 2.56,
+                "join": true
+              },
+              {
+                "text": "行",
+                "start": 2.56,
+                "end": 2.6,
+                "join": true
+              },
+              {
+                "text": "react",
+                "start": 2.88,
+                "end": 3.28
+              },
+              {
+                "text": "和",
+                "start": 3.48,
+                "end": 3.64
+              },
+              {
+                "text": "person。",
+                "start": 3.64,
+                "end": 4.2
+              },
+              {
+                "text": "今",
+                "start": 5.6,
+                "end": 5.64,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 5.64,
+                "end": 5.68,
+                "join": true
+              },
+              {
+                "text": "需",
+                "start": 6.08,
+                "end": 6.12,
+                "join": true
+              },
+              {
+                "text": "要",
+                "start": 6.12,
+                "end": 6.16,
+                "join": true
+              },
+              {
+                "text": "提",
+                "start": 6.56,
+                "end": 6.72,
+                "join": true
+              },
+              {
+                "text": "交",
+                "start": 6.72,
+                "end": 6.76,
+                "join": true
+              },
+              {
+                "text": "API",
+                "start": 7.2,
+                "end": 8.12
+              },
+              {
+                "text": "测",
+                "start": 8.64,
+                "end": 8.8
+              },
+              {
+                "text": "试",
+                "start": 8.8,
+                "end": 8.84,
+                "join": true
+              },
+              {
+                "text": "报",
+                "start": 9.12,
+                "end": 9.24,
+                "join": true
+              },
+              {
+                "text": "告。",
+                "start": 9.24,
+                "end": 9.28,
+                "join": true
+              }
+            ]
+          },
+          "text": "请在下午3点45分运行 react 和 person。今天需要提交 API 测试报告。"
+        }
+      ],
+      "display": [
+        {
+          "wall_ms": 348.77,
+          "audio_ms": 320,
+          "text": "请坐下来。"
+        },
+        {
+          "wall_ms": 675.82,
+          "audio_ms": 640,
+          "text": "请再下一步。"
+        },
+        {
+          "wall_ms": 994.82,
+          "audio_ms": 960,
+          "text": "请再下午10点钟。"
+        },
+        {
+          "wall_ms": 1333.62,
+          "audio_ms": 1280,
+          "text": "请再下午3点到。"
+        },
+        {
+          "wall_ms": 1657.88,
+          "audio_ms": 1600,
+          "text": "请在下午3点45。"
+        },
+        {
+          "wall_ms": 1965,
+          "audio_ms": 1920,
+          "text": "请在下午3点45分。"
+        },
+        {
+          "wall_ms": 2304.6,
+          "audio_ms": 2240,
+          "text": "请在下午3点45分钟。"
+        },
+        {
+          "wall_ms": 2631.03,
+          "audio_ms": 2560,
+          "text": "请在下午3点45分遇到。"
+        },
+        {
+          "wall_ms": 2934.26,
+          "audio_ms": 2880,
+          "text": "请在下午3点45分运行。"
+        },
+        {
+          "wall_ms": 3272.84,
+          "audio_ms": 3200,
+          "text": "请在下午3点45分运行 reaction。"
+        },
+        {
+          "wall_ms": 3597.28,
+          "audio_ms": 3520,
+          "text": "请在下午3点45分运行 React。"
+        },
+        {
+          "wall_ms": 3910.95,
+          "audio_ms": 3840,
+          "text": "请在下午3点45分运行 React 和 Pixels 的。"
+        },
+        {
+          "wall_ms": 4227.98,
+          "audio_ms": 4160,
+          "text": "请在下午3点45分运行 react 和 piece。"
+        },
+        {
+          "wall_ms": 4566.09,
+          "audio_ms": 4480,
+          "text": "请在下午3点45分运行 react 和 person。"
+        },
+        {
+          "wall_ms": 5899.37,
+          "audio_ms": 5800,
+          "text": "请在下午3点45分运行 react 和 person。今天。"
+        },
+        {
+          "wall_ms": 6199.05,
+          "audio_ms": 6120,
+          "text": "请在下午3点45分运行 react 和 person。今天是。"
+        },
+        {
+          "wall_ms": 6543.14,
+          "audio_ms": 6440,
+          "text": "请在下午3点45分运行 react 和 person。今天需要。"
+        },
+        {
+          "wall_ms": 6863.3,
+          "audio_ms": 6760,
+          "text": "请在下午3点45分运行 react 和 person。今天需要提前。"
+        },
+        {
+          "wall_ms": 7170.06,
+          "audio_ms": 7080,
+          "text": "请在下午3点45分运行 React 和 Python。今天需要提交。"
+        },
+        {
+          "wall_ms": 7489.28,
+          "audio_ms": 7400,
+          "text": "请在下午3点45分运行 react 和 person。今天需要提交 A。"
+        },
+        {
+          "wall_ms": 7953.28,
+          "audio_ms": 7840,
+          "text": "请在下午3点45分运行 react 和 person。今天需要提交 AP。"
+        },
+        {
+          "wall_ms": 8607.78,
+          "audio_ms": 8480,
+          "text": "请在下午3点45分运行 react 和 person。今天需要提交 API。"
+        },
+        {
+          "wall_ms": 8945.01,
+          "audio_ms": 8840,
+          "text": "请在下午3点45分运行 react 和 person。今天需要提交 API 测试。"
+        },
+        {
+          "wall_ms": 9258.82,
+          "audio_ms": 9160,
+          "text": "请在下午3点45分运行 react 和 person。今天需要提交 API 测试报。"
+        },
+        {
+          "wall_ms": 9597.98,
+          "audio_ms": 9480,
+          "text": "请在下午3点45分运行 react 和 person。今天需要提交 API 测试报告。"
+        }
+      ],
+      "events": [
+        {
+          "wall_ms": 41.97,
+          "audio_ms": 40,
+          "sent_ms": 41.56,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [],
+            "tail": []
+          },
+          "text": ""
+        },
+        {
+          "wall_ms": 348.77,
+          "audio_ms": 320,
+          "sent_ms": 322.18,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "坐",
+                "start": 0.04,
+                "end": 0.08,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.08,
+                "end": 0.12,
+                "join": true
+              },
+              {
+                "text": "来。",
+                "start": 0.12,
+                "end": 0.16,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "请坐下来。"
+        },
+        {
+          "wall_ms": 675.82,
+          "audio_ms": 640,
+          "sent_ms": 641.99,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "再",
+                "start": 0.28,
+                "end": 0.32,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "一",
+                "start": 0.36,
+                "end": 0.4,
+                "join": true
+              },
+              {
+                "text": "步。",
+                "start": 0.4,
+                "end": 0.44,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "请再下一步。"
+        },
+        {
+          "wall_ms": 994.82,
+          "audio_ms": 960,
+          "sent_ms": 960.5,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "再",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.6,
+                "end": 0.64,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.64,
+                "end": 0.68,
+                "join": true
+              },
+              {
+                "text": "10",
+                "start": 0.68,
+                "end": 0.72,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 0.72,
+                "end": 0.76,
+                "join": true
+              },
+              {
+                "text": "钟。",
+                "start": 0.76,
+                "end": 0.8,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "请再下午10点钟。"
+        },
+        {
+          "wall_ms": 1333.62,
+          "audio_ms": 1280,
+          "sent_ms": 1282.02,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "再",
+                "start": 0.32,
+                "end": 0.48,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.48,
+                "end": 0.52,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.92,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.92,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "到。",
+                "start": 1,
+                "end": 1.04,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "请再下午3点到。"
+        },
+        {
+          "wall_ms": 1657.88,
+          "audio_ms": 1600,
+          "sent_ms": 1602.57,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "在",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.64,
+                "end": 0.8,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 1.24,
+                "end": 1.28,
+                "join": true
+              },
+              {
+                "text": "45。",
+                "start": 1.28,
+                "end": 1.32,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "请在下午3点45。"
+        },
+        {
+          "wall_ms": 1965,
+          "audio_ms": 1920,
+          "sent_ms": 1922.16,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "在",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.64,
+                "end": 0.8,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 1.28,
+                "end": 1.32,
+                "join": true
+              },
+              {
+                "text": "45",
+                "start": 1.56,
+                "end": 1.6,
+                "join": true
+              },
+              {
+                "text": "分。",
+                "start": 1.6,
+                "end": 1.64,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "请在下午3点45分。"
+        },
+        {
+          "wall_ms": 2304.6,
+          "audio_ms": 2240,
+          "sent_ms": 2242.1,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "在",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.64,
+                "end": 0.8,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 1.28,
+                "end": 1.32,
+                "join": true
+              },
+              {
+                "text": "45",
+                "start": 1.6,
+                "end": 1.92,
+                "join": true
+              },
+              {
+                "text": "分",
+                "start": 1.92,
+                "end": 1.96,
+                "join": true
+              },
+              {
+                "text": "钟。",
+                "start": 1.96,
+                "end": 2,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "请在下午3点45分钟。"
+        },
+        {
+          "wall_ms": 2631.03,
+          "audio_ms": 2560,
+          "sent_ms": 2561.87,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "在",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.64,
+                "end": 0.8,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 1.28,
+                "end": 1.32,
+                "join": true
+              },
+              {
+                "text": "45",
+                "start": 1.6,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "分",
+                "start": 2.08,
+                "end": 2.2,
+                "join": true
+              },
+              {
+                "text": "遇",
+                "start": 2.2,
+                "end": 2.24,
+                "join": true
+              },
+              {
+                "text": "到。",
+                "start": 2.24,
+                "end": 2.28,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "请在下午3点45分遇到。"
+        },
+        {
+          "wall_ms": 2934.26,
+          "audio_ms": 2880,
+          "sent_ms": 2881.32,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "在",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.64,
+                "end": 0.8,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 1.28,
+                "end": 1.32,
+                "join": true
+              },
+              {
+                "text": "45",
+                "start": 1.6,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "分",
+                "start": 2.08,
+                "end": 2.12,
+                "join": true
+              },
+              {
+                "text": "运",
+                "start": 2.4,
+                "end": 2.52,
+                "join": true
+              },
+              {
+                "text": "行。",
+                "start": 2.52,
+                "end": 2.56,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "请在下午3点45分运行。"
+        },
+        {
+          "wall_ms": 3272.84,
+          "audio_ms": 3200,
+          "sent_ms": 3202.53,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "在",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.64,
+                "end": 0.8,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 1.28,
+                "end": 1.32,
+                "join": true
+              },
+              {
+                "text": "45",
+                "start": 1.6,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "分",
+                "start": 2.08,
+                "end": 2.12,
+                "join": true
+              },
+              {
+                "text": "运",
+                "start": 2.4,
+                "end": 2.56,
+                "join": true
+              },
+              {
+                "text": "行",
+                "start": 2.56,
+                "end": 2.6,
+                "join": true
+              },
+              {
+                "text": "reaction。",
+                "start": 2.84,
+                "end": 2.88
+              }
+            ],
+            "tail": []
+          },
+          "text": "请在下午3点45分运行 reaction。"
+        },
+        {
+          "wall_ms": 3597.28,
+          "audio_ms": 3520,
+          "sent_ms": 3522.24,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "在",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.64,
+                "end": 0.8,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 1.28,
+                "end": 1.32,
+                "join": true
+              },
+              {
+                "text": "45",
+                "start": 1.6,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "分",
+                "start": 2.08,
+                "end": 2.12,
+                "join": true
+              },
+              {
+                "text": "运",
+                "start": 2.4,
+                "end": 2.56,
+                "join": true
+              },
+              {
+                "text": "行",
+                "start": 2.56,
+                "end": 2.6,
+                "join": true
+              },
+              {
+                "text": "React。",
+                "start": 2.88,
+                "end": 3.2
+              }
+            ],
+            "tail": []
+          },
+          "text": "请在下午3点45分运行 React。"
+        },
+        {
+          "wall_ms": 3910.95,
+          "audio_ms": 3840,
+          "sent_ms": 3841.37,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "在",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.64,
+                "end": 0.8,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 1.28,
+                "end": 1.32,
+                "join": true
+              },
+              {
+                "text": "45",
+                "start": 1.6,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "分",
+                "start": 2.08,
+                "end": 2.12,
+                "join": true
+              },
+              {
+                "text": "运",
+                "start": 2.4,
+                "end": 2.56,
+                "join": true
+              },
+              {
+                "text": "行",
+                "start": 2.56,
+                "end": 2.6,
+                "join": true
+              },
+              {
+                "text": "React",
+                "start": 2.88,
+                "end": 3.24
+              },
+              {
+                "text": "和",
+                "start": 3.44,
+                "end": 3.48
+              },
+              {
+                "text": "Pixels",
+                "start": 3.48,
+                "end": 3.52
+              },
+              {
+                "text": "的。",
+                "start": 3.52,
+                "end": 3.56
+              }
+            ],
+            "tail": []
+          },
+          "text": "请在下午3点45分运行 React 和 Pixels 的。"
+        },
+        {
+          "wall_ms": 4227.98,
+          "audio_ms": 4160,
+          "sent_ms": 4160.5,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "在",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.64,
+                "end": 0.8,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 1.28,
+                "end": 1.32,
+                "join": true
+              },
+              {
+                "text": "45",
+                "start": 1.6,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "分",
+                "start": 2.08,
+                "end": 2.12,
+                "join": true
+              },
+              {
+                "text": "运",
+                "start": 2.4,
+                "end": 2.56,
+                "join": true
+              },
+              {
+                "text": "行",
+                "start": 2.56,
+                "end": 2.6,
+                "join": true
+              },
+              {
+                "text": "react",
+                "start": 2.88,
+                "end": 3.28
+              },
+              {
+                "text": "和",
+                "start": 3.48,
+                "end": 3.64
+              },
+              {
+                "text": "piece。",
+                "start": 3.64,
+                "end": 3.84
+              }
+            ],
+            "tail": []
+          },
+          "text": "请在下午3点45分运行 react 和 piece。"
+        },
+        {
+          "wall_ms": 4566.09,
+          "audio_ms": 4480,
+          "sent_ms": 4482.71,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "在",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.64,
+                "end": 0.8,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 1.28,
+                "end": 1.32,
+                "join": true
+              },
+              {
+                "text": "45",
+                "start": 1.6,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "分",
+                "start": 2.08,
+                "end": 2.12,
+                "join": true
+              },
+              {
+                "text": "运",
+                "start": 2.4,
+                "end": 2.56,
+                "join": true
+              },
+              {
+                "text": "行",
+                "start": 2.56,
+                "end": 2.6,
+                "join": true
+              },
+              {
+                "text": "react",
+                "start": 2.88,
+                "end": 3.28
+              },
+              {
+                "text": "和",
+                "start": 3.48,
+                "end": 3.52
+              },
+              {
+                "text": "person。",
+                "start": 3.68,
+                "end": 3.92
+              }
+            ],
+            "tail": []
+          },
+          "text": "请在下午3点45分运行 react 和 person。"
+        },
+        {
+          "wall_ms": 5899.37,
+          "audio_ms": 5800,
+          "sent_ms": 5802.65,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "在",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.64,
+                "end": 0.8,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 1.28,
+                "end": 1.32,
+                "join": true
+              },
+              {
+                "text": "45",
+                "start": 1.6,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "分",
+                "start": 2.08,
+                "end": 2.12,
+                "join": true
+              },
+              {
+                "text": "运",
+                "start": 2.4,
+                "end": 2.56,
+                "join": true
+              },
+              {
+                "text": "行",
+                "start": 2.56,
+                "end": 2.6,
+                "join": true
+              },
+              {
+                "text": "react",
+                "start": 2.88,
+                "end": 3.28
+              },
+              {
+                "text": "和",
+                "start": 3.48,
+                "end": 3.52
+              },
+              {
+                "text": "person。",
+                "start": 3.68,
+                "end": 4.2
+              },
+              {
+                "text": "今",
+                "start": 5.44,
+                "end": 5.48,
+                "join": true
+              },
+              {
+                "text": "天。",
+                "start": 5.48,
+                "end": 5.52,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "请在下午3点45分运行 react 和 person。今天。"
+        },
+        {
+          "wall_ms": 6199.05,
+          "audio_ms": 6120,
+          "sent_ms": 6121.17,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "在",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.64,
+                "end": 0.8,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 1.28,
+                "end": 1.32,
+                "join": true
+              },
+              {
+                "text": "45",
+                "start": 1.6,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "分",
+                "start": 2.08,
+                "end": 2.12,
+                "join": true
+              },
+              {
+                "text": "运",
+                "start": 2.4,
+                "end": 2.56,
+                "join": true
+              },
+              {
+                "text": "行",
+                "start": 2.56,
+                "end": 2.6,
+                "join": true
+              },
+              {
+                "text": "react",
+                "start": 2.88,
+                "end": 3.28
+              },
+              {
+                "text": "和",
+                "start": 3.48,
+                "end": 3.52
+              },
+              {
+                "text": "person。",
+                "start": 3.68,
+                "end": 4.2
+              },
+              {
+                "text": "今",
+                "start": 5.6,
+                "end": 5.64,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 5.64,
+                "end": 5.76,
+                "join": true
+              },
+              {
+                "text": "是。",
+                "start": 5.76,
+                "end": 5.8,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "请在下午3点45分运行 react 和 person。今天是。"
+        },
+        {
+          "wall_ms": 6543.14,
+          "audio_ms": 6440,
+          "sent_ms": 6441.79,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "在",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.64,
+                "end": 0.8,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 1.28,
+                "end": 1.32,
+                "join": true
+              },
+              {
+                "text": "45",
+                "start": 1.6,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "分",
+                "start": 2.08,
+                "end": 2.12,
+                "join": true
+              },
+              {
+                "text": "运",
+                "start": 2.4,
+                "end": 2.56,
+                "join": true
+              },
+              {
+                "text": "行",
+                "start": 2.56,
+                "end": 2.6,
+                "join": true
+              },
+              {
+                "text": "react",
+                "start": 2.88,
+                "end": 3.28
+              },
+              {
+                "text": "和",
+                "start": 3.48,
+                "end": 3.52
+              },
+              {
+                "text": "person。",
+                "start": 3.68,
+                "end": 4.2
+              },
+              {
+                "text": "今",
+                "start": 5.6,
+                "end": 5.64,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 5.64,
+                "end": 5.68,
+                "join": true
+              },
+              {
+                "text": "需",
+                "start": 6.08,
+                "end": 6.12,
+                "join": true
+              },
+              {
+                "text": "要。",
+                "start": 6.12,
+                "end": 6.16,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "请在下午3点45分运行 react 和 person。今天需要。"
+        },
+        {
+          "wall_ms": 6863.3,
+          "audio_ms": 6760,
+          "sent_ms": 6761.52,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "在",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.64,
+                "end": 0.8,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 1.28,
+                "end": 1.32,
+                "join": true
+              },
+              {
+                "text": "45",
+                "start": 1.6,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "分",
+                "start": 2.08,
+                "end": 2.12,
+                "join": true
+              },
+              {
+                "text": "运",
+                "start": 2.4,
+                "end": 2.56,
+                "join": true
+              },
+              {
+                "text": "行",
+                "start": 2.56,
+                "end": 2.6,
+                "join": true
+              },
+              {
+                "text": "react",
+                "start": 2.88,
+                "end": 3.28
+              },
+              {
+                "text": "和",
+                "start": 3.48,
+                "end": 3.64
+              },
+              {
+                "text": "person。",
+                "start": 3.64,
+                "end": 4.2
+              },
+              {
+                "text": "今",
+                "start": 5.6,
+                "end": 5.64,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 5.64,
+                "end": 5.68,
+                "join": true
+              },
+              {
+                "text": "需",
+                "start": 6.08,
+                "end": 6.12,
+                "join": true
+              },
+              {
+                "text": "要",
+                "start": 6.12,
+                "end": 6.16,
+                "join": true
+              },
+              {
+                "text": "提",
+                "start": 6.4,
+                "end": 6.44,
+                "join": true
+              },
+              {
+                "text": "前。",
+                "start": 6.44,
+                "end": 6.48,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "请在下午3点45分运行 react 和 person。今天需要提前。"
+        },
+        {
+          "wall_ms": 7170.06,
+          "audio_ms": 7080,
+          "sent_ms": 7080.49,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "在",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.64,
+                "end": 0.8,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 1.28,
+                "end": 1.32,
+                "join": true
+              },
+              {
+                "text": "45",
+                "start": 1.6,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "分",
+                "start": 2.08,
+                "end": 2.12,
+                "join": true
+              },
+              {
+                "text": "运",
+                "start": 2.4,
+                "end": 2.56,
+                "join": true
+              },
+              {
+                "text": "行",
+                "start": 2.56,
+                "end": 2.6,
+                "join": true
+              },
+              {
+                "text": "React",
+                "start": 2.88,
+                "end": 3.24
+              },
+              {
+                "text": "和",
+                "start": 3.52,
+                "end": 3.56
+              },
+              {
+                "text": "Python。",
+                "start": 3.76,
+                "end": 4.2
+              },
+              {
+                "text": "今",
+                "start": 5.6,
+                "end": 5.64,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 5.64,
+                "end": 5.68,
+                "join": true
+              },
+              {
+                "text": "需",
+                "start": 6.08,
+                "end": 6.12,
+                "join": true
+              },
+              {
+                "text": "要",
+                "start": 6.12,
+                "end": 6.16,
+                "join": true
+              },
+              {
+                "text": "提",
+                "start": 6.56,
+                "end": 6.72,
+                "join": true
+              },
+              {
+                "text": "交。",
+                "start": 6.72,
+                "end": 6.76,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "请在下午3点45分运行 React 和 Python。今天需要提交。"
+        },
+        {
+          "wall_ms": 7489.28,
+          "audio_ms": 7400,
+          "sent_ms": 7402.49,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "在",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.64,
+                "end": 0.8,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 1.28,
+                "end": 1.32,
+                "join": true
+              },
+              {
+                "text": "45",
+                "start": 1.6,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "分",
+                "start": 2.08,
+                "end": 2.12,
+                "join": true
+              },
+              {
+                "text": "运",
+                "start": 2.4,
+                "end": 2.56,
+                "join": true
+              },
+              {
+                "text": "行",
+                "start": 2.56,
+                "end": 2.6,
+                "join": true
+              },
+              {
+                "text": "react",
+                "start": 2.88,
+                "end": 3.28
+              },
+              {
+                "text": "和",
+                "start": 3.48,
+                "end": 3.64
+              },
+              {
+                "text": "person。",
+                "start": 3.64,
+                "end": 4.2
+              },
+              {
+                "text": "今",
+                "start": 5.6,
+                "end": 5.64,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 5.64,
+                "end": 5.68,
+                "join": true
+              },
+              {
+                "text": "需",
+                "start": 6.08,
+                "end": 6.12,
+                "join": true
+              },
+              {
+                "text": "要",
+                "start": 6.12,
+                "end": 6.16,
+                "join": true
+              },
+              {
+                "text": "提",
+                "start": 6.56,
+                "end": 6.72,
+                "join": true
+              },
+              {
+                "text": "交",
+                "start": 6.72,
+                "end": 6.76,
+                "join": true
+              },
+              {
+                "text": "A。",
+                "start": 7.04,
+                "end": 7.08
+              }
+            ],
+            "tail": []
+          },
+          "text": "请在下午3点45分运行 react 和 person。今天需要提交 A。"
+        },
+        {
+          "wall_ms": 7953.28,
+          "audio_ms": 7840,
+          "sent_ms": 7842.18,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "在",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.64,
+                "end": 0.8,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 1.28,
+                "end": 1.32,
+                "join": true
+              },
+              {
+                "text": "45",
+                "start": 1.6,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "分",
+                "start": 2.08,
+                "end": 2.12,
+                "join": true
+              },
+              {
+                "text": "运",
+                "start": 2.4,
+                "end": 2.56,
+                "join": true
+              },
+              {
+                "text": "行",
+                "start": 2.56,
+                "end": 2.6,
+                "join": true
+              },
+              {
+                "text": "react",
+                "start": 2.88,
+                "end": 3.28
+              },
+              {
+                "text": "和",
+                "start": 3.48,
+                "end": 3.52
+              },
+              {
+                "text": "person。",
+                "start": 3.68,
+                "end": 4.2
+              },
+              {
+                "text": "今",
+                "start": 5.6,
+                "end": 5.64,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 5.64,
+                "end": 5.68,
+                "join": true
+              },
+              {
+                "text": "需",
+                "start": 6.08,
+                "end": 6.12,
+                "join": true
+              },
+              {
+                "text": "要",
+                "start": 6.12,
+                "end": 6.16,
+                "join": true
+              },
+              {
+                "text": "提",
+                "start": 6.56,
+                "end": 6.72,
+                "join": true
+              },
+              {
+                "text": "交",
+                "start": 6.72,
+                "end": 6.76,
+                "join": true
+              },
+              {
+                "text": "AP。",
+                "start": 7.2,
+                "end": 7.52
+              }
+            ],
+            "tail": []
+          },
+          "text": "请在下午3点45分运行 react 和 person。今天需要提交 AP。"
+        },
+        {
+          "wall_ms": 8607.78,
+          "audio_ms": 8480,
+          "sent_ms": 8481.48,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "在",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.64,
+                "end": 0.8,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 1.28,
+                "end": 1.32,
+                "join": true
+              },
+              {
+                "text": "45",
+                "start": 1.6,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "分",
+                "start": 2.08,
+                "end": 2.12,
+                "join": true
+              },
+              {
+                "text": "运",
+                "start": 2.4,
+                "end": 2.56,
+                "join": true
+              },
+              {
+                "text": "行",
+                "start": 2.56,
+                "end": 2.6,
+                "join": true
+              },
+              {
+                "text": "react",
+                "start": 2.88,
+                "end": 3.28
+              },
+              {
+                "text": "和",
+                "start": 3.48,
+                "end": 3.64
+              },
+              {
+                "text": "person。",
+                "start": 3.64,
+                "end": 4.2
+              },
+              {
+                "text": "今",
+                "start": 5.6,
+                "end": 5.64,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 5.64,
+                "end": 5.68,
+                "join": true
+              },
+              {
+                "text": "需",
+                "start": 6.08,
+                "end": 6.12,
+                "join": true
+              },
+              {
+                "text": "要",
+                "start": 6.12,
+                "end": 6.16,
+                "join": true
+              },
+              {
+                "text": "提",
+                "start": 6.56,
+                "end": 6.72,
+                "join": true
+              },
+              {
+                "text": "交",
+                "start": 6.72,
+                "end": 6.76,
+                "join": true
+              },
+              {
+                "text": "API。",
+                "start": 7.2,
+                "end": 8.12
+              }
+            ],
+            "tail": []
+          },
+          "text": "请在下午3点45分运行 react 和 person。今天需要提交 API。"
+        },
+        {
+          "wall_ms": 8945.01,
+          "audio_ms": 8840,
+          "sent_ms": 8842.21,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "在",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.64,
+                "end": 0.8,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 1.28,
+                "end": 1.32,
+                "join": true
+              },
+              {
+                "text": "45",
+                "start": 1.6,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "分",
+                "start": 2.08,
+                "end": 2.12,
+                "join": true
+              },
+              {
+                "text": "运",
+                "start": 2.4,
+                "end": 2.56,
+                "join": true
+              },
+              {
+                "text": "行",
+                "start": 2.56,
+                "end": 2.6,
+                "join": true
+              },
+              {
+                "text": "react",
+                "start": 2.88,
+                "end": 3.28
+              },
+              {
+                "text": "和",
+                "start": 3.48,
+                "end": 3.52
+              },
+              {
+                "text": "person。",
+                "start": 3.68,
+                "end": 4.2
+              },
+              {
+                "text": "今",
+                "start": 5.6,
+                "end": 5.64,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 5.64,
+                "end": 5.68,
+                "join": true
+              },
+              {
+                "text": "需",
+                "start": 6.08,
+                "end": 6.12,
+                "join": true
+              },
+              {
+                "text": "要",
+                "start": 6.12,
+                "end": 6.16,
+                "join": true
+              },
+              {
+                "text": "提",
+                "start": 6.56,
+                "end": 6.72,
+                "join": true
+              },
+              {
+                "text": "交",
+                "start": 6.72,
+                "end": 6.76,
+                "join": true
+              },
+              {
+                "text": "API",
+                "start": 7.2,
+                "end": 8.12
+              },
+              {
+                "text": "测",
+                "start": 8.48,
+                "end": 8.52
+              },
+              {
+                "text": "试。",
+                "start": 8.52,
+                "end": 8.56,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "请在下午3点45分运行 react 和 person。今天需要提交 API 测试。"
+        },
+        {
+          "wall_ms": 9258.82,
+          "audio_ms": 9160,
+          "sent_ms": 9160.93,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "在",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.64,
+                "end": 0.8,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 1.28,
+                "end": 1.32,
+                "join": true
+              },
+              {
+                "text": "45",
+                "start": 1.6,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "分",
+                "start": 2.08,
+                "end": 2.12,
+                "join": true
+              },
+              {
+                "text": "运",
+                "start": 2.4,
+                "end": 2.56,
+                "join": true
+              },
+              {
+                "text": "行",
+                "start": 2.56,
+                "end": 2.6,
+                "join": true
+              },
+              {
+                "text": "react",
+                "start": 2.88,
+                "end": 3.28
+              },
+              {
+                "text": "和",
+                "start": 3.48,
+                "end": 3.52
+              },
+              {
+                "text": "person。",
+                "start": 3.68,
+                "end": 4.2
+              },
+              {
+                "text": "今",
+                "start": 5.6,
+                "end": 5.64,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 5.64,
+                "end": 5.68,
+                "join": true
+              },
+              {
+                "text": "需",
+                "start": 6.08,
+                "end": 6.12,
+                "join": true
+              },
+              {
+                "text": "要",
+                "start": 6.12,
+                "end": 6.16,
+                "join": true
+              },
+              {
+                "text": "提",
+                "start": 6.56,
+                "end": 6.72,
+                "join": true
+              },
+              {
+                "text": "交",
+                "start": 6.72,
+                "end": 6.76,
+                "join": true
+              },
+              {
+                "text": "API",
+                "start": 7.2,
+                "end": 8.12
+              },
+              {
+                "text": "测",
+                "start": 8.64,
+                "end": 8.8
+              },
+              {
+                "text": "试",
+                "start": 8.8,
+                "end": 8.84,
+                "join": true
+              },
+              {
+                "text": "报。",
+                "start": 8.84,
+                "end": 8.88,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "请在下午3点45分运行 react 和 person。今天需要提交 API 测试报。"
+        },
+        {
+          "wall_ms": 9597.98,
+          "audio_ms": 9480,
+          "sent_ms": 9481.42,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "在",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.64,
+                "end": 0.8,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 1.28,
+                "end": 1.32,
+                "join": true
+              },
+              {
+                "text": "45",
+                "start": 1.6,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "分",
+                "start": 2.08,
+                "end": 2.12,
+                "join": true
+              },
+              {
+                "text": "运",
+                "start": 2.4,
+                "end": 2.56,
+                "join": true
+              },
+              {
+                "text": "行",
+                "start": 2.56,
+                "end": 2.6,
+                "join": true
+              },
+              {
+                "text": "react",
+                "start": 2.88,
+                "end": 3.28
+              },
+              {
+                "text": "和",
+                "start": 3.48,
+                "end": 3.64
+              },
+              {
+                "text": "person。",
+                "start": 3.64,
+                "end": 4.2
+              },
+              {
+                "text": "今",
+                "start": 5.6,
+                "end": 5.64,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 5.64,
+                "end": 5.68,
+                "join": true
+              },
+              {
+                "text": "需",
+                "start": 6.08,
+                "end": 6.12,
+                "join": true
+              },
+              {
+                "text": "要",
+                "start": 6.12,
+                "end": 6.16,
+                "join": true
+              },
+              {
+                "text": "提",
+                "start": 6.56,
+                "end": 6.72,
+                "join": true
+              },
+              {
+                "text": "交",
+                "start": 6.72,
+                "end": 6.76,
+                "join": true
+              },
+              {
+                "text": "API",
+                "start": 7.2,
+                "end": 8.12
+              },
+              {
+                "text": "测",
+                "start": 8.64,
+                "end": 8.8
+              },
+              {
+                "text": "试",
+                "start": 8.8,
+                "end": 8.84,
+                "join": true
+              },
+              {
+                "text": "报",
+                "start": 9.12,
+                "end": 9.16,
+                "join": true
+              },
+              {
+                "text": "告。",
+                "start": 9.16,
+                "end": 9.2,
+                "join": true
+              }
+            ],
+            "tail": []
+          },
+          "text": "请在下午3点45分运行 react 和 person。今天需要提交 API 测试报告。"
+        },
+        {
+          "wall_ms": 9804.27,
+          "audio_ms": 9571.8125,
+          "sent_ms": 9573.579999923706,
+          "type": "commit",
+          "data": {
+            "type": "commit",
+            "words": [
+              {
+                "text": "请",
+                "start": 0,
+                "end": 0.04
+              },
+              {
+                "text": "在",
+                "start": 0.32,
+                "end": 0.36,
+                "join": true
+              },
+              {
+                "text": "下",
+                "start": 0.64,
+                "end": 0.8,
+                "join": true
+              },
+              {
+                "text": "午",
+                "start": 0.8,
+                "end": 0.96,
+                "join": true
+              },
+              {
+                "text": "3",
+                "start": 0.96,
+                "end": 1,
+                "join": true
+              },
+              {
+                "text": "点",
+                "start": 1.28,
+                "end": 1.32,
+                "join": true
+              },
+              {
+                "text": "45",
+                "start": 1.6,
+                "end": 2.08,
+                "join": true
+              },
+              {
+                "text": "分",
+                "start": 2.08,
+                "end": 2.12,
+                "join": true
+              },
+              {
+                "text": "运",
+                "start": 2.4,
+                "end": 2.56,
+                "join": true
+              },
+              {
+                "text": "行",
+                "start": 2.56,
+                "end": 2.6,
+                "join": true
+              },
+              {
+                "text": "react",
+                "start": 2.88,
+                "end": 3.28
+              },
+              {
+                "text": "和",
+                "start": 3.48,
+                "end": 3.64
+              },
+              {
+                "text": "person。",
+                "start": 3.64,
+                "end": 4.2
+              },
+              {
+                "text": "今",
+                "start": 5.6,
+                "end": 5.64,
+                "join": true
+              },
+              {
+                "text": "天",
+                "start": 5.64,
+                "end": 5.68,
+                "join": true
+              },
+              {
+                "text": "需",
+                "start": 6.08,
+                "end": 6.12,
+                "join": true
+              },
+              {
+                "text": "要",
+                "start": 6.12,
+                "end": 6.16,
+                "join": true
+              },
+              {
+                "text": "提",
+                "start": 6.56,
+                "end": 6.72,
+                "join": true
+              },
+              {
+                "text": "交",
+                "start": 6.72,
+                "end": 6.76,
+                "join": true
+              },
+              {
+                "text": "API",
+                "start": 7.2,
+                "end": 8.12
+              },
+              {
+                "text": "测",
+                "start": 8.64,
+                "end": 8.8
+              },
+              {
+                "text": "试",
+                "start": 8.8,
+                "end": 8.84,
+                "join": true
+              },
+              {
+                "text": "报",
+                "start": 9.12,
+                "end": 9.24,
+                "join": true
+              },
+              {
+                "text": "告。",
+                "start": 9.24,
+                "end": 9.28,
+                "join": true
+              }
+            ]
+          },
+          "text": "请在下午3点45分运行 react 和 person。今天需要提交 API 测试报告。"
+        },
+        {
+          "wall_ms": 9804.27,
+          "audio_ms": 9571.8125,
+          "sent_ms": 9573.579999923706,
+          "type": "partial",
+          "data": {
+            "type": "partial",
+            "open": [],
+            "tail": []
+          },
+          "text": ""
+        }
+      ],
+      "errors": []
+    }
+  ],
+  "measurement_limits": {
+    "partial_revisions": "non-prefix changes among successive nonempty partials, including punctuation/extension; not an error count",
+    "final_after_release": "stop ack minus final audio chunk enqueue timestamp; includes waiting for queued inference and final pass",
+    "speech": "macOS Tingting TTS, not live or human audio; Python reference pronounced by same TTS, so term failure is a signal, not an independently validated human speech CER",
+    "memory": "No reliable per-engine process memory isolated/collected; vendor RAM or browser total RSS is not a Pixel5 measurement"
+  },
+  "android_toolchain": {
+    "rustc": "1.98.1 (48a229cea 2026-09-01)",
+    "installed_target": "aarch64-linux-android Rust std (also armv7-linux-androideabi and x86_64-linux-android)",
+    "ndk": "Not located in standard SDK directories or ANDROID_HOME/SDK_ROOT/NDK_HOME env; homebrew Caskroom includes platform-tools only; no cargo-ndk found; no native build attempted",
+    "reusable_references": [
+      "https://github.com/dkaraush/tinyasr/blob/main/include/tinyasr.h",
+      "https://huggingface.co/TelegramMessenger/TinyASR/blob/main/README.md",
+      "https://github.com/dkaraush/tinyasr/issues/71",
+      "https://github.com/nmww/zhangwei-voice",
+      "https://github.com/ampl0/tinyasr"
+    ],
+    "license_note": "Official TinyASR code/models Apache-2.0 and Silero VAD MIT reported by model card; GPL-3.0 Android third-party demos are integration references, not code to copy into closed-source product. Review license and notices before release."
+  },
+  "file_manifest": {
+    "stream-smoke.mjs": {
+      "sha256": "108f086c15dc301e78ae26d11fdb33a6fc0eeea4af38d7e53f8c2dcd978c9b1c",
+      "bytes": 9219
+    },
+    "speech.wav": {
+      "sha256": "9dec327e1410d3612fafc31d8be27576ed93be82aa12abbc338ab289f23c3956",
+      "bytes": 204246
+    },
+    "stream-mixed.wav": {
+      "sha256": "8de810c60d9e56b59d9fb7005867034f0ba79826cfe9a3e3e0aed5bf279a4e78",
+      "bytes": 306376
+    },
+    "web/index.html": {
+      "sha256": "ed6e450e398b54a6d4623009594462b55dc7c5877a68630feaeb83892aff1929",
+      "bytes": 55024
+    },
+    "models/zh.tzf.gz": {
+      "sha256": "5c381dab6ed388ac485c957835e3fe0d67edaebf00c98163b0666dabab478eea",
+      "bytes": 37248441
+    }
+  }
+}

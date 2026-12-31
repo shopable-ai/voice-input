@@ -1,0 +1,174 @@
+{
+  "test_kind": "one synthetic Mandarin file smoke test, fixed zh-Hans, not live mic or native Android benchmark",
+  "device": "ShopMe MacBook Pro M2 Max (headless Chrome, 4-thread WebAssembly)",
+  "test_date_local": "2026-12-31",
+  "source": "https://dkaraush.github.io/tinyasr/web/",
+  "model_source": "https://dkaraush.github.io/tinyasr/models/zh.tzf.gz",
+  "reference": "你好，今天我们测试语音输入。请在下午三点半完成项目报告。",
+  "audio_synthesis": "macOS say -v Tingting, ffmpeg PCM mono 16k WAV",
+  "audio_seconds": 6.38025,
+  "network_mode": "HTTP local mirror on 127.0.0.1, Chrome host-resolver-rules MAP * ~NOTFOUND EXCLUDE localhost EXCLUDE 127.0.0.1, disable-background-networking; not a system-wide network capture",
+  "init": "Ready (4 threads). The speech model downloads when you first use it (about 31 MB).",
+  "selected_model": {
+    "model": "Chinese (Simplified, Traditional)",
+    "lang": "zh-Hans",
+    "threads": true
+  },
+  "result": {
+    "elapsed_ms": 1177,
+    "status": "Done (中文 (简体)): 37.6× faster than real time on this device. Click a word to play from it.",
+    "dl": "",
+    "out": "你好，今天我们测试语音输入，请在下午3点半完成项目报告。",
+    "words": [
+      [
+        "你",
+        "0.00"
+      ],
+      [
+        "好，",
+        "0.32"
+      ],
+      [
+        "今",
+        "0.96"
+      ],
+      [
+        "天",
+        "1.00"
+      ],
+      [
+        "我",
+        "1.44"
+      ],
+      [
+        "们",
+        "1.48"
+      ],
+      [
+        "测",
+        "1.76"
+      ],
+      [
+        "试",
+        "1.92"
+      ],
+      [
+        "语",
+        "2.08"
+      ],
+      [
+        "音",
+        "2.24"
+      ],
+      [
+        "输",
+        "2.56"
+      ],
+      [
+        "入，",
+        "2.72"
+      ],
+      [
+        "请",
+        "3.20"
+      ],
+      [
+        "在",
+        "3.52"
+      ],
+      [
+        "下",
+        "3.84"
+      ],
+      [
+        "午",
+        "4.00"
+      ],
+      [
+        "3",
+        "4.16"
+      ],
+      [
+        "点",
+        "4.32"
+      ],
+      [
+        "半",
+        "4.64"
+      ],
+      [
+        "完",
+        "4.96"
+      ],
+      [
+        "成",
+        "5.12"
+      ],
+      [
+        "项",
+        "5.44"
+      ],
+      [
+        "目",
+        "5.60"
+      ],
+      [
+        "报",
+        "5.92"
+      ],
+      [
+        "告。",
+        "6.04"
+      ]
+    ]
+  },
+  "interpretation": "37.6× is reported file-transcription compute speed. 1177ms includes loopback model loading and UI polling. This is not streaming first-character delay, human speech CER, memory, or Pixel5 proof. Number normalization and punctuation changed; no semantic omissions in this one sentence.",
+  "reproduce": "Run node /tmp/tinyasr-smoke.GmAm/smoke.mjs on this computer. Script serves local mirror, runs dedicated headless Google Chrome profile, selects zh-Hans and supplies speech.wav. Optional automatic spoken-LID model was incompletely downloaded and removed; fixed-language test does not need it. After process exits, generated Chrome profile can be removed. No microphone, no product source modification, no private audio.",
+  "file_manifest": {
+    "web/index.html": {
+      "bytes": 55024,
+      "sha256": "ed6e450e398b54a6d4623009594462b55dc7c5877a68630feaeb83892aff1929"
+    },
+    "web/sw.js": {
+      "bytes": 927,
+      "sha256": "39df80c9549ab82596751edc778d1c7f3173c960bccd461586789c716efd93b3"
+    },
+    "web/tinyasr-relaxed.wasm": {
+      "bytes": 881201,
+      "sha256": "02f5b68c069a71596817992adfdfeb1657e979b39fdb9463c48ecbef7acf1e1d"
+    },
+    "web/tinyasr.wasm": {
+      "bytes": 885977,
+      "sha256": "feaf674f85b66ff80243397f3c10f103d5eef92ffae277490601ea45af2eb0e7"
+    },
+    "web/tinyasr-mt-relaxed.wasm": {
+      "bytes": 935138,
+      "sha256": "a129bb4e1eb5beabd3bdf544fc0491c7d3231d2f01aad5d1273eeb960dc4923f"
+    },
+    "web/tinyasr-mt.wasm": {
+      "bytes": 940066,
+      "sha256": "80207fee72bef4b7302531f47707c33529e33c2d49f2e6cb9b9f227e8c91676e"
+    },
+    "models/zh.tzf.gz": {
+      "bytes": 37248441,
+      "sha256": "5c381dab6ed388ac485c957835e3fe0d67edaebf00c98163b0666dabab478eea"
+    },
+    "models/silero_vad.onnx.gz": {
+      "bytes": 1936861,
+      "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"
+    },
+    "models/tinypar.tpar.gz": {
+      "bytes": 714848,
+      "sha256": "e8b35212b43fd673de7fd86ced813fe44a2b126132a52b1c394d227e04917f4c"
+    },
+    "speech.wav": {
+      "bytes": 204246,
+      "sha256": "9dec327e1410d3612fafc31d8be27576ed93be82aa12abbc338ab289f23c3956"
+    },
+    "smoke.mjs": {
+      "bytes": 4036,
+      "sha256": "d0174153d735f6b10dbd1db7e09e85724e9fb5e329b230920cc0d5ddc5e7d01d"
+    }
+  },
+  "recording_note": "JSON transcribed from actual successful stdout (original exec_command session 6198), with additional file hash manifest and conditions; not independently rerun."
+}

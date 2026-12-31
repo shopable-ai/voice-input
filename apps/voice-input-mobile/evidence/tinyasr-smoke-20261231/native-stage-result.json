@@ -1,0 +1,997 @@
+{
+  "stage": "native Rust/C ABI compile and streamed file test; separate Android Rust archive compile verification, no JNI or phone test",
+  "upstream": {
+    "repo": "https://github.com/dkaraush/tinyasr",
+    "commit": "c2e03f26442ab2e4b9e14c3919a85eede2f86d84",
+    "committed_at": "2026-12-29T14:22:19Z",
+    "source_files": [
+      {
+        "path": "Cargo.toml",
+        "bytes": 789,
+        "git_blob_sha1": "23592e87e9ab4211b50490d267fc4fa648f87811"
+      },
+      {
+        "path": "LICENSE",
+        "bytes": 11358,
+        "git_blob_sha1": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+      },
+      {
+        "path": "README.md",
+        "bytes": 26774,
+        "git_blob_sha1": "7d1f616fdeb6bdde7f38ab4b007a24ba4b36b201"
+      },
+      {
+        "path": "include/tinyasr.h",
+        "bytes": 12693,
+        "git_blob_sha1": "2e97db74fb34a57ca76f9f52c70d263620d5b6be"
+      },
+      {
+        "path": "include/tinylid.h",
+        "bytes": 6956,
+        "git_blob_sha1": "67c2980ec9ce21c59df2096e2b38519986e9a090"
+      },
+      {
+        "path": "src/compat.rs",
+        "bytes": 4132,
+        "git_blob_sha1": "6edbe2439ea19afc8a26198aed9edf8c0469f93d"
+      },
+      {
+        "path": "src/context.rs",
+        "bytes": 23069,
+        "git_blob_sha1": "b2074108a458ccb72cc081a052d439627b46e844"
+      },
+      {
+        "path": "src/fbank.rs",
+        "bytes": 6842,
+        "git_blob_sha1": "febdeb0d80c9489d33a816bfc0523607b5438e20"
+      },
+      {
+        "path": "src/ffi.rs",
+        "bytes": 22087,
+        "git_blob_sha1": "4d4f8ccce059ad3fd35fedaa4b094930252cb615"
+      },
+      {
+        "path": "src/file.rs",
+        "bytes": 19786,
+        "git_blob_sha1": "d76166887bea0dc462dc1fec28fe70b1820d5095"
+      },
+      {
+        "path": "src/kernels.rs",
+        "bytes": 286732,
+        "git_blob_sha1": "3d3684f215f753a8c4ac26c3e48bd6531633c454"
+      },
+      {
+        "path": "src/lib.rs",
+        "bytes": 13293,
+        "git_blob_sha1": "1928d3049158f03fb7bf11316b6bd689fd520e86"
+      },
+      {
+        "path": "src/lid/ffi.rs",
+        "bytes": 12623,
+        "git_blob_sha1": "10804f66b676f3252448dc6c2235b66fd9039ec5"
+      },
+      {
+        "path": "src/lid/gemm.rs",
+        "bytes": 9801,
+        "git_blob_sha1": "41661ef2802f53588dac1a25635dc020cdecfa0d"
+      },
+      {
+        "path": "src/lid/mod.rs",
+        "bytes": 49462,
+        "git_blob_sha1": "9b950bfff36681bcf38ba99db072c9ab967539eb"
+      },
+      {
+        "path": "src/model.rs",
+        "bytes": 114293,
+        "git_blob_sha1": "d9b258861e0ffac110e8292eb1102e96e2417216"
+      },
+      {
+        "path": "src/no_std_runtime.rs",
+        "bytes": 2397,
+        "git_blob_sha1": "5ff1bd27becf34e61c227847e67ee68bc4b36775"
+      },
+      {
+        "path": "src/onnx.rs",
+        "bytes": 9121,
+        "git_blob_sha1": "6835a91c979cbbdaa8c4d21573bd27d5ddd08d4f"
+      },
+      {
+        "path": "src/par.rs",
+        "bytes": 21490,
+        "git_blob_sha1": "d76c87d8bf20d4d2eba91fb5dd18155aaff2ded6"
+      },
+      {
+        "path": "src/pool.rs",
+        "bytes": 4407,
+        "git_blob_sha1": "919ac62a427ff66c772b49bfcdb0d8f0532cdf85"
+      },
+      {
+        "path": "src/session.rs",
+        "bytes": 32793,
+        "git_blob_sha1": "21ba6570779dc511cde440abbad5007941c735fe"
+      },
+      {
+        "path": "src/text.rs",
+        "bytes": 15110,
+        "git_blob_sha1": "6359e554c5b568146d430256ee97fc419bdcf20a"
+      },
+      {
+        "path": "src/tinypar.rs",
+        "bytes": 45375,
+        "git_blob_sha1": "d4dd3a7f6eaea9dea96283702713bf1239bc37ac"
+      },
+      {
+        "path": "src/vad.rs",
+        "bytes": 5859,
+        "git_blob_sha1": "2acc62ea2a3d7727bbe1dcefd0de54e8db82f739"
+      },
+      {
+        "path": "src/zapformer.rs",
+        "bytes": 31631,
+        "git_blob_sha1": "7a54c7270b1f40f0f43ee1199f187bddc9e7bab5"
+      }
+    ],
+    "source_total_bytes": 788873,
+    "source_verified": true
+  },
+  "mac_native": {
+    "device": "ShopMe MacBook Pro M2 Max arm64",
+    "rustc": "1.98.1 (48a229cea 2026-09-01)",
+    "cargo": "1.98.1",
+    "build_command": "cargo build --release --offline --features c-api",
+    "compiler_elapsed_s": 10.98,
+    "archive": "native-src/target/release/libtinyasr.a",
+    "harness": "native-src/native-stream",
+    "harness_arch": "Mach-O 64-bit executable arm64",
+    "symbols": [
+      "00000001000714e0 T _tinyasr_load_file",
+      "0000000100071890 T _tinyasr_session_finish",
+      "0000000100071904 T _tinyasr_session_free",
+      "0000000100072084 T _tinyasr_session_new",
+      "0000000100072254 T _tinyasr_session_push",
+      "00000001000727f4 T _tinyasr_version"
+    ],
+    "audio": "Same two Mac Tingting synthetic WAVs as WASM, converted with ffmpeg to f32le mono 16 kHz; C uses 640-sample pushes at 40ms realtime intervals (engine chunk reports 640ms). No live mic or personal audio.",
+    "tests": [
+      {
+        "sample": "speech.f32",
+        "audio_s": 6.38025,
+        "beam": 1,
+        "context_title": null,
+        "load": {
+          "kind": "load",
+          "version": 10,
+          "model_chunk_ms": 640,
+          "languages": 2,
+          "beam": 1,
+          "threads": 4,
+          "model_load_ms": 150.268,
+          "baseline_rss_bytes": 5832704,
+          "loaded_rss_bytes": 89653248,
+          "peak_rss_bytes": 89653248
+        },
+        "first_partial": {
+          "wall_ms": 339.945,
+          "audio_ms": 320.0,
+          "text": "你好，我是。",
+          "nonprefix_revision": false
+        },
+        "distinct_nonempty_partials": 18,
+        "nonprefix_revisions": 17,
+        "all_chunks": 160,
+        "expected_chunks": 160,
+        "max_enqueue_lateness_ms": 18.894000000000233,
+        "final": "你好，今天我们测试语音输入，请在下午3点半完成项目报告。",
+        "finish": {
+          "kind": "end",
+          "chunks": 160,
+          "release_ms": 6385.366,
+          "confirmed_ms": 6467.11,
+          "finish_ms": 81.744,
+          "sum_push_infer_ms": 793.895,
+          "cpu_seconds": 2.918967,
+          "rss_bytes": 197836800,
+          "peak_rss_bytes": 197836800
+        },
+        "peak_rss_MiB": 188.671875,
+        "partials": [
+          {
+            "wall_ms": 339.945,
+            "audio_ms": 320.0,
+            "text": "你好，我是。",
+            "nonprefix_revision": false
+          },
+          {
+            "wall_ms": 1067.548,
+            "audio_ms": 1040.0,
+            "text": "你好，今天。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 1392.828,
+            "audio_ms": 1360.0,
+            "text": "你好，今天我们。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 1720.827,
+            "audio_ms": 1680.0,
+            "text": "你好，今天我们再来看。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 2027.092,
+            "audio_ms": 2000.0,
+            "text": "你好，今天我们测试一下。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 2358.391,
+            "audio_ms": 2320.0,
+            "text": "你好，今天我们测试与验证。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 2676.27,
+            "audio_ms": 2640.0,
+            "text": "你好，今天我们测试语音书。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 3000.359,
+            "audio_ms": 2960.0,
+            "text": "你好，今天我们测试语音输入。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 3446.12,
+            "audio_ms": 3400.0,
+            "text": "你好，今天我们测试语音输入青春。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 3761.429,
+            "audio_ms": 3720.0,
+            "text": "你好，今天我们测试语音输入，请再写一读。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 4079.724,
+            "audio_ms": 4040.0,
+            "text": "你好，今天我们测试语音输入，请在下午。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 4404.516,
+            "audio_ms": 4360.0,
+            "text": "你好，今天我们测试语音输入，请在下午3点。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 4726.759,
+            "audio_ms": 4680.0,
+            "text": "你好，今天我们测试语音输入，请在下午3点半。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 5046.687,
+            "audio_ms": 5000.0,
+            "text": "你好，今天我们测试语音输入，请在下午3点半完。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 5367.939,
+            "audio_ms": 5320.0,
+            "text": "你好，今天我们测试语音输入，请在下午3点半完成。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 5697.075,
+            "audio_ms": 5640.0,
+            "text": "你好，今天我们测试语音输入，请在下午3点半完成项目。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 6011.965,
+            "audio_ms": 5960.0,
+            "text": "你好，今天我们测试语音输入，请在下午3点半完成项目报。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 6338.843,
+            "audio_ms": 6280.0,
+            "text": "你好，今天我们测试语音输入，请在下午3点半完成项目报告。",
+            "nonprefix_revision": true
+          }
+        ],
+        "commit_events": [
+          {
+            "kind": "commit",
+            "wall_ms": 6467.11,
+            "text": "你好，今天我们测试语音输入，请在下午3点半完成项目报告。"
+          }
+        ],
+        "raw_file": "native-stream-raw.jsonl"
+      },
+      {
+        "sample": "stream-mixed.f32",
+        "audio_s": 9.571813,
+        "beam": 1,
+        "context_title": null,
+        "load": {
+          "kind": "load",
+          "version": 10,
+          "model_chunk_ms": 640,
+          "languages": 2,
+          "beam": 1,
+          "threads": 4,
+          "model_load_ms": 150.268,
+          "baseline_rss_bytes": 5832704,
+          "loaded_rss_bytes": 89653248,
+          "peak_rss_bytes": 89653248
+        },
+        "first_partial": {
+          "wall_ms": 344.882,
+          "audio_ms": 320.0,
+          "text": "清风险。",
+          "nonprefix_revision": false
+        },
+        "distinct_nonempty_partials": 25,
+        "nonprefix_revisions": 23,
+        "all_chunks": 240,
+        "expected_chunks": 240,
+        "max_enqueue_lateness_ms": 33.899999999999636,
+        "final": "请在下午3点45分运行 react 和 person。今天需要提交 API 测试报告。",
+        "finish": {
+          "kind": "end",
+          "chunks": 240,
+          "release_ms": 9576.199,
+          "confirmed_ms": 9686.895,
+          "finish_ms": 110.696,
+          "sum_push_infer_ms": 1106.512,
+          "cpu_seconds": 4.035083,
+          "rss_bytes": 259375104,
+          "peak_rss_bytes": 259375104
+        },
+        "peak_rss_MiB": 247.359375,
+        "partials": [
+          {
+            "wall_ms": 344.882,
+            "audio_ms": 320.0,
+            "text": "清风险。",
+            "nonprefix_revision": false
+          },
+          {
+            "wall_ms": 661.945,
+            "audio_ms": 640.0,
+            "text": "请再下一步。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 988.07,
+            "audio_ms": 960.0,
+            "text": "请在下午3点钟。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 1319.242,
+            "audio_ms": 1280.0,
+            "text": "请再下午3点到。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 1630.029,
+            "audio_ms": 1600.0,
+            "text": "请在下午3点45。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 1941.327,
+            "audio_ms": 1920.0,
+            "text": "请在下午3点45分。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 2279.106,
+            "audio_ms": 2240.0,
+            "text": "请在下午3点45分钟。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 2595.978,
+            "audio_ms": 2560.0,
+            "text": "请在下午3点45分遇到。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 2923.192,
+            "audio_ms": 2880.0,
+            "text": "请在下午3点45分运行。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 3235.796,
+            "audio_ms": 3200.0,
+            "text": "请在下午3点45分运行 reaction。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 3555.37,
+            "audio_ms": 3520.0,
+            "text": "请在下午3点45分运行 React。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 3873.506,
+            "audio_ms": 3840.0,
+            "text": "请在下午3点45分运行 React 和 Pixels 的。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 4199.079,
+            "audio_ms": 4160.0,
+            "text": "请在下午3点45分运行 react 和 piece。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 4523.099,
+            "audio_ms": 4480.0,
+            "text": "请在下午3点45分运行 react 和 person。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 5833.548,
+            "audio_ms": 5800.0,
+            "text": "请在下午3点45分运行 react 和 person。今天。",
+            "nonprefix_revision": false
+          },
+          {
+            "wall_ms": 6163.519,
+            "audio_ms": 6120.0,
+            "text": "请在下午3点45分运行 react 和 person。今天是。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 6481.718,
+            "audio_ms": 6440.0,
+            "text": "请在下午3点45分运行 react 和 person。今天需要。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 6803.454,
+            "audio_ms": 6760.0,
+            "text": "请在下午3点45分运行 React 和 Python。今天需要提前。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 7119.032,
+            "audio_ms": 7080.0,
+            "text": "请在下午3点45分运行 react 和 person。今天需要提交。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 7442.023,
+            "audio_ms": 7400.0,
+            "text": "请在下午3点45分运行 react 和 person。今天需要提交 A。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 7891.395,
+            "audio_ms": 7840.0,
+            "text": "请在下午3点45分运行 react 和 person。今天需要提交 AP。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 8546.303,
+            "audio_ms": 8480.0,
+            "text": "请在下午3点45分运行 react 和 person。今天需要提交 API。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 8892.367,
+            "audio_ms": 8840.0,
+            "text": "请在下午3点45分运行 react 和 person。今天需要提交 API 测试。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 9211.839,
+            "audio_ms": 9160.0,
+            "text": "请在下午3点45分运行 react 和 person。今天需要提交 API 测试报。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 9553.786,
+            "audio_ms": 9480.0,
+            "text": "请在下午3点45分运行 react 和 person。今天需要提交 API 测试报告。",
+            "nonprefix_revision": true
+          }
+        ],
+        "commit_events": [
+          {
+            "kind": "commit",
+            "wall_ms": 9686.895,
+            "text": "请在下午3点45分运行 react 和 person。今天需要提交 API 测试报告。"
+          }
+        ],
+        "raw_file": "native-stream-raw.jsonl"
+      },
+      {
+        "sample": "stream-mixed.f32",
+        "audio_s": 9.571813,
+        "beam": 4,
+        "context_title": null,
+        "load": {
+          "kind": "load",
+          "version": 10,
+          "model_chunk_ms": 640,
+          "languages": 2,
+          "beam": 4,
+          "threads": 4,
+          "model_load_ms": 121.754,
+          "baseline_rss_bytes": 5816320,
+          "loaded_rss_bytes": 90128384,
+          "peak_rss_bytes": 90128384
+        },
+        "first_partial": {
+          "wall_ms": 359.299,
+          "audio_ms": 320.0,
+          "text": "清风险。",
+          "nonprefix_revision": false
+        },
+        "distinct_nonempty_partials": 24,
+        "nonprefix_revisions": 22,
+        "all_chunks": 240,
+        "expected_chunks": 240,
+        "max_enqueue_lateness_ms": 87.49599999999919,
+        "final": "请在下午3点45分运行 React 和 Python。今天需要提交 API 测试报告。",
+        "finish": {
+          "kind": "end",
+          "chunks": 240,
+          "release_ms": 9586.556,
+          "confirmed_ms": 9746.521,
+          "finish_ms": 159.965,
+          "sum_push_infer_ms": 2222.501,
+          "cpu_seconds": 5.535867,
+          "rss_bytes": 244334592,
+          "peak_rss_bytes": 244334592
+        },
+        "peak_rss_MiB": 233.015625,
+        "partials": [
+          {
+            "wall_ms": 359.299,
+            "audio_ms": 320.0,
+            "text": "清风险。",
+            "nonprefix_revision": false
+          },
+          {
+            "wall_ms": 675.337,
+            "audio_ms": 640.0,
+            "text": "请再下一步。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 1009.343,
+            "audio_ms": 960.0,
+            "text": "请再下午3点。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 1335.277,
+            "audio_ms": 1280.0,
+            "text": "请再下午3点整。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 1645.359,
+            "audio_ms": 1600.0,
+            "text": "请再下午3点。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 1961.134,
+            "audio_ms": 1920.0,
+            "text": "请在下午3点45分。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 2304.419,
+            "audio_ms": 2240.0,
+            "text": "请在下午3点45分钟。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 2607.716,
+            "audio_ms": 2560.0,
+            "text": "请在下午3点45分遇到。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 2940.923,
+            "audio_ms": 2880.0,
+            "text": "请在下午3点45分运行。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 3259.92,
+            "audio_ms": 3200.0,
+            "text": "请在下午3点45分运行 reaction。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 3579.742,
+            "audio_ms": 3520.0,
+            "text": "请在下午3点45分运行 React。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 3928.88,
+            "audio_ms": 3840.0,
+            "text": "请在下午3点45分运行 React 和 his。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 4226.21,
+            "audio_ms": 4160.0,
+            "text": "请在下午3点45分运行 React 和 Python。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 5898.159,
+            "audio_ms": 5800.0,
+            "text": "请在下午3点45分运行 React 和 Python。今天。",
+            "nonprefix_revision": false
+          },
+          {
+            "wall_ms": 6211.883,
+            "audio_ms": 6120.0,
+            "text": "请在下午3点45分运行 React 和 Python。今天是。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 6535.135,
+            "audio_ms": 6440.0,
+            "text": "请在下午3点45分运行 React 和 Python。今天需要。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 6855.248,
+            "audio_ms": 6760.0,
+            "text": "请在下午3点45分运行 React 和 Python。今天需要提前。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 7183.647,
+            "audio_ms": 7080.0,
+            "text": "请在下午3点45分运行 React 和 Python。今天需要提交。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 7494.429,
+            "audio_ms": 7400.0,
+            "text": "请在下午3点45分运行 React 和 Python。今天需要提交 A。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 7957.764,
+            "audio_ms": 7840.0,
+            "text": "请在下午3点45分运行 React 和 Python。今天需要提交 AP。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 8604.419,
+            "audio_ms": 8480.0,
+            "text": "请在下午3点45分运行 React 和 Python。今天需要提交 API。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 8956.789,
+            "audio_ms": 8840.0,
+            "text": "请在下午3点45分运行 React 和 Python。今天需要提交 API 测试。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 9287.447,
+            "audio_ms": 9160.0,
+            "text": "请在下午3点45分运行 React 和 Python。今天需要提交 API 测试报。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 9586.309,
+            "audio_ms": 9480.0,
+            "text": "请在下午3点45分运行 React 和 Python。今天需要提交 API 测试报告。",
+            "nonprefix_revision": true
+          }
+        ],
+        "commit_events": [
+          {
+            "kind": "commit",
+            "wall_ms": 9746.521,
+            "text": "请在下午3点45分运行 React 和 Python。今天需要提交 API 测试报告。"
+          }
+        ],
+        "raw_file": "native-beam4-raw.jsonl"
+      },
+      {
+        "sample": "stream-mixed.f32",
+        "audio_s": 9.571813,
+        "beam": 4,
+        "context_title": "React Python API",
+        "load": {
+          "kind": "load",
+          "version": 10,
+          "model_chunk_ms": 640,
+          "languages": 2,
+          "beam": 4,
+          "threads": 4,
+          "model_load_ms": 118.711,
+          "baseline_rss_bytes": 5816320,
+          "loaded_rss_bytes": 88309760,
+          "peak_rss_bytes": 88309760
+        },
+        "first_partial": {
+          "wall_ms": 351.79,
+          "audio_ms": 320.0,
+          "text": "清风险。",
+          "nonprefix_revision": false
+        },
+        "distinct_nonempty_partials": 22,
+        "nonprefix_revisions": 20,
+        "all_chunks": 240,
+        "expected_chunks": 240,
+        "max_enqueue_lateness_ms": 115.2569999999996,
+        "final": "请在下午3点45分运行 React 和 Python。今天需要提交 API 测试报告。",
+        "finish": {
+          "kind": "end",
+          "chunks": 240,
+          "release_ms": 9635.417,
+          "confirmed_ms": 9811.322,
+          "finish_ms": 175.905,
+          "sum_push_infer_ms": 2384.894,
+          "cpu_seconds": 5.741464,
+          "rss_bytes": 244350976,
+          "peak_rss_bytes": 244350976
+        },
+        "peak_rss_MiB": 233.03125,
+        "partials": [
+          {
+            "wall_ms": 351.79,
+            "audio_ms": 320.0,
+            "text": "清风险。",
+            "nonprefix_revision": false
+          },
+          {
+            "wall_ms": 670.127,
+            "audio_ms": 640.0,
+            "text": "请再下一步。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 1010.491,
+            "audio_ms": 960.0,
+            "text": "请再下午3点。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 1336.298,
+            "audio_ms": 1280.0,
+            "text": "请再下午3点整。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 1636.365,
+            "audio_ms": 1600.0,
+            "text": "请再下午3点。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 1962.378,
+            "audio_ms": 1920.0,
+            "text": "请在下午3点45分。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 2302.924,
+            "audio_ms": 2240.0,
+            "text": "请在下午3点45分钟。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 2616.801,
+            "audio_ms": 2560.0,
+            "text": "请在下午3点45分遇到。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 2948.656,
+            "audio_ms": 2880.0,
+            "text": "请在下午3点45分运行。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 3281.985,
+            "audio_ms": 3200.0,
+            "text": "请在下午3点45分运行 React。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 3913.817,
+            "audio_ms": 3840.0,
+            "text": "请在下午3点45分运行 React 和 Python。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 5897.89,
+            "audio_ms": 5800.0,
+            "text": "请在下午3点45分运行 React 和 Python。今天。",
+            "nonprefix_revision": false
+          },
+          {
+            "wall_ms": 6231.859,
+            "audio_ms": 6120.0,
+            "text": "请在下午3点45分运行 React 和 Python。今天是。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 6551.545,
+            "audio_ms": 6440.0,
+            "text": "请在下午3点45分运行 React 和 Python。今天需要。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 6856.211,
+            "audio_ms": 6760.0,
+            "text": "请在下午3点45分运行 React 和 Python。今天需要提前。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 7202.437,
+            "audio_ms": 7080.0,
+            "text": "请在下午3点45分运行 React 和 Python。今天需要提交。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 7509.572,
+            "audio_ms": 7400.0,
+            "text": "请在下午3点45分运行 React 和 Python。今天需要提交 A。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 7963.409,
+            "audio_ms": 7840.0,
+            "text": "请在下午3点45分运行 React 和 Python。今天需要提交 AP。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 8611.438,
+            "audio_ms": 8480.0,
+            "text": "请在下午3点45分运行 React 和 Python。今天需要提交 API。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 8959.301,
+            "audio_ms": 8840.0,
+            "text": "请在下午3点45分运行 React 和 Python。今天需要提交 API 测试。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 9273.702,
+            "audio_ms": 9160.0,
+            "text": "请在下午3点45分运行 React 和 Python。今天需要提交 API 测试报。",
+            "nonprefix_revision": true
+          },
+          {
+            "wall_ms": 9635.205,
+            "audio_ms": 9480.0,
+            "text": "请在下午3点45分运行 React 和 Python。今天需要提交 API 测试报告。",
+            "nonprefix_revision": true
+          }
+        ],
+        "commit_events": [
+          {
+            "kind": "commit",
+            "wall_ms": 9811.322,
+            "text": "请在下午3点45分运行 React 和 Python。今天需要提交 API 测试报告。"
+          }
+        ],
+        "raw_file": "native-context-raw.jsonl"
+      }
+    ]
+  },
+  "android_static": {
+    "build_command": "cargo build --release --offline --features c-api --target aarch64-linux-android",
+    "compiler_elapsed_s": 10.75,
+    "archive": "native-src/target/aarch64-linux-android/release/libtinyasr.a",
+    "elf64_aarch64_relocatable_members": 424,
+    "all_elf_members_aarch64": true,
+    "symbols": [
+      "0000000000000000 T tinyasr_load_file",
+      "0000000000000000 T tinyasr_session_finish",
+      "0000000000000000 T tinyasr_session_free",
+      "0000000000000000 T tinyasr_session_new",
+      "0000000000000000 T tinyasr_session_push",
+      "0000000000000000 T tinyasr_version"
+    ],
+    "sample_object_file": "/tmp/tinyasr-smoke.GmAm/native-src/android-sample-object.o: ELF 64-bit LSB relocatable, ARM aarch64, version 1 (SYSV), not stripped",
+    "NDK": "Not found in standard directories; no added tooling; static archive only. JNI linking, .so, packaging and device execution NOT attempted."
+  },
+  "interpretation": {
+    "native_vs_wasm": "Same 4 threads / beam1 and audio. Native final text identical to WASM; terminal latency shorter on this test; provisional words can be wrong. The measurements are from separate runs, so not a controlled repeated speed benchmark.",
+    "beam4": "On mixed synthetic sample, beam1 misrecognized Python as person; beam4 alone corrected the word and React capitalization; adding glossary did not show further improvement. One TTS sentence, not general human accuracy evidence.",
+    "memory": "macOS ru_maxrss is whole harness process peak RSS in bytes; not engine-only, Android PSS, or vendor benchmark; long-running process retained allocator memory.",
+    "network": "Source-only public API download, compile with --offline, native harness reads local model/audio; no actual system packet capture. No user audio or mic."
+  },
+  "files": {
+    "models/zh.tzf.gz": {
+      "bytes": 37248441,
+      "sha256": "5c381dab6ed388ac485c957835e3fe0d67edaebf00c98163b0666dabab478eea"
+    },
+    "speech.wav": {
+      "bytes": 204246,
+      "sha256": "9dec327e1410d3612fafc31d8be27576ed93be82aa12abbc338ab289f23c3956"
+    },
+    "stream-mixed.wav": {
+      "bytes": 306376,
+      "sha256": "8de810c60d9e56b59d9fb7005867034f0ba79826cfe9a3e3e0aed5bf279a4e78"
+    },
+    "native-src/native-stream.c": {
+      "bytes": 3785,
+      "sha256": "1b721a148fb01a65f7b0ef15f0ee3751310fb93b9b794313eb3b6c494918d704"
+    },
+    "native-src/native-stream-context.c": {
+      "bytes": 3896,
+      "sha256": "c2745f028bfbb08eb4728b0185a5a248940323b4fe07ed0b9def76bcad685d1c"
+    },
+    "native-src/summarize-native.py": {
+      "bytes": 6332,
+      "sha256": "25f025c671ba3bceab9cb5b21875a560ef61ba1f6939e2cbe0b666bbf753d88b"
+    },
+    "native-src/native-stream": {
+      "bytes": 2144416,
+      "sha256": "63229a45f98bcb4f9d7b866c41b94589f7196cc204764b091ca8bfab29ac1515"
+    },
+    "native-src/native-stream-context": {
+      "bytes": 2144424,
+      "sha256": "e2f74f008a7de5f297a3122c25d68ea6c72b1fa35034f7e310970a65e17416c4"
+    },
+    "native-src/target/release/libtinyasr.a": {
+      "bytes": 22090592,
+      "sha256": "a8c9a0a4a43abfdbfcbcad2ca34bdabc2a16e0cb3172a505ed5c6f598b9ba2a1"
+    },
+    "native-src/target/aarch64-linux-android/release/libtinyasr.a": {
+      "bytes": 28132658,
+      "sha256": "8ab9260fb884cd10e4dd8614ba08a7687728eae20587ab2e9195ab2d6ffdb503"
+    },
+    "native-stream-raw.jsonl": {
+      "bytes": 97204,
+      "sha256": "0e8dbf042c6f55907a35af63d4fc17dd1cc35e5dbb3013833b00dff22e785276"
+    },
+    "native-beam4-raw.jsonl": {
+      "bytes": 55817,
+      "sha256": "d11dbb7308309973686b44fafc48430dbf047b2d0e7e3fb3305335249fe7b9ee"
+    },
+    "native-context-raw.jsonl": {
+      "bytes": 54580,
+      "sha256": "f118b35aa3e34481ad7fd194b99dc47b6de6d547e872d2bb8dfac4340c48b1c9"
+    },
+    "native-src/native-build.log": {
+      "bytes": 136,
+      "sha256": "623ca8940b0b78698f8a9cb2f6835b004037a68d85ac94fa4756b364bfbac1ac"
+    },
+    "native-src/android-static-build.log": {
+      "bytes": 136,
+      "sha256": "c42ef84f16571ec24be3a97028f8313f56a09a72f7601a1a0e5d0757b0078255"
+    },
+    "native-src/android-symbols.txt": {
+      "bytes": 233,
+      "sha256": "84897401d044432767ab5835cb1ecd08f144daa3a327cf77569541f1e7804b9c"
+    },
+    "native-src/android-object-file.txt": {
+      "bytes": 132,
+      "sha256": "f61fdf676d219778b3f2ea0f9fb3b7113cbfbf7da310b8107d6ad083ad54d761"
+    },
+    "native-src/native-symbols.txt": {
+      "bytes": 239,
+      "sha256": "31f44efda3b13ee76bd3888c928e6c04083d79d39e30c7b36555feb24e21a274"
+    }
+  }
+}

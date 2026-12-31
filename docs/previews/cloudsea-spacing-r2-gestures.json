@@ -1,0 +1,377 @@
+[
+  {
+    "name": "preview-spacing-r2.html",
+    "w": 390,
+    "h": 844,
+    "layout": "full",
+    "steps": [
+      {
+        "k": "h1",
+        "actual": "h1",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "h2",
+        "actual": "h2",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "h3",
+        "actual": "h3",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "h4",
+        "actual": "h4",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "nl",
+        "actual": "nl",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "nn",
+        "actual": "nn",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "list",
+        "actual": "list",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "todo",
+        "actual": "todo",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "quote",
+        "actual": "quote",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "bold",
+        "actual": "bold",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "cancel",
+        "actual": "cancel",
+        "pass": true,
+        "unchanged": true
+      }
+    ],
+    "errors": []
+  },
+  {
+    "name": "preview-spacing-r2.html",
+    "w": 390,
+    "h": 844,
+    "layout": "split",
+    "steps": [
+      {
+        "k": "h1",
+        "actual": "h1",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "h2",
+        "actual": "h2",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "h3",
+        "actual": "h3",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "h4",
+        "actual": "h4",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "nl",
+        "actual": "nl",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "nn",
+        "actual": "nn",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "list",
+        "actual": "list",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "todo",
+        "actual": "todo",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "quote",
+        "actual": "quote",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "bold",
+        "actual": "bold",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "cancel",
+        "actual": "cancel",
+        "pass": true,
+        "unchanged": true
+      }
+    ],
+    "errors": []
+  },
+  {
+    "name": "preview-spacing-r2.html",
+    "w": 375,
+    "h": 667,
+    "layout": "split",
+    "steps": [
+      {
+        "k": "h1",
+        "actual": "h1",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "h2",
+        "actual": "h2",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "h3",
+        "actual": "h3",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "h4",
+        "actual": "h4",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "nl",
+        "actual": "nl",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "nn",
+        "actual": "nn",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "list",
+        "actual": "list",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "todo",
+        "actual": "todo",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "quote",
+        "actual": "quote",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "bold",
+        "actual": "bold",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "cancel",
+        "actual": "cancel",
+        "pass": true,
+        "unchanged": true
+      }
+    ],
+    "errors": []
+  },
+  {
+    "name": "preview-spacing-r2.html",
+    "w": 320,
+    "h": 568,
+    "layout": "split",
+    "steps": [
+      {
+        "k": "h1",
+        "actual": "h1",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "h2",
+        "actual": "h2",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "h3",
+        "actual": "h3",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "h4",
+        "actual": "h4",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "nl",
+        "actual": "nl",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "nn",
+        "actual": "nn",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "list",
+        "actual": "list",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "todo",
+        "actual": "todo",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "quote",
+        "actual": "quote",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "bold",
+        "actual": "bold",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "cancel",
+        "actual": "cancel",
+        "pass": true,
+        "unchanged": true
+      }
+    ],
+    "errors": []
+  },
+  {
+    "name": "preview-spacing-r2.html",
+    "w": 667,
+    "h": 375,
+    "layout": "split",
+    "steps": [
+      {
+        "k": "h1",
+        "actual": "h1",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "h2",
+        "actual": "h2",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "h3",
+        "actual": "h3",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "h4",
+        "actual": "h4",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "nl",
+        "actual": "nl",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "nn",
+        "actual": "nn",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "list",
+        "actual": "list",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "todo",
+        "actual": "todo",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "quote",
+        "actual": "quote",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "bold",
+        "actual": "bold",
+        "pass": true,
+        "unchanged": true
+      },
+      {
+        "k": "cancel",
+        "actual": "cancel",
+        "pass": true,
+        "unchanged": true
+      }
+    ],
+    "errors": []
+  }
+]
