@@ -1,0 +1,300 @@
+diff --git a/src/App.tsx b/src/App.tsx
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -304,18 +304,6 @@
+  const [full,setFull]=useState(false);
+  const [cloudReview,showCloudReview]=useState(true);
+  const [cloudMode,setCloudMode]=useState(0);
+- const [cloudTap,setCloudTap]=useState(false);
+- const cloudTime=useRef(0);
+- useEffect(()=>{
+-   const sub=AppState.addEventListener('change',state=>{if(state!=='active')setCloudTap(false)});
+-   const back=require('react-native').BackHandler.addEventListener('hardwareBackPress',()=>{
+-    if(sheet)return false;
+-    if(cloudTap){setCloudTap(false);return true}
+-    if(!cloudReview){showCloudReview(true);return true}
+-    if(cloudMode){setCloudMode(0);return true}
+-    return false
+-   });return ()=>{sub.remove();back.remove()}
+- },[sheet,cloudReview,cloudMode,cloudTap]);
+  useLayoutEffect(()=>{
+   const previous=lastDraftAppend.current;
+   const appended=doc?.last_voice_op??undefined;
+@@ -340,6 +328,15 @@
+  const trialStatusSeen=useRef(new Map<string,string>());
+  const checkingStart=voiceHold==='checking'||voiceHold==='checking-asr';
+  const busy=checkingStart||voiceHold==='record'||(recordings!==null?!!controller.current?.busy:['starting','recording','finalizing'].includes(view.phase));
++ useEffect(()=>{
++   const back=require('react-native').BackHandler.addEventListener('hardwareBackPress',()=>{
++    if(sheet||confirmation)return false;
++    if(cloudReview&&controller.current?.busy){cancelSegment();return true;}
++    if(!cloudReview){showCloudReview(true);return true;}
++    if(cloudMode){setCloudMode(0);return true;}
++    return false;
++   });return ()=>back.remove();
++ },[sheet,confirmation,cloudReview,cloudMode]);
+  const controlled=isControlledVoice();
+  const locale=resolveLocale(settings.uiLocale,systemLocales[0]?.languageTag);
+  // Four Chinese labels of four glyphs, two 2px insets per tab and three gaps.
+@@ -1639,13 +1636,6 @@
+  function beginPointer(x:number,y:number,identifier?:number){
+   if(!canStartVoice())return false;
+   clearGesture();
+-  // Only this restricted build. Feed the native practice path, never start capture.
+-  if(cloudReview){
+-   cloudTime.current=Date.now();
+-   const boundary=createGestureBoundaryFeedback(()=>prepareGesture(true,setPracticeAudioBlock));
+-   pointer.current={x,y,identifier,downFar:downThreshold(windowHeight-safeInsets.bottom-y),format:'plain',unavailable:'麦克风关闭',failureReported:true,dragged:true,boundary};
+-   setVoiceHold('practice');return true;
+-  }
+   if(needsOfflineSetup){
+    setupOffline();
+    blockedVoicePress.current=true;return true;
+@@ -1683,10 +1673,6 @@
+   const p=pointer.current;if(!p)return;
+   const x=pageX-p.x,y=pageY-p.y;
+   const f=classify(x,y,p.format,p.downFar);
+-  if(cloudReview){
+-   const tap=Date.now()-cloudTime.current<280&&Math.hypot(x,y)<TAP_SLOP&&f==='plain';
+-   setCloudTap(active=>tap&&!active);
+-  }
+   const wasChecking=!!pendingVoiceStart.current;
+   resetPointer(Boolean(p.unavailable&&p.dragged));
+   if(wasChecking)return;
+@@ -2014,13 +2000,23 @@
+  const canSendFromMenu=canSendDraft&&!waitingForReceipt&&!busy&&!deliveryBusy&&!receiver.working&&!receiverControlsLocked;
+  const Cloud=require('./cloud528/Home');
+  return <View style={{flex:1}}>
+- {cloudReview&&<Cloud.Sky run={true}/>}
++ {cloudReview&&<Cloud.Sky run={!rings.reducedMotion}/>}
+  <SafeAreaView style={[s.safe,webFrame,isBrowser&&s.webShadow,cloudReview&&{backgroundColor:'transparent'}]} edges={['top','bottom','left','right']}
+   onTouchStart={isBrowser?undefined:(e:GestureResponderEvent)=>{if(e.nativeEvent.touches.length>1)cancelFocusedSwipe()}}>
+-  {cloudReview?<Cloud.Home {...{nativeVoice,mode:cloudMode,setMode:setCloudMode,insets:safeInsets,practice,candidate,downFar:pointer.current?.downFar,
+-    cloudTap,doc,error,guide:settings.guide,togglePreview:()=>{if(canStartVoice())setCloudTap(active=>!active)},onDocs:()=>{setFull(false);showCloudReview(false)},
+-    onSettings:()=>openSheet('settings','settingsButton'),onDevices:()=>openSheet('devices','deviceRail'),
+-    onLocal:()=>selectInputTarget(false),local:!receiverSelected}}/>:<>
++  {cloudReview?<Cloud.Home {...{nativeVoice,mode:cloudMode,setMode:setCloudMode,insets:safeInsets,doc,error,
++    stage:{busy:busy||practice,live:view.phase==='recording',finger:pointer.current?{far:pointer.current.downFar}:null,
++      candidate,practice,handsFree:handsFreeActive,guide:settings.guide,locale,rings,
++      caption:(busy||practice||showTranscript||waitingFinalAction||setupVisible||showSetup||recoveryAction||view.phase==='failed'||view.phase==='cancelled')?caption:'',
++      captionProps,releaseLabel,voicePaneLabel:voicePaneAccessibilityLabel,activate:accessibleActivate,
++      primary:handsFreeActive?{label:t(checkingStart||view.phase==='starting'?'取消本段':'停止'),id:'hands-free',
++        press:checkingStart||view.phase==='starting'?cancelSegment:accessibleActivate}:
++        offlineAction?{label:t(offlineAction),id:'offline-setup',press:setupOffline}:
++        tapLocalVoice?{label:t('轻点录音'),id:'voice-tap',press:accessibleActivate}:
++        waitingFinalAction?{label:t('取消本段'),id:'cancel-waiting-final',press:()=>controller.current?.cancelWaiting?.()}:
++        showSetup?{label:t('打开语音设置'),id:'voice-settings',press:()=>openSheet('settings','voiceSettings')}:
++        recoveryAction?{label:t(recoveryAction),id:'voice-computer-action',press:()=>openSheet('devices','voiceComputerButton')}:undefined},
++    onDocs:()=>{setFull(false);showCloudReview(false)},onSettings:()=>openSheet('settings','settingsButton'),
++    onDevices:()=>openSheet('devices','deviceRail'),onLocal:()=>selectInputTarget(false),local:localSelected||!receiverSelected}}/>:<>
+   <Pressable accessibilityRole="button" testID="cloud-return" style={{height:44,justifyContent:'center',paddingLeft:16}} onPress={()=>showCloudReview(true)}><Text style={{color:'#175442'}}>‹　返回语音</Text></Pressable>
+   <DraftToolbar t={t} language={language} full={full} busy={busy} menuOpen={sheet==='more'}
+    localSelected={localSelected} onLocal={()=>selectInputTarget(false)}
+diff --git a/src/cloud528/Home.js b/src/cloud528/Home.js
+--- a/src/cloud528/Home.js
++++ b/src/cloud528/Home.js
+@@ -4,10 +4,10 @@
+ const {DOCK_HEIGHT,finishSplit}=require("./layout");
+ const icons={wave:require('../../assets/cloudTabs/wave.png'),books:require('../../assets/cloudTabs/books.png'),pc:require('../../assets/cloudTabs/pc.png'),person:require('../../assets/cloudTabs/person.png'),phone:require('../../assets/cloudTabs/phone.png'),edit:require('../../assets/cloudTabs/edit.png'),plus:require('../../assets/cloudTabs/plus.png'),logo:require('../../assets/cloudTabs/logo.png')};
+ function icon(name,size,color){return <Image accessible={false} source={icons[name]} resizeMode="contain" style={{width:size,height:size,tintColor:color}}/>}
+-function Sky(){return <View pointerEvents="none" style={[StyleSheet.absoluteFill,{backgroundColor:"#152441",overflow:"hidden"}]}><CloudSky run/></View>}
++function Sky({run}){return <View pointerEvents="none" style={[StyleSheet.absoluteFill,{backgroundColor:"#152441",overflow:"hidden"}]}><CloudSky run={run}/></View>}
+ const center={alignItems:"center",justifyContent:"center"},row={flexDirection:"row",alignItems:"center"},white={color:"#fff",fontWeight:"600",textShadowColor:"#071432",textShadowRadius:5,textShadowOffset:{width:0,height:1}};
+ const gold="#ffdb95";
+-function Home({mode,setMode,nativeVoice,insets,practice,candidate,downFar,cloudTap,togglePreview,onDocs,onSettings,onDevices,onLocal,local,doc,error,guide}){
++function Home({mode,setMode,nativeVoice,insets,stage,onDocs,onSettings,onDevices,onLocal,local,doc,error}){
+  const [layout,setLayout]=React.useState({width:0,height:0}),[menu,open]=React.useState(false);
+  const w=layout.width,height=layout.height,half=mode===1,top=height<=730?58:68;
+  const {height:windowHeight}=useWindowDimensions();
+@@ -15,7 +15,7 @@
+  const initialSplit=(height-66)*(height<=730?.39:.45)+(height<=730?40:50);
+  const clampSplit=y=>Math.max(top+44,Math.min(height-DOCK_HEIGHT-106,y));
+  const split=mode===2?height-66-22:clampSplit(initialSplit+splitOffset);
+- const active=practice||cloudTap;
++ const active=stage.busy;
+  const drag=React.useRef(null);
+  const y=mode?split:top/2;
+  const grip={onStartShouldSetResponder:()=>!active,onResponderGrant:({nativeEvent:e})=>{
+@@ -30,17 +30,12 @@
+    else if(action.type==='mode'){open(false);setMode(action.mode)}
+    else if(action.type==='resize'){open(false);setSplitOffset(clampSplit(split+action.dy)-initialSplit)}
+  },onResponderTerminate:()=>{drag.current=null}};
+- const state={take:active, listening:active,finger:practice?{far:downFar}:null,intent:candidate,partial:active?"手势预演 · 未开启麦克风":"",lastLocal:""};
+- const x={s:state,r:{pref:k=>k==='target'?'phone':k==='guide'&&guide},w,height};
+  const button=(key,title,fn,chosen=false)=><Pressable testID={'cloud-'+key} accessibilityRole="button" accessibilityLabel={title} onPress={fn} style={{width:44,height:44,...center,borderRadius:22,backgroundColor:chosen?'#fee0aa38':'transparent'}}>{icon(key,22,chosen?gold:'#e4eafa')}</Pressable>;
+  return <View testID="cloud-native" style={{flex:1}} onLayout={e=>setLayout(e.nativeEvent.layout)}>
+  <StatusBar barStyle="light-content"/>
+  {height>180&&<>
+  {mode!==0&&<ScrollView style={{position:'absolute',top,left:15,right:15,height:Math.max(0,split-top-22)}}><Text style={[white,{fontSize:16,lineHeight:29}]}>{error||doc?.body||'暂无正文'}</Text></ScrollView>}
+- {mode!==2&&<CloudStage x={x} controls={{props:{...nativeVoice,testID:'voice-pane',accessible:true,accessibilityRole:'button',
+-   accessibilityLabel:cloudTap?'停止手势预演':'语音手势预演',accessibilityActions:[{name:'activate'}],
+-   onAccessibilityAction:({nativeEvent:e})=>{if(e.actionName==='activate')togglePreview()},
+-   onAccessibilityTap:togglePreview}}} half={half} split={split} top={top}/>}
++ {mode!==2&&<CloudStage stage={stage} nativeVoice={nativeVoice} width={w} height={height} half={half} split={split} top={top}/>}
+  {!active&&<>
+  <View style={[row,{height:top,paddingHorizontal:12}]}>
+  {icon('logo',23,gold)}<Text style={[white,{fontSize:20,marginLeft:5}]}>语链</Text>
+diff --git a/src/cloud528/Stage.js b/src/cloud528/Stage.js
+--- a/src/cloud528/Stage.js
++++ b/src/cloud528/Stage.js
+@@ -45,48 +45,63 @@
+ const gestureRings_1 = require("../gestureRings");
+ const i18n_1 = require("../i18n");
+ const {DOCK_HEIGHT, voiceStageLayout} = require("./layout");
+-function CloudStage({ x, controls, half, split, top, preview = false }) {
+-    const { s, r, w, height } = x;
+-    const rings = (0, gestureRings_1.useGestureRings)();
+-    const held = !preview && !!s.take;
+-    const touch = held && !!s.finger;
+-    const live = held && s.listening === s.take;
+-    const candidate = held ? s.intent : 'plain';
+-    const tier = (0, gestureRings_1.ringTier)(candidate, true);
+-    (0, react_1.useEffect)(() => { if (held)
+-        rings.play(tier);
+-    else
+-        rings.reset(); }, [tier, held, rings.play, rings.reset]);
+-    const { fontScale, height: winHeight } = (0, react_native_1.useWindowDimensions)();
++function CloudStage({stage, nativeVoice, width, height, half, split, top}) {
++    const React = react_1.default;
++    const {View, Text, Pressable, useWindowDimensions} = react_native_1;
++    const {CloudBoard, VoiceMark, RecordingClock, guideRoomForTray, instructionOffset} = GlassCloud_1;
++    const {CaptionWindow, TranscriptText} = TranscriptText_1;
++    const {t, formatLabel} = {t: (key) => i18n_1.translate(stage.locale,key), formatLabel:i18n_1.formatLabel};
++    const {fontScale, height:winHeight} = useWindowDimensions();
+     const captionHeight = 2 * Math.ceil(20 * fontScale);
+-    const {start, hitHeight, room, foot, center, size, boardStart, captionTop} =
+-        voiceStageLayout({height, width:w, windowHeight:winHeight, top, split, half, captionHeight});
+-    const guideRoom = (0,GlassCloud_1.guideRoomForTray)(room,center,foot,half);
+-    const caption = held ? s.partial : (s.lastLocal || '');
+-    const guide = r.pref('guide');
+-    const release = candidate === 'cancel' ? '松手取消' : '松手完成';
+-    return react_1.default.createElement(react_native_1.View, { pointerEvents: "box-none", testID: "cloud-stage", style: { position: 'absolute', top: start, bottom: 0, left: 0, right: 0, overflow: 'hidden' } },
+-        !!caption && react_1.default.createElement(react_native_1.View, { testID: "caption-region", style: { position: 'absolute', top: captionTop, height: captionHeight,
+-                left: 16, right: 16, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, zIndex: 1 }, pointerEvents: "none" },
+-            react_1.default.createElement(TranscriptText_1.CaptionWindow, { height: captionHeight, followTail: true, revision: caption, interactive: false },
+-                react_1.default.createElement(TranscriptText_1.TranscriptText, { inWindow: true, text: caption.trimEnd(), testID: "live-cloud-text" }))),
+-        react_1.default.createElement(react_native_1.View, { pointerEvents: "none", style: { position: 'absolute', alignSelf: 'center', top: boardStart } },
+-            react_1.default.createElement(GlassCloud_1.CloudBoard, { size: size, legacyTray: half, guideRoom: guideRoom, screenWidth: w, screenHeight: winHeight, downFar: s.finger?.far ?? 100, full: !half, candidate: candidate, guide: guide, active: touch, practice: false, handsFree: held && !touch, recording: live, locale: "zh", rings: rings, run: !rings.reducedMotion })),
+-        !preview && react_1.default.createElement(react_native_1.View, { ...controls.props, style: { position: 'absolute', top: 0, left: 0, right: 0, height: hitHeight } }),
+-        react_1.default.createElement(react_native_1.View, { pointerEvents: "none", style: { position: 'absolute', bottom: half ? (held ? 0 : DOCK_HEIGHT) : 66, height: foot, left: 5, right: 5, alignItems: 'center', justifyContent: 'center', gap: 4 } },
+-            touch && room > 210 && react_1.default.createElement(react_native_1.Text, { testID: "gesture-candidate", style: [styles.letters, { transform: [{ translateY: GlassCloud_1.instructionOffset(room,center,foot,captionTop+captionHeight) }], color: candidate === 'cancel' ? '#ffaaa7' : '#ffe4bd' }] },
+-                candidate === 'cancel' ? '取消' : (0, i18n_1.formatLabel)('zh', candidate),
+-                " ",
+-                tier === 'far' ? '远档' : tier === 'near' ? '近档' : tier === 'plain' ? '默认档' : '',
+-                "\u3000",
+-                live ? release : '手势预演'),
+-            live ? react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'center', gap: 9 } },
+-                react_1.default.createElement(GlassCloud_1.VoiceMark, { live: true, run: !rings.reducedMotion }),
+-                react_1.default.createElement(GlassCloud_1.RecordingClock, { label: "预演" }),
+-                react_1.default.createElement(GlassCloud_1.VoiceMark, { live: true, run: !rings.reducedMotion })) :
+-                !held && react_1.default.createElement(react_native_1.Text, { style: styles.letters, testID: "cloud-guide" }, preview ? '预览 · 不录音' : s.busy ? '正在识别…' : r.pref('target') === 'phone' ? '轻点或按住预演 · 麦克风已关闭' : (r.device()?.online?'停止录音后发送本段至电脑':'未连接电脑'))));
++    const {start,hitHeight,room,foot,center,size,boardStart,captionTop} =
++      voiceStageLayout({height,width,windowHeight:winHeight,top,split,half,captionHeight});
++    const {busy,live,finger,candidate,practice,handsFree,caption,captionProps,primary,rings} = stage;
++    const touch = busy && !!finger;
++    const tier = gestureRings_1.ringTier(candidate,true);
++    const run = !rings.reducedMotion;
++    const footerBottom = half ? (busy ? 0 : DOCK_HEIGHT) : 66;
++    return <View pointerEvents="box-none" testID="cloud-stage" style={{position:'absolute',top:start,bottom:0,left:0,right:0,overflow:'hidden'}}>
++      {!!caption && <View testID="caption-region" style={{position:'absolute',top:captionTop,height:captionHeight,
++        left:16,right:16,flexDirection:'row',alignItems:'center',paddingHorizontal:12,zIndex:1}} pointerEvents="none">
++        <CaptionWindow height={captionHeight} followTail revision={caption} interactive={false}>
++          <TranscriptText {...captionProps} testID="voice-transcript-caption" inWindow text={caption.trimEnd()}/>
++        </CaptionWindow>
++      </View>}
++      <View pointerEvents="none" style={{position:'absolute',alignSelf:'center',top:boardStart}}>
++        <CloudBoard size={size} legacySpacing={half} idleGuide={!half} guideRoom={guideRoomForTray(room,center,foot,half)} screenWidth={width} screenHeight={winHeight}
++          downFar={finger?.far} full={!half} candidate={candidate} guide={stage.guide} active={touch}
++          practice={practice} handsFree={handsFree} recording={live} locale={stage.locale} rings={rings} run={run}/>
++      </View>
++      <View {...nativeVoice} testID="voice-pane" accessible accessibilityRole="button" accessibilityLabel={stage.voicePaneLabel}
++        accessibilityActions={[{name:'activate'}]} onAccessibilityAction={({nativeEvent:e})=>{if(e.actionName==='activate')stage.activate()}}
++        onAccessibilityTap={stage.activate} style={{position:'absolute',top:0,left:0,right:0,height:hitHeight}}/>
++      {handsFree && primary && <Pressable testID="cloud-center-stop" accessibilityRole="button" accessibilityLabel={primary.label}
++        onPress={primary.press} style={{position:'absolute',alignSelf:'center',top:center-Math.max(44,size*.4)/2,
++          width:Math.max(44,size*.4),height:Math.max(44,size*.4)}}/>}
++      <View pointerEvents="box-none" style={{position:'absolute',bottom:footerBottom,height:foot,left:5,right:5,
++        alignItems:'center',justifyContent:'center',gap:4}}>
++        {touch && room>210 && <Text testID="gesture-candidate" pointerEvents="none" style={[styles.letters,{
++          transform:[{translateY:instructionOffset(room,center,foot,captionTop+captionHeight)}],
++          color:candidate==='cancel'?'#ffaaa7':'#ffe4bd'}]}>
++          {candidate==='cancel'?t('取消'):formatLabel(stage.locale,candidate)}
++          {' '+(tier==='far'?t('远档'):tier==='near'?t('近档'):tier==='plain'?t('默认档'):'')+'　'+stage.releaseLabel}
++        </Text>}
++        {live && <View pointerEvents="none" style={styles.waveRow}>
++          <VoiceMark live run={run}/><RecordingClock label={t('录音中')}/><VoiceMark live run={run}/>
++        </View>}
++        {primary && <Pressable testID={primary.id} accessibilityRole="button" accessibilityLabel={primary.label}
++          onPress={primary.press} style={styles.waveAction}>
++          {primary.id==='voice-tap' && <VoiceMark run={run}/>}
++          <Text style={styles.letters}>{primary.label}</Text>
++        </Pressable>}
++      </View>
++    </View>;
+ }
+-const styles = react_native_1.StyleSheet.create({ letters: { color: '#fff', textShadowColor: '#061532', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, fontWeight: '600', fontSize: 14, lineHeight: 20, textAlign: 'center' } });
++const styles = react_native_1.StyleSheet.create({
++    waveRow: {flexDirection:'row',alignItems:'center',gap:9},
++    waveAction: {minWidth:88,minHeight:44,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8,paddingHorizontal:14,
++      borderRadius:23,borderWidth:1,borderColor:'#ffffff50',backgroundColor:'#1023449c'},
++    letters: { color: '#fff', textShadowColor: '#061532', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 }, fontWeight: '600', fontSize: 14, lineHeight: 20, textAlign: 'center' } });
+ const ReceiptOutline_1 = require("./ReceiptOutline");
+ function DeliveryOutline({ mark }) {
+     const { reducedMotion } = (0, gestureRings_1.useGestureRings)();
+diff --git a/src/cloud528/GlassCloud.js b/src/cloud528/GlassCloud.js
+--- a/src/cloud528/GlassCloud.js
++++ b/src/cloud528/GlassCloud.js
+@@ -269,7 +269,7 @@
+ exports.guideRoomForTray=guideRoomForTray;
+ exports.instructionOffset=instructionOffset;
+ const viewHost = guideReview("A");
+-function CloudBoard({ guideRoom, legacyTray = false, screenWidth = 390, screenHeight = 844, skin = "cloud", downFar = 100, onFailure, size, full, candidate, guide, active, practice, handsFree, recording, locale, rings, run }) {
++function CloudBoard({ guideRoom, legacyTray = false, legacySpacing = legacyTray, idleGuide = true, screenWidth = 390, screenHeight = 844, skin = "cloud", downFar = 100, onFailure, size, full, candidate, guide, active, practice, handsFree, recording, locale, rings, run }) {
+     const slots = skinSlots(skin);
+     const [trayFailed, setTrayFailed] = (0, react_1.useState)(false);
+     const thin = slots.tray === 'glassOrb' && !legacyTray;
+@@ -283,7 +283,7 @@
+         return () => clearTimeout(timer);
+     }, [active]);
+     const selected = active && candidate !== 'plain';
+-    const show = guide && !handsFree && (intro || active);
++    const show = guide && !handsFree && ((intro && idleGuide) || active);
+     // Keep all eleven guides mounted during a hold. One interruptible opacity
+     // track follows center vs. selection, never the raw vector or a sector ID.
+     // A picked label, the fan and the live status always bypass this transition.
+@@ -333,7 +333,7 @@
+         const compactY = compact && initialX === 0 ? (format === 'nl' ? .27 : format === 'nn' ? .395 : -.39) : initialY;
+         let [x,y] = (0,labGuide_1.labelPosition)(format,size,downFar,initialX,compactY);
+         const fit = !full && guideRoom !== undefined;
+-        if (!legacyTray) {
++        if (!legacySpacing) {
+             if(fit) [x,y] = (0,labGuide_1.splitGuide)(format,size,screenWidth,guideRoom,x,y);
+             [x,y] = viewHost.position(format,size,screenWidth,guideRoom,x,y,!full,downFar,active && !rings.reducedMotion ? .84 : 1,locale);
+         }
+@@ -341,7 +341,7 @@
+         const text = format === 'cancel' ? (0, i18n_1.translate)(locale, practice ? '归中' : '取消') : (0, i18n_1.formatLabel)(locale, format);
+         const metrics = viewHost.typography(format,size,x,far,fit,locale);
+         const {height,fontSize,lineHeight} = metrics;
+-        const width = legacyTray ? size * (format.startsWith('h') ? .18 : x === 0 ? .48 : .38) : metrics.width;
++        const width = legacySpacing ? size * (format.startsWith('h') ? .18 : x === 0 ? .48 : .38) : metrics.width;
+         const distance = Math.hypot(x, y) * size;
+         const guideText = {fontSize,lineHeight};
+         const label = arrow ? (x > 0 ? text + ' ' + arrow : arrow + ' ' + text) : text;
+diff --git a/android/app/src/main/AndroidManifest.xml b/android/app/src/main/AndroidManifest.xml
+--- a/android/app/src/main/AndroidManifest.xml
++++ b/android/app/src/main/AndroidManifest.xml
+@@ -1,11 +1,11 @@
+ <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove"/>
+   <uses-permission android:name="android.permission.INTERNET" tools:node="remove"/>
+-  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" tools:node="remove"/>
++  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove"/>
+-  <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove"/>
++  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" tools:node="remove"/>
+-  <uses-permission android:name="android.permission.VIBRATE" tools:node="remove"/>
++  <uses-permission android:name="android.permission.VIBRATE"/>
+   <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove"/>
+   <queries>
+     <intent><action android:name="android.settings.DREAM_SETTINGS"/></intent>

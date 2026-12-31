@@ -1,0 +1,27 @@
+--- a/apps/voice-input-mobile/src/cloud528/Home.js
++++ b/apps/voice-input-mobile/src/cloud528/Home.js
+@@ -2,6 +2,7 @@
+ const {View,Text,Image,ScrollView,Pressable,StyleSheet,StatusBar,useWindowDimensions}=require("react-native");
+ const {CloudSky,CloudStage}=require("./Stage");
+ const {DOCK_HEIGHT,finishSplit}=require("./layout");
++const {useVoiceDraftTail}=require("../voiceDraftTail");
+ const icons={wave:require('../../assets/cloudTabs/wave.png'),books:require('../../assets/cloudTabs/books.png'),pc:require('../../assets/cloudTabs/pc.png'),person:require('../../assets/cloudTabs/person.png'),phone:require('../../assets/cloudTabs/phone.png'),edit:require('../../assets/cloudTabs/edit.png'),plus:require('../../assets/cloudTabs/plus.png'),logo:require('../../assets/cloudTabs/logo.png')};
+ function icon(name,size,color){return <Image accessible={false} source={icons[name]} resizeMode="contain" style={{width:size,height:size,tintColor:color}}/>}
+ function Sky({run}){return <View pointerEvents="none" style={[StyleSheet.absoluteFill,{backgroundColor:"#152441",overflow:"hidden"}]}><CloudSky run={run}/></View>}
+@@ -16,6 +17,7 @@
+  const clampSplit=y=>Math.max(top+44,Math.min(height-DOCK_HEIGHT-106,y));
+  const split=mode===2?height-66-22:clampSplit(initialSplit+splitOffset);
+  const active=stage.busy;
++ const draftScroll=useVoiceDraftTail(half,doc?.id,doc?.last_voice_op,stage.live?stage.caption:'');
+  const drag=React.useRef(null);
+  const y=mode?split:top/2;
+  const grip={onStartShouldSetResponder:()=>!active,onResponderGrant:({nativeEvent:e})=>{
+@@ -34,7 +36,7 @@
+  return <View testID="cloud-native" style={{flex:1}} onLayout={e=>setLayout(e.nativeEvent.layout)}>
+  <StatusBar barStyle="light-content"/>
+  {height>180&&<>
+- {mode!==0&&<ScrollView style={{position:'absolute',top,left:15,right:15,height:Math.max(0,split-top-22)}}><Text style={[white,{fontSize:16,lineHeight:29}]}>{error||doc?.body||'暂无正文'}</Text></ScrollView>}
++ {mode!==0&&<ScrollView {...draftScroll} style={{position:'absolute',top,left:15,right:15,height:Math.max(0,split-top-22)}}><Text style={[white,{fontSize:16,lineHeight:29}]}>{error||doc?.body||'暂无正文'}</Text></ScrollView>}
+  {mode!==2&&<CloudStage stage={stage} nativeVoice={nativeVoice} width={w} height={height} half={half} split={split} top={top}/>}
+  {!active&&<>
+  <View style={[row,{height:top,paddingHorizontal:12}]}>

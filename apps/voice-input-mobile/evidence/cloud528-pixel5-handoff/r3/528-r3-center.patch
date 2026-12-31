@@ -1,0 +1,244 @@
+--- a/apps/voice-input-mobile/src/App.tsx
++++ b/apps/voice-input-mobile/src/App.tsx
+@@ -51,7 +51,7 @@
+ const RECOVERY_CAPTURE_FAILURES=[MICROPHONE_DENIED,'存储空间不足，无法保存录音','录音失败，请重说'];
+ const NO_SPEECH='未识别到内容，可重说';
+ const SERVICE_FAILURES=['流式识别连接已中断，请重说','识别超时，请重说','识别未完成，请重说',...Object.values(xfyunFailureMessages)];
+-type Pointer={x:number;y:number;downFar:number;identifier?:number;format:Format;unavailable:string;failureReported:boolean;dragged:boolean;boundary:ReturnType<typeof createGestureBoundaryFeedback>};
++type Pointer={x:number;y:number;downFar:number;sideFar?:number;tapUntil?:number;identifier?:number;format:Format;unavailable:string;failureReported:boolean;dragged:boolean;boundary:ReturnType<typeof createGestureBoundaryFeedback>};
+ const TAP_SLOP=12;
+ type FocusedShortcut='newline'|'undo';
+ const EDIT_PENDING='撤销结果待查。再次使用「撤销上一句」可查询原操作。';
+@@ -304,6 +304,8 @@
+  const [full,setFull]=useState(false);
+  const [cloudReview,showCloudReview]=useState(true);
+  const [cloudMode,setCloudMode]=useState(0);
++ const cloudGestureGeometry=useRef<{side:number;down:number}|null>(null);
++ const onCloudGeometry=React.useCallback((geometry:{side:number;down:number})=>{cloudGestureGeometry.current=geometry},[]);
+  useLayoutEffect(()=>{
+   const previous=lastDraftAppend.current;
+   const appended=doc?.last_voice_op??undefined;
+@@ -1648,21 +1650,24 @@
+   if(computerFailure)rejectReceiverCapture(computerFailure);
+   else if(failureReported)rejectAsrCapture(reason);
+   const bottom=isBrowser&&window.visualViewport?window.visualViewport.offsetTop+window.visualViewport.height:windowHeight;
+-  const downFar=downThreshold(bottom-safeInsets.bottom-y);
++  const cloud=cloudReview?cloudGestureGeometry.current:null;
++  const available=bottom-safeInsets.bottom-y;
++  const downFar=cloud?Math.min(cloud.down,Math.max(56,Math.floor(available-8))):downThreshold(available);
+   setPracticeAudioBlock(undefined);
+   const boundary=createGestureBoundaryFeedback(()=>prepareGesture(Boolean(reason),reason?setPracticeAudioBlock:undefined));
+-  pointer.current={x,y,identifier,downFar,format:'plain',unavailable:reason,failureReported,dragged:false,boundary};return true;
++  pointer.current={x,y,identifier,downFar,sideFar:cloud?.side,tapUntil:cloudReview?performance.now()+300:undefined,format:'plain',unavailable:reason,failureReported,dragged:false,boundary};return true;
+  }
+  function movePointer(pageX:number,pageY:number){
+   const p=pointer.current;if(!p)return;
+   const x=pageX-p.x,y=pageY-p.y;
+-  if(pendingVoiceStart.current){p.format=classify(x,y,p.format,p.downFar);setCandidate(p.format);setMotion({x,y});return;}
++  if(p.tapUntil&&Math.hypot(x,y)>=TAP_SLOP)p.tapUntil=0;
++  if(pendingVoiceStart.current){p.format=classify(x,y,p.format,p.downFar,p.sideFar);setCandidate(p.format);setMotion({x,y});return;}
+   if(p.unavailable&&!p.dragged){
+    if(Math.hypot(x,y)<TAP_SLOP)return;
+    p.dragged=true;
+    setVoiceHold('practice');
+   }
+-  const f=classify(x,y,p.format,p.downFar);
++  const f=classify(x,y,p.format,p.downFar,p.sideFar);
+   cueFormat(f,p);
+   if(!p.unavailable)controller.current?.setFormat?.(f);
+   p.format=f;
+@@ -1672,7 +1677,12 @@
+   if(blockedVoicePress.current){blockedVoicePress.current=false;return;}
+   const p=pointer.current;if(!p)return;
+   const x=pageX-p.x,y=pageY-p.y;
+-  const f=classify(x,y,p.format,p.downFar);
++  const f=classify(x,y,p.format,p.downFar,p.sideFar);
++  // A short stationary Cloud press keeps the original capture running.
++  // A drag that returned to center remains a hold and resolves on release.
++  if(p.tapUntil&&performance.now()<p.tapUntil&&Math.hypot(x,y)<TAP_SLOP&&!p.unavailable&&f==='plain'){
++   p.boundary.end();pointer.current=null;rings.reset();setMotion({x:0,y:0});setCandidate('plain');return;
++  }
+   const wasChecking=!!pendingVoiceStart.current;
+   resetPointer(Boolean(p.unavailable&&p.dragged));
+   if(wasChecking)return;
+@@ -2004,7 +2014,7 @@
+  <SafeAreaView style={[s.safe,webFrame,isBrowser&&s.webShadow,cloudReview&&{backgroundColor:'transparent'}]} edges={['top','bottom','left','right']}
+   onTouchStart={isBrowser?undefined:(e:GestureResponderEvent)=>{if(e.nativeEvent.touches.length>1)cancelFocusedSwipe()}}>
+   {cloudReview?<Cloud.Home {...{nativeVoice,mode:cloudMode,setMode:setCloudMode,insets:safeInsets,doc,error,
+-    stage:{busy:busy||practice,live:view.phase==='recording',finger:pointer.current?{far:pointer.current.downFar}:null,
++    stage:{onGeometry:onCloudGeometry,busy:busy||practice,live:view.phase==='recording',finger:pointer.current?{far:pointer.current.downFar}:null,
+       candidate,practice,handsFree:handsFreeActive,guide:settings.guide,locale,rings,
+       caption:(busy||practice||showTranscript||waitingFinalAction||setupVisible||showSetup||recoveryAction||view.phase==='failed'||view.phase==='cancelled')?caption:'',
+       captionProps,releaseLabel,voicePaneLabel:voicePaneAccessibilityLabel,activate:accessibleActivate,
+--- a/apps/voice-input-mobile/src/core.ts
++++ b/apps/voice-input-mobile/src/core.ts
+@@ -28,7 +28,7 @@
+ export interface Driver {start():Promise<string>; stop():Promise<string>; listen(fn:(v:{currentPosition:number;currentMetering?:number})=>void):void; unlisten():void}
+ export interface Lease {sequence:number;state:{resourceState:string;isRecording:boolean};start():Promise<void>;stop():Promise<string>;dispose():Promise<void>}
+ export const {FORMATS,LABELS,downThreshold,classify,clampKnob,renderAppend}=require('../../../packages/voice-input-core/gesture.js') as {
+- FORMATS:Format[];LABELS:Record<Format,string>;downThreshold(available:number):number;classify(dx:number,dy:number,previous:Format,downFar?:number):Format;clampKnob(dx:number,dy:number,radius:number):{x:number;y:number};renderAppend(base:string,intent:Format,raw:string):string
++ FORMATS:Format[];LABELS:Record<Format,string>;downThreshold(available:number):number;classify(dx:number,dy:number,previous:Format,downFar?:number,sideFar?:number):Format;clampKnob(dx:number,dy:number,radius:number):{x:number;y:number};renderAppend(base:string,intent:Format,raw:string):string
+ };
+ export const formatFocusedFinal=(format:FinalCandidate['formatIntent'],text:string)=>format==='plain'?text:renderAppend('',format,text);
+ export const {LocalDraftJournal}=require('../../../packages/voice-input-core/localDraftJournal.js') as {
+--- a/apps/voice-input-mobile/src/cloud528/Stage.js
++++ b/apps/voice-input-mobile/src/cloud528/Stage.js
+@@ -48,14 +48,17 @@
+ function CloudStage({stage, nativeVoice, width, height, half, split, top}) {
+     const React = react_1.default;
+     const {View, Text, Pressable, useWindowDimensions} = react_native_1;
+-    const {CloudBoard, VoiceMark, RecordingClock, guideRoomForTray, instructionOffset} = GlassCloud_1;
++    const {CloudBoard, VoiceMark, RecordingClock, instructionOffset} = GlassCloud_1;
+     const {CaptionWindow, TranscriptText} = TranscriptText_1;
+     const {t, formatLabel} = {t: (key) => i18n_1.translate(stage.locale,key), formatLabel:i18n_1.formatLabel};
+     const {fontScale, height:winHeight} = useWindowDimensions();
+     const captionHeight = 2 * Math.ceil(20 * fontScale);
+-    const {start,hitHeight,room,foot,center,size,boardStart,captionTop} =
++    const {start,hitHeight,room,foot,center,size,boardStart,captionTop,guides} =
+       voiceStageLayout({height,width,windowHeight:winHeight,top,split,half,captionHeight});
+     const {busy,live,finger,candidate,practice,handsFree,caption,captionProps,primary,rings} = stage;
++    const {side,down}=guides;
++    const onGeometry=stage.onGeometry;
++    React.useLayoutEffect(()=>onGeometry({side,down}),[onGeometry,side,down]);
+     const touch = busy && !!finger;
+     const tier = gestureRings_1.ringTier(candidate,true);
+     const run = !rings.reducedMotion;
+@@ -64,11 +67,11 @@
+       {!!caption && <View testID="caption-region" style={{position:'absolute',top:captionTop,height:captionHeight,
+         left:16,right:16,flexDirection:'row',alignItems:'center',paddingHorizontal:12,zIndex:1}} pointerEvents="none">
+         <CaptionWindow height={captionHeight} followTail revision={caption} interactive={false}>
+-          <TranscriptText {...captionProps} testID="voice-transcript-caption" inWindow text={caption.trimEnd()}/>
++          <TranscriptText {...captionProps} testID="voice-transcript-caption" style={styles.captionText} inWindow text={caption.trimEnd()}/>
+         </CaptionWindow>
+       </View>}
+       <View pointerEvents="none" style={{position:'absolute',alignSelf:'center',top:boardStart}}>
+-        <CloudBoard size={size} legacySpacing={half} idleGuide={!half} guideRoom={guideRoomForTray(room,center,foot,half)} screenWidth={width} screenHeight={winHeight}
++        <CloudBoard size={size} centerGuides={guides} idleGuide={!half} screenWidth={width} screenHeight={winHeight}
+           downFar={finger?.far} full={!half} candidate={candidate} guide={stage.guide} active={touch}
+           practice={practice} handsFree={handsFree} recording={live} locale={stage.locale} rings={rings} run={run}/>
+       </View>
+@@ -98,6 +101,7 @@
+     </View>;
+ }
+ const styles = react_native_1.StyleSheet.create({
++    captionText: {textAlign:'center'},
+     waveRow: {flexDirection:'row',alignItems:'center',gap:9},
+     waveAction: {minWidth:88,minHeight:44,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8,paddingHorizontal:14,
+       borderRadius:23,borderWidth:1,borderColor:'#ffffff50',backgroundColor:'#1023449c'},
+--- a/apps/voice-input-mobile/src/cloud528/GlassCloud.js
++++ b/apps/voice-input-mobile/src/cloud528/GlassCloud.js
+@@ -269,7 +269,7 @@
+ exports.guideRoomForTray=guideRoomForTray;
+ exports.instructionOffset=instructionOffset;
+ const viewHost = guideReview("A");
+-function CloudBoard({ guideRoom, legacyTray = false, legacySpacing = legacyTray, idleGuide = true, screenWidth = 390, screenHeight = 844, skin = "cloud", downFar = 100, onFailure, size, full, candidate, guide, active, practice, handsFree, recording, locale, rings, run }) {
++function CloudBoard({ centerGuides, guideRoom, legacyTray = false, legacySpacing = legacyTray, idleGuide = true, screenWidth = 390, screenHeight = 844, skin = "cloud", downFar = 100, onFailure, size, full, candidate, guide, active, practice, handsFree, recording, locale, rings, run }) {
+     const slots = skinSlots(skin);
+     const [trayFailed, setTrayFailed] = (0, react_1.useState)(false);
+     const thin = slots.tray === 'glassOrb' && !legacyTray;
+@@ -333,14 +333,18 @@
+         const compactY = compact && initialX === 0 ? (format === 'nl' ? .27 : format === 'nn' ? .395 : -.39) : initialY;
+         let [x,y] = (0,labGuide_1.labelPosition)(format,size,downFar,initialX,compactY);
+         const fit = !full && guideRoom !== undefined;
+-        if (!legacySpacing) {
++        if (centerGuides) {
++            [x,y] = centerGuides.positions[format].map(offset=>offset/Math.max(1,size));
++        } else if (!legacySpacing) {
+             if(fit) [x,y] = (0,labGuide_1.splitGuide)(format,size,screenWidth,guideRoom,x,y);
+             [x,y] = viewHost.position(format,size,screenWidth,guideRoom,x,y,!full,downFar,active && !rings.reducedMotion ? .84 : 1,locale);
+         }
+         const far = gestureRings_1.FAR_FORMATS.has(format);
+         const text = format === 'cancel' ? (0, i18n_1.translate)(locale, practice ? '归中' : '取消') : (0, i18n_1.formatLabel)(locale, format);
+         const metrics = viewHost.typography(format,size,x,far,fit,locale);
+-        const {height,fontSize,lineHeight} = metrics;
++        const fontSize = centerGuides ? (far ? centerGuides.farFont : centerGuides.font) : metrics.fontSize;
++        const lineHeight = centerGuides ? Math.ceil(fontSize*1.22) : metrics.lineHeight;
++        const height = centerGuides ? lineHeight+8 : metrics.height;
+         const width = legacySpacing ? size * (format.startsWith('h') ? .18 : x === 0 ? .48 : .38) : metrics.width;
+         const distance = Math.hypot(x, y) * size;
+         const guideText = {fontSize,lineHeight};
+--- a/apps/voice-input-mobile/src/cloud528/layout.js
++++ b/apps/voice-input-mobile/src/cloud528/layout.js
+@@ -1,6 +1,7 @@
+ const DOCK_HEIGHT = 55;
+ const SPLIT_HEIGHT = 12;
+ const SPLIT_SLOP = 6;
++const {geometry}=require('./cloud-center');
+ 
+ function voiceStageLayout({height, width, windowHeight, top, split, half, captionHeight}) {
+   // Keep the responder independent of the artwork and the floating dock.
+@@ -11,14 +12,23 @@
+   const room = Math.max(0, hitHeight - (half ? 0 : 66));
+   const foot = room > 520 ? 96 : room > 300 ? 72 : 55;
+   const head = Math.max(56, captionHeight + 16);
+-  const center = (room + head - foot) / 2;
++  const oldCenter = (room + head - foot) / 2;
+   const size = Math.max(0, Math.min(room, Math.max(64, Math.min(
+     half ? 364 : 418, width * (half ? .88 : .99),
+     windowHeight * (half ? .37 : .52), room - head - foot,
+   ))));
++  // Use the preview tray anchor where the native caption and existing split permit it.
++  const previewSize = Math.max(208,Math.min(width*.88,windowHeight*.37,364));
++  const tapGap = Math.max(8,Math.min(windowHeight*.019,18));
++  const previewCenter = (half ? height-previewSize/2-tapGap-111 : height*(windowHeight<720?.47:.48))-start;
++  const captionClearance = half ? 4+captionHeight+size*.4+16 : size*.4+20;
++  const center = Math.max(Math.min(oldCenter,captionClearance),Math.min(oldCenter+12,previewCenter));
+   const boardStart = center - size / 2;
+   const captionTop = half ? 4 : Math.max(4, Math.min(room * .06, boardStart - captionHeight - 12));
+-  return {start, hitHeight, room, foot, center, size, boardStart, captionTop};
++  const guides = geometry(size,{width,height:windowHeight,
++    downSpace:Math.max(48,room-center-foot/2-37),
++  });
++  return {start, hitHeight, room, foot, center, size, boardStart, captionTop, guides};
+ }
+ 
+ function finishSplit(mode, dx, dy, windowHeight) {
+--- a/apps/voice-input-mobile/src/cloud528/TranscriptText.tsx
++++ b/apps/voice-input-mobile/src/cloud528/TranscriptText.tsx
+@@ -60,8 +60,8 @@
+   // A scrollable parent owns the viewport. Keep the complete text in native
+   // layout so the newest line can be followed without guessing glyph widths.
+   if (inWindow) {
+-    const {text, ...rest} = props;
+-    return <Text {...rest} textBreakStrategy="simple" style={[styles.text, {lineHeight: 20}]}>{text}</Text>;
++    const {text, style, ...rest} = props;
++    return <Text {...rest} textBreakStrategy="simple" style={[styles.text, {lineHeight: 20}, style]}>{text}</Text>;
+   }
+   return <SummaryText {...props}/>;
+ }
+--- a/apps/voice-input-mobile/android/app/build.gradle
++++ b/apps/voice-input-mobile/android/app/build.gradle
+@@ -89,11 +89,11 @@
+ 
+     namespace 'com.shopable.voiceinput.mobile'
+     defaultConfig {
+-        applicationId 'com.shopable.voiceinput.mobile.cloudreview'
++        applicationId 'com.shopable.voiceinput.mobile.cloudreview.r1'
+         minSdkVersion rootProject.ext.minSdkVersion
+         targetSdkVersion rootProject.ext.targetSdkVersion
+         versionCode 528
+-        versionName "0.1.0-cloud.528-r1"
++        versionName "0.1.0-cloud.528-r3"
+ 
+         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
+     }
+--- a/packages/voice-input-core/gesture.js
++++ b/packages/voice-input-core/gesture.js
+@@ -8,7 +8,7 @@
+ function downThreshold(available){
+  return Number.isFinite(available)?Math.max(56,Math.min(100,Math.floor(available-8))):100;
+ }
+-function classify(dx,dy,previous='plain',downFar=100){
++function classify(dx,dy,previous='plain',downFar=100,sideFar=75){
+  if(!Number.isFinite(dx)||!Number.isFinite(dy))return 'cancel';
+  const r=Math.hypot(dx,dy);
+  if(r<(previous==='plain'?28:23))return 'plain';
+@@ -16,7 +16,7 @@
+  let sector=(Math.round(angle)+8)%8;
+  const prev=SECTOR[previous];
+  if(prev!==undefined&&Math.abs(((angle-prev+12)%8)-4)<=.5+4/45)sector=prev;
+- const far=(sector===2?downFar:75)-(FAR.has(previous)&&prev===sector?8:0);
++ const far=(sector===2?downFar:sideFar)-(FAR.has(previous)&&prev===sector?8:0);
+  return [r>=far?'h4':'h3','bold',r>=far?'nn':'nl','quote',r>=far?'h1':'h2','list','cancel','todo'][sector];
+ }
+ function clampKnob(dx,dy,radius){

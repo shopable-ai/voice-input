@@ -1,0 +1,9 @@
+eae412a1b68de782a21e6cb02843b19635a19205ee76e7027c4c56a8706be1c3  apps/voice-input-mobile/src/cloud528/Home.js
+46fc585f95903f8874b933a448146aa0b144a66737cbbe784346e68cfaac314d  apps/voice-input-mobile/src/cloud528/Stage.js
+df5d97ac16fe0a433ce0f928ed23085e92a823e9272f285bbb84c5a71bc7121c  apps/voice-input-mobile/src/cloud528/GlassCloud.js
+9508d37165e58d0b20bded298b7b807d6913d66875b062d477b250b7984f4f7a  apps/voice-input-mobile/src/cloud528/layout.js
+464c4e86eb1869fc16c7b6989f753a3b2b54d3982e75dd50d2cc5d68a04f9aec  apps/voice-input-mobile/src/cloud528/cloud-center.js
+ea0739a943767a386bfaceb4990c1c55ff7bfa04dad4684dbb6690f4a6ea614a  apps/voice-input-mobile/src/cloud528/TranscriptText.tsx
+e408045cf4c18426809f38b68a63685b6757aa5110d6860601f76bb800e25752  apps/voice-input-mobile/src/App.tsx
+43e75bb07b8671c5aca06e020e86227470e0503095c96efbc290bd5221c5e65c  apps/voice-input-mobile/src/core.ts
+309465cdd2e19c61f6a61abac5b6398cfe94a874fc6fe126ffe399f795502161  packages/voice-input-core/gesture.js

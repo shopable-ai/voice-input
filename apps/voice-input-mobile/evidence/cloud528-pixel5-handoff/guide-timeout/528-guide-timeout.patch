@@ -1,0 +1,47 @@
+--- a/apps/voice-input-mobile/src/cloud528/GlassCloud.js
++++ b/apps/voice-input-mobile/src/cloud528/GlassCloud.js
+@@ -282,14 +282,22 @@
+         const timer = setTimeout(() => setIntro(false), 1000);
+         return () => clearTimeout(timer);
+     }, [active]);
++    const timedHold = active && !practice && !handsFree;
++    const [holdGuide, setHoldGuide] = (0, react_1.useState)(false);
++    (0, react_1.useLayoutEffect)(() => {
++        setHoldGuide(timedHold);
++        if (!timedHold) return;
++        const timer = setTimeout(() => setHoldGuide(false), 2000);
++        return () => clearTimeout(timer);
++    }, [timedHold]);
+     const selected = active && candidate !== 'plain';
+     const show = guide && !handsFree && ((intro && idleGuide) || active);
+-    // Keep all eleven guides mounted during a hold. One interruptible opacity
+-    // track follows center vs. selection, never the raw vector or a sector ID.
+-    // A picked label, the fan and the live status always bypass this transition.
++    const showHints = show && (active ? practice || holdGuide : intro && idleGuide);
++    // Keep the guide and selection layers mounted during the hold. Changing
++    // direction never restarts the hint timer, and the picked label stays opaque.
+     const hints = (0, react_1.useRef)(new react_native_1.Animated.Value(0)).current;
+     (0, react_1.useLayoutEffect)(() => {
+-        const toValue = show && !selected ? 1 : 0;
++        const toValue = showHints && !selected ? 1 : 0;
+         if (!show || rings.reducedMotion) {
+             hints.setValue(toValue);
+             return;
+@@ -298,7 +306,7 @@
+             easing: react_native_1.Easing.inOut(react_native_1.Easing.cubic), useNativeDriver: native, isInteraction: false });
+         fade.start();
+         return () => fade.stop();
+-    }, [hints, show, selected, rings.reducedMotion]);
++    }, [hints, show, showHints, selected, rings.reducedMotion]);
+     const compact = !full || size < 310;
+     const circle = (ratio) => ({ width: size * ratio, height: size * ratio, left: size * (1 - ratio) / 2, top: size * (1 - ratio) / 2, borderRadius: size * ratio / 2 });
+     // V3 preview.css #hold: scale once per press, around a fixed center. A
+@@ -371,7 +379,7 @@
+                 react_1.default.createElement(react_native_1.View, { style: [s.ring, circle(.756), { borderStyle: 'dashed', borderColor: '#e4e4ff55' }] })),
+             react_1.default.createElement(react_native_1.Animated.View, { nativeID: !native ? 'voice-inner-ring' : undefined, testID: "gesture-inner-ring", style: [s.ring, circle(.556), { transform: [{ scale: rings.inner }] }] }),
+             react_1.default.createElement(react_native_1.View, { style: [s.ring, circle(.425)] })),
+-        slots.rings === 'orbit' && react_1.default.createElement(Planets, { size: size, run: run, dim: show || selected, thin: thin }),
++        slots.rings === 'orbit' && react_1.default.createElement(Planets, { size: size, run: run, dim: showHints || selected, thin: thin }),
+         react_1.default.createElement(react_native_1.Animated.View, { style: [s.knob, { width: knob, height: knob, left: (size - knob) / 2, top: (size - knob) / 2, transform: [{ scale }] }] },
+             react_1.default.createElement(react_native_1.View, { testID: "gesture-handle", style: s.fill }, thin && !trayFailed ? react_1.default.createElement(react_native_1.Image, { testID: "cloud-tray-a", fadeDuration: 0, style: s.fill, onError: () => setTrayFailed(true), source: live ? cloudTrayA.trayLive : cloudTrayA.trayIdle }) :
+                 slots.tray === 'glassOrb' && react_1.default.createElement(react_native_1.Image, { source: art.orb, fadeDuration: 0, style: { width: '122.4%', height: '122.4%', left: '-11.2%', top: '-11.2%' } })),

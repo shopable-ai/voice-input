@@ -1,0 +1,25 @@
+--- a/apps/voice-input-mobile/src/App.tsx
++++ b/apps/voice-input-mobile/src/App.tsx
+@@ -306,6 +306,13 @@
+  const [full,setFull]=useState(false);
+  const [cloudReview,showCloudReview]=useState(true);
+  const [cloudMode,setCloudMode]=useState(0);
++ const cloudLandscape=windowWidth>windowHeight;
++ const previousCloudLandscape=useRef(cloudLandscape);
++ useLayoutEffect(()=>{
++  const rotated=previousCloudLandscape.current!==cloudLandscape;
++  previousCloudLandscape.current=cloudLandscape;
++  if(Platform.OS==='android'&&cloudReview&&rotated&&pointer.current)cancelPointer();
++ },[cloudReview,cloudLandscape]);
+  useEffect(()=>{if(cloudReview&&settings.voiceSound)cloudPiano.prepare()},[cloudReview,settings.voiceSound,cloudPiano]);
+  const cloudGestureGeometry=useRef<{side:number;down:number}|null>(null);
+  const onCloudGeometry=React.useCallback((geometry:{side:number;down:number})=>{cloudGestureGeometry.current=geometry},[]);
+@@ -1825,7 +1832,7 @@
+    if(touches.length||changedTouches.length!==1||released.identifier!==pointer.current.identifier){cancelPointer();return;}
+    releasePointer(released.pageX,released.pageY);
+   },
+-  onResponderTerminationRequest:()=>true,onResponderTerminate:cancelPointer,
++  onResponderTerminationRequest:()=>true,onResponderTerminate:cancelPointer,onTouchCancel:cancelPointer,
+   onTouchStart:(e:GestureResponderEvent)=>{if(e.nativeEvent.touches.length>1&&pointer.current)cancelPointer()}};
+  const nativeShortcutSwipe=isBrowser?{}:{onStartShouldSetResponder:()=>canUseFocusedShortcut(),
+   onTouchStart:(e:GestureResponderEvent)=>{if(e.nativeEvent.touches.length>1)cancelFocusedSwipe()},

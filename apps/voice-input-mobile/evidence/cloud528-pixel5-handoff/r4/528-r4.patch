@@ -1,0 +1,940 @@
+--- a/apps/voice-input-mobile/src/App.tsx
++++ b/apps/voice-input-mobile/src/App.tsx
+@@ -1,3 +1,4 @@
++import {createCloudPiano} from './cloud528/piano';
+ import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
+ import {AccessibilityInfo,Animated,AppState,Image,Linking,Platform,Pressable,ScrollView,StyleSheet,Text,useWindowDimensions,View,type GestureResponderEvent,type LayoutRectangle,type ViewStyle} from 'react-native';
+ import {SafeAreaProvider,SafeAreaView,useSafeAreaInsets} from 'react-native-safe-area-context';
+@@ -51,7 +52,7 @@
+ const RECOVERY_CAPTURE_FAILURES=[MICROPHONE_DENIED,'存储空间不足，无法保存录音','录音失败，请重说'];
+ const NO_SPEECH='未识别到内容，可重说';
+ const SERVICE_FAILURES=['流式识别连接已中断，请重说','识别超时，请重说','识别未完成，请重说',...Object.values(xfyunFailureMessages)];
+-type Pointer={x:number;y:number;downFar:number;sideFar?:number;tapUntil?:number;identifier?:number;format:Format;unavailable:string;failureReported:boolean;dragged:boolean;boundary:ReturnType<typeof createGestureBoundaryFeedback>};
++type Pointer={x:number;y:number;downFar:number;sideFar?:number;identifier?:number;format:Format;unavailable:string;failureReported:boolean;dragged:boolean;boundary:ReturnType<typeof createGestureBoundaryFeedback>};
+ const TAP_SLOP=12;
+ type FocusedShortcut='newline'|'undo';
+ const EDIT_PENDING='撤销结果待查。再次使用「撤销上一句」可查询原操作。';
+@@ -252,7 +253,8 @@
+  const [settingsSection,setSettingsSection]=useState<VoiceSettingsSection|'devices'>('voice');
+  const [focusModelSettings,setFocusModelSettings]=useState(false);
+  const settingsRef=useRef(settings);
+- const {emit:emitVoiceFeedback,emitDelivery:emitDeliveryFeedback,emitReceiverFailure,emitCaptureBlocked,clear:stopVoiceFeedback,clearSound,clearHaptic,holdCapture,releaseCapture,playWebCaptureStart,clearGesture,prepareGesture,preview:previewFeedback,cancelPreview:cancelFeedbackPreview}=useVoiceFeedback(settingsRef);
++ const {emit:emitVoiceFeedback,emitHapticOnly,emitDelivery:emitDeliveryFeedback,emitReceiverFailure,emitCaptureBlocked,clear:stopVoiceFeedback,clearSound,clearHaptic,holdCapture,releaseCapture,playWebCaptureStart,clearGesture,prepareGesture,preview:previewFeedback,cancelPreview:cancelFeedbackPreview}=useVoiceFeedback(settingsRef);
++ const cloudPiano=React.useMemo(()=>createCloudPiano(()=>settingsRef.current.voiceSound),[settingsRef]);
+  const [asrCaptureFailure,setAsrCaptureFailure]=useState('');
+  const receiverVisible=sheet==='devices'||(sheet==='settings'&&settingsSection==='devices');
+  const [headerProblem,setHeaderProblem]=useState('');
+@@ -304,6 +306,7 @@
+  const [full,setFull]=useState(false);
+  const [cloudReview,showCloudReview]=useState(true);
+  const [cloudMode,setCloudMode]=useState(0);
++ useEffect(()=>{if(cloudReview&&settings.voiceSound)cloudPiano.prepare()},[cloudReview,settings.voiceSound,cloudPiano]);
+  const cloudGestureGeometry=useRef<{side:number;down:number}|null>(null);
+  const onCloudGeometry=React.useCallback((geometry:{side:number;down:number})=>{cloudGestureGeometry.current=geometry},[]);
+  useLayoutEffect(()=>{
+@@ -641,8 +644,11 @@
+      if(v.phase==='failed'&&v.message===NO_MICROPHONE)setPermissionRequest('no-device');
+      else if(v.phase==='failed'&&v.message===MICROPHONE_DENIED){setPermission(false);setPermissionRequest('denied')}
+      else if(v.phase==='failed'&&MIC_FAILURES.includes(v.message))setPermissionRequest('failed');
++     if(v.phase==='finalizing')cloudPiano.end(v.message==='取消中…');
+      if(!pendingVoiceStart.current&&!blockedVoicePress.current&&['finalizing','failed','cancelled','committed','saved'].includes(v.phase))resetPointer();
+-    },()=>{if(!disposed)refresh()},{emit:emitVoiceFeedback,holdCapture,releaseCapture,playWebCaptureStart});
++    },()=>{if(!disposed)refresh()},{emit:event=>{
++     if(cloudPiano.event(event))emitHapticOnly(event);else emitVoiceFeedback(event);
++    },holdCapture,releaseCapture,playWebCaptureStart});
+     store.current=local;controller.current=c;
+     automaticRefinement.setGrant(refinementGrant);
+     if(receiverTransport)try{setReceiverPreview(local.receiver().review())}catch{setDeliveryReadFailed(true)}
+@@ -673,6 +679,7 @@
+    automaticRefinement.cancelPending();
+    setFocusedFeedback(previous=>previous==='正在修复'?'已保存到本地文稿':previous);
+    stopVoiceFeedback();
++   cloudPiano.end(true);
+    interruptFocusedShortcut();
+    const current=controller.current;
+    if(Platform.OS==='android'&&current?.suspendCapture){
+@@ -682,18 +689,19 @@
+     });
+    }else cancelPointer();
+   });
+-  const blur=Platform.OS==='android'?AppState.addEventListener('blur',interruptFocusedShortcut):undefined;
++  const blur=Platform.OS==='android'?AppState.addEventListener('blur',()=>{cloudPiano.end(true);interruptFocusedShortcut()}):undefined;
+   if(isBrowser)window.addEventListener('focus',refreshPermission);
+   return()=>{
+    cueRequest.current?.abort();disposed=true;sub.remove();blur?.remove();warming.current?.abort();cancelPendingVoiceCheck();
+    pointer.current?.boundary.end();
++   cloudPiano.end(true);
+    clearGesture();
+    if(isBrowser)window.removeEventListener('focus',refreshPermission);
+    const local=store.current,c=controller.current;
+    controller.current=null;store.current=null;automaticRefinement.setGrant(null);
+    if(c&&local)void c.dispose().finally(()=>local.close());
+   };
+- },[stream,storeAttempt,emitVoiceFeedback,stopVoiceFeedback,holdCapture,releaseCapture,playWebCaptureStart,clearGesture,trialFixture,automaticRefinement]);
++ },[stream,storeAttempt,emitVoiceFeedback,emitHapticOnly,cloudPiano,stopVoiceFeedback,holdCapture,releaseCapture,playWebCaptureStart,clearGesture,trialFixture,automaticRefinement]);
+  function toggleTrial(){
+   if(!trialAvailable||!controller.current?.setTrial)return;
+   warming.current?.abort();
+@@ -737,7 +745,7 @@
+   }
+   settingsRef.current=next;setSettings(next);
+   if(patch.voiceSound!==undefined)resetDeliveryAudioBlock();
+-  if(patch.voiceSound===false){cueRequest.current?.abort();clearSound();}if(patch.haptic===false)clearHaptic();
++  if(patch.voiceSound===false){cueRequest.current?.abort();cloudPiano.end(true);clearSound();}if(patch.haptic===false)clearHaptic();
+   if(next.offlineMandarin!==previous.offlineMandarin||next.endpoint!==previous.endpoint||next.authorized!==previous.authorized||next.lang!==previous.lang||next.xfyunDirect!==previous.xfyunDirect){
+    // An earlier success must not mask the requirements of the newly selected service.
+    setFocusedFeedback(previous=>previous===PANEL_WRITTEN?undefined:previous);
+@@ -1039,6 +1047,7 @@
+   const tier=ringTier(next,!practice);
+   rings.play(tier);
+   p.boundary.update(ringTier(next,true));
++  if(!practice)cloudPiano.move(next);
+  }
+  function resetPointer(finishPracticeSound=false){
+   pointer.current?.boundary.end();
+@@ -1061,6 +1070,7 @@
+    automaticRefinement.cancelPending();
+    setFocusedFeedback(previous=>previous==='正在修复'?'已保存到本地文稿':previous);
+    stopVoiceFeedback();
++   cloudPiano.end(true);
+    interruptFocusedShortcut();
+    if(pendingVoiceStart.current)resetPointer();
+   }
+@@ -1075,12 +1085,13 @@
+   };
+  },[stopVoiceFeedback,automaticRefinement]);
+  function cancelPointer(){
++  cloudPiano.end(true);
+   const current=controller.current;
+   if(pendingVoiceStart.current||blockedVoicePress.current){resetPointer();return;}
+   if(Platform.OS==='android'&&current?.suspendCapture&&(!pointer.current||AppState.currentState!=='active'))return;
+   resetPointer();void current?.cancel();
+  }
+- function cancelSegment(){resetPointer();void controller.current?.finish('cancel')}
++ function cancelSegment(){cloudPiano.end(true);resetPointer();void controller.current?.finish('cancel')}
+  function revokeDuringCapture(){
+   if(pointer.current||!controller.current?.busy||!(settingsRef.current.xfyunDirect?.authorized??settingsRef.current.authorized))return;
+   sheetOrigin.current='settingsButton';
+@@ -1364,7 +1375,12 @@
+   currentDeliveryId.current=undefined;
+   const manualPanel=!auto&&!localSelected&&!controlled&&manual.multi&&panelDraftMode&&manual.binding
+    ?devices.find(d=>sameReceiverLane(d.lane,manual.binding)):undefined;
+-  if(!auto&&!manualPanel)return startLockedVoice(manual);
++  cloudPiano.arm(cloudReview&&!isBrowser);
++  if(!auto&&!manualPanel){
++   const started=startLockedVoice(manual);
++   if(!started)cloudPiano.end(true);
++   return started;
++  }
+   const enabled=settingsRef.current.pointingEnabled;
+   if(auto&&!enabled)return false;
+   const deadline=performance.now()+RECEIVER_CHECK_LIMIT_MS;
+@@ -1654,14 +1670,13 @@
+   const available=bottom-safeInsets.bottom-y;
+   const downFar=cloud?Math.min(cloud.down,Math.max(56,Math.floor(available-8))):downThreshold(available);
+   setPracticeAudioBlock(undefined);
+-  const boundary=createGestureBoundaryFeedback(()=>prepareGesture(Boolean(reason),reason?setPracticeAudioBlock:undefined));
+-  pointer.current={x,y,identifier,downFar,sideFar:cloud?.side,tapUntil:cloudReview?performance.now()+300:undefined,format:'plain',unavailable:reason,failureReported,dragged:false,boundary};return true;
++  const boundary=createGestureBoundaryFeedback(()=>prepareGesture(Boolean(reason),reason?setPracticeAudioBlock:undefined,cloudReview&&!reason));
++  pointer.current={x,y,identifier,downFar,sideFar:cloud?.side,format:'plain',unavailable:reason,failureReported,dragged:false,boundary};return true;
+  }
+  function movePointer(pageX:number,pageY:number){
+   const p=pointer.current;if(!p)return;
+   const x=pageX-p.x,y=pageY-p.y;
+-  if(p.tapUntil&&Math.hypot(x,y)>=TAP_SLOP)p.tapUntil=0;
+-  if(pendingVoiceStart.current){p.format=classify(x,y,p.format,p.downFar,p.sideFar);setCandidate(p.format);setMotion({x,y});return;}
++  if(pendingVoiceStart.current){p.format=classify(x,y,p.format,p.downFar,p.sideFar);cloudPiano.move(p.format);setCandidate(p.format);setMotion({x,y});return;}
+   if(p.unavailable&&!p.dragged){
+    if(Math.hypot(x,y)<TAP_SLOP)return;
+    p.dragged=true;
+@@ -1678,11 +1693,7 @@
+   const p=pointer.current;if(!p)return;
+   const x=pageX-p.x,y=pageY-p.y;
+   const f=classify(x,y,p.format,p.downFar,p.sideFar);
+-  // A short stationary Cloud press keeps the original capture running.
+-  // A drag that returned to center remains a hold and resolves on release.
+-  if(p.tapUntil&&performance.now()<p.tapUntil&&Math.hypot(x,y)<TAP_SLOP&&!p.unavailable&&f==='plain'){
+-   p.boundary.end();pointer.current=null;rings.reset();setMotion({x:0,y:0});setCandidate('plain');return;
+-  }
++  cloudPiano.end(f==='cancel');
+   const wasChecking=!!pendingVoiceStart.current;
+   resetPointer(Boolean(p.unavailable&&p.dragged));
+   if(wasChecking)return;
+@@ -1695,8 +1706,8 @@
+  function accessibleActivate(){
+   if(fishActive.current)return;
+   if(pointer.current)return;
+-  if(pendingVoiceStart.current){resetPointer();return}
+-  if(controller.current?.busy){if(view.phase==='recording'||view.phase==='starting'){resetPointer();void controller.current.finish('plain')}return}
++  if(pendingVoiceStart.current){cloudPiano.end(true);resetPointer();return}
++  if(controller.current?.busy){if(view.phase==='recording'||view.phase==='starting'){cloudPiano.end(false);resetPointer();void controller.current.finish('plain')}return}
+   if(needsOfflineSetup){setupOffline();return}
+   if(canStartVoice()&&canFixSetup&&!asrSetupReason){openSheet('settings','voicePane');return}
+   startVoice();
+@@ -1884,7 +1895,7 @@
+  const idleCaption=offline?'按住说普通话，边说边看本机字幕':'按住说话，拖动选格式';
+  const tapLocalVoice=(offline||!!directIat)&&localSelected&&!controlled&&!unavailable&&!busy&&!sheet&&!confirmation&&
+   !waitingFinalAction&&!recognizingCount&&!showSetup&&!recoveryAction&&!deliveryCaption&&!asrCaptureFailure&&
+-  canRestartDictation();
++  (cloudReview||canRestartDictation());
+  const idleVoice=offline&&tapLocalVoice?t('本机普通话')+' · '+t('轻点这里录音，或按住麦克风说话'):!offline&&directIat?t(XFYUN_DIRECT_LABEL)+' · '+t(tapLocalVoice?'轻点这里录音，或按住麦克风说话':idleCaption):!offline&&lanIat&&settings.endpoint===lanIat.endpoint?t(lanIat.label)+' · '+t(idleCaption):t(idleCaption);
+  const focusedCaption=!busy&&!practice&&deliveryCaption?t(deliveryCaption):'';
+  const shortcutMessage=shortcutCandidate?(shortcutCandidate==='undo'?'松手撤销上一句':'松手换行'):shortcutFeedback;
+--- a/apps/voice-input-mobile/src/voiceFeedback.ts
++++ b/apps/voice-input-mobile/src/voiceFeedback.ts
+@@ -337,6 +337,7 @@
+   if(audioOnly&&s.audio.includes(item))watchQueuedPolicy();
+  },[prefs,drainAudio,enqueueHaptic,stopAudio,watchQueuedPolicy]);
+  const emit=useCallback((event:FeedbackEvent)=>route({event},true,true),[route]);
++ const emitHapticOnly=useCallback((event:FeedbackEvent)=>route({event},false,true),[route]);
+  const emitDelivery=useCallback((event:FeedbackEvent,onUnavailable:(status:PracticeAudioBlock)=>void, phoneSound=true)=>
+   route({event,delivery:true,onUnavailable},phoneSound,false),[route]);
+  const emitReceiverFailure=useCallback((onHint:(message:string)=>void)=>{
+@@ -440,9 +441,9 @@
+  },[drainAudio,drainHaptic,stopAudio,stopHaptic]);
+  const clear=useCallback(()=>{clearHaptic();clearSound()},[clearSound,clearHaptic]);
+  useEffect(()=>clear,[clear]);
+- const prepareGesture=useCallback((practice:boolean,onUnavailable?:(status:PracticeAudioBlock)=>void)=>{
++ const prepareGesture=useCallback((practice:boolean,onUnavailable?:(status:PracticeAudioBlock)=>void, silent=false)=>{
+   const {soundPreference,hapticPreference}=state.current;
+-  const sound=(practice||Platform.OS==='android')&&prefs.current.voiceSound,haptic=prefs.current.haptic;
++  const sound=!silent&&(practice||Platform.OS==='android')&&prefs.current.voiceSound,haptic=prefs.current.haptic;
+   return (kind:BoundaryCue,isCurrent:()=>boolean)=>route({event:feedbackEvent(kind,null,'gesture'),isCurrent,onUnavailable,captureBoundary:!practice},
+    sound&&soundPreference===state.current.soundPreference,haptic&&hapticPreference===state.current.hapticPreference);
+  },[prefs,route]);
+@@ -459,5 +460,5 @@
+   if(state.current.held){onUnavailable('captureBusy');return}
+   route({event:{...feedbackEvent(kind,null,'settingsPreview'),expiresOnCapture:true},onUnavailable},true,true);
+  },[cancelPreview,route]);
+- return {emit,emitDelivery,emitReceiverFailure,emitCaptureBlocked,holdCapture,releaseCapture,playWebCaptureStart,clear,clearSound,clearHaptic,clearGesture,prepareGesture,preview,cancelPreview};
+-}
++ return {emit,emitHapticOnly,emitDelivery,emitReceiverFailure,emitCaptureBlocked,holdCapture,releaseCapture,playWebCaptureStart,clear,clearSound,clearHaptic,clearGesture,prepareGesture,preview,cancelPreview};
++}
+--- a/apps/voice-input-mobile/src/cloud528/Stage.js
++++ b/apps/voice-input-mobile/src/cloud528/Stage.js
+@@ -62,7 +62,7 @@
+     const touch = busy && !!finger;
+     const tier = gestureRings_1.ringTier(candidate,true);
+     const run = !rings.reducedMotion;
+-    const footerBottom = half ? (busy ? 0 : DOCK_HEIGHT) : 66;
++    const footerBottom = half ? DOCK_HEIGHT : 66;
+     return <View pointerEvents="box-none" testID="cloud-stage" style={{position:'absolute',top:start,bottom:0,left:0,right:0,overflow:'hidden'}}>
+       {!!caption && <View testID="caption-region" style={{position:'absolute',top:captionTop,height:captionHeight,
+         left:16,right:16,flexDirection:'row',alignItems:'center',paddingHorizontal:12,zIndex:1}} pointerEvents="none">
+@@ -89,13 +89,17 @@
+           {candidate==='cancel'?t('取消'):formatLabel(stage.locale,candidate)}
+           {' '+(tier==='far'?t('远档'):tier==='near'?t('近档'):tier==='plain'?t('默认档'):'')+'　'+stage.releaseLabel}
+         </Text>}
+-        {live && <View pointerEvents="none" style={styles.waveRow}>
++        {live && !handsFree && <View pointerEvents="none" style={styles.waveRow}>
+           <VoiceMark live run={run}/><RecordingClock label={t('录音中')}/><VoiceMark live run={run}/>
+         </View>}
+         {primary && <Pressable testID={primary.id} accessibilityRole="button" accessibilityLabel={primary.label}
+           onPress={primary.press} style={styles.waveAction}>
+-          {primary.id==='voice-tap' && <VoiceMark run={run}/>}
+-          <Text style={styles.letters}>{primary.label}</Text>
++          {handsFree && live ? <View pointerEvents="none" style={styles.waveRow}>
++            <VoiceMark live run={run}/><RecordingClock label={primary.label}/><VoiceMark live run={run}/>
++          </View> : <>
++            {primary.id==='voice-tap' && <VoiceMark run={run}/>}
++            <Text style={styles.letters}>{primary.label}</Text>
++          </>}
+         </Pressable>}
+       </View>
+     </View>;
+--- a/apps/voice-input-mobile/android/app/build.gradle
++++ b/apps/voice-input-mobile/android/app/build.gradle
+@@ -93,7 +93,7 @@
+         minSdkVersion rootProject.ext.minSdkVersion
+         targetSdkVersion rootProject.ext.targetSdkVersion
+         versionCode 528
+-        versionName "0.1.0-cloud.528-r3"
++        versionName "0.1.0-cloud.528-r4"
+ 
+         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
+     }
+--- a/apps/voice-input-mobile/modules/voice-recording-native/android/src/main/java/expo/modules/voicerecording/VoiceRecordingNativeModule.kt
++++ b/apps/voice-input-mobile/modules/voice-recording-native/android/src/main/java/expo/modules/voicerecording/VoiceRecordingNativeModule.kt
+@@ -37,6 +37,7 @@
+   private val owner = Any()
+   @Volatile private var foreground = true
+   @Volatile private var destroyed = false
++  private val cloudPiano = lazy { CloudPianoPlayer(context()) }
+ 
+   override fun definition() = ModuleDefinition {
+     Name("VoiceRecordingNative")
+@@ -52,6 +53,19 @@
+     Function("feedbackAudioBlock") { feedbackAudioBlock(duringCapture = false) }
+     Function("captureFeedbackAudioBlock") { feedbackAudioBlock(duringCapture = true) }
+ 
++    // Submit in JS call order. The player performs preparation and AudioTrack writes off-thread.
++    Function("prepareCloudPiano") {
++      if (foreground && !destroyed) cloudPiano.value.prepareCloudPiano()
++      Unit
++    }
++    Function("playCloudPiano") {
++      if (foreground && !destroyed && !releaseFailed && cloudPiano.isInitialized()) {
++        cloudPiano.value.playCloudPiano(appContext.currentActivity)
++      }
++      Unit
++    }
++    Function("silenceCloudPiano") { silenceCloudPiano() }
++
+     Function("openReader") { id: String, bytes: Double? -> openReader(id, bytes) }
+     Class<PcmReader>("PcmReader") {
+       Constructor { -> throw PcmException("use-open-reader") }
+@@ -62,12 +76,18 @@
+     OnActivityEntersForeground { foreground = true }
+     OnActivityEntersBackground {
+       foreground = false
++      silenceCloudPiano()
+       requestBackgroundStop()
+     }
+     OnDestroy {
+       destroyed = true
++      if (cloudPiano.isInitialized()) cloudPiano.value.close()
+       requestBackgroundStop()
+     }
++  }
++
++  private fun silenceCloudPiano() {
++    if (cloudPiano.isInitialized()) cloudPiano.value.silenceCloudPiano()
+   }
+ 
+   private fun requestBackgroundStop() {
+--- /dev/null
++++ b/apps/voice-input-mobile/src/cloud528/piano.ts
+@@ -0,0 +1,61 @@
++import { AppState, Platform } from 'react-native';
++import { requireOptionalNativeModule } from 'expo-modules-core';
++import type { Format } from '../core';
++import type { FeedbackEvent } from '../feedbackEvents';
++
++type Output = {prepareCloudPiano():void;playCloudPiano():void;silenceCloudPiano():void};
++const output=Platform.OS==='android'?requireOptionalNativeModule<Output>('VoiceRecordingNative'):null;
++
++// The preview advances on the actual settled format, including changes within a
++// tier. The choice shown on the board and committed on release stays immediate.
++export function createCloudPiano(soundEnabled:()=>boolean){
++ let ownsTone=false, armed=false, active=false, candidate:Format='plain', confirmed:Format='plain';
++ let lastBeat=-Infinity, timer:ReturnType<typeof setTimeout>|undefined;
++ const clear=()=>{clearTimeout(timer);timer=undefined};
++ const damp=()=>{try{output?.silenceCloudPiano()}catch{/* Audio is optional. */}};
++ const beat=()=>{
++  if(!active||!soundEnabled()||AppState.currentState!=='active')return;
++  lastBeat=performance.now();
++  try{output?.playCloudPiano()}catch{/* Preserve capture when output is unavailable. */}
++ };
++ function arm(cloud:boolean){
++  clear();ownsTone=cloud&&!!output;armed=ownsTone;active=false;
++  candidate=confirmed='plain';lastBeat=-Infinity;
++  if(!ownsTone){damp();return;}
++  prepare();
++ }
++ function prepare(){
++  if(soundEnabled()&&AppState.currentState==='active')try{output?.prepareCloudPiano()}catch{/* Ignore optional preloading. */}
++ }
++ function schedule(){
++  clear();
++  if(!active||candidate==='cancel'||candidate===confirmed)return;
++  timer=setTimeout(()=>{
++   timer=undefined;
++   confirmed=candidate;
++   beat();
++  },Math.max(70,Math.ceil(lastBeat+150-performance.now())));
++ }
++ function event(e:FeedbackEvent){
++  if(!ownsTone)return false;
++  if(e.kind==='start'&&e.evidenceLevel==='CAPTURE_CONFIRMED'){
++   if(armed){armed=false;active=true;if(candidate!=='cancel')beat();schedule();}
++   return true;
++  }
++  if(e.kind==='failed'||e.kind==='cancelled')end(true);
++  return e.kind==='stop'||e.kind==='cancelled'||e.kind==='local';
++ }
++ function move(format:Format){
++  if(!armed&&!active)return;
++  if(candidate===format)return;
++  candidate=format;
++  if(format==='cancel'){clear();damp();}
++  else schedule();
++ }
++ function end(cancel:boolean){
++  if(!ownsTone)return;
++  armed=active=false;clear();
++  if(cancel)damp();
++ }
++ return {prepare,arm,event,move,end};
++}
+--- /dev/null
++++ b/apps/voice-input-mobile/modules/voice-recording-native/android/src/main/java/expo/modules/voicerecording/CloudPianoPlayer.kt
+@@ -0,0 +1,340 @@
++package expo.modules.voicerecording
++
++import android.annotation.TargetApi
++import android.app.Activity
++import android.app.Application
++import android.content.BroadcastReceiver
++import android.content.Context
++import android.content.Intent
++import android.content.IntentFilter
++import android.media.AudioAttributes
++import android.media.AudioDeviceCallback
++import android.media.AudioDeviceInfo
++import android.media.AudioFormat
++import android.media.AudioManager
++import android.media.AudioRouting
++import android.media.AudioTrack
++import android.os.Build
++import android.os.Bundle
++import android.os.Handler
++import android.os.HandlerThread
++import android.os.PowerManager
++import android.os.Process
++import android.os.SystemClock
++import java.util.WeakHashMap
++import java.util.concurrent.CompletableFuture
++
++/** One instance per module. Pass the actual Expo currentActivity at the bridge entry. */
++@TargetApi(33)
++internal class CloudPianoPlayer(context: Context) : AutoCloseable {
++  private val app = context.applicationContext as Application
++  private val audio = app.getSystemService(AudioManager::class.java)
++  private val power = app.getSystemService(PowerManager::class.java)
++  private val lock = Any()
++  private val loop = HandlerThread("CloudPiano", Process.THREAD_PRIORITY_AUDIO).apply { start() }
++  private val worker = Handler(loop.looper)
++  private val attributes = AudioAttributes.Builder()
++    .setUsage(AudioAttributes.USAGE_MEDIA)
++    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
++    .setAllowedCapturePolicy(AudioAttributes.ALLOW_CAPTURE_BY_NONE)
++    .build()
++
++  private class Request(val activity: Activity, val deadline: Long, val result: CompletableFuture<Boolean>)
++  private class Output(val track: AudioTrack, val deviceId: Int, val activity: Activity) {
++    var framesWritten = 0L
++    var audible = false
++    var drainUntil = 0L
++  }
++
++  private var closed = false
++  private var prepared: Array<ShortArray>? = null
++  private var preparing: CompletableFuture<Boolean>? = null
++  private var pending: Request? = null
++  private var output: Output? = null
++  private var nextBeat = 0
++  private val paused = WeakHashMap<Activity, Boolean>()
++  private val mixer = CloudPianoMixer()
++  private val block = ShortArray(BLOCK_FRAMES * CloudPianoPcm.CHANNELS)
++  private val primer = ShortArray(BLOCK_FRAMES * CloudPianoPcm.CHANNELS)
++
++  // The worker runs all PCM writes. Lifecycle and route loss can mute and flush
++  // it directly under the same lock, without waiting for a later pump or JS call.
++  private val pump = Runnable { synchronized(lock) { safely { pumpLocked() } } }
++  private val routing = AudioRouting.OnRoutingChangedListener { source ->
++    synchronized(lock) {
++      val current = output
++      if (current != null && current.track === source) safely { checkActiveLocked(current) }
++    }
++  }
++  private val devices = object : AudioDeviceCallback() {
++    override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = onDevicesChanged(null)
++    override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = onDevicesChanged(removed)
++  }
++  private val receiver = object : BroadcastReceiver() {
++    override fun onReceive(context: Context, intent: Intent) = synchronized(lock) {
++      when (intent.action) {
++        AudioManager.ACTION_AUDIO_BECOMING_NOISY, Intent.ACTION_SCREEN_OFF -> stopLocked()
++        AudioManager.RINGER_MODE_CHANGED_ACTION -> safely {
++          if (!mediaAllowed()) stopLocked()
++        }
++      }
++    }
++  }
++  private val lifecycle = object : Application.ActivityLifecycleCallbacks {
++    override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
++    override fun onActivityStarted(activity: Activity) = Unit
++    override fun onActivityResumed(activity: Activity) { synchronized(lock) { paused.remove(activity) } }
++    override fun onActivityPaused(activity: Activity) = suspendActivity(activity)
++    override fun onActivityStopped(activity: Activity) = suspendActivity(activity)
++    override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
++    override fun onActivityDestroyed(activity: Activity) = suspendActivity(activity)
++  }
++
++  private var hasReceiver = false
++  private var hasDeviceCallback = false
++  private var hasLifecycle = false
++  private val monitoring = Build.VERSION.SDK_INT >= 33 && audio != null && runCatching {
++    app.registerActivityLifecycleCallbacks(lifecycle)
++    hasLifecycle = true
++    audio.registerAudioDeviceCallback(devices, worker)
++    hasDeviceCallback = true
++    app.registerReceiver(receiver, IntentFilter().apply {
++      addAction(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
++      addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
++      addAction(Intent.ACTION_SCREEN_OFF)
++    }, Context.RECEIVER_NOT_EXPORTED)
++    hasReceiver = true
++  }.isSuccess
++
++  /** Loads compressed samples. It neither opens a track nor queues a beat. */
++  fun prepareCloudPiano(): CompletableFuture<Boolean> = synchronized(lock) {
++    if (closed || !monitoring) return CompletableFuture.completedFuture(false)
++    if (prepared != null) return CompletableFuture.completedFuture(true)
++    preparing?.let { return it }
++    val result = CompletableFuture<Boolean>()
++    preparing = result
++    worker.post {
++      val samples = try {
++        app.assets.open(CloudPianoPcm.ASSET).use(CloudPianoPcm::read)
++      } catch (_: Exception) { null }
++      val ready = synchronized(lock) {
++        preparing = null
++        if (!closed) prepared = samples
++        prepared != null
++      }
++      result.complete(ready)
++    }
++    result
++  }
++
++  /** False means no beat was accepted. Invoke only after JS confirms the current capture. */
++  fun playCloudPiano(activity: Activity?): CompletableFuture<Boolean> = synchronized(lock) {
++    if (closed || prepared == null || pending != null || activity == null || !activityAllowed(activity)) {
++      return CompletableFuture.completedFuture(false)
++    }
++    // No implicit migration across activities. A new explicit request can start afresh.
++    if (output?.let { it.activity !== activity } == true) stopLocked()
++    val result = CompletableFuture<Boolean>()
++    pending = Request(activity, SystemClock.uptimeMillis() + PROBE_MS, result)
++    scheduleLocked(0)
++    result
++  }
++
++  /** Cancel, preference change, interruption or background. Normal release leaves the tails alone. */
++  fun silenceCloudPiano() = synchronized(lock) { stopLocked() }
++
++  override fun close() {
++    synchronized(lock) {
++      if (closed) return
++      closed = true
++      stopLocked()
++      prepared = null
++    }
++    if (hasLifecycle) app.unregisterActivityLifecycleCallbacks(lifecycle)
++    if (hasDeviceCallback) runCatching { audio?.unregisterAudioDeviceCallback(devices) }
++    if (hasReceiver) runCatching { app.unregisterReceiver(receiver) }
++    loop.quitSafely()
++  }
++
++  private fun activityAllowed(activity: Activity): Boolean =
++    activity.application === app && paused[activity] != true && !activity.isFinishing &&
++      !activity.isDestroyed && activity.hasWindowFocus() && power?.isInteractive == true
++
++  private fun mediaAllowed(): Boolean {
++    val manager = audio ?: return false
++    return feedbackPlaybackBlock(manager.ringerMode, releaseFailed = false, isMediaMuted = {
++      manager.isStreamMute(AudioManager.STREAM_MUSIC) || manager.getStreamVolume(AudioManager.STREAM_MUSIC) <= 0
++    }, outputBlock = { null }) == null
++  }
++
++  private fun selectedDevice(activity: Activity): AudioDeviceInfo? {
++    if (!activityAllowed(activity) || !mediaAllowed()) return null
++    return audio?.getAudioDevicesForAttributes(attributes)?.singleOrNull()?.takeIf(::privateOutput)
++  }
++
++  private fun privateOutput(device: AudioDeviceInfo): Boolean = device.id > 0 && device.isSink && when (device.type) {
++    AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_USB_HEADSET -> true
++    else -> false
++  }
++
++  private fun actualDevice(track: AudioTrack): AudioDeviceInfo? = if (Build.VERSION.SDK_INT >= 36) {
++    track.routedDevices.singleOrNull()
++  } else {
++    track.routedDevice
++  }
++
++  private fun agreesWithRoute(current: Output): Boolean =
++    actualDevice(current.track)?.let { it.id == current.deviceId && privateOutput(it) } == true
++
++  private fun onDevicesChanged(removed: Array<out AudioDeviceInfo>?) = synchronized(lock) {
++    val current = output
++    if (current == null) {
++      if (pending != null && removed?.any(::privateOutput) == true) stopLocked()
++      return
++    }
++    if (removed?.any { it.id == current.deviceId } == true) stopLocked()
++    else safely { checkActiveLocked(current) }
++  }
++
++  private fun checkActiveLocked(current: Output) {
++    if (selectedDevice(current.activity)?.id != current.deviceId || (current.audible && !agreesWithRoute(current))) {
++      stopLocked()
++    }
++  }
++
++  private fun suspendActivity(activity: Activity) = synchronized(lock) {
++    if (closed) return
++    paused[activity] = true
++    if (output?.activity === activity || pending?.activity === activity) stopLocked()
++  }
++
++  private inline fun safely(action: () -> Unit) {
++    try { action() } catch (_: RuntimeException) { stopLocked() }
++  }
++
++  private fun scheduleLocked(delayMs: Long) {
++    worker.removeCallbacks(pump)
++    worker.postDelayed(pump, delayMs)
++  }
++
++  private fun completeLocked(request: Request, accepted: Boolean) {
++    if (pending === request) pending = null
++    // Completion handlers can call back into the bridge or the player.
++    worker.post { request.result.complete(accepted) }
++  }
++
++  private fun stopLocked() {
++    worker.removeCallbacks(pump)
++    val track = output?.track
++    output = null
++    if (track != null) {
++      runCatching { track.setVolume(0f) }
++      runCatching { track.pause() }
++      runCatching { track.flush() }
++      runCatching { track.removeOnRoutingChangedListener(routing) }
++      runCatching { track.release() }
++    }
++    mixer.clear()
++    pending?.let { completeLocked(it, false) }
++  }
++
++  private fun openLocked(device: AudioDeviceInfo, activity: Activity): Output? {
++    val channels = AudioFormat.CHANNEL_OUT_STEREO
++    val encoding = AudioFormat.ENCODING_PCM_16BIT
++    val minBytes = AudioTrack.getMinBufferSize(CloudPianoPcm.RATE, channels, encoding)
++    if (minBytes <= 0) return null
++    val track = AudioTrack.Builder().setAudioAttributes(attributes)
++      .setAudioFormat(AudioFormat.Builder().setEncoding(encoding).setChannelMask(channels)
++        .setSampleRate(CloudPianoPcm.RATE).build())
++      .setTransferMode(AudioTrack.MODE_STREAM)
++      .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
++      .setBufferSizeInBytes(minBytes.coerceAtLeast(QUEUE_FRAMES * 4))
++      .build()
++    val current = Output(track, device.id, activity)
++    output = current // All subsequent failures use the common hard-stop path.
++    if (track.state != AudioTrack.STATE_INITIALIZED || track.setVolume(0f) != AudioTrack.SUCCESS ||
++      !track.setPreferredDevice(device)) return null
++    track.addOnRoutingChangedListener(routing, worker)
++    val threshold = track.setStartThresholdInFrames(BLOCK_FRAMES)
++    if (threshold !in 1..BLOCK_FRAMES) return null
++    // AudioTrack only reports a live route while playing. Prime it with zeros
++    // at zero gain, then validate both the selected and routed devices.
++    if (track.write(primer, 0, primer.size, AudioTrack.WRITE_NON_BLOCKING) != primer.size) return null
++    current.framesWritten = BLOCK_FRAMES.toLong()
++    track.play()
++    return current.takeIf { track.playState == AudioTrack.PLAYSTATE_PLAYING }
++  }
++
++  private fun pumpLocked() {
++    val now = SystemClock.uptimeMillis()
++    pending?.let { if (it.result.isCancelled || now >= it.deadline) completeLocked(it, false) }
++    val request = pending
++    val activity = output?.activity ?: request?.activity ?: return
++    val device = selectedDevice(activity) ?: return stopLocked()
++    val current = output ?: (if (request != null) openLocked(device, activity) else null) ?: return stopLocked()
++    if (current.deviceId != device.id) return stopLocked()
++    val actual = actualDevice(current.track)
++    if (actual == null && !current.audible && request != null) {
++      // Some mixers underrun the first silent block before exposing a route.
++      // Keep at most one silent block queued during this bounded probe.
++      val head = current.track.playbackHeadPosition.toLong() and 0xffffffffL
++      if (head >= current.framesWritten) {
++        val written = current.track.write(primer, 0, primer.size, AudioTrack.WRITE_NON_BLOCKING)
++        if (written < 0 || written % CloudPianoPcm.CHANNELS != 0) return stopLocked()
++        current.framesWritten += written / CloudPianoPcm.CHANNELS
++      }
++      return scheduleLocked(PUMP_MS)
++    }
++    if (actual == null || actual.id != current.deviceId || !privateOutput(actual)) return stopLocked()
++    val head = current.track.playbackHeadPosition.toLong() and 0xffffffffL
++    val queued = (current.framesWritten - head).coerceAtLeast(0L)
++    if (request == null && !mixer.hasVoices) {
++      if (!current.audible) return stopLocked()
++      if (queued == 0L) {
++        if (current.drainUntil == 0L) current.drainUntil = now + DRAIN_MS
++        if (now >= current.drainUntil) return stopLocked()
++      }
++      return scheduleLocked(PUMP_MS)
++    }
++    current.drainUntil = 0L
++    val frames = (QUEUE_FRAMES - queued).coerceAtMost(BLOCK_FRAMES.toLong()).toInt()
++    if (frames <= 0) return scheduleLocked(PUMP_MS)
++    if (!current.audible) {
++      if (current.track.setVolume(1f) != AudioTrack.SUCCESS) return stopLocked()
++      current.audible = true
++    }
++    val next = request?.let { prepared?.get(nextBeat) }
++    mixer.render(block, frames, next)
++    // Probe at the top of every pump, and again when accepting a new beat.
++    if (request != null && (selectedDevice(activity)?.id != current.deviceId || !agreesWithRoute(current))) {
++      return stopLocked()
++    }
++    if (request != null && (request.result.isCancelled || SystemClock.uptimeMillis() >= request.deadline)) {
++      completeLocked(request, false)
++      return scheduleLocked(PUMP_MS)
++    }
++    val written = current.track.write(block, 0, frames * CloudPianoPcm.CHANNELS, AudioTrack.WRITE_NON_BLOCKING)
++    if (written < 0 || written % CloudPianoPcm.CHANNELS != 0) return stopLocked()
++    if (written > 0) {
++      if (request != null && (selectedDevice(activity)?.id != current.deviceId || !agreesWithRoute(current))) {
++        return stopLocked()
++      }
++      val acceptedFrames = written / CloudPianoPcm.CHANNELS
++      mixer.commit(acceptedFrames, next)
++      current.framesWritten += acceptedFrames
++      if (request != null && next != null) {
++        nextBeat = (nextBeat + 1) % CloudPianoPcm.BEATS
++        completeLocked(request, true)
++      }
++    }
++    scheduleLocked(PUMP_MS)
++  }
++
++  private companion object {
++    const val BLOCK_FRAMES = CloudPianoPcm.RATE * 8 / 1000
++    const val QUEUE_FRAMES = CloudPianoPcm.RATE * 24 / 1000
++    const val PUMP_MS = 5L
++    const val PROBE_MS = 85L
++    const val DRAIN_MS = 40L
++  }
++}
+--- /dev/null
++++ b/apps/voice-input-mobile/modules/voice-recording-native/android/src/main/java/expo/modules/voicerecording/CloudPianoPcm.kt
+@@ -0,0 +1,88 @@
++package expo.modules.voicerecording
++
++import java.io.DataInputStream
++import java.io.InputStream
++import java.nio.ByteBuffer
++import java.nio.ByteOrder
++import java.util.zip.GZIPInputStream
++
++internal object CloudPianoPcm {
++  const val ASSET = "cloud-piano-r4.pcmz"
++  const val RATE = 48_000
++  const val CHANNELS = 2
++  const val FRAMES_PER_BEAT = 86_400
++  const val BEATS = 72
++
++  fun read(source: InputStream): Array<ShortArray> = DataInputStream(GZIPInputStream(source)).use { input ->
++    require(input.readInt() == 0x43505234) // CPR4
++    fun readLE() = Integer.reverseBytes(input.readInt())
++    require(readLE() == RATE && readLE() == CHANNELS && readLE() == FRAMES_PER_BEAT)
++    require(readLE() == 3 && readLE() == 24 && readLE() == 24 && readLE() == 24)
++    val bytes = ByteArray(FRAMES_PER_BEAT * CHANNELS * Short.SIZE_BYTES)
++    val shorts = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
++    Array(BEATS) {
++      input.readFully(bytes)
++      ShortArray(FRAMES_PER_BEAT * CHANNELS).also { samples ->
++        shorts.rewind()
++        shorts.get(samples)
++      }
++    }.also { require(input.read() == -1) }
++  }
++}
++
++// Render and commit are separate so a zero/short non-blocking write cannot skip samples.
++internal class CloudPianoMixer {
++  private class Voice(val pcm: ShortArray, var frame: Int = 0, var fade: Int = -1)
++  private val voices = ArrayList<Voice>(8)
++  private var retiring: Voice? = null
++  val hasVoices get() = voices.isNotEmpty() || retiring != null
++
++  fun render(out: ShortArray, frames: Int, next: ShortArray?) {
++    val retireNow = if (next != null && voices.size == 8) voices.first() else null
++    for (i in 0 until frames) {
++      for (channel in 0 until CloudPianoPcm.CHANNELS) {
++        val sampleIndex = i * CloudPianoPcm.CHANNELS + channel
++        var sum = next?.get(sampleIndex)?.toInt() ?: 0
++        for (j in voices.indices) {
++          val voice = voices[j]
++          sum += if (voice === retireNow) faded(voice, i, channel, FADE_FRAMES) else sample(voice, i, channel)
++        }
++        if (retireNow == null) retiring?.let { sum += faded(it, i, channel, it.fade) }
++        out[sampleIndex] = sum.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
++      }
++    }
++  }
++
++  fun commit(frames: Int, next: ShortArray?) {
++    if (frames == 0) return
++    if (next != null) {
++      if (voices.size == 8) retiring = voices.removeAt(0).also { it.fade = FADE_FRAMES }
++      voices += Voice(next)
++    }
++    for (i in voices.lastIndex downTo 0) {
++      val voice = voices[i]
++      voice.frame += frames
++      if (voice.frame >= voice.pcm.size / CloudPianoPcm.CHANNELS) voices.removeAt(i)
++    }
++    retiring?.let {
++      it.frame += frames
++      it.fade -= frames
++      if (it.fade <= 0 || it.frame >= it.pcm.size / CloudPianoPcm.CHANNELS) retiring = null
++    }
++  }
++
++  fun clear() {
++    voices.clear()
++    retiring = null
++  }
++
++  private fun sample(voice: Voice, i: Int, channel: Int): Int =
++    voice.pcm.getOrNull((voice.frame + i) * CloudPianoPcm.CHANNELS + channel)?.toInt() ?: 0
++
++  private fun faded(voice: Voice, i: Int, channel: Int, remaining: Int): Int =
++    if (i >= remaining) 0 else sample(voice, i, channel) * (remaining - i) / FADE_FRAMES
++
++  private companion object {
++    const val FADE_FRAMES = CloudPianoPcm.RATE * 12 / 1000
++  }
++}
+--- /dev/null
++++ b/apps/voice-input-mobile/modules/voice-recording-native/android/tools/generate-cloud-piano.cjs
+@@ -0,0 +1,91 @@
++#!/usr/bin/env node
++'use strict';
++
++// node generate-cloud-piano.cjs /path/to/local/piano.js [--check]
++// Run the project's supplied renderer against a sample-buffer adapter.
++const fs = require('node:fs');
++const path = require('node:path');
++const vm = require('node:vm');
++const zlib = require('node:zlib');
++const { createHash } = require('node:crypto');
++
++const [, , source, mode, ...rest] = process.argv;
++if (!source || (mode !== undefined && mode !== '--check') || rest.length) {
++  console.error('Usage: node generate-cloud-piano.cjs /path/to/local/piano.js [--check]');
++  process.exit(2);
++}
++
++const sampleRate = 48_000;
++const channels = 2;
++const frames = sampleRate * 1.8;
++const gestureGain = 0.25;
++const data = fs.readFileSync(source);
++const { pieces, create } = vm.runInNewContext(
++  data.toString('utf8') + '\n;({ pieces: pianoPieces, create: createPiano })',
++  Object.create(null), { filename: path.basename(source), timeout: 2_000 }
++);
++const lengths = Array.from(pieces, ({ rhythm, bars }) => {
++  if (!rhythm.length || !bars.every(row => row.length === 2 && row.every(hand => hand.length === rhythm.length))) {
++    throw new Error('Invalid piano score dimensions');
++  }
++  return rhythm.length * bars.length;
++});
++if (String(lengths) !== '24,24,24') throw new Error('Expected the full Cloudsea piano collection');
++const render = create({
++  sampleRate,
++  createBuffer(count, length, rate) {
++    if (count !== channels || length !== frames || rate !== sampleRate) {
++      throw new Error('Unexpected renderer buffer format');
++    }
++    const planes = Array.from({ length: count }, () => new Float32Array(length));
++    return { getChannelData: channel => planes[channel] };
++  }
++});
++
++// CPR4, rate, channel count, frames per beat, song count, beats per song,
++// then signed little-endian stereo PCM in gesture playback order.
++const headerBytes = 20 + 4 * lengths.length;
++const pcm = Buffer.alloc(headerBytes + lengths.reduce((a, b) => a + b, 0) * frames * channels * 2);
++pcm.write('CPR4', 'ascii');
++[ sampleRate, channels, frames, lengths.length, ...lengths ].forEach((value, i) => pcm.writeUInt32LE(value, 4 + i * 4));
++let offset = headerBytes;
++let peak = 0;
++for (let song = 0; song < lengths.length; song++) {
++  for (let beat = 0; beat < lengths[song]; beat++) {
++    const buffer = render(pieces[song], beat);
++    const left = buffer.getChannelData(0), right = buffer.getChannelData(1);
++    let beatPeak = 0;
++    for (let i = 0; i < frames; i++) {
++      for (const sample of [left[i], right[i]]) {
++        const quantized = Math.round(sample * gestureGain * 32768);
++        if (!Number.isFinite(quantized) || quantized < -32768 || quantized > 32767) {
++          throw new Error('Invalid piano output sample');
++        }
++        beatPeak = Math.max(beatPeak, Math.abs(quantized));
++        pcm.writeInt16LE(quantized, offset);
++        offset += 2;
++      }
++    }
++    if (beatPeak === 0) throw new Error('Unexpected silent source beat');
++    peak = Math.max(peak, beatPeak);
++  }
++}
++
++const output = path.join(__dirname, '../src/main/assets/cloud-piano-r4.pcmz');
++if (mode === '--check') {
++  if (!zlib.gunzipSync(fs.readFileSync(output), { maxOutputLength: pcm.length }).equals(pcm)) {
++    throw new Error('Packaged beat data differs from renderer output');
++  }
++} else {
++  fs.mkdirSync(path.dirname(output), { recursive: true });
++  const temporary = output + '.' + process.pid + '.tmp';
++  try {
++    fs.writeFileSync(temporary, zlib.gzipSync(pcm, { level: 9 }), { flag: 'wx' });
++    fs.renameSync(temporary, output);
++  } finally {
++    fs.rmSync(temporary, { force: true });
++  }
++}
++const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
++console.log(JSON.stringify({ sourceSha256: sha256(data), pcmSha256: sha256(pcm),
++  assetSha256: sha256(fs.readFileSync(output)), lengths, sampleRate, channels, frames, gestureGain, peak }));
+--- /dev/null
++++ b/apps/voice-input-mobile/modules/voice-recording-native/android/tests/CloudPianoTest.kt
+@@ -0,0 +1,41 @@
++package expo.modules.voicerecording
++
++import java.io.File
++
++// Standalone JVM smoke test. Pass the packaged assets/cloud-piano-r4.pcmz path.
++fun main(args: Array<String>) {
++  val samples = File(args.single()).inputStream().use(CloudPianoPcm::read)
++  check(samples.size == 72)
++  check(samples.all { it.size == 86_400 * 2 && it.take(2).all { v -> v == 0.toShort() } })
++  check(samples.all { shot -> shot.any { it != 0.toShort() } })
++  check(samples[0][3_301] != samples[24][3_301] && samples[24][3_301] != samples[48][3_301])
++  check(runCatching { CloudPianoPcm.read("bad".byteInputStream()) }.isFailure)
++
++  val mixer = CloudPianoMixer()
++  val one = shortArrayOf(100, -200, 300, -400, 500, -600)
++  val two = shortArrayOf(1, -2, 3, -4, 5, -6)
++  val block = ShortArray(6)
++  mixer.render(block, 3, one)
++  check(block.contentEquals(one) && !mixer.hasVoices)
++  mixer.commit(0, one)
++  check(!mixer.hasVoices)
++  mixer.commit(1, one) // A short write advanced only the written stereo frame.
++  mixer.render(block, 3, two)
++  check(block.contentEquals(shortArrayOf(301, -402, 503, -604, 5, -6)))
++  mixer.commit(3, two)
++  check(!mixer.hasVoices)
++  mixer.render(block, 3, null)
++  check(block.all { it == 0.toShort() })
++
++  val voice = ShortArray(4_000) { 1_000 }
++  repeat(8) { mixer.commit(1, voice) }
++  val fade = ShortArray(577 * 2)
++  mixer.render(fade, 577, voice)
++  check(fade[0] == 9_000.toShort() && fade.last() == 8_000.toShort())
++  mixer.commit(577, voice)
++  mixer.render(block, 3, null)
++  check(block.all { it == 8_000.toShort() })
++  mixer.clear()
++  check(!mixer.hasVoices)
++  println("CloudPiano PCM decode, partial writes, overlap, voice limit and cancellation passed")
++}

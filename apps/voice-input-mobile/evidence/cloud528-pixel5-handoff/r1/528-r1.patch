@@ -1,0 +1,228 @@
+diff --git a/src/App.tsx b/src/App.tsx
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -1683,7 +1683,10 @@
+   const p=pointer.current;if(!p)return;
+   const x=pageX-p.x,y=pageY-p.y;
+   const f=classify(x,y,p.format,p.downFar);
+-  if(cloudReview)setCloudTap(!cloudTap&&Date.now()-cloudTime.current<280&&Math.hypot(x,y)<TAP_SLOP&&f==='plain');
++  if(cloudReview){
++   const tap=Date.now()-cloudTime.current<280&&Math.hypot(x,y)<TAP_SLOP&&f==='plain';
++   setCloudTap(active=>tap&&!active);
++  }
+   const wasChecking=!!pendingVoiceStart.current;
+   resetPointer(Boolean(p.unavailable&&p.dragged));
+   if(wasChecking)return;
+@@ -2014,8 +2017,8 @@
+  {cloudReview&&<Cloud.Sky run={true}/>}
+  <SafeAreaView style={[s.safe,webFrame,isBrowser&&s.webShadow,cloudReview&&{backgroundColor:'transparent'}]} edges={['top','bottom','left','right']}
+   onTouchStart={isBrowser?undefined:(e:GestureResponderEvent)=>{if(e.nativeEvent.touches.length>1)cancelFocusedSwipe()}}>
+-  {cloudReview?<Cloud.Home {...{nativeVoice,mode:cloudMode,setMode:setCloudMode,insets:safeInsets,practice,candidate,cloudTap,doc,error,
+-    cancel:()=>{resetPointer();setCloudTap(false)},onDocs:()=>{setFull(false);showCloudReview(false)},
++  {cloudReview?<Cloud.Home {...{nativeVoice,mode:cloudMode,setMode:setCloudMode,insets:safeInsets,practice,candidate,downFar:pointer.current?.downFar,
++    cloudTap,doc,error,guide:settings.guide,togglePreview:()=>{if(canStartVoice())setCloudTap(active=>!active)},onDocs:()=>{setFull(false);showCloudReview(false)},
+     onSettings:()=>openSheet('settings','settingsButton'),onDevices:()=>openSheet('devices','deviceRail'),
+     onLocal:()=>selectInputTarget(false),local:!receiverSelected}}/>:<>
+   <Pressable accessibilityRole="button" testID="cloud-return" style={{height:44,justifyContent:'center',paddingLeft:16}} onPress={()=>showCloudReview(true)}><Text style={{color:'#175442'}}>‹　返回语音</Text></Pressable>
+diff --git a/src/cloud528/Home.js b/src/cloud528/Home.js
+--- a/src/cloud528/Home.js
++++ b/src/cloud528/Home.js
+@@ -1,40 +1,55 @@
+ const React=require("react");
+-const {View,Text,Image,ScrollView,Pressable,StyleSheet,StatusBar}=require("react-native");
++const {View,Text,Image,ScrollView,Pressable,StyleSheet,StatusBar,useWindowDimensions}=require("react-native");
+ const {CloudSky,CloudStage}=require("./Stage");
++const {DOCK_HEIGHT,finishSplit}=require("./layout");
+ const icons={wave:require('../../assets/cloudTabs/wave.png'),books:require('../../assets/cloudTabs/books.png'),pc:require('../../assets/cloudTabs/pc.png'),person:require('../../assets/cloudTabs/person.png'),phone:require('../../assets/cloudTabs/phone.png'),edit:require('../../assets/cloudTabs/edit.png'),plus:require('../../assets/cloudTabs/plus.png'),logo:require('../../assets/cloudTabs/logo.png')};
+ function icon(name,size,color){return <Image accessible={false} source={icons[name]} resizeMode="contain" style={{width:size,height:size,tintColor:color}}/>}
+ function Sky(){return <View pointerEvents="none" style={[StyleSheet.absoluteFill,{backgroundColor:"#152441",overflow:"hidden"}]}><CloudSky run/></View>}
+ const center={alignItems:"center",justifyContent:"center"},row={flexDirection:"row",alignItems:"center"},white={color:"#fff",fontWeight:"600",textShadowColor:"#071432",textShadowRadius:5,textShadowOffset:{width:0,height:1}};
+ const gold="#ffdb95";
+-function Home({mode,setMode,nativeVoice,insets,practice,candidate,cloudTap,cancel,onDocs,onSettings,onDevices,onLocal,local,doc,error}){
++function Home({mode,setMode,nativeVoice,insets,practice,candidate,downFar,cloudTap,togglePreview,onDocs,onSettings,onDevices,onLocal,local,doc,error,guide}){
+  const [layout,setLayout]=React.useState({width:0,height:0}),[menu,open]=React.useState(false);
+  const w=layout.width,height=layout.height,half=mode===1,top=height<=730?58:68;
+- const split=mode===2?height-66-22:(height-66)*(height<=730?.39:.45)+(height<=730?40:50);
++ const {height:windowHeight}=useWindowDimensions();
++ const [splitOffset,setSplitOffset]=React.useState(0);
++ const initialSplit=(height-66)*(height<=730?.39:.45)+(height<=730?40:50);
++ const clampSplit=y=>Math.max(top+44,Math.min(height-DOCK_HEIGHT-106,y));
++ const split=mode===2?height-66-22:clampSplit(initialSplit+splitOffset);
+  const active=practice||cloudTap;
+  const drag=React.useRef(null);
+  const y=mode?split:top/2;
+- const grip={onStartShouldSetResponder:()=>true,onResponderGrant:e=>{drag.current=e.nativeEvent.pageY},
+- onResponderRelease:e=>{if(drag.current==null)return;const d=e.nativeEvent.pageY-drag.current;drag.current=null;
+- if(Math.abs(d)<12)open(v=>!v);else {open(false);setMode(Math.min(2,Math.max(0,mode+Math.sign(d))))}},
+- onResponderTerminate:()=>{drag.current=null}};
+- const state={take:active, listening:active,finger:practice?{}:null,intent:candidate,partial:active?"手势预演 · 未开启麦克风":"",lastLocal:""};
+- const x={s:state,r:{pref:k=>k==='target'?'phone':k==='guide'},w,height};
++ const grip={onStartShouldSetResponder:()=>!active,onResponderGrant:({nativeEvent:e})=>{
++   drag.current=e.touches.length===1?{x:e.pageX,y:e.pageY}:null;
++ },onResponderMove:({nativeEvent:e})=>{if(e.touches.length!==1)drag.current=null},
++ onResponderRelease:({nativeEvent:e})=>{
++   const start=drag.current;drag.current=null;
++   if(!start||active||e.touches.length||e.changedTouches.length!==1)return;
++   const end=e.changedTouches[0];
++   const action=finishSplit(mode,end.pageX-start.x,end.pageY-start.y,windowHeight);
++   if(action.type==='menu')open(v=>!v);
++   else if(action.type==='mode'){open(false);setMode(action.mode)}
++   else if(action.type==='resize'){open(false);setSplitOffset(clampSplit(split+action.dy)-initialSplit)}
++ },onResponderTerminate:()=>{drag.current=null}};
++ const state={take:active, listening:active,finger:practice?{far:downFar}:null,intent:candidate,partial:active?"手势预演 · 未开启麦克风":"",lastLocal:""};
++ const x={s:state,r:{pref:k=>k==='target'?'phone':k==='guide'&&guide},w,height};
+  const button=(key,title,fn,chosen=false)=><Pressable testID={'cloud-'+key} accessibilityRole="button" accessibilityLabel={title} onPress={fn} style={{width:44,height:44,...center,borderRadius:22,backgroundColor:chosen?'#fee0aa38':'transparent'}}>{icon(key,22,chosen?gold:'#e4eafa')}</Pressable>;
+  return <View testID="cloud-native" style={{flex:1}} onLayout={e=>setLayout(e.nativeEvent.layout)}>
+  <StatusBar barStyle="light-content"/>
+  {height>180&&<>
+  {mode!==0&&<ScrollView style={{position:'absolute',top,left:15,right:15,height:Math.max(0,split-top-22)}}><Text style={[white,{fontSize:16,lineHeight:29}]}>{error||doc?.body||'暂无正文'}</Text></ScrollView>}
+- {mode!==2&&<View style={{position:'absolute',top:0,left:0,right:0,bottom:66}} pointerEvents="box-none">
+- <CloudStage x={x} controls={{props:{...nativeVoice,testID:'voice-pane',accessible:true,accessibilityRole:'button',accessibilityLabel:'语音手势预演',onAccessibilityTap:active?cancel:undefined}}} half={half} split={split} top={top}/>
+- </View>}
++ {mode!==2&&<CloudStage x={x} controls={{props:{...nativeVoice,testID:'voice-pane',accessible:true,accessibilityRole:'button',
++   accessibilityLabel:cloudTap?'停止手势预演':'语音手势预演',accessibilityActions:[{name:'activate'}],
++   onAccessibilityAction:({nativeEvent:e})=>{if(e.actionName==='activate')togglePreview()},
++   onAccessibilityTap:togglePreview}}} half={half} split={split} top={top}/>}
+  {!active&&<>
+  <View style={[row,{height:top,paddingHorizontal:12}]}>
+  {icon('logo',23,gold)}<Text style={[white,{fontSize:20,marginLeft:5}]}>语链</Text>
+  {local&&button(doc?.body?'edit':'plus','文稿',onDocs)}
+  <View style={{flex:1}}/><View style={[row,{backgroundColor:'#07161b66',borderRadius:24,borderColor:'#ffffff38',borderWidth:1}]}>{button('phone','本地输入',onLocal,local)}{button('pc','电脑连接',onDevices,!local)}</View></View>
+- <View {...grip} testID="cloud-grip" style={{position:'absolute',alignSelf:'center',top:y-22,width:mode?w-44:Math.max(44,Math.min(110,w-264)),height:44,...center}}><View style={{width:40,height:4,borderRadius:3,backgroundColor:'#ffffffab'}}/></View>
+- <View testID="cloud-dock" style={[row,{position:'absolute',left:-insets.left,right:-insets.right,bottom:-insets.bottom,paddingBottom:insets.bottom,paddingLeft:insets.left,paddingRight:insets.right,backgroundColor:'#06132693',borderTopWidth:1,borderColor:'#ffffff20'}]}>
+- {['语音','文稿','设备','我的'].map((title,i)=><Pressable key={title} accessibilityRole="tab" accessibilityLabel={title} onPress={[()=>setMode(0),onDocs,onDevices,onSettings][i]} style={{...center,flex:1,height:55,gap:3}}>{icon(['wave','books','pc','person'][i],21,i?'#e0e7ef':gold)}<Text style={[white,{fontSize:12,color:i?'#e0e7ef':gold}]}>{title}</Text></Pressable>)}
++ <View {...grip} testID="cloud-grip" accessible accessibilityRole="button" accessibilityLabel="切换首页布局"
++   accessibilityActions={[{name:'activate'}]} onAccessibilityAction={()=>open(v=>!v)} style={{position:'absolute',alignSelf:'center',top:y-22,width:mode?w-44:Math.max(44,Math.min(110,w-264)),height:44,...center}}><View style={{width:40,height:4,borderRadius:3,backgroundColor:'#ffffffab'}}/></View>
++ <View testID="cloud-dock" pointerEvents="box-none" style={[row,{position:'absolute',left:-insets.left,right:-insets.right,bottom:-insets.bottom,paddingBottom:insets.bottom,paddingLeft:insets.left,paddingRight:insets.right,backgroundColor:'#06132693',borderTopWidth:1,borderColor:'#ffffff20'}]}>
++ {['语音','文稿','设备','我的'].map((title,i)=><Pressable key={title} accessibilityRole="tab" accessibilityLabel={title} onPress={[()=>setMode(0),onDocs,onDevices,onSettings][i]} style={{...center,flex:1,height:DOCK_HEIGHT,gap:3}}>{icon(['wave','books','pc','person'][i],21,i?'#e0e7ef':gold)}<Text style={[white,{fontSize:12,color:i?'#e0e7ef':gold}]}>{title}</Text></Pressable>)}
+  </View>
+  {menu&&<><Pressable onPress={()=>open(false)} style={StyleSheet.absoluteFill}/><View style={[row,{position:'absolute',alignSelf:'center',top:mode===2?y-72:y+22,backgroundColor:'#10263cea',borderRadius:22}]}>{['全屏','半屏','文字'].map((t,i)=><Pressable key={t} onPress={()=>{open(false);setMode(i)}} style={{...center,height:46,width:70}}><Text style={[white,{color:i===mode?gold:'white'}]}>{t}</Text></Pressable>)}</View></>}
+  </>}
+diff --git a/src/cloud528/Stage.js b/src/cloud528/Stage.js
+--- a/src/cloud528/Stage.js
++++ b/src/cloud528/Stage.js
+@@ -44,6 +44,7 @@
+ const TranscriptText_1 = require("./TranscriptText");
+ const gestureRings_1 = require("../gestureRings");
+ const i18n_1 = require("../i18n");
++const {DOCK_HEIGHT, voiceStageLayout} = require("./layout");
+ function CloudStage({ x, controls, half, split, top, preview = false }) {
+     const { s, r, w, height } = x;
+     const rings = (0, gestureRings_1.useGestureRings)();
+@@ -57,17 +58,10 @@
+     else
+         rings.reset(); }, [tier, held, rings.play, rings.reset]);
+     const { fontScale, height: winHeight } = (0, react_native_1.useWindowDimensions)();
+-    const [feedbackHeight, setFeedbackHeight] = (0, react_1.useState)(0);
+-    const start = half ? split + 23 : top;
+-    const room = Math.max(0, height - 66 - start);
+     const captionHeight = 2 * Math.ceil(20 * fontScale);
+-    const foot = room > 520 ? 96 : room > 300 ? 72 : room >= 170 ? 55 : Math.min(36, room * .20);
+-    const head = Math.min(Math.max(56, captionHeight + 16), Math.max(0, room - foot - 64));
+-    const center = (room + head - foot) / 2;
+-    const size = Math.min(room, Math.max(64, Math.min(half ? 364 : 418, w * (half ? .88 : .99), winHeight * (half ? .37 : .52), room - head - foot)));
++    const {start, hitHeight, room, foot, center, size, boardStart, captionTop} =
++        voiceStageLayout({height, width:w, windowHeight:winHeight, top, split, half, captionHeight});
+     const guideRoom = (0,GlassCloud_1.guideRoomForTray)(room,center,foot,half);
+-    const boardStart = center - size / 2;
+-    const captionTop = Math.max(4, Math.min(room * .06, boardStart - captionHeight - 12));
+     const caption = held ? s.partial : (s.lastLocal || '');
+     const guide = r.pref('guide');
+     const release = candidate === 'cancel' ? '松手取消' : '松手完成';
+@@ -77,9 +71,9 @@
+             react_1.default.createElement(TranscriptText_1.CaptionWindow, { height: captionHeight, followTail: true, revision: caption, interactive: false },
+                 react_1.default.createElement(TranscriptText_1.TranscriptText, { inWindow: true, text: caption.trimEnd(), testID: "live-cloud-text" }))),
+         react_1.default.createElement(react_native_1.View, { pointerEvents: "none", style: { position: 'absolute', alignSelf: 'center', top: boardStart } },
+-            react_1.default.createElement(GlassCloud_1.CloudBoard, { size: size, guideRoom: guideRoom, screenWidth: w, screenHeight: winHeight, downFar: s.finger?.far ?? 100, full: !half, candidate: candidate, guide: guide, active: touch, practice: false, handsFree: held && !touch, recording: live, locale: "zh", rings: rings, run: !rings.reducedMotion })),
+-        !preview && react_1.default.createElement(react_native_1.View, { ...controls.props, style: { position: 'absolute', top: 0, left: 0, right: 0, height: room } }),
+-        react_1.default.createElement(react_native_1.View, { pointerEvents: "none", onLayout: half ? e => setFeedbackHeight(e.nativeEvent.layout.height) : undefined, style: { position: 'absolute', bottom: 0, height: foot, left: 5, right: 5, alignItems: 'center', justifyContent: 'center', gap: 4 } },
++            react_1.default.createElement(GlassCloud_1.CloudBoard, { size: size, legacyTray: half, guideRoom: guideRoom, screenWidth: w, screenHeight: winHeight, downFar: s.finger?.far ?? 100, full: !half, candidate: candidate, guide: guide, active: touch, practice: false, handsFree: held && !touch, recording: live, locale: "zh", rings: rings, run: !rings.reducedMotion })),
++        !preview && react_1.default.createElement(react_native_1.View, { ...controls.props, style: { position: 'absolute', top: 0, left: 0, right: 0, height: hitHeight } }),
++        react_1.default.createElement(react_native_1.View, { pointerEvents: "none", style: { position: 'absolute', bottom: half ? (held ? 0 : DOCK_HEIGHT) : 66, height: foot, left: 5, right: 5, alignItems: 'center', justifyContent: 'center', gap: 4 } },
+             touch && room > 210 && react_1.default.createElement(react_native_1.Text, { testID: "gesture-candidate", style: [styles.letters, { transform: [{ translateY: GlassCloud_1.instructionOffset(room,center,foot,captionTop+captionHeight) }], color: candidate === 'cancel' ? '#ffaaa7' : '#ffe4bd' }] },
+                 candidate === 'cancel' ? '取消' : (0, i18n_1.formatLabel)('zh', candidate),
+                 " ",
+diff --git a/src/cloud528/GlassCloud.js b/src/cloud528/GlassCloud.js
+--- a/src/cloud528/GlassCloud.js
++++ b/src/cloud528/GlassCloud.js
+@@ -269,10 +269,10 @@
+ exports.guideRoomForTray=guideRoomForTray;
+ exports.instructionOffset=instructionOffset;
+ const viewHost = guideReview("A");
+-function CloudBoard({ guideRoom, screenWidth = 390, screenHeight = 844, skin = "cloud", downFar = 100, onFailure, size, full, candidate, guide, active, practice, handsFree, recording, locale, rings, run }) {
++function CloudBoard({ guideRoom, legacyTray = false, screenWidth = 390, screenHeight = 844, skin = "cloud", downFar = 100, onFailure, size, full, candidate, guide, active, practice, handsFree, recording, locale, rings, run }) {
+     const slots = skinSlots(skin);
+     const [trayFailed, setTrayFailed] = (0, react_1.useState)(false);
+-    const thin = slots.tray === 'glassOrb';
++    const thin = slots.tray === 'glassOrb' && !legacyTray;
+     const [intro, setIntro] = (0, react_1.useState)(true);
+     (0, react_1.useEffect)(() => {
+         if (active) {
+@@ -333,11 +333,15 @@
+         const compactY = compact && initialX === 0 ? (format === 'nl' ? .27 : format === 'nn' ? .395 : -.39) : initialY;
+         let [x,y] = (0,labGuide_1.labelPosition)(format,size,downFar,initialX,compactY);
+         const fit = !full && guideRoom !== undefined;
+-        if(fit) [x,y] = (0,labGuide_1.splitGuide)(format,size,screenWidth,guideRoom,x,y);
+-        [x,y] = viewHost.position(format,size,screenWidth,guideRoom,x,y,!full,downFar,active && !rings.reducedMotion ? .84 : 1,locale);
++        if (!legacyTray) {
++            if(fit) [x,y] = (0,labGuide_1.splitGuide)(format,size,screenWidth,guideRoom,x,y);
++            [x,y] = viewHost.position(format,size,screenWidth,guideRoom,x,y,!full,downFar,active && !rings.reducedMotion ? .84 : 1,locale);
++        }
+         const far = gestureRings_1.FAR_FORMATS.has(format);
+         const text = format === 'cancel' ? (0, i18n_1.translate)(locale, practice ? '归中' : '取消') : (0, i18n_1.formatLabel)(locale, format);
+-        const {width,height,fontSize,lineHeight} = viewHost.typography(format,size,x,far,fit,locale);
++        const metrics = viewHost.typography(format,size,x,far,fit,locale);
++        const {height,fontSize,lineHeight} = metrics;
++        const width = legacyTray ? size * (format.startsWith('h') ? .18 : x === 0 ? .48 : .38) : metrics.width;
+         const distance = Math.hypot(x, y) * size;
+         const guideText = {fontSize,lineHeight};
+         const label = arrow ? (x > 0 ? text + ' ' + arrow : arrow + ' ' + text) : text;
+diff --git a/src/cloud528/layout.js b/src/cloud528/layout.js
+new file mode 100644
+--- /dev/null
++++ b/src/cloud528/layout.js
+@@ -0,0 +1,32 @@
++const DOCK_HEIGHT = 55;
++const SPLIT_HEIGHT = 12;
++const SPLIT_SLOP = 6;
++
++function voiceStageLayout({height, width, windowHeight, top, split, half, captionHeight}) {
++  // Keep the responder independent of the artwork and the floating dock.
++  const start = half ? split + SPLIT_HEIGHT / 2 : top;
++  const hitHeight = Math.max(0, height - start);
++  // Full-screen artwork retains its 528 anchors. Split uses the original
++  // native stage, which did not deduct a second footer above the safe area.
++  const room = Math.max(0, hitHeight - (half ? 0 : 66));
++  const foot = room > 520 ? 96 : room > 300 ? 72 : 55;
++  const head = Math.max(56, captionHeight + 16);
++  const center = (room + head - foot) / 2;
++  const size = Math.max(0, Math.min(room, Math.max(64, Math.min(
++    half ? 364 : 418, width * (half ? .88 : .99),
++    windowHeight * (half ? .37 : .52), room - head - foot,
++  ))));
++  const boardStart = center - size / 2;
++  const captionTop = half ? 4 : Math.max(4, Math.min(room * .06, boardStart - captionHeight - 12));
++  return {start, hitHeight, room, foot, center, size, boardStart, captionTop};
++}
++
++function finishSplit(mode, dx, dy, windowHeight) {
++  if (Math.hypot(dx, dy) < SPLIT_SLOP) return {type: 'menu'};
++  if (Math.abs(dy) <= Math.abs(dx)) return {type: 'none'};
++  if (Math.abs(dy) >= windowHeight * .08) {
++    return {type: 'mode', mode: Math.min(2, Math.max(0, mode + Math.sign(dy)))};
++  }
++  return mode === 1 ? {type: 'resize', dy} : {type: 'none'};
++}
++module.exports = {DOCK_HEIGHT, voiceStageLayout, finishSplit};
+diff --git a/android/app/build.gradle b/android/app/build.gradle
+--- a/android/app/build.gradle
++++ b/android/app/build.gradle
+@@ -93,7 +93,7 @@
+         minSdkVersion rootProject.ext.minSdkVersion
+         targetSdkVersion rootProject.ext.targetSdkVersion
+         versionCode 528
+-        versionName "0.1.0-cloud.528"
++        versionName "0.1.0-cloud.528-r1"
+ 
+         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
+     }
